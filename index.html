@@ -726,13 +726,13 @@ html[data-theme-style="neomorph"] .user-btn:hover {
         <button class="sheet-sync-chip" data-src="zstk" data-label="ZSTK Yard Data" data-accent="#38bdf8" type="button" title="ZSTK — never synced. Click to sync." aria-label="Sync ZSTK Yard Data">
           <span class="sheet-sync-dot"></span><span class="sheet-sync-label">ZSTK</span><span class="sheet-sync-code" aria-hidden="true">ZS</span>
         </button>
-        <button class="sheet-sync-chip" data-src="autobtr" data-label="AutoBTR" data-accent="#a78bfa" type="button" title="AutoBTR — never synced. Click to sync." aria-label="Sync AutoBTR">
+        <button class="sheet-sync-chip" data-src="autobtr" data-label="AutoBTR" data-accent="#38bdf8" type="button" title="AutoBTR — never synced. Click to sync." aria-label="Sync AutoBTR">
           <span class="sheet-sync-dot"></span><span class="sheet-sync-label">BTR</span><span class="sheet-sync-code" aria-hidden="true">BT</span>
         </button>
-        <button class="sheet-sync-chip" data-src="ebtp" data-label="EBTP" data-accent="#34d399" type="button" title="EBTP — never synced. Click to sync." aria-label="Sync EBTP">
+        <button class="sheet-sync-chip" data-src="ebtp" data-label="EBTP" data-accent="#38bdf8" type="button" title="EBTP — never synced. Click to sync." aria-label="Sync EBTP">
           <span class="sheet-sync-dot"></span><span class="sheet-sync-label">EBTP</span><span class="sheet-sync-code" aria-hidden="true">EB</span>
         </button>
-        <button class="sheet-sync-chip" data-src="heats" data-label="Balance Heat SAP" data-accent="#fbbf24" type="button" title="Heats — never synced. Click to sync." aria-label="Sync Balance Heat SAP">
+        <button class="sheet-sync-chip" data-src="heats" data-label="Balance Heat SAP" data-accent="#38bdf8" type="button" title="Heats — never synced. Click to sync." aria-label="Sync Balance Heat SAP">
           <span class="sheet-sync-dot"></span><span class="sheet-sync-label">Heats</span><span class="sheet-sync-code" aria-hidden="true">HT</span>
         </button>
       </div>
@@ -2709,15 +2709,7 @@ setStyle(readStoredStyle());
     };
     var updateUserPanelEbtpDate = function(){
       var el = document.getElementById('userPanelEbtpDate');
-      if(!el || typeof readEbtpCache !== 'function') return;
-      readEbtpCache().then(function(cached){
-        if(cached && cached.fetchedAt){
-          el.textContent = 'EBTP loaded: ' + new Date(cached.fetchedAt).toLocaleString();
-          el.style.display = '';
-        } else {
-          el.style.display = 'none';
-        }
-      }).catch(function(){ el.style.display = 'none'; });
+      if(el) el.style.display = 'none';
     };
     // ZSTK + AutoBTR last-sync rows, next to the EBTP line above. These read
     // the same IndexedDB records the hub cache writes (keys 'zstk' /
@@ -2745,7 +2737,7 @@ setStyle(readStoredStyle());
           }catch(e){ resolve(null); }
         });
       };
-      var ACCENTS = { ZSTK: '#38bdf8', BTR: '#a78bfa' };
+      var ACCENTS = { ZSTK: '#38bdf8', BTR: '#38bdf8' };
       Promise.all([read('zstk'), read('autobtr')]).then(function(pair){
         var defs = [
           { name: 'ZSTK', rec: pair[0] },
