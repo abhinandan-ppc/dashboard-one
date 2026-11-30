@@ -278,6 +278,18 @@ function checkReady(){
     document.getElementById('load-spinner').style.display='none';
   }
 }
+// Hide loading overlay when all critical scripts have loaded
+if (window._loadOk && 
+    window._loadOk['react.pr'] && 
+    window._loadOk['react-do'] && 
+    window._loadOk['babel.mi'] && 
+    window._loadOk['leaflet.'] && 
+    window._loadOk['xlsx.ful']) {
+  var loadStatus = document.getElementById('load-status');
+  if (loadStatus) {
+    loadStatus.style.display = 'none';
+  }
+}
 window.addEventListener('error',function(e){
   var el=document.getElementById('load-status');
   if(el&&el.style.display!=='none'){
