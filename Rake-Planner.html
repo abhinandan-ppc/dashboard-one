@@ -6316,6 +6316,7 @@ function App(){
     </div>
     {/* Spacer reserving the fixed header's visual footprint in the flex flow below (mobile header is sticky, so it reserves its own space and needs no spacer) */}
     <div style={{height:headerMobile?0:100,flexShrink:0}}/>
+    {showIntro&&<IntroModal onClose={()=>setShowIntro(false)}/>}
     </>;
 
   const fetchStatusOverlay=fetchPhase&&
