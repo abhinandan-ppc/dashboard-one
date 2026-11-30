@@ -4910,7 +4910,7 @@ function RakePredictor({rows,visible=true}){
               return<div key={realIdx} className="rake-entry" data-selected={combSelected||isActive} data-expanded={isExpanded} style={{
                 background:isActive?'var(--s3)':'var(--s1)',
                 border:`1px solid ${combSelected?C.sky:isActive?C.amber:readyForDispatch?C._green+'50':'var(--bdr)'}`,
-                borderRadius:'var(--radius-md)',overflow:'hidden',transition:'border-color .15s',--stack-i:i}}>
+                borderRadius:'var(--radius-md)',overflow:'hidden',transition:'border-color .15s','--stack-i':i}}>
                 <div className="rake-entry-heading">
                   <label className="rake-select" title={combDisabled?"Choose up to two rakes of the same wagon type":'Select to combine'}>
                     <input type="checkbox" checked={combSelected} disabled={combDisabled}
@@ -6472,7 +6472,6 @@ function App(){
         </button>
       </div>
 
-      {!headerMobile&&<div style={{position:'relative',flex:'1 1 200px',maxWidth:360}}>
       <KCard label="Orders"       value={kpis.cnt.toLocaleString()} sub={actCnt?`${actCnt} filter active`:'All orders'} mob={mob}/>
       <KCard label="Order Qty"    value={fmt(kpis.qty)} sub="MT" mob={mob}/>
       <KCard label="Bal to PGI"  value={fmt(kpis.bal)}  sub="MT" mob={mob}/>
@@ -6484,6 +6483,7 @@ function App(){
       <KCard label="Issued"      value={fmt(kpis.issued)} sub="MT" mob={mob}/>
       <KCard label="Est. Rakes"  value={kpis.estRk.toLocaleString()} sub={`@ ${RAKE_CAP} MT`} mob={mob}/>
       <KCard label="Road Orders" value={`${kpis.rPct}%`} sub={`${kpis.rN} orders`} intent="warning" mob={mob}/>
+    </div>
     </div>
 
     {/* ── Body ── */}
