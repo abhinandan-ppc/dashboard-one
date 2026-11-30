@@ -54,6 +54,9 @@ body{
 @keyframes flowDash{to{stroke-dashoffset:-24}}
 .flow-trunk{animation:flowDash .8s linear infinite;will-change:stroke-dashoffset}
 .flow-spoke{animation:flowDash 1.4s linear infinite;will-change:stroke-dashoffset}
+/* Intro modal entrance keyframes — theme-neutral, used by IntroModal */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 /* Pause the per-frame dash animation while the map is panning/zooming — with
    dozens of spokes the repaint cost of an infinite stroke-dashoffset tween
    stacks on top of tile loading and is the main source of visible map lag. */
@@ -2042,14 +2045,128 @@ function KCard({label,value,sub,intent,mob}){
 }
 
 /* ═══════════════════ JINDAL STEEL LOGO ═══════════════════ */
-function JSPLBadge({compact}){
-  return <div className="jspl-badge">
+function JSPLBadge({compact,onClick}){
+  const isClickable=!!onClick;
+  return <div
+    className="jspl-badge"
+    onClick={onClick||undefined}
+    role={isClickable?'button':undefined}
+    tabIndex={isClickable?0:undefined}
+    onKeyDown={isClickable?(e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onClick();}}):(undefined)}
+    title={isClickable?'About Rake Planner':undefined}
+    style={{cursor:isClickable?'pointer':'default',userSelect:'none'}}
+  >
     <img className="jspl-logo" src={JINDAL_LOGO} alt="Jindal Steel"/>
     {!compact&&<div className="jspl-brand-text">
       <div className="jspl-brand-l1">Jindal Steel</div>
       <div className="jspl-brand-l2">Angul &middot; Plate Mill</div>
     </div>}
   </div>;
+}
+
+/* ═══════════════════ INTRO / ABOUT MODAL ═══════════════════ */
+function IntroModal({onClose}){
+  // Lock body scroll while open
+  useEffect(()=>{
+    const prev=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    return()=>{document.body.style.overflow=prev;};
+  },[]);
+  // Dismiss on Escape
+  useEffect(()=>{
+    const h=e=>{if(e.key==='Escape')onClose();};
+    document.addEventListener('keydown',h);
+    return()=>document.removeEventListener('keydown',h);
+  },[onClose]);
+
+  const sections=[
+    {icon:'📋',title:'Actual Rake Plan',desc:'A live view of all filled sidings grouped by region, with per-rake FG/WIP/payment breakdown. Drill into any siding to see individual orders and dispatch readiness.'},
+    {icon:'🔮',title:'Rake Predictor',desc:'Automatically packs the highest-priority unfulfilled orders into rake-sized batches. Shows which sidings are close to a full dispatch and flags payment gaps.'},
+    {icon:'🧮',title:'Simulator',desc:'Build a custom rake interactively: pick orders by customer, grade or region, watch the capacity fill in real time, and export the plan to Excel.'},
+    {icon:'🗺️',title:'Overview Map',desc:'A live Leaflet map of all active sidings with per-region colour coding and planned-order overlays. Click any pin to see siding details.'},
+    {icon:'📤',title:'EBTP + Map Export',desc:'Download the full EBTP file enriched with _State, _Region and _Siding columns derived from the live destination mapping table.'},
+  ];
+
+  const backdropStyle={
+    position:'fixed',inset:0,zIndex:900,
+    background:'rgba(0,0,0,.55)',
+    backdropFilter:'blur(6px)',WebkitBackdropFilter:'blur(6px)',
+    display:'flex',alignItems:'center',justifyContent:'center',
+    padding:'16px',animation:'fadeIn .18s ease',
+  };
+  const modalStyle={
+    position:'relative',
+    width:'min(680px,calc(100vw - 32px))',
+    maxHeight:'88dvh',
+    overflowY:'auto',
+    background:'var(--glass-hi,var(--s1))',
+    border:'1px solid var(--glass-border-hi,var(--bdrHi))',
+    borderRadius:'var(--radius-lg,16px)',
+    boxShadow:'var(--shadow-xl,0 24px 64px #0007)',
+    color:'var(--text)',
+    fontFamily:F.b,
+    animation:'fadeUp .22s cubic-bezier(.2,0,.4,1)',
+  };
+
+  return ReactDOM.createPortal(
+    <div style={backdropStyle} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+      <div data-overlay-surface style={modalStyle}>
+        {/* Header */}
+        <div style={{display:'flex',alignItems:'center',gap:16,padding:'20px 20px 0',borderBottom:'1px solid var(--bdr)',paddingBottom:16}}>
+          <img src={JINDAL_LOGO} alt="Jindal Steel" style={{width:52,height:24,objectFit:'contain',flexShrink:0}}/>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{fontFamily:F.h,fontWeight:800,fontSize:20,letterSpacing:'-.02em',color:'var(--text)',lineHeight:1.2}}>Rake Planner</div>
+            <div style={{fontFamily:F.b,fontSize:12,color:'var(--dim)',marginTop:2}}>Angul Plate Mill · Jindal Steel &amp; Power</div>
+          </div>
+          <button onClick={onClose} aria-label="Close" style={{
+            flexShrink:0,display:'grid',placeItems:'center',
+            width:32,height:32,borderRadius:'50%',
+            border:'1px solid var(--bdr)',background:'var(--s2)',
+            color:'var(--dim)',fontSize:16,cursor:'pointer',lineHeight:1,
+          }}>✕</button>
+        </div>
+
+        {/* Body */}
+        <div style={{padding:'18px 20px 20px',display:'flex',flexDirection:'column',gap:16}}>
+          {/* Tagline */}
+          <div style={{
+            padding:'12px 16px',borderRadius:'var(--radius-md,10px)',
+            background:'color-mix(in srgb,var(--primary,var(--sky)) 10%,transparent)',
+            border:'1px solid color-mix(in srgb,var(--primary,var(--sky)) 22%,transparent)',
+          }}>
+            <div style={{fontFamily:F.h,fontWeight:700,fontSize:14,color:'var(--primary,var(--sky))',marginBottom:4}}>What this tool does</div>
+            <div style={{fontSize:13,color:'var(--text)',lineHeight:1.6}}>
+              The Rake Planner loads live EBTP order data, maps every order to its nearest dispatch siding, and helps you plan full-rake dispatches. It runs entirely in the browser — no server round-trips after the initial fetch.
+            </div>
+          </div>
+
+          {/* Feature list */}
+          <div style={{fontFamily:F.h,fontSize:11,fontWeight:700,letterSpacing:'.1em',textTransform:'uppercase',color:'var(--mute)',marginBottom:-4}}>Tabs &amp; Features</div>
+          <div style={{display:'flex',flexDirection:'column',gap:8}}>
+            {sections.map(s=>(
+              <div key={s.title} style={{
+                display:'flex',gap:14,alignItems:'flex-start',
+                padding:'12px 14px',borderRadius:'var(--radius-sm,8px)',
+                background:'var(--s2)',border:'1px solid var(--bdr)',
+              }}>
+                <span style={{fontSize:20,flexShrink:0,marginTop:1}}>{s.icon}</span>
+                <div style={{minWidth:0}}>
+                  <div style={{fontFamily:F.h,fontWeight:700,fontSize:13,color:'var(--text)',marginBottom:3}}>{s.title}</div>
+                  <div style={{fontSize:12,color:'var(--dim)',lineHeight:1.55}}>{s.desc}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Footer note */}
+          <div style={{fontSize:11,color:'var(--mute)',textAlign:'center',marginTop:4,fontFamily:F.m}}>
+            Data refreshes automatically every 24 h · Export does not require a server connection
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
 }
 
 /* ═══════════════════ PORTAL DROPDOWN HOOK ═══════════════════ */
@@ -6630,6 +6747,7 @@ function App(){
   const{mob,tab}=useBreakpoint();
   const{pref,setPref,effective,setThemeConcrete}=useThemeManager();
   const[themeKey,setThemeKey]=useState(0); // forces re-render when theme changes
+  const[showIntro,setShowIntro]=useState(false);
   const initialSessionState=useMemo(()=>readPlannerSessionState(),[]);
   const[cacheBooting,setCacheBooting]=useState(()=>!initialSessionState);
   const restoredLiveSession=useRef(false);
@@ -7169,7 +7287,7 @@ function App(){
       alignItems:headerMobile?'stretch':'center',gap:headerMobile?12:14,borderRadius:'var(--radius-lg)',boxShadow:'var(--shadow-md)',
       minHeight:headerMobile?'auto':64,boxSizing:'border-box'}}>
       <div className="mobile-header-identity" style={{display:'flex',alignItems:'center',gap:14,justifyContent:headerMobile?'center':'flex-start',flexWrap:'wrap'}}>
-        <JSPLBadge compact={headerMobile}/>
+        <JSPLBadge compact={headerMobile} onClick={()=>setShowIntro(true)}/>
         <div style={{width:1,height:28,background:'var(--bdr)',flexShrink:0,display:headerMobile?'none':'block'}}/>
         <div className="app-header-title" style={{flexShrink:0}}>
           <div style={{fontFamily:F.h,fontSize:10,letterSpacing:'.14em',textTransform:'uppercase',color:'var(--mute)',fontWeight:700,textAlign:headerMobile?'center':'left'}}>Rake Planning</div>
@@ -7286,7 +7404,7 @@ function App(){
       minHeight:mob?'auto':64,boxSizing:'border-box'}}>
 
       <div className="app-header-brand-row mobile-header-identity" style={{display:'flex',alignItems:'center',gap:headerMobile?8:14,justifyContent:'flex-start',flexWrap:headerMobile?'nowrap':'wrap'}}>
-        <JSPLBadge compact={headerMobile}/>
+        <JSPLBadge compact={headerMobile} onClick={()=>setShowIntro(true)}/>
         <div style={{width:1,height:28,background:'var(--bdr)',flexShrink:0,display:headerMobile?'none':'block'}}/>
         <div className="app-header-title" style={{flexShrink:headerMobile?1:0,minWidth:0,flex:headerMobile?'1 1 auto':'0 0 auto'}}>
           <div style={{fontFamily:F.h,fontSize:10,letterSpacing:'.14em',textTransform:'uppercase',color:'var(--mute)',fontWeight:700,textAlign:'left'}}>Rake Planning</div>
@@ -7338,105 +7456,6 @@ function App(){
       </div>
 
       {!headerMobile&&<div style={{position:'relative',flex:'1 1 200px',maxWidth:360}}>
-        <span style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',
-          color:'var(--mute)',fontSize:16,pointerEvents:'none'}}>⌕</span>
-        <input style={{...inp,paddingLeft:34,paddingRight:srch?34:12,fontSize:13,
-          background:'var(--s2)',borderRadius:'var(--radius-sm)'}}
-          placeholder="Search SO, customer, siding, city, grade…"
-          value={srch} onChange={e=>setSrch(e.target.value)}/>
-        {srch&&<button onClick={()=>setSrch('')} style={{
-          position:'absolute',right:10,top:'50%',transform:'translateY(-50%)',
-          background:`color-mix(in srgb,var(--amber) 15%,transparent)`,
-          border:'1px solid var(--amber)',borderRadius:6,
-          color:C.amber,cursor:'pointer',fontSize:12,padding:'3px 8px',
-          fontFamily:F.b,fontWeight:600}} title="Clear">✕</button>}
-      </div>}
-
-      {!headerMobile&&<div style={{flex:1}}/>}
-
-      {fileDate&&!headerMobile&&<div style={{fontSize:11,fontFamily:F.m,color:'var(--mute)',
-        textAlign:'right',lineHeight:1.6,flexShrink:0}}>
-        <div style={{color:'var(--dim)',maxWidth:200,overflow:'hidden',
-          textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{fileName}</div>
-        <div>{fileDate.toLocaleDateString()}</div>
-      </div>}
-
-      <div className="app-header-actions mobile-header-navigation" style={{display:'flex',gap:headerMobile?12:10,flexWrap:'wrap',justifyContent:headerMobile?'center':'flex-start',
-        alignItems:'center',width:headerMobile?'100%':'auto',paddingTop:headerMobile?8:0,borderTop:headerMobile?'1px solid var(--bdr)':'none'}}>
-
-      {!headerMobile&&<button onClick={()=>fileRef.current.click()} style={{height:headerMobile?42:34,padding:'0 16px',
-        borderRadius:'var(--radius-pill)',border:'1.5px solid var(--amber)',
-        background:'color-mix(in srgb,var(--amber) 12%,transparent)',
-        color:C.amber,fontFamily:F.h,fontSize:12,fontWeight:700,
-        textTransform:'uppercase',cursor:'pointer',
-        display:'flex',alignItems:'center',gap:5,transition:'all .15s',flexShrink:0}}
-        onMouseEnter={e=>{e.currentTarget.style.background='color-mix(in srgb,var(--amber) 24%,transparent)'}}
-        onMouseLeave={e=>{e.currentTarget.style.background='color-mix(in srgb,var(--amber) 12%,transparent)'}}>
-        ↑ New File
-      </button>}
-
-      <div id="hubFrameHeaderSlot" style={{display:'flex',gap:8,alignItems:'center',flexShrink:0,justifyContent:headerMobile?'center':'flex-start'}}/>
-      </div>
-        <input ref={fileRef} type="file" accept=".xlsx,.xls" style={{display:'none'}}
-          onChange={e=>e.target.files[0]&&parseFile(e.target.files[0])}/>
-    </div>
-    </div>
-    {/* Spacer reserving the fixed header's visual footprint in the flex flow below (mobile header is sticky, so it reserves its own space and needs no spacer).
-        Desktop height comes from the measured shell (--rake-header-clearance, published by the
-        ResizeObserver in App) rather than a fixed 100px: a wrapped 2-row bar is taller than that
-        constant, which used to leave the first KPI card row sitting under the fixed header. */}
-    <div style={{height:mob?0:'var(--rake-header-clearance, 100px)',flexShrink:0}}/>
-
-    {/* ── Mobile Search + Theme ── */}
-    {mob&&<div style={{padding:'10px 14px',background:'var(--s0)',
-      borderBottom:'1px solid var(--bdr)',flexShrink:0,
-      display:'flex',gap:8,alignItems:'center'}}>
-      <div style={{position:'relative',flex:1}}>
-        <span style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',
-          color:'var(--mute)',fontSize:15,pointerEvents:'none'}}>⌕</span>
-        <input style={{...inp,paddingLeft:30,paddingRight:srch?28:12,fontSize:13}}
-          placeholder="Search SO, customer, siding, city, grade…"
-          value={srch} onChange={e=>setSrch(e.target.value)}/>
-        {srch&&<button onClick={()=>setSrch('')} style={{
-          position:'absolute',right:8,top:'50%',transform:'translateY(-50%)',
-          background:'transparent',border:'none',color:'var(--dim)',cursor:'pointer',
-          fontSize:14,lineHeight:1}}>✕</button>}
-      </div>
-    </div>}
-
-    {/* ── KPI Strip ──
-        On narrow screens the cards stop sharing the row and the strip scrolls
-        horizontally instead (overflow-x on the strip, not the document, so the
-        page never gains a body-level scrollbar). Each card is sized to its own
-        content via `flex:0 0 auto`, and the default min-width:auto floor keeps a
-        nowrap value from being compressed below its text width — together that
-        removes the ellipsis without hiding a digit. Wide screens keep the
-        wrapping, fill-the-row layout.
-
-        Horizontal inset comes from --page-gutter, NOT a 12/24 literal branch:
-        this strip is a full-width page band, so a hardcoded inset put the cards
-        8px outboard of the Actual Rake Plan / Order Release Summary tables on
-        phones (measured 24px here vs a 16px gutter below) and 4px outboard on
-        tablet. The token already steps 16/20/24 to match every other block, and
-        it doubles as the scroll container's end padding, so the last card keeps
-        its breathing room when the strip is scrolled fully right.
-
-        Vertical rhythm: the desktop clearance spacer already appends 12px of
-        breathing room below the fixed header, so this strip's own 12px top
-        padding stacks on top of it and the effective gap above the cards is
-        24px. The bottom padding therefore has to be 24px too, or the cards sit
-        half as far from the tables below as from the header — that mismatch is
-        what made the strip read as attached to the content under it. On mobile
-        the header is sticky and in flow with a 0 spacer, so the gap above is
-        just the 12px top padding and the bottom stays 12px.
-
-        Scroll affordance lives in the page stylesheet (.page-rake .kpi-strip):
-        the 5px themed scrollbar is suppressed and scroll-snap makes a swipe
-        rest on a whole card, so the card peeking in from the right reads as
-        "more KPIs this way" instead of a number sliced in half. */}
-    <div className="kpi-strip" style={{display:'flex',padding:`12px var(--page-gutter) ${mob?'12px':'var(--space-stack)'}`,flexShrink:0,
-      flexWrap:mob?'nowrap':'wrap',
-      overflowX:mob?'auto':'visible',overscrollBehaviorX:mob?'contain':'auto'}}>
       <KCard label="Orders"       value={kpis.cnt.toLocaleString()} sub={actCnt?`${actCnt} filter active`:'All orders'} mob={mob}/>
       <KCard label="Order Qty"    value={fmt(kpis.qty)} sub="MT" mob={mob}/>
       <KCard label="Bal to PGI"  value={fmt(kpis.bal)}  sub="MT" mob={mob}/>
@@ -7569,6 +7588,9 @@ function App(){
     {ovMap&&ReactDOM.createPortal(
       <TotalEbtpMap rows={rows} onClose={()=>setOvMap(false)}/>,document.body
     )}
+
+    {/* Intro / About modal */}
+    {showIntro&&<IntroModal onClose={()=>setShowIntro(false)}/>}
 
   </div>;
 }
