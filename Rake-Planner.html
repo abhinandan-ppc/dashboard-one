@@ -7468,6 +7468,106 @@ function App(){
         </button>
       </div>
 
+      {!headerMobile&&<div style={{position:'relative',flex:'1 1 200px',maxWidth:360}}>
+        <span style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',
+          color:'var(--mute)',fontSize:16,pointerEvents:'none'}}>⌕</span>
+        <input style={{...inp,paddingLeft:34,paddingRight:srch?34:12,fontSize:13,
+          background:'var(--s2)',borderRadius:'var(--radius-sm)'}}
+          placeholder="Search SO, customer, siding, city, grade…"
+          value={srch} onChange={e=>setSrch(e.target.value)}/>
+        {srch&&<button onClick={()=>setSrch('')} style={{
+          position:'absolute',right:10,top:'50%',transform:'translateY(-50%)',
+          background:`color-mix(in srgb,var(--amber) 15%,transparent)`,
+          border:'1px solid var(--amber)',borderRadius:6,
+          color:C.amber,cursor:'pointer',fontSize:12,padding:'3px 8px',
+          fontFamily:F.b,fontWeight:600}} title="Clear">✕</button>}
+      </div>}
+
+      {!headerMobile&&<div style={{flex:1}}/>}
+
+      {fileDate&&!headerMobile&&<div style={{fontSize:11,fontFamily:F.m,color:'var(--mute)',
+        textAlign:'right',lineHeight:1.6,flexShrink:0}}>
+        <div style={{color:'var(--dim)',maxWidth:200,overflow:'hidden',
+          textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{fileName}</div>
+        <div>{fileDate.toLocaleDateString()}</div>
+      </div>}
+
+      <div className="app-header-actions mobile-header-navigation" style={{display:'flex',gap:headerMobile?12:10,flexWrap:'wrap',justifyContent:headerMobile?'center':'flex-start',
+        alignItems:'center',width:headerMobile?'100%':'auto',paddingTop:headerMobile?8:0,borderTop:headerMobile?'1px solid var(--bdr)':'none'}}>
+
+      {!headerMobile&&<button onClick={()=>fileRef.current.click()} style={{height:headerMobile?42:34,padding:'0 16px',
+        borderRadius:'var(--radius-pill)',border:'1.5px solid var(--amber)',
+        background:'color-mix(in srgb,var(--amber) 12%,transparent)',
+        color:C.amber,fontFamily:F.h,fontSize:12,fontWeight:700,
+        textTransform:'uppercase',cursor:'pointer',
+        display:'flex',alignItems:'center',gap:5,transition:'all .15s',flexShrink:0}}
+        onMouseEnter={e=>{e.currentTarget.style.background='color-mix(in srgb,var(--amber) 24%,transparent)'}}
+        onMouseLeave={e=>{e.currentTarget.style.background='color-mix(in srgb,var(--amber) 12%,transparent)'}}>
+        ↑ New File
+      </button>}
+
+      <div id="hubFrameHeaderSlot" style={{display:'flex',gap:8,alignItems:'center',flexShrink:0,justifyContent:headerMobile?'center':'flex-start'}}/>
+      </div>
+        <input ref={fileRef} type="file" accept=".xlsx,.xls" style={{display:'none'}}
+          onChange={e=>e.target.files[0]&&parseFile(e.target.files[0])}/>
+    </div>
+    </div>
+    {/* Spacer reserving the fixed header's visual footprint in the flex flow below (mobile header is sticky, so it reserves its own space and needs no spacer).
+        Desktop height comes from the measured shell (--rake-header-clearance, published by the
+        ResizeObserver in App) rather than a fixed 100px: a wrapped 2-row bar is taller than that
+        constant, which used to leave the first KPI card row sitting under the fixed header. */}
+    <div style={{height:mob?0:'var(--rake-header-clearance, 100px)',flexShrink:0}}/>
+
+    {/* ── Mobile Search + Theme ── */}
+    {mob&&<div style={{padding:'10px 14px',background:'var(--s0)',
+      borderBottom:'1px solid var(--bdr)',flexShrink:0,
+      display:'flex',gap:8,alignItems:'center'}}>
+      <div style={{position:'relative',flex:1}}>
+        <span style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',
+          color:'var(--mute)',fontSize:15,pointerEvents:'none'}}>⌕</span>
+        <input style={{...inp,paddingLeft:30,paddingRight:srch?28:12,fontSize:13}}
+          placeholder="Search SO, customer, siding, city, grade…"
+          value={srch} onChange={e=>setSrch(e.target.value)}/>
+        {srch&&<button onClick={()=>setSrch('')} style={{
+          position:'absolute',right:8,top:'50%',transform:'translateY(-50%)',
+          background:'transparent',border:'none',color:'var(--dim)',cursor:'pointer',
+          fontSize:14,lineHeight:1}}>✕</button>}
+      </div>
+    </div>}
+
+    {/* ── KPI Strip ──
+        On narrow screens the cards stop sharing the row and the strip scrolls
+        horizontally instead (overflow-x on the strip, not the document, so the
+        page never gains a body-level scrollbar). Each card is sized to its own
+        content via `flex:0 0 auto`, and the default min-width:auto floor keeps a
+        nowrap value from being compressed below its text width — together that
+        removes the ellipsis without hiding a digit. Wide screens keep the
+        wrapping, fill-the-row layout.
+
+        Horizontal inset comes from --page-gutter, NOT a 12/24 literal branch:
+        this strip is a full-width page band, so a hardcoded inset put the cards
+        8px outboard of the Actual Rake Plan / Order Release Summary tables on
+        phones (measured 24px here vs a 16px gutter below) and 4px outboard on
+        tablet. The token already steps 16/20/24 to match every other block, and
+        it doubles as the scroll container's end padding, so the last card keeps
+        its breathing room when the strip is scrolled fully right.
+
+        Vertical rhythm: the desktop clearance spacer already appends 12px of
+        breathing room below the fixed header, so this strip's own 12px top
+        padding stacks on top of it and the effective gap above the cards is
+        24px. The bottom padding therefore has to be 24px too, or the cards sit
+        half as far from the tables below as from the header — that mismatch is
+        what made the strip read as attached to the content under it. On mobile
+        the header is sticky and in flow with a 0 spacer, so the gap above is
+        just the 12px top padding and the bottom stays 12px.
+
+        Scroll affordance lives in the page stylesheet (.page-rake .kpi-strip):
+        the 5px themed scrollbar is suppressed and scroll-snap makes a swipe
+        rest on a whole card, so the card peeking in from the right reads as
+        "more KPIs this way" instead of a number sliced in half. */}
+    <div className="kpi-strip" style={{display:'flex',padding:`12px var(--page-gutter) ${mob?'12px':'var(--space-stack)'}`,flexShrink:0,
+      flexWrap:mob?'nowrap':'wrap',
+      overflowX:mob?'auto':'visible',overscrollBehaviorX:mob?'contain':'auto'}}>
       <KCard label="Orders"       value={kpis.cnt.toLocaleString()} sub={actCnt?`${actCnt} filter active`:'All orders'} mob={mob}/>
       <KCard label="Order Qty"    value={fmt(kpis.qty)} sub="MT" mob={mob}/>
       <KCard label="Bal to PGI"  value={fmt(kpis.bal)}  sub="MT" mob={mob}/>
@@ -7479,7 +7579,6 @@ function App(){
       <KCard label="Issued"      value={fmt(kpis.issued)} sub="MT" mob={mob}/>
       <KCard label="Est. Rakes"  value={kpis.estRk.toLocaleString()} sub={`@ ${RAKE_CAP} MT`} mob={mob}/>
       <KCard label="Road Orders" value={`${kpis.rPct}%`} sub={`${kpis.rN} orders`} intent="warning" mob={mob}/>
-    </div>
     </div>
 
     {/* ── Body ── */}
