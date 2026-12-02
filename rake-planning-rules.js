@@ -2,8 +2,41 @@
 globalThis.RakePlanningRules=(()=>{
   const clean=v=>String(v??'').trim().replace(/\s+/g,' ');
   const key=v=>clean(v).toUpperCase();
+  const sidingKey=v=>key(v).replace(/\s*\(/g,'(').replace(/\s*(?:[-_]\s*|\s+)LONG$/,'(LONG)');
+  const htcLabel=v=>key(v)==='Q/T'?'Q&T':key(v)==='NON HTC'?'Non HTC':clean(v);
   const qty=v=>Math.max(0,Number(v)||0);
   const orderKey=r=>clean(r.UID)||`${clean(r['SO No.'])}|${clean(r._LineItem??r.SOItm)}`;
+  const isHold=r=>/^HOLD/.test(key(r._ModeC))||/^HOLD/.test(key(r.MODE));
+  function actualSiding(modeC){
+    const raw=key(modeC);
+    if(!raw)return null;
+    if(['ROAD','ROAD-ODC','EXPORT ROAD'].includes(raw))return raw;
+    if(/^RAKE[-\s_]+/.test(raw))return raw.replace(/^RAKE[-\s_]+/,'').trim()||null;
+    return null;
+  }
+  function simulatorCandidates(rows,scope){
+    const selected=sidingKey(scope),seen=new Set(),candidates=[];
+    for(const row of rows){
+      if(qty(row['Bal to PGI'])<=0)continue;
+      if(isHold(row)||isExport(row)||row._ODC||odc(row))continue;
+      if(!selected||key(row._WagonType)==='ROAD-ODC')continue;
+      {
+        // Individual / Long rakes: unplanned = plain road orders only (not other rakes' orders).
+        if(key(row._ModeC)!=='ROAD'||key(row._Country)!=='INDIA')continue;
+        // Long modes only pair with LONG wagon type; non-long modes exclude LONG wagon type.
+        // Long rakes carry only long plates; standard rakes never carry long plates.
+        const isLongScope=selected.endsWith('(LONG)');
+        const rowWagonType=key(row._WagonType);
+        if(isLongScope?rowWagonType!=='LONG':rowWagonType==='LONG')continue;
+      }
+      const soItem=`${clean(row['SO No.'])}|${clean(row._LineItem??row.SOItm)}`;
+      const id=soItem==='|'?orderKey(row):soItem;
+      if(seen.has(id))continue;
+      seen.add(id);
+      candidates.push(row);
+    }
+    return candidates;
+  }
   const odc=r=>Number(r.Width)>3150||Number(r['Length Plan'])>14.2;
   function release(r){
     const s=key(r.Remarks).replace(/\s+/g,'');
@@ -40,12 +73,38 @@ globalThis.RakePlanningRules=(()=>{
     if(country==='India'||!country&&key(r['Customer TYPE'])!=='EXPORT')return{country:'India',group:'Domestic',state:state(r.STO)};
     return{country:country||'',group:country?countryGroup(country):'Export — country unresolved',state:state(r.STO)};
   }
-  const isExport=r=>key(r['Customer TYPE'])==='EXPORT'||!!r._Country&&r._Country!=='India';
+  const isExport=r=>{
+    const country=key(r._Country),group=key(r._ExportGroup);
+    return key(r['Customer TYPE'])==='EXPORT'||
+      !!country&&country!=='INDIA'||
+      !!group&&group!=='DOMESTIC'||
+      key(r._Region)==='EXPORT';
+  };
   const city=v=>clean(v).replace(/[.,]+$/,'').trim();
   const mapCategory=r=>r._ODC||odc(r)?'odc':isExport(r)?'export':/ROAD/i.test(r._Siding||'')||/^ROAD/i.test(r._ModeC||'')?'road':'rail';
   function shortfall(balance,capacity=2850,tolerance=.03){
     const b=qty(balance),target=Math.max(1,Math.ceil(b/(capacity*(1+tolerance))))*capacity;
     return{target,minimum:target*(1-tolerance),maximum:target*(1+tolerance),missing:Math.max(0,target*(1-tolerance)-b)};
+  }
+  function predictedOrdersMissingFromActual(predictedPlans,actualPlan){
+    const target=sidingKey(actualPlan?.siding);
+    if(!target)return[];
+    const longSiding=target.endsWith('(LONG)');
+    const predictedPlan=Object.values(predictedPlans||{}).find(plan=>sidingKey(plan?.siding)===target);
+    if(!predictedPlan)return[];
+    const assigned=new Set((actualPlan?.items||[]).map(({ord})=>orderKey(ord)));
+    const seen=new Set();
+    return(predictedPlan?.rakes||[]).flatMap(rake=>rake.items||[]).map(({ord})=>ord).filter(ord=>{
+      const id=orderKey(ord);
+      const wagonType=key(ord._WagonType??ord.wagonType??ord['Wagon Type']);
+      const matchingWagonType=longSiding
+        ?wagonType==='LONG'
+        :['BOSM','BOSM/BRN','BRN'].includes(wagonType);
+      if(sidingKey(ord._Siding)!==target||sidingKey(actualSiding(ord._ModeC))===target||assigned.has(id)||seen.has(id)||
+        !matchingWagonType)return false;
+      seen.add(id);
+      return true;
+    });
   }
   function nearby(rows,plan,{coords,hub,distance}){
     const assigned=new Set(plan.items.map(({ord})=>orderKey(ord)));
@@ -57,5 +116,5 @@ globalThis.RakePlanningRules=(()=>{
       return{ord,km,band:km!==null&&km<=100?0:states.has(key(state(ord._State)))?1:2,release:release(ord)};
     }).filter(r=>r.band<2).sort((a,b)=>a.band-b.band||(a.km??Infinity)-(b.km??Infinity)||orderKey(a.ord).localeCompare(orderKey(b.ord)));
   }
-  return{clean,key,qty,orderKey,odc,release,completion,state,city,isExport,mapCategory,destination,countryGroup,shortfall,nearby};
+  return{clean,key,qty,isHold,orderKey,actualSiding,sidingKey,simulatorCandidates,odc,release,completion,state,city,isExport,mapCategory,destination,countryGroup,shortfall,htcLabel,predictedOrdersMissingFromActual,nearby};
 })();
