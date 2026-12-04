@@ -105,16 +105,30 @@
     .status-message[data-kind="error"] { color: var(--danger); }
     .status-message[data-kind="success"] { color: var(--success); }
 
+    /* Medium widths: title on its own line, then paste group (left) and copy group (right) share one line. */
+    @media (max-width: 1240px) {
+      .sheet-title { flex: 1 1 100%; }
+      .sheet-top { row-gap: 8px; }
+      .include-header span { white-space: nowrap; }
+    }
+    @media (min-width: 1000px) and (max-width: 1240px) {
+      .sheet-actions { flex-wrap: nowrap; }
+    }
+    /* Narrow widths: each group gets a full row and its buttons share it evenly. */
     @media (max-width: 900px) {
       .standard-select { flex-basis: 100%; }
       .location-inline { flex-wrap: wrap; white-space: normal; }
+      .sheet-actions { flex: 1 1 100%; flex-wrap: wrap; }
+      .sheet-actions .btn { flex: 1 1 auto; }
       .copy-group { margin-left: 0; }
+      .copy-group .include-header { flex: 1 1 100%; }
     }
     @media (max-width: 480px) {
       .tol-brand-copy h1 { font-size: 16px; }
       .panel-top, .sheet-foot { padding-right: 14px; padding-left: 14px; }
       .table-wrap { margin-right: 14px; margin-left: 14px; }
       .sheet-actions .btn { flex: 1 1 auto; }
+      #pasteButton { flex-basis: 100%; }
       .standard-bar { padding: 10px 14px; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -159,7 +173,7 @@
       </div>
       <div class="standard-meta">
         <dl class="facts" id="standardFacts" aria-label="Loaded table summary"></dl>
-        <button class="notes-toggle" id="notesToggle" type="button" aria-expanded="false" aria-controls="standardDetailsBody">Notes and import format</button>
+        <button class="notes-toggle" id="notesToggle" type="button" data-glow-ready="true" aria-expanded="false" aria-controls="standardDetailsBody">Notes and import format</button>
       </div>
       <div class="standard-details-body" id="standardDetailsBody" hidden>
           <p class="standard-note" id="standardNote" aria-live="polite">
@@ -626,11 +640,12 @@
       standardFileInput.value = '';
     });
     document.getElementById('pasteButton').addEventListener('click', pasteFromClipboard);
+    // Stock plate thicknesses and mill widths that sit inside every bundled table's scope.
+    const SAMPLE_THICKNESSES = [6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40, 45, 50, 60, 70, 80, 100];
+    const SAMPLE_WIDTHS = [1250, 1500, 1600, 1800, 2000, 2100, 2250, 2400, 2500, 2600, 2800, 3000, 3200, 3500, 3800];
+    const pick = (list) => list[Math.floor(Math.random() * list.length)];
     document.getElementById('sampleButton').addEventListener('click', () => {
-      applyPaste([
-        '6\t1500', '10\t2000', '12.5\t2400', '22\t1200', '22\t1350',
-        '36\t3100', '65\t2500', '125\t3800', '250\t4200',
-      ].join('\n'));
+      applyPaste(Array.from({ length: 10 }, () => `${pick(SAMPLE_THICKNESSES)}\t${pick(SAMPLE_WIDTHS)}`).join('\n'));
       setStatus('Sample dimensions loaded.', 'success');
     });
     document.getElementById('clearButton').addEventListener('click', () => {
