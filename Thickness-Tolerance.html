@@ -28,7 +28,7 @@
 
     .wrap {
       max-width: 1240px; margin: 0 auto; padding: 0 var(--page-gutter) 44px;
-      display: flex; flex-direction: column; gap: var(--space-stack, 14px);
+      display: flex; flex-direction: column; gap: 16px;
     }
     /* Surfaces, radius and shadow for .panel and .table-wrap come from theme.css. */
     .panel { min-width: 0; margin-bottom: 0; overflow: hidden; }
@@ -44,14 +44,14 @@
     #removeStandardButton[hidden], #locationOptions[hidden] { display: none; }
 
     /* Compact standard bar: controls on one line, facts and notes toggle on the next. */
-    .standard-bar { padding: 10px 16px; }
+    .standard-bar { padding: 14px 18px; }
     .standard-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
     .standard-select { display: flex; align-items: center; gap: 10px; flex: 0 1 340px; }
     .standard-select label { flex: none; white-space: nowrap; }
     .standard-select select { flex: 1 1 auto; min-width: 0; }
     .location-inline { display: flex; flex: none; align-items: center; gap: 6px 16px; white-space: nowrap; }
     .standard-actions { display: flex; gap: 8px; margin-left: auto; }
-    .standard-meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; margin-top: 8px; }
+    .standard-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--bdr); }
     .facts { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0; min-width: 0; }
     .fact { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12px; }
     .fact dt { color: var(--tm); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; font-size: 10px; }
@@ -70,7 +70,7 @@
     .standard-note { padding: 8px 12px; border-left: 3px solid var(--primary); border-radius: var(--radius-sm); background: var(--primary-bg); color: var(--tx); }
     .standard-note strong { display: block; margin-bottom: 2px; }
 
-    .sheet-top { padding: 12px 18px 10px; }
+    .sheet-top { padding: 14px 18px 12px; }
     .sheet-title { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; }
     .result-count { margin: 0; color: var(--dim); font-size: 12px; font-weight: 600; }
     .sheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -129,7 +129,7 @@
       .table-wrap { margin-right: 14px; margin-left: 14px; }
       .sheet-actions .btn { flex: 1 1 auto; }
       #pasteButton { flex-basis: 100%; }
-      .standard-bar { padding: 10px 14px; }
+      .standard-bar { padding: 12px 14px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
