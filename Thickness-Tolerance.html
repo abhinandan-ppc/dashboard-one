@@ -95,7 +95,10 @@
       display: block; width: 100%; height: 37px; padding: 0 12px; border: 0 !important; border-radius: 0 !important;
       background: transparent; color: inherit; font: inherit; text-align: right; box-shadow: none;
     }
-    .cell-input:focus { outline: 0; background: var(--primary-bg); box-shadow: inset 0 0 0 2px var(--primary); }
+    .cell-input { transition: background-color .14s ease, box-shadow .14s ease; caret-color: var(--primary); }
+    .cell-input:hover { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+    /* Beats the theme's global focus ring so the cell shows a tint and an underline instead of a boxed halo. */
+    .sheet-panel .cell-input:focus, .sheet-panel .cell-input:focus-visible { outline: 0 !important; border-color: transparent !important; background: color-mix(in srgb, var(--primary) 11%, transparent); box-shadow: inset 0 -2px 0 var(--primary) !important; }
     .cell-input::placeholder { color: var(--mute); }
     .tol-positive, .tol-negative { font-weight: 600; }
     tr.row-error td:nth-child(6) { color: var(--warning); white-space: normal; font-family: var(--font-body, var(--font-product)); }
