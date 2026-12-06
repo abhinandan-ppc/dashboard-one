@@ -1,0 +1,252 @@
+import { createServer } from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
+import pg from 'pg';
+
+const { Pool } = pg;
+const host = '127.0.0.1';
+const port = Number(process.env.PLATE_TRACKER_DB_PORT || 3200);
+const gatewayToken = process.env.PLATE_TRACKER_GATEWAY_TOKEN;
+const allowedOrigins = new Set(
+  (process.env.PLATE_TRACKER_ALLOWED_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+);
+
+if (!process.env.DATABASE_URL) {
+  console.error('DATABASE_URL must point to the local Plate Tracker PostgreSQL database.');
+  process.exit(1);
+}
+if (!gatewayToken) {
+  console.error('PLATE_TRACKER_GATEWAY_TOKEN must be configured before starting the database gateway.');
+  process.exit(1);
+}
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  console.error('PLATE_TRACKER_DB_PORT must be a valid TCP port.');
+  process.exit(1);
+}
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 8,
+  connectionTimeoutMillis: 5000,
+  idleTimeoutMillis: 30000,
+  statement_timeout: 15000,
+});
+
+function sendJson(response, status, value, origin) {
+  response.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store, private',
+    'X-Content-Type-Options': 'nosniff',
+    ...(origin ? {
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Vary': 'Origin',
+    } : {}),
+  });
+  response.end(status === 204 ? undefined : JSON.stringify(value));
+}
+
+function hasValidGatewayToken(header) {
+  const prefix = 'Bearer ';
+  if (!header?.startsWith(prefix)) return false;
+  const provided = Buffer.from(header.slice(prefix.length));
+  const expected = Buffer.from(gatewayToken);
+  return provided.length === expected.length && timingSafeEqual(provided, expected);
+}
+
+const server = createServer(async (request, response) => {
+  const origin = request.headers.origin;
+  if (origin && !allowedOrigins.has(origin)) {
+    sendJson(response, 403, { error: 'origin_not_allowed' });
+    return;
+  }
+  if (request.method === 'OPTIONS') {
+    if (!origin) {
+      sendJson(response, 204, {});
+      return;
+    }
+    sendJson(response, 204, {}, origin);
+    return;
+  }
+  if (request.method !== 'GET') {
+    sendJson(response, 405, { error: 'method_not_allowed' }, origin);
+    return;
+  }
+
+  const url = new URL(request.url || '/', `http://${host}:${port}`);
+  if (url.pathname.startsWith('/api/plate-tracker/v1/') &&
+      !hasValidGatewayToken(request.headers.authorization)) {
+    sendJson(response, 401, { error: 'unauthorized' }, origin);
+    return;
+  }
+  if (url.pathname === '/health/live') {
+    sendJson(response, 200, { status: 'ok' }, origin);
+    return;
+  }
+
+  try {
+    if (url.pathname === '/health/ready') {
+      await pool.query('SELECT 1');
+      sendJson(response, 200, { status: 'ready' }, origin);
+      return;
+    }
+
+    if (url.pathname === '/api/plate-tracker/v1/status') {
+      const result = await pool.query(`
+        SELECT source.source_code, source.label,
+               snapshot.snapshot_id, snapshot.status, snapshot.imported_at,
+               snapshot.source_row_count, snapshot.accepted_record_count,
+               snapshot.rejected_row_count
+        FROM tracker_source AS source
+        LEFT JOIN active_source_snapshot AS active
+          ON active.source_code = source.source_code
+        LEFT JOIN source_snapshot AS snapshot
+          ON snapshot.snapshot_id = active.snapshot_id
+         AND snapshot.source_code = active.source_code
+        ORDER BY source.source_code
+      `);
+      sendJson(response, 200, { sources: result.rows }, origin);
+      return;
+    }
+
+    if (url.pathname === '/api/plate-tracker/v1/orders') {
+      const requestedLimit = url.searchParams.get('limit') || '50';
+      if (!/^\d+$/.test(requestedLimit)) {
+        sendJson(response, 400, { error: 'invalid_limit' }, origin);
+        return;
+      }
+      const limit = Number(requestedLimit);
+      if (limit < 1 || limit > 100) {
+        sendJson(response, 400, { error: 'limit_out_of_range', max: 100 }, origin);
+        return;
+      }
+      const search = (url.searchParams.get('q') || '').trim();
+      if (search.length > 100) {
+        sendJson(response, 400, { error: 'search_too_long', maxLength: 100 }, origin);
+        return;
+      }
+
+      const parameters = [search
+        ? `%${search.replace(/[!%_]/g, (character) => `!${character}`)}%`
+        : null];
+      let cursorClause = '';
+      const encodedCursor = url.searchParams.get('cursor');
+      if (encodedCursor) {
+        let cursor;
+        try {
+          cursor = JSON.parse(Buffer.from(encodedCursor, 'base64url').toString('utf8'));
+        } catch {
+          sendJson(response, 400, { error: 'invalid_cursor' }, origin);
+          return;
+        }
+        if (!Array.isArray(cursor) || cursor.length !== 3 ||
+            typeof cursor[0] !== 'string' || typeof cursor[1] !== 'string' ||
+            typeof cursor[2] !== 'string' || !/^\d+$/.test(cursor[2])) {
+          sendJson(response, 400, { error: 'invalid_cursor' }, origin);
+          return;
+        }
+        parameters.push(cursor[0], cursor[1], cursor[2]);
+        cursorClause = `AND (line.so_key, line.line_item_key, line.order_line_id) > ($2, $3, $4::bigint)`;
+      }
+      parameters.push(limit + 1);
+      const limitParameter = `$${parameters.length}`;
+
+      const result = await pool.query(`
+        WITH active_order_book AS (
+          SELECT DISTINCT ON (record.order_line_id)
+                 record.order_line_id, record.source_row_id, record.customer,
+                 record.internal_grade, record.external_grade, record.order_qty,
+                 record.balance_to_deliver, record.current_status, record.so_date
+          FROM order_book_record AS record
+          JOIN source_row AS source_row
+            ON source_row.source_row_id = record.source_row_id
+          JOIN active_source_snapshot AS active
+            ON active.source_code = 'ebtp'
+           AND active.snapshot_id = source_row.snapshot_id
+          ORDER BY record.order_line_id, record.source_row_id
+        ), active_production AS (
+          SELECT record.order_line_id, record.source_code, record.event_date
+          FROM production_record AS record
+          JOIN source_row AS source_row
+            ON source_row.source_row_id = record.source_row_id
+          JOIN active_source_snapshot AS active
+            ON active.source_code = record.source_code
+           AND active.snapshot_id = source_row.snapshot_id
+        ), stage_rollup AS (
+          SELECT order_line_id,
+                 count(*) FILTER (WHERE source_code = 'casting') AS casting_count,
+                 count(*) FILTER (WHERE source_code = 'rolling') AS rolling_count,
+                 count(*) FILTER (WHERE source_code = 'finishing') AS finishing_count,
+                 count(*) FILTER (WHERE source_code = 'dispatch') AS dispatch_count
+          FROM active_production
+          GROUP BY order_line_id
+        )
+        SELECT line.order_line_id, line.so_display, line.line_item_display,
+               line.so_key, line.line_item_key, order_book.customer,
+               order_book.internal_grade, order_book.external_grade,
+               order_book.order_qty, order_book.balance_to_deliver,
+               order_book.current_status, order_book.so_date,
+               COALESCE(stage.casting_count, 0)::integer AS casting_count,
+               COALESCE(stage.rolling_count, 0)::integer AS rolling_count,
+               COALESCE(stage.finishing_count, 0)::integer AS finishing_count,
+               COALESCE(stage.dispatch_count, 0)::integer AS dispatch_count
+        FROM order_line AS line
+        JOIN active_order_book AS order_book
+          ON order_book.order_line_id = line.order_line_id
+        LEFT JOIN stage_rollup AS stage
+          ON stage.order_line_id = line.order_line_id
+        WHERE ($1::text IS NULL OR line.so_key ILIKE $1 ESCAPE '!'
+           OR line.line_item_key ILIKE $1 ESCAPE '!'
+           OR order_book.customer ILIKE $1 ESCAPE '!')
+          ${cursorClause}
+        ORDER BY line.so_key, line.line_item_key, line.order_line_id
+        LIMIT ${limitParameter}
+      `, parameters);
+
+      const hasMore = result.rows.length > limit;
+      const records = result.rows.slice(0, limit).map((row) => ({
+        orderLineId: row.order_line_id,
+        so: row.so_display,
+        lineItem: row.line_item_display,
+        grade: row.internal_grade || row.external_grade || '',
+        customer: row.customer || '',
+        orderQty: row.order_qty,
+        balanceToDeliver: row.balance_to_deliver,
+        orderStatus: row.current_status || '',
+        soDate: row.so_date ? String(row.so_date).slice(0, 10) : null,
+        stages: {
+          casting: row.casting_count,
+          rolling: row.rolling_count,
+          finishing: row.finishing_count,
+          dispatch: row.dispatch_count,
+        },
+      }));
+      const last = result.rows[Math.min(limit, result.rows.length) - 1];
+      const nextCursor = hasMore && last
+        ? Buffer.from(JSON.stringify([last.so_key, last.line_item_key, String(last.order_line_id)]), 'utf8').toString('base64url')
+        : null;
+      sendJson(response, 200, { records, hasMore, nextCursor }, origin);
+      return;
+    }
+
+    sendJson(response, 404, { error: 'not_found' }, origin);
+  } catch (error) {
+    console.error('Plate Tracker database request failed:', error.message);
+    sendJson(response, 503, { error: 'database_unavailable' }, origin);
+  }
+});
+
+server.listen(port, host, () => {
+  console.log(`Plate Tracker database gateway listening on http://${host}:${port}`);
+});
+
+async function shutdown() {
+  server.close();
+  await pool.end();
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

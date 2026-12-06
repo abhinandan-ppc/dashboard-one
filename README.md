@@ -6,8 +6,8 @@ Industrial planning, yard management and logistics dashboards for Jindal Steel A
 
 | Environment | URL | Branch |
 | --- | --- | --- |
-| Production | https://pmppc.vercel.app | `main` |
-| Development | https://pmppc-dev.vercel.app | `dev` |
+| Production | [pmppc.vercel.app](https://pmppc.vercel.app) | `main` |
+| Development | [pmppc-dev.vercel.app](https://pmppc-dev.vercel.app) | `dev` |
 
 Commit day-to-day work to `dev`. Review the development deployment before promoting it to production. Promote changes by merging `dev` into `main`; do not force-push or rewrite shared history. Pushing a connected branch triggers its configured Vercel deployment.
 
@@ -65,6 +65,12 @@ Set secrets in the deployment environment or an ignored local environment file. 
 | `ADMIN_EMAILS` | Access administrators |
 | `BLOB_READ_WRITE_TOKEN` | Access-registry storage |
 | `GOOGLE_SA_CLIENT_EMAIL`, `GOOGLE_SA_PRIVATE_KEY`, `GOOGLE_SA_IMPERSONATE` | Directory integration, when enabled |
+| `DATABASE_URL` | PostgreSQL connection used only by the local migration/gateway process |
+| `PLATE_TRACKER_GATEWAY_TOKEN` | Shared bearer credential for loopback gateway requests and the relay database agent |
+| `PLATE_TRACKER_GATEWAY_URL` | Loopback gateway URL, normally `http://127.0.0.1:3200` |
+| `AUTOMATION_RELAY_URL` | Existing Cloudflare Worker relay URL, for example `https://relay.example.com` |
+| `AUTOMATION_RELAY_SECRET` | Server-only relay control secret used by Vercel |
+| `DATABASE_AGENT_SECRET` | Secret used to authenticate the on-prem relay database agent |
 
 AI routes have additional `OMNIROUTE_*` settings; configure them only when using that integration. See the relevant files in `api/` for feature-specific settings.
 
@@ -87,7 +93,46 @@ This working environment also supports VS Code Live Preview at `http://127.0.0.1
 node local-auth.mjs
 ```
 
-`dashboard-api-url.js` routes localhost API requests to `http://127.0.0.1:3100`. Verify data loading through the Live Preview page, not just the API endpoint. The helper is not included in a fresh clone; use Vercel local development or obtain the approved local tooling. There is no `npm run dev` script.
+`dashboard-api-url.js` routes localhost API requests to `http://127.0.0.1:3100`, except Plate Tracker database endpoints, which use port `3200`. Verify data loading through the Live Preview page, not just the API endpoint. The helper is not included in a fresh clone; use Vercel local development or obtain the approved local tooling. There is no `npm run dev` script.
+
+### Plate Tracker local database
+
+The provisional PostgreSQL gateway is separate from the port-3100 helper and
+listens on `127.0.0.1:3200`. It is loopback-only and currently exposes health, active
+snapshot status, and a cursor-paginated order-line lookup. PostgreSQL must be
+installed and running locally; it is not bundled with this repository. Set
+`DATABASE_URL` in the shell, then apply migrations and start the gateway:
+
+```powershell
+$env:DATABASE_URL = 'postgresql://postgres:PASSWORD@127.0.0.1:5432/DatabaseOne'
+$env:PLATE_TRACKER_GATEWAY_TOKEN = 'generate-a-long-random-secret'
+npm run db:migrate
+npm run db:gateway
+```
+
+For an on-prem host enrolled into the existing Cloudflare relay, start the
+separate outbound database agent:
+
+```powershell
+$env:AUTOMATION_RELAY_URL = 'https://relay.example.com'
+$env:DATABASE_AGENT_SECRET = 'generate-a-separate-long-random-secret'
+$env:PLATE_TRACKER_GATEWAY_TOKEN = 'the-same-gateway-secret'
+$env:PLATE_TRACKER_GATEWAY_URL = 'http://127.0.0.1:3200'
+npm run db:agent
+```
+
+Configure the same Cloudflare relay URL and its control secret in Vercel:
+`AUTOMATION_RELAY_URL`, `AUTOMATION_RELAY_SECRET`, and
+`DATABASE_AGENT_SECRET`. The database agent connects outward to the relay, so
+PostgreSQL and port 3200 remain private. Do not put database credentials or
+relay secrets in `Plate-Tracker.js`, `dashboard-api-url.js`, or the HTML page.
+
+For local page previews, `dashboard-api-url.js` routes only
+`/api/plate-tracker/v1/*` requests to port 3200; other API routes retain the
+port-3100 behavior. The gateway does not accept workbook data yet. Import
+filtering and loading will be added after the source files and desired retention
+rules are supplied. Do not bind this gateway to a network interface; network
+access needs an agreed authentication and deployment model first.
 
 ## Verification and repository scope
 

@@ -5,8 +5,14 @@
   "engines": {
     "node": ">=18"
   },
-  "scripts": {},
+  "scripts": {
+    "db:migrate": "node database/migrate.mjs",
+    "db:gateway": "node local-gateway/server.mjs",
+    "db:agent": "node database/relay-agent.mjs"
+  },
   "dependencies": {
-    "@vercel/functions": "^3.9.9"
+    "@vercel/functions": "^3.9.9",
+    "pg": "^8.16.3",
+    "ws": "^8.18.3"
   }
 }

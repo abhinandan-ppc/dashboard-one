@@ -160,3 +160,49 @@ test('schedule records a miss when no listed PC can run',async()=>{
  await f.storage.put('schedules',[{id:'s',time:'08:00',enabled:true,pcs:['p'],nextAt:Date.now()-1}]);await f.pool.alarm();
  assert.equal(f.data.get('run'),undefined);assert.ok([...f.data.values()].some(v=>v?.status==='missed'));
 });
+
+test('Plate Tracker ticket carries only a scoped database browser grant',async()=>{
+ const f=fixture();
+ const response=await f.pool.fetch(control({action:'plate-tracker-ticket',requestedBy:'signed-in@example.invalid'}));
+ assert.equal(response.status,200);
+ const {ticket}=await response.json();
+ assert.match(ticket,/^[A-Za-z0-9_-]+$/);
+ const stored=[...f.data.entries()].find(([key])=>key.startsWith('ticket:'));
+ assert.ok(stored);
+ assert.equal(stored[1].scope,'plate-tracker');
+ assert.equal(stored[1].email,'signed-in@example.invalid');
+ assert.ok(stored[1].expires>Date.now());
+});
+
+test('database browser query is forwarded only to the online database agent',async()=>{
+ const f=fixture();
+ const viewer=f.socket('browser','viewer');
+ viewer.deserializeAttachment=()=>({role:'browser',id:'viewer',email:'signed-in@example.invalid',scope:'plate-tracker',expires:Date.now()+60000});
+ await f.pool.webSocketMessage(viewer,JSON.stringify({type:'databaseQuery',requestId:'public-1',query:{kind:'orders',limit:50,q:'607',cursor:''}}));
+ assert.equal(viewer.messages.at(-1).status,503);
+
+ const agent=f.socket('database','plate-tracker');
+ agent.deserializeAttachment=()=>({role:'database',id:'plate-tracker'});
+ await f.pool.webSocketMessage(viewer,JSON.stringify({type:'databaseQuery',requestId:'public-2',query:{kind:'orders',limit:50,q:'607',cursor:''}}));
+ const forwarded=agent.messages.at(-1);
+ assert.equal(forwarded.type,'databaseQuery');
+ assert.equal(forwarded.query.kind,'orders');
+ assert.equal(forwarded.query.limit,50);
+ assert.equal(forwarded.query.q,'607');
+
+ await f.pool.databaseResult(agent,agent.deserializeAttachment(),{type:'databaseResult',requestId:forwarded.requestId,status:200,body:{records:[{so:'607000001'}],hasMore:false,nextCursor:null}});
+ assert.equal(viewer.messages.at(-1).status,200);
+ assert.equal(viewer.messages.at(-1).body.records[0].so,'607000001');
+});
+
+test('database relay rejects broad queries and cursors',async()=>{
+ const f=fixture();
+ const viewer=f.socket('browser','viewer');
+ viewer.deserializeAttachment=()=>({role:'browser',id:'viewer',email:'signed-in@example.invalid',scope:'plate-tracker',expires:Date.now()+60000});
+ const agent=f.socket('database','plate-tracker');
+ agent.deserializeAttachment=()=>({role:'database',id:'plate-tracker'});
+ for(const [requestId,query] of [['bad-1',{kind:'stock'}],['bad-2',{kind:'orders',limit:500}],['bad-3',{kind:'orders',cursor:'bad cursor'}]]){
+  await assert.rejects(f.pool.databaseQuery(viewer,viewer.deserializeAttachment(),{type:'databaseQuery',requestId,query}),/Invalid database (query|cursor)/);
+ }
+ assert.equal(agent.messages.length,0);
+});
