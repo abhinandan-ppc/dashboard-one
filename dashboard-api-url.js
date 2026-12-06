@@ -5,7 +5,7 @@ function dashboardApiUrl(path) {
   const host = window.location.hostname;
   const isLocalPreview = host === 'localhost' || host === '127.0.0.1' || host === '::1' ||
     window.location.protocol === 'vscode-webview:';
-  if (isLocalPreview && path.startsWith('/api/plate-tracker/v1/') && window.location.port !== '3200') {
+  if (isLocalPreview && (path === '/api/plate-tracker/ticket' || path.startsWith('/api/plate-tracker/v1/') || path.startsWith('/api/plate-tracker/local/')) && window.location.port !== '3200') {
     return 'http://127.0.0.1:3200' + path;
   }
   if (isLocalPreview && window.location.port !== '3100') {

@@ -946,7 +946,23 @@ function connectDatabaseRelay() {
   });
 }
 
+function isLocalDatabasePreview() {
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1' || window.location.protocol === 'vscode-webview:';
+}
+
+// Local testing: query the loopback gateway directly (gateway needs PLATE_TRACKER_LOCAL_PREVIEW=1).
+async function localDatabaseRequest(kind, query) {
+  const url = new URL(dashboardApiUrl(`/api/plate-tracker/local/${kind}`), window.location.href);
+  for (const [key, value] of Object.entries(query)) if (value) url.searchParams.set(key, String(value));
+  const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `Database request failed (${response.status})`);
+  return body;
+}
+
 async function databaseRequest(kind, query = {}) {
+  if (isLocalDatabasePreview()) return localDatabaseRequest(kind, query);
   await connectDatabaseRelay();
   const socket = state.databaseSocket;
   if (!socket || socket.readyState !== WebSocket.OPEN) throw new Error('Database relay is not connected');
@@ -970,6 +986,26 @@ async function databaseRequest(kind, query = {}) {
 function setDatabaseStatus(text, live = false) {
   $('dataStatus').classList.toggle('live', live);
   $('dataStatusText').textContent = text;
+}
+
+function databaseErrorMessage(error) {
+  const code = error instanceof Error ? error.message : String(error);
+  if (code === 'database_relay_not_configured') {
+    return 'Local database relay is not configured. Set AUTOMATION_RELAY_URL and AUTOMATION_RELAY_SECRET before starting the gateway.';
+  }
+  if (code === 'Database host is offline') {
+    return 'Database host agent is offline. Start the database relay agent on the PC connected to PostgreSQL.';
+  }
+  if (code === 'database_relay_unavailable') {
+    return 'Cloudflare database relay is unavailable. Check its URL and control secret.';
+  }
+  if (code === 'Failed to fetch' && isLocalDatabasePreview()) {
+    return 'Local database gateway is unreachable. Run: npm run db:local';
+  }
+  if (code === 'Failed to fetch') {
+    return 'Database ticket service is unreachable. Start the local gateway or open Plate Tracker through Vercel.';
+  }
+  return code.replace(/_/g, ' ');
 }
 
 function renderDatabaseOrdersTable() {
@@ -1053,8 +1089,9 @@ async function loadDatabaseOrders({ reset = false } = {}) {
     state.databaseRows = [];
     state.databaseHasMore = false;
     state.databaseNextCursor = null;
-    state.databaseError = error instanceof Error ? error.message : String(error);
-    setDatabaseStatus('Database unavailable');
+    state.databaseError = databaseErrorMessage(error);
+    setDatabaseStatus(state.databaseError.startsWith('Local database relay')
+      ? 'Database relay not configured' : 'Database unavailable');
   } finally {
     if (serial === state.databaseRequestSerial && state.dataSource === 'database') {
       state.databaseLoading = false;
@@ -3343,6 +3380,22 @@ async function restoreCache() {
 
 function init() {
   window.__plateTrackerReady = true;
+  const headerShell = document.querySelector('.app-header-shell');
+  const headerSpacer = document.querySelector('.header-spacer');
+  const syncHeaderSpacer = () => {
+    if (!headerShell || !headerSpacer) return;
+    if (getComputedStyle(headerShell).position !== 'fixed') {
+      headerSpacer.style.removeProperty('height');
+      return;
+    }
+    const stack = parseFloat(getComputedStyle(document.body).getPropertyValue('--trace-stack')) || 18;
+    headerSpacer.style.setProperty('height', `${Math.ceil(headerShell.getBoundingClientRect().height + stack)}px`, 'important');
+  };
+  syncHeaderSpacer();
+  if (headerShell && 'ResizeObserver' in window) {
+    new ResizeObserver(syncHeaderSpacer).observe(headerShell);
+  }
+  window.addEventListener('resize', syncHeaderSpacer, { passive: true });
   renderSlots();
   wireControls();
   wireProcessFlow();

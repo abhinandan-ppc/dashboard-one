@@ -6,6 +6,9 @@ const { Pool } = pg;
 const host = '127.0.0.1';
 const port = Number(process.env.PLATE_TRACKER_DB_PORT || 3200);
 const gatewayToken = process.env.PLATE_TRACKER_GATEWAY_TOKEN;
+// Local testing only: lets the page on an allowed loopback origin read /api/plate-tracker/local/*
+// directly, without the relay or bearer token. Never enable on a shared/on-prem host.
+const localPreview = process.env.PLATE_TRACKER_LOCAL_PREVIEW === '1';
 const allowedOrigins = new Set(
   (process.env.PLATE_TRACKER_ALLOWED_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
     .split(',')
@@ -59,7 +62,7 @@ function hasValidGatewayToken(header) {
 
 const server = createServer(async (request, response) => {
   const origin = request.headers.origin;
-  if (origin && !allowedOrigins.has(origin)) {
+  if (origin && !allowedOrigins.has(origin) && !(localPreview && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))) {
     sendJson(response, 403, { error: 'origin_not_allowed' });
     return;
   }
@@ -77,7 +80,61 @@ const server = createServer(async (request, response) => {
   }
 
   const url = new URL(request.url || '/', `http://${host}:${port}`);
-  if (url.pathname.startsWith('/api/plate-tracker/v1/') &&
+  const isLocalRoute = localPreview && url.pathname.startsWith('/api/plate-tracker/local/');
+  if (isLocalRoute) {
+    if (!origin) { sendJson(response, 403, { error: 'origin_required' }); return; }
+    url.pathname = url.pathname.replace('/api/plate-tracker/local/', '/api/plate-tracker/v1/');
+  }
+  if (url.pathname === '/api/plate-tracker/ticket') {
+    const relayValue = process.env.AUTOMATION_RELAY_URL;
+    const relaySecret = process.env.AUTOMATION_RELAY_SECRET;
+    if (!relayValue || !relaySecret) {
+      sendJson(response, 503, { error: 'database_relay_not_configured' }, origin);
+      return;
+    }
+
+    let relay;
+    try { relay = new URL(relayValue); }
+    catch {
+      sendJson(response, 503, { error: 'database_relay_not_configured' }, origin);
+      return;
+    }
+    if (relay.protocol !== 'https:') {
+      sendJson(response, 503, { error: 'database_relay_must_use_https' }, origin);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const upstream = await fetch(new URL('/control', relay), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${relaySecret}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ action: 'plate-tracker-ticket', requestedBy: 'local-preview' }),
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      const body = await upstream.json().catch(() => null);
+      if (!upstream.ok || typeof body?.ticket !== 'string') {
+        sendJson(response, upstream.ok ? 502 : upstream.status, {
+          error: upstream.ok ? 'database_relay_invalid_response' : 'database_relay_unavailable',
+        }, origin);
+        return;
+      }
+      sendJson(response, 200, { ticket: body.ticket, relay: relay.origin }, origin);
+    } catch (error) {
+      sendJson(response, error.name === 'AbortError' ? 504 : 502, {
+        error: error.name === 'AbortError' ? 'database_relay_timeout' : 'database_relay_unavailable',
+      }, origin);
+    } finally {
+      clearTimeout(timeout);
+    }
+    return;
+  }
+  if (url.pathname.startsWith('/api/plate-tracker/v1/') && !isLocalRoute &&
       !hasValidGatewayToken(request.headers.authorization)) {
     sendJson(response, 401, { error: 'unauthorized' }, origin);
     return;

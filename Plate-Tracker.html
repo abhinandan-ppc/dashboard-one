@@ -31,11 +31,9 @@ html,body{min-height:100%}
    band above the first card. The theme also zeroes that spacer under 768px,
    where the shell flips to sticky and rejoins the flow. */
 @media (min-width:769px){
-  /* The theme's 88px spacer is sized for the theme's own bar height; this
-     page's bar measures 76px, so 88px would leave a 12px gap against the 24px
-     the sections use between themselves — a visibly tighter seam right under
-     the header. 100px restores the same step as the rest of the stack. */
-  .page-trace .header-spacer{height:100px!important}
+  /* Runtime measurement replaces this fallback with the fixed shell's actual
+     height plus one stack step, including when the header wraps. */
+  .page-trace .header-spacer{height:130px!important}
 }
 /* The brand logo. The shared theme pins .app-header .jspl-logo to 46x21, which
    suits a squarer lockup; this asset is 986x366 (2.69:1), so object-fit:contain

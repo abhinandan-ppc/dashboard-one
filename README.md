@@ -97,6 +97,29 @@ node local-auth.mjs
 
 ### Plate Tracker local database
 
+### Plate Tracker database setup (local PC and on-prem)
+
+One idempotent command creates the database, applies migrations, and writes a
+git-ignored `.env.database` (connection string, random gateway token):
+
+```powershell
+$env:PGPASSWORD = '<postgres password>'   # optional: PGHOST, PGPORT, PGUSER, PGDATABASE
+npm run db:setup
+npm run db:local        # gateway on 127.0.0.1:3200; Plate Tracker's Database tab reads it directly
+```
+
+`db:local` enables `PLATE_TRACKER_LOCAL_PREVIEW=1` (from `.env.database`): the page,
+served from `localhost`/`127.0.0.1:3000`, queries `/api/plate-tracker/local/*` with no
+relay. Other origins: set `PLATE_TRACKER_ALLOWED_ORIGINS`.
+
+On-prem move: install PostgreSQL and Node 22+, copy the repo, run the same
+`npm run db:setup` with the on-prem `PG*` values, then delete the
+`PLATE_TRACKER_LOCAL_PREVIEW` line from `.env.database`, add
+`AUTOMATION_RELAY_URL` and `DATABASE_AGENT_SECRET`, and run `npm run db:gateway`
+plus `npm run db:agent` (relay mode below). Use a dedicated least-privilege
+database user instead of `postgres` in production. The schema is empty after
+setup; no workbook importer exists yet.
+
 The provisional PostgreSQL gateway is separate from the port-3100 helper and
 listens on `127.0.0.1:3200`. It is loopback-only and currently exposes health, active
 snapshot status, and a cursor-paginated order-line lookup. PostgreSQL must be
@@ -128,11 +151,15 @@ PostgreSQL and port 3200 remain private. Do not put database credentials or
 relay secrets in `Plate-Tracker.js`, `dashboard-api-url.js`, or the HTML page.
 
 For local page previews, `dashboard-api-url.js` routes only
-`/api/plate-tracker/v1/*` requests to port 3200; other API routes retain the
-port-3100 behavior. The gateway does not accept workbook data yet. Import
-filtering and loading will be added after the source files and desired retention
-rules are supplied. Do not bind this gateway to a network interface; network
-access needs an agreed authentication and deployment model first.
+`/api/plate-tracker/ticket` and `/api/plate-tracker/v1/*` requests to port 3200;
+other API routes retain the port-3100 behavior. For Live Preview, configure
+`AUTOMATION_RELAY_URL` and `AUTOMATION_RELAY_SECRET` in the same shell that
+starts `npm run db:gateway`; configure `DATABASE_AGENT_SECRET` and the matching
+`PLATE_TRACKER_GATEWAY_TOKEN` in the shell that starts `npm run db:agent`.
+The gateway does not accept workbook data yet. Import filtering and loading will
+be added after the source files and desired retention rules are supplied. Do
+not bind this gateway to a network interface; network access needs an agreed
+authentication and deployment model first.
 
 ## Verification and repository scope
 

@@ -6,9 +6,11 @@
     "node": ">=18"
   },
   "scripts": {
-    "db:migrate": "node database/migrate.mjs",
-    "db:gateway": "node local-gateway/server.mjs",
-    "db:agent": "node database/relay-agent.mjs"
+    "db:setup": "node database/setup.mjs",
+    "db:migrate": "node --env-file-if-exists=.env.database database/migrate.mjs",
+    "db:gateway": "node --env-file-if-exists=.env.database local-gateway/server.mjs",
+    "db:local": "node --env-file-if-exists=.env.database local-gateway/server.mjs",
+    "db:agent": "node --env-file-if-exists=.env.database database/relay-agent.mjs"
   },
   "dependencies": {
     "@vercel/functions": "^3.9.9",
