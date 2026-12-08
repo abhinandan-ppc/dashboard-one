@@ -255,8 +255,12 @@ const server = createServer(async (request, response) => {
         LIMIT ${limitParameter}
       `, parameters);
 
-      const hasMore = result.rows.length > limit;
-      const records = result.rows.slice(0, limit).map((row) => ({
+      // The relay agent drops responses over 300 KB, and a few order lines carry
+      // thousands of slab/plate ids. Shorten the page (never a single line) until
+      // it fits; the cursor then resumes from the last line actually returned.
+      const maxPayloadChars = 240000;
+      const pageRows = result.rows.slice(0, limit);
+      const toRecord = (row) => ({
         orderLineId: row.order_line_id,
         so: row.so_display,
         lineItem: row.line_item_display,
@@ -270,8 +274,18 @@ const server = createServer(async (request, response) => {
         batchIds: row.batch_ids || [],
         firstProductionDate: row.first_production_date ? String(row.first_production_date).slice(0, 10) : null,
         lastProductionDate: row.last_production_date ? String(row.last_production_date).slice(0, 10) : null,
-      }));
-      const last = result.rows[Math.min(limit, result.rows.length) - 1];
+      });
+      const records = [];
+      let payloadChars = 0;
+      for (const row of pageRows) {
+        const record = toRecord(row);
+        const size = JSON.stringify(record).length;
+        if (records.length && payloadChars + size > maxPayloadChars) break;
+        records.push(record);
+        payloadChars += size;
+      }
+      const hasMore = result.rows.length > records.length;
+      const last = pageRows[records.length - 1];
       const nextCursor = hasMore && last
         ? Buffer.from(JSON.stringify([last.so_key, last.line_item_key, String(last.order_line_id)]), 'utf8').toString('base64url')
         : null;

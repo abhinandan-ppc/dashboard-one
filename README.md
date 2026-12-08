@@ -185,6 +185,22 @@ be added after the source files and desired retention rules are supplied. Do
 not bind this gateway to a network interface; network access needs an agreed
 authentication and deployment model first.
 
+### Database troubleshooting
+
+The deployed site reaches PostgreSQL only through the relay agent running on the
+database PC (`database/run-agent.cmd`, started by `run-gateway.cmd` at logon).
+
+- Header says **Database host offline**: the agent is not connected. Read
+  `database/agent.log`; a healthy start ends with "Relay accepted the agent".
+  Only one agent may run per PC (a second exits with "Another relay agent is
+  already running"); never start the agent by hand while the startup one runs.
+- **Database relay unavailable**: check `AUTOMATION_RELAY_URL` and
+  `AUTOMATION_RELAY_SECRET` in Vercel.
+- On `localhost`, the page queries the gateway directly; `.env.database` needs
+  `PLATE_TRACKER_LOCAL_PREVIEW=1`.
+- Order pages are capped at about 240 KB so the relay never drops a response;
+  a page can therefore hold fewer than the requested rows.
+
 ## Verification and repository scope
 
 Before release, check all three themes in light and dark modes at mobile and desktop widths. Exercise sheet refresh, Rake Predictor region layout, details search/close, combine selection, keyboard focus and PM Yard menus.
