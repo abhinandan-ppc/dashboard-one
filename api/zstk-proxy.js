@@ -1,6 +1,6 @@
 export const config = { runtime: 'edge' };
 
-import { fetchWithSheetsAuth } from './_sheets-sa.js';
+import { fetchWithSheetsAuth, getSheetsAccessToken } from './_sheets-sa.js';
 
 const SPREADSHEET_ID = '1KP7GV1jcbKFrXUH5_ZjraQM5231nhs7yrkJyuJ2Dq5I';
 const SHEET_NAME = 'ZSTK_LIVE_TEMP';
@@ -57,14 +57,23 @@ export function mergeChunks(chunks) {
 
 export default async function handler() {
   try {
+    // One token request up front; the parallel chunks then share the cached token
+    // instead of each minting its own on a cold start.
+    await getSheetsAccessToken(SCOPE);
     const values = mergeChunks(await Promise.all(SHEET_RANGES.map(fetchChunk)));
     // A row reaching the last column means the sheet may have grown past it.
     const truncated = values.some((row) => row.length >= MAX_COLUMNS);
     if (truncated) console.warn('ZSTK data reaches column CZ; widen SHEET_RANGES in api/zstk-proxy.js');
-    return new Response(JSON.stringify({ values, ...(truncated ? { truncated: true } : {}) }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-    });
+    const json = JSON.stringify({ values, ...(truncated ? { truncated: true } : {}) });
+    const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
+    // ~5 MB of JSON compresses to well under 1 MB; the browser decodes it transparently.
+    if (typeof CompressionStream === 'function') {
+      return new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip')), {
+        status: 200,
+        headers: { ...headers, 'Content-Encoding': 'gzip' },
+      });
+    }
+    return new Response(json, { status: 200, headers });
   } catch (e) {
     return new Response(JSON.stringify({ error: (e && e.message) || 'ZSTK fetch failed' }), {
       status: 502,
