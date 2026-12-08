@@ -28,7 +28,7 @@ const PROBE = {
   ebtp: ['SO No.', 'SOItm', 'UID', 'Current Order Status'],
   balanceHeat: ['Slab Sales document number', 'Sales document no', 'Sales document item', 'Campaign Plan No'],
   slabStock: ['Batch', 'Total Qty', 'LOCATION', 'ROLLABLE STATUS', 'HEAT ID'],
-  plateStock: ['Batch', 'Total Qty', 'Storage Bin', 'Crane Area', 'SLAB ID'],
+  plateStock: ['Batch', 'Total Qty', 'Storage Bin', 'Crane Area', 'SLAB ID', 'Batch Storage Bin', 'Batch Layer', 'Last GR Dt'],
 };
 
 const norm = (h) => String(h || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -296,7 +296,7 @@ self.onmessage = async (event) => {
   activeJobId = data.id;
   if (!core) {
     try {
-      core = await import('./plate-tracker-core.mjs?v=20261208-1');
+      core = await import('./plate-tracker-core.mjs?v=20261208-2');
     } catch (err) {
       self.postMessage({ type: 'fatal', id: data.id, error: 'Could not load the parser core: ' + ((err && err.message) || err) });
       return;
