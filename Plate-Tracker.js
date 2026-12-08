@@ -9,7 +9,7 @@ import {
   buildTimeline, buildLineage, layoutTree, elbowPath, defaultExpandedIds, mergeOrderContext,
   searchPlates, summarise, SLICERS, slicerValues, parseNumber, filterIssuedHeatOrders, balanceHeatValue, balanceHeatDisplayRows, isOpenBalanceHeatRecord,
   plateStem, ebtpWorkInProgress, uniqueEbtpOrders, mergeDatabaseRowsWithSheetContext,
-} from './plate-tracker-core.mjs?v=20261208-3';
+} from './plate-tracker-core.mjs?v=20261208-4';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s)
@@ -235,7 +235,7 @@ function getWorker() {
   // A CLASSIC worker: the vendored SheetJS is a classic script loaded via
   // importScripts, which a module worker cannot call. The shared core is pulled
   // in by the worker itself with a dynamic import.
-  worker = new Worker('./plate-tracker-worker.js?v=20261208-3');
+  worker = new Worker('./plate-tracker-worker.js?v=20261208-4');
   worker.onmessage = onWorkerMessage;
   worker.onerror = (e) => {
     $('dataStatus').classList.remove('live');
@@ -408,6 +408,12 @@ async function loadLiveServiceSheets() {
   } finally {
     if (!handedToWorker) liveSheetsRequestInFlight = false;
   }
+}
+
+// Switching Workbooks/Database must not re-sync or re-parse four sheets that are
+// already loaded; the hub's refresh message still forces a reload when needed.
+function liveSheetsLoaded() {
+  return ['ebtp', 'balanceHeat', 'slabStock', 'plateStock'].every((id) => state.loaded?.[id]);
 }
 
 function requestLiveDataOnStartup() {
@@ -1195,7 +1201,7 @@ async function setDataSource(source) {
     renderSlots();
     refresh();
     loadDatabaseOrders({ reset: true });
-    requestLiveDataOnStartup();
+    if (!liveSheetsLoaded()) requestLiveDataOnStartup();
     return;
   }
 
@@ -1205,7 +1211,7 @@ async function setDataSource(source) {
   renderSlots();
   refresh();
   setDataStatus(state.plates.length, state.loaded);
-  requestLiveDataOnStartup();
+  if (!liveSheetsLoaded()) requestLiveDataOnStartup();
 }
 
 function renderTable() {
