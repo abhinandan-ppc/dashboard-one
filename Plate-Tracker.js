@@ -9,7 +9,7 @@ import {
   buildTimeline, buildLineage, layoutTree, elbowPath, defaultExpandedIds, mergeOrderContext,
   searchPlates, summarise, SLICERS, slicerValues, parseNumber, filterIssuedHeatOrders, balanceHeatValue, balanceHeatDisplayRows, isOpenBalanceHeatRecord,
   plateStem, plateKey, ebtpWorkInProgress, uniqueEbtpOrders, mergeDatabaseRowsWithSheetContext,
-} from './plate-tracker-core.mjs?v=20261208-8';
+} from './plate-tracker-core.mjs?v=20261208-9';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s)
@@ -237,7 +237,7 @@ function getWorker() {
   // A CLASSIC worker: the vendored SheetJS is a classic script loaded via
   // importScripts, which a module worker cannot call. The shared core is pulled
   // in by the worker itself with a dynamic import.
-  worker = new Worker('./plate-tracker-worker.js?v=20261208-8');
+  worker = new Worker('./plate-tracker-worker.js?v=20261208-9');
   worker.onmessage = onWorkerMessage;
   worker.onerror = (e) => {
     $('dataStatus').classList.remove('live');
@@ -1690,7 +1690,7 @@ function syncViewChrome() {
         ? 'Order genealogy'
         : (issuedHeat ? 'Issued heat' : 'Order-book coverage')));
   $('tableIntroText').textContent = database
-    ? 'Search is performed on the server. Only the current order page is held in memory.'
+    ? 'Orders come from the synced EBTP sheet; production stages are read from the database for the current page only.'
     : (stock
     ? 'Rows with one exact order match open the same Heat → Slab → Plate → Dispatch lineage. Unallocated and ambiguous stock stays visible.'
     : (genealogy
