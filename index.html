@@ -284,11 +284,6 @@ input { font: inherit; color: inherit; }
 /* Live-sheet last-sync block: one compact row per source under the account
    line, same mono treatment as the mobile club count so datetimes stay
    tabular. Rows are tinted per source via --chip-accent. */
-.user-panel-sync { display: flex; flex-direction: column; gap: 3px; margin: 2px 0 8px; }
-.user-panel-sync-row { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--tm); white-space: nowrap; }
-.user-panel-sync-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--chip-accent, var(--tm)); }
-.user-panel-sync-name { font-weight: 800; letter-spacing: 0.03em; color: var(--chip-accent, var(--tx)); min-width: 32px; }
-.user-panel-sync-when { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; }
 .user-panel-logout {
   margin-top: 6px; text-align: center; padding: 8px 12px; border-radius: var(--radius-pill);
   background: var(--input-bg); color: var(--tx); font-weight: 700; font-size: 12.5px; text-decoration: none; border:  1px solid var(--glass-border);
@@ -1317,21 +1312,24 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
     </div>
     <div class="hdr-r">
       <div class="sheet-sync" id="sheetSyncWidget">
-        <button class="sheet-sync-chip" data-src="zstk" data-label="ZSTK Yard Data" data-accent="#38bdf8" type="button" title="ZSTK — never synced. Click to sync." aria-label="Sync ZSTK Yard Data">
-          <span class="sheet-sync-dot"></span><span class="sheet-sync-label">ZSTK</span><span class="sheet-sync-code" aria-hidden="true">ZS</span>
+        <button class="sheet-sync-chip" data-src="zstk" data-label="Plate Stock" data-accent="#38bdf8" type="button" title="Plate Stock — never synced. Click to sync." aria-label="Sync Plate Stock">
+          <span class="sheet-sync-dot"></span><span class="sheet-sync-label">Plate Stock</span><span class="sheet-sync-code" aria-hidden="true">PS</span>
+        </button>
+        <button class="sheet-sync-chip" data-src="slabstock" data-label="Slab Stock" data-accent="#38bdf8" type="button" title="Slab Stock — never synced. Click to sync." aria-label="Sync Slab Stock">
+          <span class="sheet-sync-dot"></span><span class="sheet-sync-label">Slab Stock</span><span class="sheet-sync-code" aria-hidden="true">SS</span>
         </button>
         <button class="sheet-sync-chip" data-src="autobtr" data-label="AutoBTR" data-accent="#38bdf8" type="button" title="AutoBTR — never synced. Click to sync." aria-label="Sync AutoBTR">
-          <span class="sheet-sync-dot"></span><span class="sheet-sync-label">BTR</span><span class="sheet-sync-code" aria-hidden="true">BT</span>
+          <span class="sheet-sync-dot"></span><span class="sheet-sync-label">AutoBTR</span><span class="sheet-sync-code" aria-hidden="true">BT</span>
         </button>
         <button class="sheet-sync-chip" data-src="ebtp" data-label="EBTP" data-accent="#38bdf8" type="button" title="EBTP — never synced. Click to sync." aria-label="Sync EBTP">
           <span class="sheet-sync-dot"></span><span class="sheet-sync-label">EBTP</span><span class="sheet-sync-code" aria-hidden="true">EB</span>
         </button>
-        <button class="sheet-sync-chip" data-src="heats" data-label="Balance Heat SAP" data-accent="#38bdf8" type="button" title="Heats — never synced. Click to sync." aria-label="Sync Balance Heat SAP">
-          <span class="sheet-sync-dot"></span><span class="sheet-sync-label">Heats</span><span class="sheet-sync-code" aria-hidden="true">HT</span>
+        <button class="sheet-sync-chip" data-src="heats" data-label="Balance Heats" data-accent="#38bdf8" type="button" title="Balance Heats — never synced. Click to sync." aria-label="Sync Balance Heats">
+          <span class="sheet-sync-dot"></span><span class="sheet-sync-label">Balance Heats</span><span class="sheet-sync-code" aria-hidden="true">HT</span>
         </button>
       </div>
 <button class="sheet-sync-club" id="sheetSyncClub" type="button" title="Sync status" aria-label="Sync status" aria-expanded="false" aria-controls="sheetSyncPanel">
-        <span class="sheet-sync-dot" id="sheetSyncClubDot"></span><span class="sheet-sync-club-count" id="sheetSyncClubCount" aria-hidden="true">–/4</span>
+        <span class="sheet-sync-dot" id="sheetSyncClubDot"></span><span class="sheet-sync-club-count" id="sheetSyncClubCount" aria-hidden="true">–/5</span>
       </button>
       <button class="add-btn home-btn" id="homeBtn" type="button" title="Home" aria-label="Home">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path><path d="M9 21v-6h6v6"></path></svg>
@@ -1393,7 +1391,6 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
           <div class="user-panel-name" id="userName"></div>
           <div class="user-panel-domain" id="userDomain"></div>
           <div class="user-panel-domain" id="userPanelEbtpDate" style="display:none"></div>
-          <div class="user-panel-sync" id="userPanelSyncDates" style="display:none" aria-live="polite"></div>
           <a class="user-panel-logout" id="adminLink" href="/admin.html" style="display:none;margin-top:6px">Admin: Users &amp; Access</a>
           <form class="user-panel-logout-form" action="/api/auth/logout" method="post"><button class="user-panel-logout" type="submit">Log out</button></form>
         </div>
@@ -1407,12 +1404,17 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
        Sync/Retry label is replaced by a spinner while that source is syncing. -->
   <button class="sheet-sync-row" data-src="zstk" type="button">
     <span class="sheet-sync-row-dot"></span>
-    <span class="sheet-sync-row-body"><span class="sheet-sync-row-name">ZSTK</span><span class="sheet-sync-row-sub"></span></span>
+    <span class="sheet-sync-row-body"><span class="sheet-sync-row-name">Plate Stock</span><span class="sheet-sync-row-sub"></span></span>
+    <span class="sheet-sync-row-act"><i class="sheet-sync-row-act-spin" aria-hidden="true"></i><span class="sheet-sync-row-act-txt">Sync</span></span>
+  </button>
+  <button class="sheet-sync-row" data-src="slabstock" type="button">
+    <span class="sheet-sync-row-dot"></span>
+    <span class="sheet-sync-row-body"><span class="sheet-sync-row-name">Slab Stock</span><span class="sheet-sync-row-sub"></span></span>
     <span class="sheet-sync-row-act"><i class="sheet-sync-row-act-spin" aria-hidden="true"></i><span class="sheet-sync-row-act-txt">Sync</span></span>
   </button>
   <button class="sheet-sync-row" data-src="autobtr" type="button">
     <span class="sheet-sync-row-dot"></span>
-    <span class="sheet-sync-row-body"><span class="sheet-sync-row-name">BTR</span><span class="sheet-sync-row-sub"></span></span>
+    <span class="sheet-sync-row-body"><span class="sheet-sync-row-name">AutoBTR</span><span class="sheet-sync-row-sub"></span></span>
     <span class="sheet-sync-row-act"><i class="sheet-sync-row-act-spin" aria-hidden="true"></i><span class="sheet-sync-row-act-txt">Sync</span></span>
   </button>
   <button class="sheet-sync-row" data-src="ebtp" type="button">
@@ -1422,7 +1424,7 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
   </button>
   <button class="sheet-sync-row" data-src="heats" type="button">
     <span class="sheet-sync-row-dot"></span>
-    <span class="sheet-sync-row-body"><span class="sheet-sync-row-name">Heats</span><span class="sheet-sync-row-sub"></span></span>
+    <span class="sheet-sync-row-body"><span class="sheet-sync-row-name">Balance Heats</span><span class="sheet-sync-row-sub"></span></span>
     <span class="sheet-sync-row-act"><i class="sheet-sync-row-act-spin" aria-hidden="true"></i><span class="sheet-sync-row-act-txt">Sync</span></span>
   </button>
 </div>
@@ -3306,63 +3308,11 @@ setStyle(readStoredStyle());
       var el = document.getElementById('userPanelEbtpDate');
       if(el) el.style.display = 'none';
     };
-    // ZSTK + AutoBTR last-sync rows, next to the EBTP line above. These read
-    // the same IndexedDB records the hub cache writes (keys 'zstk' /
-    // 'autobtr', shared DB 'jspl-ebtp-shared-db') — no network, no login
-    // needed beyond already being here. Exposed globally so the sync engine
-    // (a later script block) can refresh the rows live after each fetch.
-    window.updateUserPanelSyncDates = function(){
-      var box = document.getElementById('userPanelSyncDates');
-      if(!box) return;
-      var read = function(key){
-        return new Promise(function(resolve){
-          try{
-            if(!window.indexedDB){ resolve(null); return; }
-            var req = indexedDB.open('jspl-ebtp-shared-db', 1);
-            req.onsuccess = function(){
-              try{
-                var db = req.result;
-                var tx = db.transaction('cache', 'readonly');
-                var get = tx.objectStore('cache').get(key);
-                get.onsuccess = function(){ try{ db.close(); }catch(e){} resolve(get.result || null); };
-                get.onerror = function(){ try{ db.close(); }catch(e){} resolve(null); };
-              }catch(e){ resolve(null); }
-            };
-            req.onerror = function(){ resolve(null); };
-          }catch(e){ resolve(null); }
-        });
-      };
-      var ACCENTS = { ZSTK: '#38bdf8', BTR: '#38bdf8' };
-      Promise.all([read('zstk'), read('autobtr')]).then(function(pair){
-        var defs = [
-          { name: 'ZSTK', rec: pair[0] },
-          { name: 'BTR', rec: pair[1] },
-        ];
-        var any = false;
-        var html = '';
-        for(var i = 0; i < defs.length; i++){
-          var rec = defs[i].rec;
-          if(!rec || !rec.fetchedAt) continue;
-          any = true;
-          var when = '';
-          try{ when = new Date(rec.fetchedAt).toLocaleString(); }catch(e){ when = ''; }
-          var rows = (rec.rowCount != null) ? ' · ' + Number(rec.rowCount).toLocaleString() + ' rows' : '';
-          html += '<div class="user-panel-sync-row" style="--chip-accent:' + ACCENTS[defs[i].name] + '">'
-            + '<span class="user-panel-sync-dot"></span>'
-            + '<span class="user-panel-sync-name">' + defs[i].name + '</span>'
-            + '<span class="user-panel-sync-when">' + when + rows + '</span>'
-            + '</div>';
-        }
-        if(any){ box.innerHTML = html; box.style.display = ''; }
-        else { box.innerHTML = ''; box.style.display = 'none'; }
-      }).catch(function(){ box.innerHTML = ''; box.style.display = 'none'; });
-    };
     userMenuBtn.addEventListener('click', function(e){
       e.stopPropagation();
       if(!userPanel.classList.contains('open')){
         positionUserPanel();
         updateUserPanelEbtpDate();
-        window.updateUserPanelSyncDates();
       }
       userPanel.classList.toggle('open');
     });
@@ -3389,9 +3339,10 @@ setStyle(readStoredStyle());
   </div>
   <div class="fetch-status-sources">
     <span class="fetch-status-src" data-src="EBTP"><i class="fetch-status-src-dot"></i><span>EBTP</span></span>
-    <span class="fetch-status-src" data-src="AutoBTR"><i class="fetch-status-src-dot"></i><span>BTR</span></span>
-    <span class="fetch-status-src" data-src="ZSTK"><i class="fetch-status-src-dot"></i><span>ZSTK</span></span>
-    <span class="fetch-status-src" data-src="Heats"><i class="fetch-status-src-dot"></i><span>Heats</span></span>
+    <span class="fetch-status-src" data-src="AutoBTR"><i class="fetch-status-src-dot"></i><span>AutoBTR</span></span>
+    <span class="fetch-status-src" data-src="Plate Stock"><i class="fetch-status-src-dot"></i><span>Plate Stock</span></span>
+    <span class="fetch-status-src" data-src="Slab Stock"><i class="fetch-status-src-dot"></i><span>Slab Stock</span></span>
+    <span class="fetch-status-src" data-src="Balance Heats"><i class="fetch-status-src-dot"></i><span>Balance Heats</span></span>
   </div>
   <div class="loader-track"><div class="loader-bar" id="fetchStatusBar"></div></div>
   <div class="fetch-status-log" id="fetchStatusLog"></div>
@@ -3578,7 +3529,7 @@ function cacheIsToday(record){
   return day(record.fetchedAt) === day(Date.now());
 }
 var _fetchStatusOutcome = {}; // source -> 'ok' | 'error', set by a ✓/✗ log line
-var _FETCH_SRC_LABEL = { EBTP: 'EBTP', AutoBTR: 'BTR', ZSTK: 'ZSTK', Heats: 'Heats' };
+var _FETCH_SRC_LABEL = { ZSTK: 'Plate Stock', Heats: 'Balance Heats' };
 function fetchSrcName(s){ return _FETCH_SRC_LABEL[s] || s; }
 function renderFetchSources(){
   var badges = document.querySelectorAll('#fetchStatus .fetch-status-src');
@@ -4049,6 +4000,7 @@ function fetchAndCacheSegment(force){
 (function(){
   var SYNC_KEY_PREFIX = 'jspl-sheetsync-';
   var ZSTK_DB_KEY = 'zstk';
+  var SLAB_STOCK_DB_KEY = 'slabstock';
   var AUTOBTR_DB_KEY = 'autobtr';
   // openEbtpDb/writeDbCache are defined earlier on this page (central EBTP
   // fetch/cache script) — reused here rather than opening a second database.
@@ -4101,9 +4053,9 @@ function fetchAndCacheSegment(force){
     renderPanelRow(src, cls, st);
   }
 
-  var SRC_LABEL = { zstk: 'ZSTK', autobtr: 'AutoBTR', ebtp: 'EBTP', heats: 'Heats' };
-  var SRC_ORDER = ['zstk', 'autobtr', 'ebtp', 'heats'];
-  var SRC_ACCENT = { zstk: '#38bdf8', autobtr: '#38bdf8', ebtp: '#38bdf8', heats: '#38bdf8' };
+  var SRC_LABEL = { zstk: 'Plate Stock', slabstock: 'Slab Stock', autobtr: 'AutoBTR', ebtp: 'EBTP', heats: 'Balance Heats' };
+  var SRC_ORDER = ['zstk', 'slabstock', 'autobtr', 'ebtp', 'heats'];
+  var SRC_ACCENT = { zstk: '#38bdf8', slabstock: '#38bdf8', autobtr: '#38bdf8', ebtp: '#38bdf8', heats: '#38bdf8' };
 
   // ── Clubbed mobile button + popup ─────────────────────────────────────
   // The single #sheetSyncClub button (≤760px, beside the header text) shows
@@ -4127,7 +4079,7 @@ function fetchAndCacheSegment(force){
       : classes.every(function(c){ return c === 'ok'; }) ? 'ok' : 'unknown';
     dot.className = 'sheet-sync-dot ' + worst;
     var okN = classes.filter(function(c){ return c === 'ok'; }).length;
-    count.textContent = okN + '/4';
+    count.textContent = okN + '/' + SRC_ORDER.length;
     var bits = SRC_ORDER.map(function(src){
       var c = srcClass(src);
       return (SRC_LABEL[src] || src) + ': ' + (c === 'ok' ? 'synced' : c === 'error' ? 'failed' : c === 'checking' ? 'syncing' : 'not synced');
@@ -4232,12 +4184,13 @@ function fetchAndCacheSegment(force){
 
     var label = SRC_LABEL[src];
     var endpoint = src === 'zstk' ? '/api/zstk-proxy'
+      : src === 'slabstock' ? '/api/slab-stock-proxy'
       : src === 'heats' ? '/api/balance-heat-proxy'
       : '/api/autobtr-proxy';
     fetchStatusShow('fetching', label);
     fetchStatusLog('→ Requesting ' + label + '…', label);
     return fetch(dashboardApiUrl(endpoint), { cache: 'no-store' }).then(function(r){
-      if(src === 'zstk'){
+      if(src === 'zstk' || src === 'slabstock'){
         return r.text().then(function(t){
           var data;
           try{ data = JSON.parse(t); }
@@ -4245,10 +4198,10 @@ function fetchAndCacheSegment(force){
           if(!r.ok || data.error) throw new Error(data.error || ('HTTP ' + r.status));
           var rows = Math.max(0, (data.values || []).length - 1);
           fetchStatusShow('parsing', label);
-          return writeZstkCache(data.values || [], rows).then(function(saved){
-            if(!saved) throw new Error('Unable to save ZSTK in browser cache');
+          return writeDbCache(src === 'zstk' ? ZSTK_DB_KEY : SLAB_STOCK_DB_KEY, data.values || [], rows).then(function(saved){
+            if(!saved) throw new Error('Unable to save ' + label + ' in browser cache');
             fetchStatusLog('✓ Synced ' + rows.toLocaleString() + ' rows — cached for all dashboards', label);
-            try{ broadcastToFrame({ type: 'zstk-cache-updated', fetchedAt: Date.now(), rowCount: rows }); }catch(e){}
+            try{ broadcastToFrame({ type: src === 'zstk' ? 'zstk-cache-updated' : 'slabstock-cache-updated', fetchedAt: Date.now(), rowCount: rows }); }catch(e){}
             return { rows: rows };
           });
         });
@@ -4262,7 +4215,7 @@ function fetchAndCacheSegment(force){
           }
           var rows = Math.max(0, csv.split(/\r?\n/).filter(function(line){ return line.trim(); }).length - 1);
           fetchStatusShow('parsing', label);
-          fetchStatusLog('✓ Verified ' + rows.toLocaleString() + ' rows from Balance Heat SAP', label);
+          fetchStatusLog('✓ Verified ' + rows.toLocaleString() + ' rows from Balance Heats SAP', label);
           return writeDbCache('heats', csv, rows).then(function(saved){
             if(!saved) throw new Error('Unable to save Heats in browser cache');
             return { rows: rows };
@@ -4347,7 +4300,7 @@ function fetchAndCacheSegment(force){
   function syncSheet(src, force){
     if(force) { _fetchStatusDismissed = false; }
     if(syncInFlight[src]) return syncInFlight[src];
-    var keys = {ebtp:EBTP_DB_KEY,zstk:ZSTK_DB_KEY,autobtr:AUTOBTR_DB_KEY,heats:'heats'};
+    var keys = {ebtp:EBTP_DB_KEY,zstk:ZSTK_DB_KEY,slabstock:SLAB_STOCK_DB_KEY,autobtr:AUTOBTR_DB_KEY,heats:'heats'};
     syncInFlight[src] = readDbCache(keys[src]).then(function(record){
       if(!force && cacheIsToday(record)){
         statusSet(src, {ok:true,at:record.fetchedAt,rows:record.rowCount});
@@ -4471,7 +4424,7 @@ function fetchAndCacheSegment(force){
   // One quiet status check per source on load, staggered so they don't
   // all hit the token endpoint in the same instant (a burst of simultaneous
   // cold-start token requests was part of what made this flaky).
-  [['zstk', 300], ['autobtr', 900], ['ebtp', 1500], ['heats', 2100]].forEach(function(pair){
+  [['zstk', 300], ['slabstock', 700], ['autobtr', 1100], ['ebtp', 1500], ['heats', 1900]].forEach(function(pair){
     setTimeout(function(){ syncSheet(pair[0], false); }, pair[1]);
   });
   // Tabs can stay open across midnight. Re-check freshness when returning to
