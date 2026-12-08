@@ -3168,13 +3168,13 @@ function wireControls() {
     if (event.data.type === 'plate-tracker-refresh-start') {
       const report = $('linkReport');
       report.hidden = false;
-      report.textContent = 'Refreshing EBTP and Balance Heat from the service account…';
+      report.textContent = 'Refreshing EBTP, Balance Heats, Slab Stock, and Plate Stock from the service account…';
     } else if (event.data.type === 'refresh-plate-tracker-sheets') {
       loadLiveServiceSheets();
     } else if (event.data.type === 'plate-tracker-refresh-error') {
       const report = $('linkReport');
       report.hidden = false;
-      report.textContent = `Could not refresh EBTP from the service account: ${event.data.error}`;
+      report.textContent = `Could not refresh the live sheets from the service account: ${event.data.error}`;
     }
   });
   const dropAll = $('dropAll');
