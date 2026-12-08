@@ -8,6 +8,7 @@
   "scripts": {
     "db:setup": "node database/setup.mjs",
     "db:migrate": "node --env-file-if-exists=.env.database database/migrate.mjs",
+    "db:import:casting": "node --env-file-if-exists=.env.database database/import-casting.mjs",
     "db:gateway": "node --env-file-if-exists=.env.database local-gateway/server.mjs",
     "db:local": "node --env-file-if-exists=.env.database local-gateway/server.mjs",
     "db:agent": "node --env-file-if-exists=.env.database database/relay-agent.mjs"

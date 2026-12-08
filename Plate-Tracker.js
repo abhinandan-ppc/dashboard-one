@@ -8,8 +8,8 @@ import {
   STAGES, STAGE_IDS, STAGE_LABEL, SOURCES,
   buildTimeline, buildLineage, layoutTree, elbowPath, defaultExpandedIds, mergeOrderContext,
   searchPlates, summarise, SLICERS, slicerValues, parseNumber, filterIssuedHeatOrders, balanceHeatValue, balanceHeatDisplayRows, isOpenBalanceHeatRecord,
-  plateStem, ebtpWorkInProgress, uniqueEbtpOrders,
-} from './plate-tracker-core.mjs?v=20261014-15';
+  plateStem, ebtpWorkInProgress, uniqueEbtpOrders, mergeDatabaseRowsWithSheetContext,
+} from './plate-tracker-core.mjs?v=20261208-1';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s)
@@ -235,7 +235,7 @@ function getWorker() {
   // A CLASSIC worker: the vendored SheetJS is a classic script loaded via
   // importScripts, which a module worker cannot call. The shared core is pulled
   // in by the worker itself with a dynamic import.
-  worker = new Worker('./plate-tracker-worker.js?v=20261014-15');
+  worker = new Worker('./plate-tracker-worker.js?v=20261208-1');
   worker.onmessage = onWorkerMessage;
   worker.onerror = (e) => {
     $('dataStatus').classList.remove('live');
@@ -257,7 +257,7 @@ function ingest(files) {
   return id;
 }
 
-function readHubEbtpCache() {
+function readHubCacheRecords(keys) {
   return new Promise((resolve, reject) => {
     let request;
     try {
@@ -274,31 +274,38 @@ function readHubEbtpCache() {
       const db = request.result;
       if (!db.objectStoreNames.contains('cache')) {
         db.close();
-        reject(new Error('The dashboard EBTP cache is unavailable. Refresh EBTP from the dashboard first.'));
+        resolve({});
         return;
       }
       try {
         const transaction = db.transaction('cache', 'readonly');
-        const read = transaction.objectStore('cache').get('latest');
-        read.onsuccess = () => {
-          const csvText = read.result?.csvText;
-          if (typeof csvText !== 'string' || !csvText.trim()) {
-            reject(new Error('No EBTP data was found in the dashboard cache after refresh.'));
-            return;
-          }
-          resolve(csvText);
-        };
-        read.onerror = () => reject(new Error('Could not read EBTP data from the dashboard cache.'));
-        transaction.oncomplete = () => db.close();
+        const records = {};
+        const store = transaction.objectStore('cache');
+        for (const key of keys) {
+          const read = store.get(key);
+          read.onsuccess = () => { records[key] = read.result || null; };
+          read.onerror = () => { records[key] = null; };
+        }
+        transaction.oncomplete = () => { db.close(); resolve(records); };
         transaction.onerror = () => {
           db.close();
-          reject(new Error('Could not read EBTP data from the dashboard cache.'));
+          reject(new Error('Could not read the dashboard live-sheet cache.'));
         };
       } catch (error) {
         db.close();
-        reject(new Error(`Could not read EBTP data from the dashboard cache: ${error.message || error}`));
+        reject(new Error(`Could not read the dashboard live-sheet cache: ${error.message || error}`));
       }
     };
+  });
+}
+
+function readHubEbtpCache() {
+  return readHubCacheRecords(['latest']).then((records) => {
+    const csvText = records.latest?.csvText;
+    if (typeof csvText !== 'string' || !csvText.trim()) {
+      throw new Error('No EBTP data was found in the dashboard cache after refresh.');
+    }
+    return csvText;
   });
 }
 
@@ -314,45 +321,89 @@ async function readLiveEbtpCsv() {
   return response.text();
 }
 
+function rowsToCsv(rows) {
+  return rows.map((row) => row.map((cell) => {
+    const value = cell == null ? '' : String(cell);
+    return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  }).join(',')).join('\n');
+}
+
+function makeLiveSheetFile(sourceId, payload) {
+  const names = {
+    ebtp: 'BTPDATA-LIVE.csv',
+    balanceHeat: 'BALANCE-HEAT-SAP.csv',
+    slabStock: 'SLAB-STOCK-LIVE.csv',
+    plateStock: 'PLATE-STOCK-LIVE.csv',
+  };
+  if (typeof payload === 'string' && payload.trim()) return new File([payload], names[sourceId], { type: 'text/csv' });
+  if (Array.isArray(payload) && payload.length) return new File([rowsToCsv(payload)], names[sourceId], { type: 'text/csv' });
+  throw new Error(`${SOURCES[sourceId].label} returned no data.`);
+}
+
+async function fetchLiveSheetPayload(sourceId) {
+  const endpoints = {
+    balanceHeat: '/api/balance-heat-proxy',
+    slabStock: '/api/slab-stock-proxy',
+    plateStock: '/api/zstk-proxy',
+  };
+  const response = await fetch(dashboardApiUrl(endpoints[sourceId]), {
+    cache: 'no-store', credentials: 'same-origin',
+  });
+  if (!response.ok) throw new Error(`${SOURCES[sourceId].label} request failed (HTTP ${response.status}).`);
+  if (sourceId === 'balanceHeat') return response.text();
+  const data = await response.json();
+  if (data.error || !Array.isArray(data.values)) {
+    throw new Error(data.error || `${SOURCES[sourceId].label} returned an invalid sheet response.`);
+  }
+  return data.values;
+}
+
 async function loadLiveServiceSheets() {
-  if (state.dataSource !== 'workbook') return;
   if (liveSheetsRequestInFlight) return;
   liveSheetsRequestInFlight = true;
   const startingJobId = jobId;
   const report = $('linkReport');
   report.hidden = false;
-  report.textContent = 'Loading refreshed EBTP and Balance Heat SAP…';
+  report.textContent = 'Loading synced EBTP, Balance Heats, Slab Stock, and Plate Stock…';
   let handedToWorker = false;
   try {
-    const [ebtpCsv, balanceHeatResponse] = await Promise.all([
-      readLiveEbtpCsv(),
-      fetch(dashboardApiUrl('/api/balance-heat-proxy'), { cache: 'no-store', credentials: 'same-origin' }),
+    const cached = window.parent !== window
+      ? await readHubCacheRecords(['latest', 'heats', 'slabstock', 'zstk'])
+      : {};
+    const payload = (sourceId, cacheKey, fallback) => {
+      const cachedValue = cached[cacheKey]?.csvText;
+      if (sourceId === 'ebtp' || sourceId === 'balanceHeat') {
+        return typeof cachedValue === 'string' && cachedValue.trim() ? cachedValue : fallback();
+      }
+      return Array.isArray(cachedValue) && cachedValue.length ? cachedValue : fallback();
+    };
+    const [ebtpCsv, balanceHeatData, slabStockRows, plateStockRows] = await Promise.all([
+      payload('ebtp', 'latest', readLiveEbtpCsv),
+      payload('balanceHeat', 'heats', () => fetchLiveSheetPayload('balanceHeat')),
+      payload('slabStock', 'slabstock', () => fetchLiveSheetPayload('slabStock')),
+      payload('plateStock', 'zstk', () => fetchLiveSheetPayload('plateStock')),
     ]);
-    if (!balanceHeatResponse.ok) {
-      throw new Error(`Balance Heat request failed (HTTP ${balanceHeatResponse.status}). Check the live Balance Heat proxy and service-account access.`);
-    }
-    const balanceHeatCsv = await balanceHeatResponse.text();
     if (jobId !== startingJobId) return;
-    if (!ebtpCsv.trim() || !balanceHeatCsv.trim()) {
-      throw new Error('EBTP or Balance Heat returned no data. Check that both source tabs contain their header rows.');
-    }
+    const files = [
+      makeLiveSheetFile('ebtp', ebtpCsv),
+      makeLiveSheetFile('balanceHeat', balanceHeatData),
+      makeLiveSheetFile('slabStock', slabStockRows),
+      makeLiveSheetFile('plateStock', plateStockRows),
+    ];
     const id = ++jobId;
     liveSheetJobId = id;
-    setProgress(0, 2, 'Reading BTPDATA-LIVE.csv…');
+    setProgress(0, files.length, `Reading ${files[0].name}…`);
     getWorker().postMessage({
       id,
-      files: [
-        new File([ebtpCsv], 'BTPDATA-LIVE.csv', { type: 'text/csv' }),
-        new File([balanceHeatCsv], 'BALANCE-HEAT-SAP.csv', { type: 'text/csv' }),
-      ],
+      files,
       mergeOrderContext: true,
-      requiredSources: ['ebtp', 'balanceHeat'],
+      requiredSources: ['ebtp', 'balanceHeat', 'slabStock', 'plateStock'],
     });
     handedToWorker = true;
   } catch (error) {
     liveSheetJobId = null;
     report.hidden = false;
-    report.textContent = `Could not load live EBTP and Balance Heat data: ${error instanceof Error ? error.message : String(error)}`;
+    report.textContent = `Could not load one or more synced sheets: ${error instanceof Error ? error.message : String(error)}`;
     console.error('Plate Tracker live-sheet refresh failed', error);
   } finally {
     if (!handedToWorker) liveSheetsRequestInFlight = false;
@@ -360,7 +411,6 @@ async function loadLiveServiceSheets() {
 }
 
 function requestLiveDataOnStartup() {
-  if (state.dataSource !== 'workbook') return;
   if (window.parent !== window) {
     window.parent.postMessage({ type: 'request-live-plate-tracker-refresh' }, '*');
     return;
@@ -402,14 +452,14 @@ function onWorkerMessage(event) {
     if (msg.mergeOrderContext === false && wasLiveSheetJob) {
       setProgress(0, 0, '');
       $('linkReport').hidden = false;
-      $('linkReport').textContent = 'Live sheets were not applied because one or both did not match the expected columns. Existing data was kept; check the EBTP and Balance Heat slot errors.';
+      $('linkReport').textContent = 'Synced sheets were not applied because one or more sources did not match the expected columns. Existing data was kept; check the source slots.';
       liveSheetJobId = null;
       liveSheetsRequestInFlight = false;
       return;
     }
     if (msg.mergeOrderContext) {
       state.plates = mergeOrderContext(state.plates, msg.plates);
-      state.stocks = state.stocks || { slab: [], plate: [] };
+      state.stocks = msg.stocks || { slab: [], plate: [] };
       state.loaded = { ...state.loaded, ...msg.loaded };
     } else {
       state.plates = msg.plates;
@@ -420,7 +470,7 @@ function onWorkerMessage(event) {
     $('detail').hidden = true;
     renderSlots();
     renderLinkReport();
-    setDataStatus(state.plates.length, state.loaded);
+    if (state.dataSource === 'workbook') setDataStatus(state.plates.length, state.loaded);
     $('clearBtn').disabled = false;
     // Facet values are counted off the loaded plates, so they are rebuilt
     // whenever the index is. Any selection made against the old data is dropped
@@ -430,6 +480,7 @@ function onWorkerMessage(event) {
     state.crossFilter = { orders: 'all', stock: 'all' };
     buildSlicerOptions();
     refresh();
+    if (state.dataSource === 'database') refreshDatabaseRowsWithSheetContext();
     setProgress(0, 0, '');
     // Only cache once the index is built; a half-parsed set would be worse
     // than none, because it would look authoritative on the next visit.
@@ -1020,23 +1071,29 @@ function renderDatabaseOrdersTable() {
     return;
   }
   if (!state.databaseRows.length) {
-    host.innerHTML = '<div class="empty-msg">No order lines are available in the active EBTP snapshot.</div>';
+    host.innerHTML = '<div class="empty-msg">No production records are available in the active Casting, Rolling, FG, or Dispatch snapshots.</div>';
     return;
   }
 
-  const headings = ['SO No.', 'Item', 'Grade', 'Customer', 'Order qty', 'Balance', 'Status', 'Stage records', 'SO date'];
+  const headings = ['SO No.', 'Item', 'Customer', 'Grade', 'Order qty', 'Balance', 'Order status', 'Balance Heats', 'Casting rows', 'Rolling rows', 'FG rows', 'Dispatch rows', 'Slab stock', 'Plate stock', 'First production', 'Last production'];
   const rows = state.databaseRows.map((order) => {
-    const stages = STAGE_IDS.map((id) => `${STAGE_LABEL[id].slice(0, 4)} ${Number(order.stages?.[id] || 0)}`).join(' · ');
     return `<tr>
       <td class="mono">${esc(order.so)}</td>
       <td class="mono">${esc(order.lineItem)}</td>
-      <td>${esc(order.grade || '—')}</td>
-      <td>${esc(order.customer || '—')}</td>
-      <td class="mono">${num(order.orderQty, 2)}</td>
-      <td class="mono">${num(order.balanceToDeliver, 2)}</td>
-      <td>${esc(order.orderStatus || '—')}</td>
-      <td class="mono">${esc(stages)}</td>
-      <td class="mono">${esc(dt(order.soDate))}</td>
+      <td>${esc(order.orderContext?.customer || '—')}</td>
+      <td>${esc(order.orderContext?.grade || order.orderContext?.extGrade || '—')}</td>
+      <td class="mono">${order.orderContext?.orderQty == null ? '—' : num(order.orderContext.orderQty, 2)}</td>
+      <td class="mono">${order.orderContext?.balanceToDeliver == null ? '—' : num(order.orderContext.balanceToDeliver, 2)}</td>
+      <td>${esc(order.orderContext?.currentStatus || '—')}</td>
+      <td class="mono">${Number(order.balanceHeat?.length || 0).toLocaleString()}</td>
+      <td class="mono">${Number(order.stages?.casting || 0).toLocaleString()}</td>
+      <td class="mono">${Number(order.stages?.rolling || 0).toLocaleString()}</td>
+      <td class="mono">${Number(order.stages?.finishing || 0).toLocaleString()}</td>
+      <td class="mono">${Number(order.stages?.dispatch || 0).toLocaleString()}</td>
+      <td class="mono">${num(order.stock?.slabQty || 0, 2)} t</td>
+      <td class="mono">${num(order.stock?.plateQty || 0, 2)} t</td>
+      <td class="mono">${esc(dt(order.firstProductionDate))}</td>
+      <td class="mono">${esc(dt(order.lastProductionDate))}</td>
     </tr>`;
   }).join('');
   const pageNumber = state.databasePage + 1;
@@ -1080,10 +1137,12 @@ async function loadDatabaseOrders({ reset = false } = {}) {
       cursor: state.databaseCursorStack[state.databasePage] || '',
     });
     if (serial !== state.databaseRequestSerial || state.dataSource !== 'database') return;
-    state.databaseRows = Array.isArray(result.records) ? result.records : [];
+    state.databaseRows = mergeDatabaseRowsWithSheetContext(
+      Array.isArray(result.records) ? result.records : [], state.plates, state.stocks,
+    );
     state.databaseNextCursor = typeof result.nextCursor === 'string' ? result.nextCursor : null;
     state.databaseHasMore = result.hasMore === true;
-    setDatabaseStatus(`Database · page ${state.databasePage + 1} · ${state.databaseRows.length} orders`, true);
+    setDatabaseStatus(`Database · page ${state.databasePage + 1} · ${state.databaseRows.length} production lines`, true);
   } catch (error) {
     if (serial !== state.databaseRequestSerial || state.dataSource !== 'database') return;
     state.databaseRows = [];
@@ -1098,6 +1157,11 @@ async function loadDatabaseOrders({ reset = false } = {}) {
       renderDatabaseOrdersTable();
     }
   }
+}
+
+function refreshDatabaseRowsWithSheetContext() {
+  state.databaseRows = mergeDatabaseRowsWithSheetContext(state.databaseRows, state.plates, state.stocks);
+  if (state.dataSource === 'database' && !state.databaseLoading) renderDatabaseOrdersTable();
 }
 
 async function setDataSource(source) {
@@ -1124,31 +1188,23 @@ async function setDataSource(source) {
     liveSheetJobId = null;
     liveSheetsRequestInFlight = false;
     if ($('uploadPanel').matches(':popover-open')) $('uploadPanel').hidePopover();
-    await idbClear();
-    if (worker) worker.postMessage({ type: 'reset', id: ++jobId });
-    state.plates = [];
-    state.stocks = { slab: [], plate: [] };
-    state.loaded = {};
     state.view = 'orders';
     state.stageFilter = [];
     state.slicers = {};
     setDatabaseStatus('Connecting to database…');
-    setDataStatus(0, {});
     renderSlots();
     refresh();
     loadDatabaseOrders({ reset: true });
+    requestLiveDataOnStartup();
     return;
   }
 
   state.databaseSocket?.close();
   state.databaseSocket = null;
   rejectDatabaseRequests('Switched to workbook mode');
-  state.plates = [];
-  state.stocks = { slab: [], plate: [] };
-  state.loaded = {};
   renderSlots();
   refresh();
-  setDataStatus(0, {});
+  setDataStatus(state.plates.length, state.loaded);
   requestLiveDataOnStartup();
 }
 

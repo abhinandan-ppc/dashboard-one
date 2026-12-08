@@ -133,6 +133,19 @@ npm run db:migrate
 npm run db:gateway
 ```
 
+To inspect or import the TCM casting workbook, run the schema-mapped dry-run
+first, then run the same command without `--dry-run` to load it transactionally:
+
+```powershell
+npm run db:import:casting -- --dry-run
+npm run db:import:casting
+```
+
+The importer reads only the casting columns declared in
+`plate-tracker-core.mjs`, keeps the mapped source cells for provenance, and
+stores workbook-only columns nowhere. It refuses to replace a different active
+casting snapshot and skips the same workbook if already active.
+
 For an on-prem host enrolled into the existing Cloudflare relay, start the
 separate outbound database agent:
 

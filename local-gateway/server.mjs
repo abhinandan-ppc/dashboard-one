@@ -163,6 +163,7 @@ const server = createServer(async (request, response) => {
         LEFT JOIN source_snapshot AS snapshot
           ON snapshot.snapshot_id = active.snapshot_id
          AND snapshot.source_code = active.source_code
+        WHERE source.source_kind = 'production'
         ORDER BY source.source_code
       `);
       sendJson(response, 200, { sources: result.rows }, origin);
@@ -212,23 +213,15 @@ const server = createServer(async (request, response) => {
       const limitParameter = `$${parameters.length}`;
 
       const result = await pool.query(`
-        WITH active_order_book AS (
-          SELECT DISTINCT ON (record.order_line_id)
-                 record.order_line_id, record.source_row_id, record.customer,
-                 record.internal_grade, record.external_grade, record.order_qty,
-                 record.balance_to_deliver, record.current_status, record.so_date
-          FROM order_book_record AS record
-          JOIN source_row AS source_row
-            ON source_row.source_row_id = record.source_row_id
-          JOIN active_source_snapshot AS active
-            ON active.source_code = 'ebtp'
-           AND active.snapshot_id = source_row.snapshot_id
-          ORDER BY record.order_line_id, record.source_row_id
-        ), active_production AS (
-          SELECT record.order_line_id, record.source_code, record.event_date
+        WITH active_production AS (
+          SELECT record.order_line_id, record.source_code, record.event_date,
+                 record.slab_id_key, record.batch_key
           FROM production_record AS record
           JOIN source_row AS source_row
             ON source_row.source_row_id = record.source_row_id
+          JOIN tracker_source AS source
+            ON source.source_code = record.source_code
+           AND source.source_kind = 'production'
           JOIN active_source_snapshot AS active
             ON active.source_code = record.source_code
            AND active.snapshot_id = source_row.snapshot_id
@@ -237,27 +230,27 @@ const server = createServer(async (request, response) => {
                  count(*) FILTER (WHERE source_code = 'casting') AS casting_count,
                  count(*) FILTER (WHERE source_code = 'rolling') AS rolling_count,
                  count(*) FILTER (WHERE source_code = 'finishing') AS finishing_count,
-                 count(*) FILTER (WHERE source_code = 'dispatch') AS dispatch_count
+                 count(*) FILTER (WHERE source_code = 'dispatch') AS dispatch_count,
+                 min(event_date) AS first_production_date,
+                 max(event_date) AS last_production_date,
+                 array_remove(array_agg(DISTINCT slab_id_key) FILTER (WHERE source_code IN ('casting', 'rolling')), NULL) AS slab_ids,
+                 array_remove(array_agg(DISTINCT batch_key) FILTER (WHERE source_code IN ('finishing', 'dispatch')), NULL) AS batch_ids
           FROM active_production
           GROUP BY order_line_id
         )
         SELECT line.order_line_id, line.so_display, line.line_item_display,
-               line.so_key, line.line_item_key, order_book.customer,
-               order_book.internal_grade, order_book.external_grade,
-               order_book.order_qty, order_book.balance_to_deliver,
-               order_book.current_status, order_book.so_date,
+               line.so_key, line.line_item_key,
                COALESCE(stage.casting_count, 0)::integer AS casting_count,
                COALESCE(stage.rolling_count, 0)::integer AS rolling_count,
                COALESCE(stage.finishing_count, 0)::integer AS finishing_count,
-               COALESCE(stage.dispatch_count, 0)::integer AS dispatch_count
+               COALESCE(stage.dispatch_count, 0)::integer AS dispatch_count,
+               stage.first_production_date, stage.last_production_date,
+               stage.slab_ids, stage.batch_ids
         FROM order_line AS line
-        JOIN active_order_book AS order_book
-          ON order_book.order_line_id = line.order_line_id
-        LEFT JOIN stage_rollup AS stage
+        JOIN stage_rollup AS stage
           ON stage.order_line_id = line.order_line_id
         WHERE ($1::text IS NULL OR line.so_key ILIKE $1 ESCAPE '!'
-           OR line.line_item_key ILIKE $1 ESCAPE '!'
-           OR order_book.customer ILIKE $1 ESCAPE '!')
+           OR line.line_item_key ILIKE $1 ESCAPE '!')
           ${cursorClause}
         ORDER BY line.so_key, line.line_item_key, line.order_line_id
         LIMIT ${limitParameter}
@@ -268,18 +261,16 @@ const server = createServer(async (request, response) => {
         orderLineId: row.order_line_id,
         so: row.so_display,
         lineItem: row.line_item_display,
-        grade: row.internal_grade || row.external_grade || '',
-        customer: row.customer || '',
-        orderQty: row.order_qty,
-        balanceToDeliver: row.balance_to_deliver,
-        orderStatus: row.current_status || '',
-        soDate: row.so_date ? String(row.so_date).slice(0, 10) : null,
         stages: {
           casting: row.casting_count,
           rolling: row.rolling_count,
           finishing: row.finishing_count,
           dispatch: row.dispatch_count,
         },
+        slabIds: row.slab_ids || [],
+        batchIds: row.batch_ids || [],
+        firstProductionDate: row.first_production_date ? String(row.first_production_date).slice(0, 10) : null,
+        lastProductionDate: row.last_production_date ? String(row.last_production_date).slice(0, 10) : null,
       }));
       const last = result.rows[Math.min(limit, result.rows.length) - 1];
       const nextCursor = hasMore && last

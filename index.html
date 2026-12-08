@@ -3646,8 +3646,14 @@ function requestLiveDataRefresh(){
         finishEbtpRefresh();
         return;
       }
-      broadcastToFrame({ type: 'refresh-plate-tracker-sheets' });
-      finishEbtpRefresh();
+      // Stock and Balance Heat sync failures are non-fatal: the tracker falls
+      // back to whatever is cached (or its own proxy fetch) for those sheets.
+      return Promise.allSettled(['zstk', 'slabstock', 'heats'].map(function(source){
+        return Promise.resolve().then(function(){ return window.__hubSyncSheet(source, true); });
+      })).then(function(){
+        broadcastToFrame({ type: 'refresh-plate-tracker-sheets' });
+        finishEbtpRefresh();
+      });
     }).catch(function(error){
       console.error('Dashboard EBTP refresh failed', error);
       broadcastToFrame({

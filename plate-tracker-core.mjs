@@ -940,7 +940,11 @@ export function mergeOrderContext(existingPlates, refreshedPlates) {
   const merged = (existingPlates || []).map((plate) => {
     const refreshed = refreshedByKey.get(plate.key);
     refreshedByKey.delete(plate.key);
-    const next = { ...plate, orders: refreshed?.orders || [] };
+    const next = {
+      ...plate,
+      orders: refreshed?.orders || [],
+      stocks: refreshed?.stocks || { slab: [], plate: [] },
+    };
     for (const field of [
       'order', 'orderQty', 'delivered', 'balanceToDeliver', 'plateStockBal',
       'btr', 'slabStockBal', 'btc', 'issued', 'btp', 'orderStatus',
@@ -951,6 +955,64 @@ export function mergeOrderContext(existingPlates, refreshedPlates) {
   });
   for (const plate of refreshedByKey.values()) merged.push(plate);
   return merged;
+}
+
+export function mergeDatabaseRowsWithSheetContext(databaseRows, sheetPlates, sheetStocks = {}) {
+  const contextByKey = new Map();
+  for (const plate of sheetPlates || []) {
+    const key = plateKey(plate.so, plate.lineItem);
+    if (key) contextByKey.set(key, plate);
+  }
+
+  const slabOwners = new Map();
+  const batchOwners = new Map();
+  for (const row of databaseRows || []) {
+    const key = plateKey(row.so, row.lineItem);
+    if (!key) continue;
+    for (const id of row.slabIds || []) addOwner(slabOwners, id, key);
+    for (const id of row.batchIds || []) addOwner(batchOwners, id, key);
+  }
+
+  return (databaseRows || []).map((row) => {
+    const key = plateKey(row.so, row.lineItem);
+    const context = contextByKey.get(key);
+    const attachStock = (records, kind, owners) => (records || []).flatMap((record) => {
+      const directKey = record.key || plateKey(record.so, record.lineItem);
+      if (directKey) return directKey === key ? [{ ...record, linkedKeys: [key], ambiguous: false }] : [];
+      const recordOwners = owners.get(normalizeKey(record.stockId));
+      if (!recordOwners || !recordOwners.has(key)) return [];
+      return [{ ...record, linkedKeys: [...recordOwners], ambiguous: recordOwners.size > 1 }];
+    });
+    const stocks = {
+      slab: attachStock(sheetStocks.slab, 'slab', slabOwners),
+      plate: attachStock(sheetStocks.plate, 'plate', batchOwners),
+    };
+    const stockQty = (records) => records.reduce(
+      (sum, record) => sum + (typeof record.stockQty === 'number' ? record.stockQty : 0), 0,
+    );
+    const orderContext = context?.order || context?.orders?.[0] || null;
+
+    return {
+      ...row,
+      key,
+      orderContext,
+      balanceHeat: orderContext?.balanceHeat || [],
+      stocks,
+      stock: {
+        slabCount: stocks.slab.length,
+        slabQty: round(stockQty(stocks.slab), 3),
+        plateCount: stocks.plate.length,
+        plateQty: round(stockQty(stocks.plate), 3),
+      },
+    };
+  });
+}
+
+function addOwner(index, id, key) {
+  const normalized = normalizeKey(id);
+  if (!normalized) return;
+  if (!index.has(normalized)) index.set(normalized, new Set());
+  index.get(normalized).add(key);
 }
 
 export function finalisePlate(plate) {
