@@ -9,7 +9,7 @@ import {
   buildTimeline, buildLineage, layoutTree, elbowPath, defaultExpandedIds, mergeOrderContext,
   searchPlates, summarise, SLICERS, slicerValues, parseNumber, filterIssuedHeatOrders, balanceHeatValue, balanceHeatDisplayRows, isOpenBalanceHeatRecord,
   plateStem, plateKey, ebtpWorkInProgress, uniqueEbtpOrders, mergeDatabaseRowsWithSheetContext,
-} from './plate-tracker-core.mjs?v=20261208-9';
+} from './plate-tracker-core.mjs?v=20261208-10';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s)
@@ -237,7 +237,7 @@ function getWorker() {
   // A CLASSIC worker: the vendored SheetJS is a classic script loaded via
   // importScripts, which a module worker cannot call. The shared core is pulled
   // in by the worker itself with a dynamic import.
-  worker = new Worker('./plate-tracker-worker.js?v=20261208-9');
+  worker = new Worker('./plate-tracker-worker.js?v=20261208-10');
   worker.onmessage = onWorkerMessage;
   worker.onerror = (e) => {
     $('dataStatus').classList.remove('live');
@@ -354,6 +354,7 @@ async function fetchLiveSheetPayload(sourceId) {
   return data.values;
 }
 
+let liveRefreshRequested = false;
 async function loadLiveServiceSheets() {
   if (liveSheetsRequestInFlight) return;
   liveSheetsRequestInFlight = true;
@@ -369,16 +370,20 @@ async function loadLiveServiceSheets() {
       : {};
     if (inFrame) {
       const keys = ['latest', 'heats', 'slabstock', 'zstk'];
-      if (keys.some((key) => !cached[key])) {
-        // The hub has not cached every sheet yet: have it sync them, then it
-        // messages back with refresh-plate-tracker-sheets.
+      if (keys.some((key) => !cached[key]) && !liveRefreshRequested) {
+        // The hub has not cached every sheet yet: have it sync them (once; it
+        // messages back with refresh-plate-tracker-sheets as sheets arrive).
+        liveRefreshRequested = true;
         window.parent.postMessage({ type: 'request-live-plate-tracker-refresh' }, '*');
+      }
+      if (!cached.latest) {
+        // The order book (EBTP) is the minimum; wait for the hub to cache it.
         report.hidden = true;
         return;
       }
       // Unchanged hub cache and an index already built from it: no parse, no network.
-      pendingLiveFingerprint = keys.map((key) => cached[key].fetchedAt || 0).join('|');
-      if (pendingLiveFingerprint === state.liveFingerprint && liveSheetsLoaded()) {
+      pendingLiveFingerprint = keys.map((key) => cached[key]?.fetchedAt || 0).join('|');
+      if (pendingLiveFingerprint === state.liveFingerprint && state.plates.length) {
         report.hidden = true;
         return;
       }
@@ -390,19 +395,24 @@ async function loadLiveServiceSheets() {
       }
       return Array.isArray(cachedValue) && cachedValue.length ? cachedValue : fallback();
     };
+    // Inside the hub, load whatever sheets it has cached so far (EBTP alone is
+    // enough to list the order book); the rest join as the hub syncs them.
+    const optional = (sourceId, cacheKey) => (inFrame
+      ? Promise.resolve(cached[cacheKey] ? payload(sourceId, cacheKey, () => null) : null)
+      : payload(sourceId, cacheKey, () => fetchLiveSheetPayload(sourceId)));
     const [ebtpCsv, balanceHeatData, slabStockRows, plateStockRows] = await Promise.all([
       payload('ebtp', 'latest', readLiveEbtpCsv),
-      payload('balanceHeat', 'heats', () => fetchLiveSheetPayload('balanceHeat')),
-      payload('slabStock', 'slabstock', () => fetchLiveSheetPayload('slabStock')),
-      payload('plateStock', 'zstk', () => fetchLiveSheetPayload('plateStock')),
+      optional('balanceHeat', 'heats'),
+      optional('slabStock', 'slabstock'),
+      optional('plateStock', 'zstk'),
     ]);
     if (jobId !== startingJobId) return;
     const files = [
       makeLiveSheetFile('ebtp', ebtpCsv),
-      makeLiveSheetFile('balanceHeat', balanceHeatData),
-      makeLiveSheetFile('slabStock', slabStockRows),
-      makeLiveSheetFile('plateStock', plateStockRows),
-    ];
+      balanceHeatData && makeLiveSheetFile('balanceHeat', balanceHeatData),
+      slabStockRows && makeLiveSheetFile('slabStock', slabStockRows),
+      plateStockRows && makeLiveSheetFile('plateStock', plateStockRows),
+    ].filter(Boolean);
     const id = ++jobId;
     liveSheetJobId = id;
     setProgress(0, files.length, `Reading ${files[0].name}…`);
@@ -410,7 +420,7 @@ async function loadLiveServiceSheets() {
       id,
       files,
       mergeOrderContext: true,
-      requiredSources: ['ebtp', 'balanceHeat', 'slabStock', 'plateStock'],
+      requiredSources: inFrame ? ['ebtp'] : ['ebtp', 'balanceHeat', 'slabStock', 'plateStock'],
     });
     handedToWorker = true;
   } catch (error) {

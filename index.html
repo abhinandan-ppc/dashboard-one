@@ -3651,8 +3651,9 @@ function requestLiveDataRefresh(){
         finishEbtpRefresh();
         return;
       }
-      // Stock and Balance Heat sync failures are non-fatal: the tracker falls
-      // back to whatever is cached (or its own proxy fetch) for those sheets.
+      // EBTP is the order book: show it now instead of waiting on the slower
+      // stock sheets. Their failures are non-fatal; the tracker uses what is cached.
+      broadcastToFrame({ type: 'refresh-plate-tracker-sheets' });
       return Promise.allSettled(['zstk', 'slabstock', 'heats'].map(function(source){
         return Promise.resolve().then(function(){ return window.__hubSyncSheet(source, true); });
       })).then(function(){

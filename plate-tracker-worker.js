@@ -280,8 +280,7 @@ async function ingestFiles(files, id, atomic = false, requiredSources = []) {
   }
   if (atomic) {
     const parsedSources = new Set(pending.map(({ result }) => result.sourceId));
-    if (failed || parsedSources.size !== requiredSources.length
-      || requiredSources.some((sourceId) => !parsedSources.has(sourceId))) {
+    if (failed || requiredSources.some((sourceId) => !parsedSources.has(sourceId))) {
       failed = true;
       self.postMessage({
         type: 'file-error', id, name: 'Live sheets',
@@ -316,7 +315,7 @@ self.onmessage = async (event) => {
   activeJobId = data.id;
   if (!core) {
     try {
-      core = await import('./plate-tracker-core.mjs?v=20261208-9');
+      core = await import('./plate-tracker-core.mjs?v=20261208-10');
     } catch (err) {
       self.postMessage({ type: 'fatal', id: data.id, error: 'Could not load the parser core: ' + ((err && err.message) || err) });
       return;
