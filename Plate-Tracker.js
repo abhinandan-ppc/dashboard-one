@@ -8,8 +8,8 @@ import {
   STAGES, STAGE_IDS, STAGE_LABEL, SOURCES,
   buildTimeline, buildLineage, layoutTree, elbowPath, defaultExpandedIds, mergeOrderContext,
   searchPlates, summarise, SLICERS, slicerValues, parseNumber, filterIssuedHeatOrders, balanceHeatValue, balanceHeatDisplayRows, isOpenBalanceHeatRecord,
-  plateStem, ebtpWorkInProgress, uniqueEbtpOrders, mergeDatabaseRowsWithSheetContext,
-} from './plate-tracker-core.mjs?v=20261208-7';
+  plateStem, plateKey, ebtpWorkInProgress, uniqueEbtpOrders, mergeDatabaseRowsWithSheetContext,
+} from './plate-tracker-core.mjs?v=20261208-8';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s)
@@ -237,7 +237,7 @@ function getWorker() {
   // A CLASSIC worker: the vendored SheetJS is a classic script loaded via
   // importScripts, which a module worker cannot call. The shared core is pulled
   // in by the worker itself with a dynamic import.
-  worker = new Worker('./plate-tracker-worker.js?v=20261208-7');
+  worker = new Worker('./plate-tracker-worker.js?v=20261208-8');
   worker.onmessage = onWorkerMessage;
   worker.onerror = (e) => {
     $('dataStatus').classList.remove('live');
@@ -1092,7 +1092,7 @@ function renderDatabaseOrdersTable() {
     return;
   }
   if (!state.databaseRows.length) {
-    host.innerHTML = '<div class="empty-msg">No production records are available in the active Casting, Rolling, FG, or Dispatch snapshots.</div>';
+    host.innerHTML = '<div class="empty-msg">No EBTP orders to list yet. The order book loads from the synced EBTP sheet.</div>';
     return;
   }
 
@@ -1132,43 +1132,68 @@ function renderDatabaseOrdersTable() {
     loadDatabaseOrders();
   });
   $('databaseNext').addEventListener('click', () => {
-    if (!state.databaseHasMore || !state.databaseNextCursor) return;
-    state.databaseCursorStack = state.databaseCursorStack.slice(0, state.databasePage + 1);
-    state.databaseCursorStack.push(state.databaseNextCursor);
+    if (!state.databaseHasMore) return;
     state.databasePage += 1;
     loadDatabaseOrders();
   });
 }
 
+// The order book is the EBTP sheet. The database only supplies what happened to
+// each order (stage counts, dates, ids), fetched for the visible page alone.
+function ebtpOrderLines() {
+  const needle = $('q').value.trim().toLowerCase();
+  return state.plates
+    .filter((plate) => plate.order && (!needle || [plate.so, plate.lineItem, plate.order.customer]
+      .some((value) => String(value ?? '').toLowerCase().includes(needle))))
+    .sort((a, b) => String(a.so).localeCompare(String(b.so), undefined, { numeric: true })
+      || String(a.lineItem).localeCompare(String(b.lineItem), undefined, { numeric: true }));
+}
+
 async function loadDatabaseOrders({ reset = false } = {}) {
   if (state.dataSource !== 'database') return;
-  if (reset) {
-    state.databaseCursorStack = [''];
-    state.databasePage = 0;
-  }
+  if (reset) state.databasePage = 0;
   const serial = ++state.databaseRequestSerial;
+  const lines = ebtpOrderLines();
+  if (!lines.length) {
+    state.databaseRows = [];
+    state.databaseHasMore = false;
+    state.databaseLoading = false;
+    state.databaseError = '';
+    setDatabaseStatus(liveSheetsLoaded() ? 'No EBTP orders match' : 'Waiting for the EBTP order book…');
+    renderDatabaseOrdersTable();
+    return;
+  }
+  const start = state.databasePage * DATABASE_PAGE_SIZE;
+  const page = lines.slice(start, start + DATABASE_PAGE_SIZE);
+  state.databaseHasMore = start + page.length < lines.length;
   state.databaseLoading = true;
   state.databaseError = '';
   renderDatabaseOrdersTable();
   setDatabaseStatus('Connecting to database…');
   try {
-    const result = await databaseRequest('orders', {
-      limit: DATABASE_PAGE_SIZE,
-      q: $('q').value.trim(),
-      cursor: state.databaseCursorStack[state.databasePage] || '',
-    });
+    const wanted = new Map(page.map((plate) => [plate.key, plate]));
+    const soList = [...new Set(page.map((plate) => String(plate.so)))];
+    const found = new Map();
+    for (let i = 0; i < soList.length; i += 6) {
+      const results = await Promise.all(soList.slice(i, i + 6).map((so) => databaseRequest('orders', { limit: 100, q: so })));
+      for (const result of results) {
+        for (const record of result.records || []) {
+          const key = plateKey(record.so, record.lineItem);
+          if (wanted.has(key)) found.set(key, record);
+        }
+      }
+    }
     if (serial !== state.databaseRequestSerial || state.dataSource !== 'database') return;
-    state.databaseRows = mergeDatabaseRowsWithSheetContext(
-      Array.isArray(result.records) ? result.records : [], state.plates, state.stocks,
-    );
-    state.databaseNextCursor = typeof result.nextCursor === 'string' ? result.nextCursor : null;
-    state.databaseHasMore = result.hasMore === true;
-    setDatabaseStatus(`Database · page ${state.databasePage + 1} · ${state.databaseRows.length} production lines`, true);
+    const empty = { casting: 0, rolling: 0, finishing: 0, dispatch: 0 };
+    state.databaseRows = mergeDatabaseRowsWithSheetContext(page.map((plate) => found.get(plate.key) || {
+      so: plate.so, lineItem: plate.lineItem, stages: empty, slabIds: [], batchIds: [],
+      firstProductionDate: null, lastProductionDate: null,
+    }), state.plates, state.stocks);
+    setDatabaseStatus(`Database · EBTP orders ${start + 1}–${start + page.length} of ${lines.length}`, true);
   } catch (error) {
     if (serial !== state.databaseRequestSerial || state.dataSource !== 'database') return;
     state.databaseRows = [];
     state.databaseHasMore = false;
-    state.databaseNextCursor = null;
     state.databaseError = databaseErrorMessage(error);
     setDatabaseStatus(state.databaseError.startsWith('Local database relay')
       ? 'Database relay not configured'
@@ -1184,8 +1209,7 @@ async function loadDatabaseOrders({ reset = false } = {}) {
 }
 
 function refreshDatabaseRowsWithSheetContext() {
-  state.databaseRows = mergeDatabaseRowsWithSheetContext(state.databaseRows, state.plates, state.stocks);
-  if (state.dataSource === 'database' && !state.databaseLoading) renderDatabaseOrdersTable();
+  if (state.dataSource === 'database') loadDatabaseOrders({ reset: true });
 }
 
 async function setDataSource(source) {
