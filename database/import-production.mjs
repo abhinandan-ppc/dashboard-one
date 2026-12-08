@@ -6,6 +6,8 @@
 //
 // --replace  make the new snapshot active; the previously active snapshot is
 //            kept in the database as 'superseded' (nothing is deleted).
+// --keep-unallocated  also keep rows with no SO + line item (order_line_id NULL);
+//            they remain traceable through their batch / slab id.
 // --through  skip records dated after the given day (IST for "today") and
 //            report how many were skipped.
 import { createHash } from 'node:crypto';
@@ -55,7 +57,7 @@ const flagValue = (name) => {
 const sourceCode = args[0];
 const config = SOURCES[sourceCode];
 if (!config) {
-  console.error(`Usage: import-production.mjs <${Object.keys(SOURCES).join('|')}> [file] [--dry-run] [--replace] [--through <date|today>]`);
+  console.error(`Usage: import-production.mjs <${Object.keys(SOURCES).join('|')}> [file] [--dry-run] [--replace] [--through <date|today>] [--keep-unallocated]`);
   process.exit(2);
 }
 const throughArg = flagValue('--through');
@@ -63,6 +65,7 @@ const positional = args.slice(1).filter((arg, i, all) => !arg.startsWith('--') &
 const workbookPath = path.resolve(root, positional[0] || config.file);
 const dryRun = args.includes('--dry-run');
 const replace = args.includes('--replace');
+const keepUnallocated = args.includes('--keep-unallocated');
 const batchSize = 250;
 const parserVersion = 'plate-tracker-core-v20261208-1';
 const schemaVersion = '001_initial_schema';
@@ -105,7 +108,7 @@ async function insertBatches(client, table, columns, rows, returning = '') {
 }
 
 const workbookBytes = await readFile(workbookPath);
-const contentHash = createHash('sha256').update(workbookBytes).update(`|through=${through || ''}`).digest('hex');
+const contentHash = createHash('sha256').update(workbookBytes).update(`|through=${through || ''}|unallocated=${keepUnallocated}`).digest('hex');
 let sheetName;
 let rows;
 if (config.stream) {
@@ -136,13 +139,13 @@ const mappedHeaders = mappedColumns.map((c) => c.header);
 
 const stats = {
   sourceRows: 0, acceptedRows: 0, acceptedRecords: 0, rejectedRows: 0,
-  clubbedRows: 0, invalidDates: 0, skippedAfterCutoff: 0,
+  clubbedRows: 0, invalidDates: 0, skippedAfterCutoff: 0, unallocatedRecords: 0,
 };
 // Rows whose records are all dated after the cutoff are skipped, not rejected.
 function recordsFor(raw) {
   const mapped = {};
   for (const c of mappedColumns) mapped[c.header] = raw[c.index];
-  const all = rowToRecords(mapped, sourceCode, resolved.mapping);
+  const all = rowToRecords(mapped, sourceCode, resolved.mapping, { allowUnallocated: keepUnallocated });
   if (!through) return { records: all, skipped: 0 };
   const kept = all.filter((r) => !r.date || r.date <= through);
   return { records: kept, skipped: all.length - kept.length };
@@ -167,9 +170,10 @@ for (let i = 1; i < rows.length; i += 1) {
   stats.acceptedRecords += records.length;
   if (records.length > 1) stats.clubbedRows += 1;
   for (const r of records) {
+    if (!r.key) stats.unallocatedRecords += 1;
     if (!r.date) stats.invalidDates += 1;
     const key = rowKey(r);
-    if (!lineItems.has(key)) lineItems.set(key, { soKey: r.so, lineItemKey: r.lineItem });
+    if (r.key && !lineItems.has(key)) lineItems.set(key, { soKey: r.so, lineItemKey: r.lineItem });
   }
   parsedRows.push({ sourceRowNumber: i + 1, raw, records });
 }
@@ -259,7 +263,7 @@ try {
         const sourceRowId = ids.get(entry.sourceRowNumber);
         entry.records.forEach((r, ordinal) => {
           production.push([
-            sourceRowId, ordinal + 1, sourceCode, orderIds.get(rowKey(r)), r.date,
+            sourceRowId, ordinal + 1, sourceCode, (r.key && orderIds.get(rowKey(r))) || null, r.date,
             r.weight ?? null, null, r.thicknessMm ?? null, r.widthMm ?? null, r.lengthMm ?? null,
             r.grade ?? null, r.extGrade ?? null, r.customer ?? null,
             r.slabId ?? null, normalizeKey(r.slabId) || null,

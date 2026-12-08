@@ -148,6 +148,9 @@ npm run db:import:fg                     # FG / finishing data
 All three run `database/import-production.mjs <casting|rolling|finishing> [file] [--dry-run]
 [--replace] [--through <date|today>]`. The npm scripts pass `--replace`, which
 makes the new snapshot active and keeps the previous one as `superseded`.
+`db:import:fg` also passes `--keep-unallocated`: rows with no SO + line item are
+kept with a NULL order line and stay traceable by batch ID (add the flag to any
+import to do the same).
 
 The importer reads only the casting columns declared in
 `plate-tracker-core.mjs`, keeps the mapped source cells for provenance, and

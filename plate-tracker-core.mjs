@@ -630,11 +630,17 @@ const PASSTHROUGH_FIELDS = [
 //
 // Unmapped columns are preserved on `raw` so "every characteristic" stays
 // available in the UI without re-parsing.
-export function rowToRecords(row, sourceId, mapping) {
+export function rowToRecords(row, sourceId, mapping, options = {}) {
   const pairs = sourceId === 'balanceHeat'
     ? readBalanceHeatIdPairs(row, mapping)
     : readIdPairs(row, mapping);
-  if (!pairs.length) return [];
+  if (!pairs.length) {
+    // Unallocated rows (no SO + line item) are kept by importers that can track
+    // them through their own batch / slab id; the UI path never asks for this.
+    if (!options.allowUnallocated) return [];
+    const record = buildRecord(row, sourceId, mapping, { so: '', lineItem: '', unallocated: true });
+    return record && (record.batch || record.slabId || record.heatId || record.materialDoc) ? [record] : [];
+  }
   if (pairs.length === 1) {
     const record = buildRecord(row, sourceId, mapping, pairs[0]);
     return record ? [record] : [];
@@ -665,7 +671,7 @@ function buildRecord(row, sourceId, mapping, ids) {
   const so = normalizeKey(ids.so !== undefined ? ids.so : get('so'));
   const lineItem = normalizeLineItem(ids.lineItem !== undefined ? ids.lineItem : get('lineItem'));
   const key = plateKey(so, lineItem);
-  if (!key) return null;
+  if (!key && !ids.unallocated) return null;
 
   const record = { key, so, lineItem, stage: sourceId, date: toISODate(get('date')) };
 
