@@ -767,6 +767,8 @@ export function rowToStockRecord(row, sourceId, mapping) {
     if (value === undefined || value === null || value === '') continue;
     record[field] = String(value).trim();
   }
+  // Plate ids start with their parent slab id (=LEFT(PLATE ID, 8) in the sheets).
+  if (source.stockKind === 'plate' && !record.slabId) record.slabId = identity.slice(0, 8);
 
   for (const field of ['stockQty', 'agingDays']) {
     const value = parseNumber(get(field));
@@ -882,6 +884,8 @@ export function buildIndex(byStage) {
     } else {
       const index = kind === 'slab' ? slabOwners : plateOwners;
       keys = new Set(index.get(normalizeKey(record.stockId)) || []);
+      // Plate stock not yet finished/dispatched links through its parent slab.
+      if (!keys.size && kind === 'plate' && record.slabId) keys = new Set(slabOwners.get(normalizeKey(record.slabId)) || []);
     }
     record.linkedKeys = [...keys];
     record.ambiguous = keys.size > 1;
@@ -979,7 +983,8 @@ export function mergeDatabaseRowsWithSheetContext(databaseRows, sheetPlates, she
     const attachStock = (records, kind, owners) => (records || []).flatMap((record) => {
       const directKey = record.key || plateKey(record.so, record.lineItem);
       if (directKey) return directKey === key ? [{ ...record, linkedKeys: [key], ambiguous: false }] : [];
-      const recordOwners = owners.get(normalizeKey(record.stockId));
+      let recordOwners = owners.get(normalizeKey(record.stockId));
+      if (!recordOwners && kind === 'plate' && record.slabId) recordOwners = slabOwners.get(normalizeKey(record.slabId));
       if (!recordOwners || !recordOwners.has(key)) return [];
       return [{ ...record, linkedKeys: [...recordOwners], ambiguous: recordOwners.size > 1 }];
     });
