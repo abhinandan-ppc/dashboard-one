@@ -78,7 +78,7 @@ async function handleQuery(socket, message) {
 function connect() {
   if (stopped) return;
   const socket = new WebSocket(relay);
-  socket.on('open', () => { retryDelay = 1000; });
+  socket.on('open', () => { retryDelay = 1000; console.log('Relay connected; waiting for challenge.'); });
   socket.on('message', (raw) => {
     if (raw.length > 400000) { socket.close(1009, 'Message too large'); return; }
     let message;
@@ -94,13 +94,15 @@ function connect() {
       running.add(task);
     }
   });
-  socket.on('close', () => {
+  socket.on('close', (code, reason) => {
+    console.log(`Relay connection closed (${code}${reason?.length ? ` ${reason}` : ''}); retrying in ${retryDelay} ms.`);
     if (stopped) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(connect, retryDelay);
     retryDelay = Math.min(retryDelay * 2, 30000);
   });
-  socket.on('error', () => {});
+  socket.on('unexpected-response', (_request, response) => console.error(`Relay rejected the connection: HTTP ${response.statusCode}.`));
+  socket.on('error', (error) => console.error(`Relay connection error: ${error.message}`));
 }
 
 function shutdown() {
