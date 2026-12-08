@@ -212,10 +212,30 @@ const server = createServer(async (request, response) => {
       parameters.push(limit + 1);
       const limitParameter = `$${parameters.length}`;
 
-      // Query-based paging: choose the page of order lines first (filter, cursor,
-      // limit), then total production records for just those lines through the
-      // order_line_id index. Nothing is aggregated across the whole table.
-      const activeProduction = `
+      // Query-based paging: walk order lines in (so_key, line_item_key) index
+      // order and total production records per line through the order_line_id
+      // index, stopping after one page. Nothing is aggregated across the table.
+      // (so_key, line_item_key) is unique, so it alone defines the page order.
+      const result = await pool.query(`
+        SELECT line.order_line_id, line.so_display, line.line_item_display,
+               line.so_key, line.line_item_key,
+               stage.casting_count::integer AS casting_count,
+               stage.rolling_count::integer AS rolling_count,
+               stage.finishing_count::integer AS finishing_count,
+               stage.dispatch_count::integer AS dispatch_count,
+               stage.first_production_date, stage.last_production_date,
+               stage.slab_ids, stage.batch_ids
+        FROM order_line AS line
+        CROSS JOIN LATERAL (
+          SELECT count(*) AS total,
+                 count(*) FILTER (WHERE record.source_code = 'casting') AS casting_count,
+                 count(*) FILTER (WHERE record.source_code = 'rolling') AS rolling_count,
+                 count(*) FILTER (WHERE record.source_code = 'finishing') AS finishing_count,
+                 count(*) FILTER (WHERE record.source_code = 'dispatch') AS dispatch_count,
+                 min(record.event_date)::text AS first_production_date,
+                 max(record.event_date)::text AS last_production_date,
+                 array_remove(array_agg(DISTINCT record.slab_id_key) FILTER (WHERE record.source_code IN ('casting', 'rolling')), NULL) AS slab_ids,
+                 array_remove(array_agg(DISTINCT record.batch_key) FILTER (WHERE record.source_code IN ('finishing', 'dispatch')), NULL) AS batch_ids
           FROM production_record AS record
           JOIN source_row AS source_row
             ON source_row.source_row_id = record.source_row_id
@@ -224,42 +244,15 @@ const server = createServer(async (request, response) => {
            AND source.source_kind = 'production'
           JOIN active_source_snapshot AS active
             ON active.source_code = record.source_code
-           AND active.snapshot_id = source_row.snapshot_id`;
-      const result = await pool.query(`
-        WITH page AS (
-          SELECT line.order_line_id, line.so_display, line.line_item_display,
-                 line.so_key, line.line_item_key
-          FROM order_line AS line
-          WHERE ($1::text IS NULL OR line.so_key ILIKE $1 ESCAPE '!'
-             OR line.line_item_key ILIKE $1 ESCAPE '!')
-            ${cursorClause}
-            AND EXISTS (SELECT 1 ${activeProduction}
-                        WHERE record.order_line_id = line.order_line_id)
-          ORDER BY line.so_key, line.line_item_key, line.order_line_id
-          LIMIT ${limitParameter}
-        )
-        SELECT page.order_line_id, page.so_display, page.line_item_display,
-               page.so_key, page.line_item_key,
-               stage.casting_count::integer AS casting_count,
-               stage.rolling_count::integer AS rolling_count,
-               stage.finishing_count::integer AS finishing_count,
-               stage.dispatch_count::integer AS dispatch_count,
-               stage.first_production_date, stage.last_production_date,
-               stage.slab_ids, stage.batch_ids
-        FROM page
-        CROSS JOIN LATERAL (
-          SELECT count(*) FILTER (WHERE record.source_code = 'casting') AS casting_count,
-                 count(*) FILTER (WHERE record.source_code = 'rolling') AS rolling_count,
-                 count(*) FILTER (WHERE record.source_code = 'finishing') AS finishing_count,
-                 count(*) FILTER (WHERE record.source_code = 'dispatch') AS dispatch_count,
-                 min(record.event_date)::text AS first_production_date,
-                 max(record.event_date)::text AS last_production_date,
-                 array_remove(array_agg(DISTINCT record.slab_id_key) FILTER (WHERE record.source_code IN ('casting', 'rolling')), NULL) AS slab_ids,
-                 array_remove(array_agg(DISTINCT record.batch_key) FILTER (WHERE record.source_code IN ('finishing', 'dispatch')), NULL) AS batch_ids
-          ${activeProduction}
-          WHERE record.order_line_id = page.order_line_id
+           AND active.snapshot_id = source_row.snapshot_id
+          WHERE record.order_line_id = line.order_line_id
         ) AS stage
-        ORDER BY page.so_key, page.line_item_key, page.order_line_id
+        WHERE stage.total > 0
+          AND ($1::text IS NULL OR line.so_key ILIKE $1 ESCAPE '!'
+           OR line.line_item_key ILIKE $1 ESCAPE '!')
+          ${cursorClause}
+        ORDER BY line.so_key, line.line_item_key
+        LIMIT ${limitParameter}
       `, parameters);
 
       const hasMore = result.rows.length > limit;
