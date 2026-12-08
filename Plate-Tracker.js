@@ -9,7 +9,7 @@ import {
   buildTimeline, buildLineage, layoutTree, elbowPath, defaultExpandedIds, mergeOrderContext,
   searchPlates, summarise, SLICERS, slicerValues, parseNumber, filterIssuedHeatOrders, balanceHeatValue, balanceHeatDisplayRows, isOpenBalanceHeatRecord,
   plateStem, ebtpWorkInProgress, uniqueEbtpOrders, mergeDatabaseRowsWithSheetContext,
-} from './plate-tracker-core.mjs?v=20261208-6';
+} from './plate-tracker-core.mjs?v=20261208-7';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s)
@@ -237,7 +237,7 @@ function getWorker() {
   // A CLASSIC worker: the vendored SheetJS is a classic script loaded via
   // importScripts, which a module worker cannot call. The shared core is pulled
   // in by the worker itself with a dynamic import.
-  worker = new Worker('./plate-tracker-worker.js?v=20261208-6');
+  worker = new Worker('./plate-tracker-worker.js?v=20261208-7');
   worker.onmessage = onWorkerMessage;
   worker.onerror = (e) => {
     $('dataStatus').classList.remove('live');
@@ -323,13 +323,6 @@ async function readLiveEbtpCsv() {
   return response.text();
 }
 
-function rowsToCsv(rows) {
-  return rows.map((row) => row.map((cell) => {
-    const value = cell == null ? '' : String(cell);
-    return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-  }).join(',')).join('\n');
-}
-
 function makeLiveSheetFile(sourceId, payload) {
   const names = {
     ebtp: 'BTPDATA-LIVE.csv',
@@ -338,7 +331,8 @@ function makeLiveSheetFile(sourceId, payload) {
     plateStock: 'PLATE-STOCK-LIVE.csv',
   };
   if (typeof payload === 'string' && payload.trim()) return new File([payload], names[sourceId], { type: 'text/csv' });
-  if (Array.isArray(payload) && payload.length) return new File([rowsToCsv(payload)], names[sourceId], { type: 'text/csv' });
+  // Row arrays go to the worker as-is; only text payloads still need a File.
+  if (Array.isArray(payload) && payload.length) return { name: names[sourceId], rows: payload };
   throw new Error(`${SOURCES[sourceId].label} returned no data.`);
 }
 
