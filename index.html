@@ -226,6 +226,10 @@ input { font: inherit; color: inherit; }
 }
 .sheet-sync-panel.open { display: flex; }
 .sheet-sync-panel-title { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tm); padding: 2px 6px 6px; }
+.sheet-sync-all { margin: 0 4px 6px; min-height: 36px; border-radius: var(--radius-pill); border: 1px solid var(--glass-border); background: var(--input-bg); color: var(--tx); font-size: 12px; font-weight: 800; }
+.sheet-sync-all:hover:not(:disabled) { background: var(--input-hover); }
+.sheet-sync-all:disabled { opacity: .6; cursor: progress; }
+.sheet-sync-all:focus-visible { outline: 2px solid var(--sky, currentColor); outline-offset: 2px; }
 .sheet-sync-row {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   padding: 9px 10px; border-radius: var(--radius-s); border: 1px solid transparent;
@@ -1400,6 +1404,7 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
 </div>
 <div class="sheet-sync-panel" id="sheetSyncPanel" role="dialog" aria-label="Sheet sync status">
   <div class="sheet-sync-panel-title">Live sheets</div>
+  <button class="sheet-sync-all" id="sheetSyncAll" type="button">Sync all</button>
   <!-- .sheet-sync-row-act holds a hidden spinner (CSS-swap via .is-busy) so the
        Sync/Retry label is replaced by a spinner while that source is syncing. -->
   <button class="sheet-sync-row" data-src="zstk" type="button">
@@ -4352,6 +4357,15 @@ function fetchAndCacheSegment(force){
   }
 
   window.__hubSyncSheet = syncSheet;
+  (function(){
+    var all = document.getElementById('sheetSyncAll');
+    if(!all) return;
+    all.addEventListener('click', function(){
+      all.disabled = true; all.textContent = 'Syncing…';
+      Promise.allSettled(SRC_ORDER.map(function(src){ return syncSheet(src, true); }))
+        .then(function(){ all.disabled = false; all.textContent = 'Sync all'; });
+    });
+  })();
 
   document.querySelectorAll('.sheet-sync-chip').forEach(function(chip){
     render(chip.dataset.src);
