@@ -137,14 +137,20 @@ To inspect or import the TCM casting workbook, run the schema-mapped dry-run
 first, then run the same command without `--dry-run` to load it transactionally:
 
 ```powershell
-npm run db:import:casting -- --dry-run
-npm run db:import:casting
+npm run db:import:casting -- --dry-run   # db_upload/tcm-full.xlsx
+npm run db:import:casting                # new snapshot, becomes active
+npm run db:import:rolling -- --dry-run   # db_upload/roll-full.xlsx
+npm run db:import:rolling                # skips rows dated after today (IST)
 ```
+
+Both run `database/import-production.mjs <casting|rolling> [file] [--dry-run]
+[--replace] [--through <date|today>]`. The npm scripts pass `--replace`, which
+makes the new snapshot active and keeps the previous one as `superseded`.
 
 The importer reads only the casting columns declared in
 `plate-tracker-core.mjs`, keeps the mapped source cells for provenance, and
-stores workbook-only columns nowhere. It refuses to replace a different active
-casting snapshot and skips the same workbook if already active.
+stores workbook-only columns nowhere. Without `--replace` it refuses to replace a different
+active snapshot, and it skips the same workbook if already active.
 
 For an on-prem host enrolled into the existing Cloudflare relay, start the
 separate outbound database agent:

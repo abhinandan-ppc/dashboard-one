@@ -68,7 +68,7 @@ export const SOURCES = {
       so: { header: 'SO', required: true },
       lineItem: { header: 'Line Item', required: true },
       date: { header: 'DATE', required: true },
-      slabId: { header: 'SLAB_ID' },
+      slabId: { header: 'SLAB_ID', alt: ['SLAB ID'] },
       status: { header: 'Rolling Status' },
       weight: { header: 'WEIGHT' },
       grade: { header: 'Internal grade' },
@@ -77,7 +77,7 @@ export const SOURCES = {
       length: { header: 'LENGTH' },
       width: { header: 'WIDTH' },
       thickness: { header: 'Thickness' },
-      yield: { header: 'Yield' },
+      yield: { header: 'Yield', alt: ['Yield %'] },
       utLevel: { header: 'UT LEVEL' },
       edgeCondition: { header: 'Edge Condition' },
       rakePoint: { header: 'Rake Point' },
@@ -340,6 +340,15 @@ export function toISODate(raw) {
   const text = String(raw).trim();
   if (!text) return null;
   if (/^\d+(\.\d+)?$/.test(text)) return excelSerialToISO(parseFloat(text));
+  // SAP-style day-first text ("01.04.2025" is 1 April). Date() would read it
+  // month-first, or reject any day above 12.
+  const dayFirst = text.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (dayFirst) {
+    const [, d, m, y] = dayFirst.map(Number);
+    const iso = new Date(Date.UTC(y, m - 1, d));
+    return iso.getUTCFullYear() === y && iso.getUTCMonth() === m - 1 && iso.getUTCDate() === d
+      ? iso.toISOString().slice(0, 10) : null;
+  }
   const parsed = new Date(text);
   if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
   return null;
