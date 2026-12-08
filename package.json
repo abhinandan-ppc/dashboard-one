@@ -10,6 +10,7 @@
     "db:migrate": "node --env-file-if-exists=.env.database database/migrate.mjs",
     "db:import:casting": "node --env-file-if-exists=.env.database database/import-production.mjs casting --replace",
     "db:import:rolling": "node --env-file-if-exists=.env.database database/import-production.mjs rolling --replace --through today",
+    "db:import:fg": "node --max-old-space-size=6144 --env-file-if-exists=.env.database database/import-production.mjs finishing --replace --through today",
     "db:gateway": "node --env-file-if-exists=.env.database local-gateway/server.mjs",
     "db:local": "node --env-file-if-exists=.env.database local-gateway/server.mjs",
     "db:agent": "node --env-file-if-exists=.env.database database/relay-agent.mjs"

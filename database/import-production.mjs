@@ -1,7 +1,7 @@
 // Import a production workbook (casting or rolling) into the database as a new
 // snapshot.
 //
-//   node --env-file=.env.database database/import-production.mjs <casting|rolling>
+//   node --env-file=.env.database database/import-production.mjs <casting|rolling|finishing>
 //        [file] [--dry-run] [--replace] [--through <YYYY-MM-DD|today>]
 //
 // --replace  make the new snapshot active; the previously active snapshot is
@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import pg from 'pg';
+import { readFirstSheetRows } from './xlsx-stream.mjs';
 import {
   isSourceAcceptable, normalizeKey, resolveColumns, rowToRecords,
 } from '../plate-tracker-core.mjs';
@@ -35,6 +36,14 @@ const SOURCES = {
     detailTable: 'rolling_detail',
     detailColumns: ['rolling_status', 'yield_pct', 'ut_level', 'edge_condition', 'rake_point'],
     detail: (r) => [r.status, r.yieldPct, r.utLevel, r.edgeCondition, r.rakePoint],
+  },
+  finishing: {
+    file: 'db_upload/fg-full.xlsx',
+    sheet: 'FY',
+    stream: true, // the sheet is ~450 MB of XML, beyond what SheetJS can parse
+    detailTable: 'finishing_detail',
+    detailColumns: ['material_document', 'movement_type', 'from_sloc', 'to_sloc', 'ut_status', 'quality_remark'],
+    detail: (r) => [r.materialDoc, r.movementType, r.fromSloc, r.toSloc, r.utStatus, r.qualityRemark],
   },
 };
 
@@ -97,12 +106,22 @@ async function insertBatches(client, table, columns, rows, returning = '') {
 
 const workbookBytes = await readFile(workbookPath);
 const contentHash = createHash('sha256').update(workbookBytes).update(`|through=${through || ''}`).digest('hex');
-const XLSX = loadXlsxParser(await readFile(path.join(root, 'plate-tracker-xlsx.js'), 'utf8'));
-const workbook = XLSX.read(workbookBytes, { type: 'buffer', cellDates: true });
-if (workbook.SheetNames.length !== 1 || workbook.SheetNames[0] !== config.sheet) {
-  throw new Error(`Expected a single "${config.sheet}" sheet for ${sourceCode}; found: ${workbook.SheetNames.join(', ') || '(none)'}.`);
+let sheetName;
+let rows;
+if (config.stream) {
+  ({ sheetName, rows } = await readFirstSheetRows(workbookPath));
+} else {
+  const XLSX = loadXlsxParser(await readFile(path.join(root, 'plate-tracker-xlsx.js'), 'utf8'));
+  const workbook = XLSX.read(workbookBytes, { type: 'buffer', cellDates: true });
+  if (workbook.SheetNames.length !== 1) {
+    throw new Error(`Expected a single sheet for ${sourceCode}; found: ${workbook.SheetNames.join(', ') || '(none)'}.`);
+  }
+  sheetName = workbook.SheetNames[0];
+  rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, raw: true, defval: null });
 }
-const rows = XLSX.utils.sheet_to_json(workbook.Sheets[config.sheet], { header: 1, raw: true, defval: null });
+if (sheetName !== config.sheet) {
+  throw new Error(`Expected the "${config.sheet}" sheet for ${sourceCode}; found: ${sheetName || '(none)'}.`);
+}
 const headers = (rows[0] || []).map((v) => String(v ?? '').trim());
 const resolved = resolveColumns(headers, sourceCode);
 if (!isSourceAcceptable(resolved)) {
@@ -156,7 +175,7 @@ for (let i = 1; i < rows.length; i += 1) {
 }
 
 const report = {
-  source: sourceCode, workbook: path.relative(root, workbookPath), sheet: config.sheet,
+  source: sourceCode, workbook: path.relative(root, workbookPath), sheet: sheetName,
   through, contentSha256: contentHash, mappedHeaders,
   missingOptionalColumns: resolved.missing.filter((m) => !m.required).map((m) => m.header),
   uniqueOrderLines: lineItems.size, ...stats,
@@ -205,7 +224,7 @@ try {
       parser_version, schema_version, headers, source_row_count, accepted_record_count, rejected_row_count
     ) VALUES ($1, $2, 'loading', $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11)
     RETURNING snapshot_id
-  `, [sourceCode, run.rows[0].run_id, path.basename(workbookPath), config.sheet, contentHash,
+  `, [sourceCode, run.rows[0].run_id, path.basename(workbookPath), sheetName, contentHash,
     parserVersion, schemaVersion, JSON.stringify(mappedHeaders),
     stats.sourceRows, stats.acceptedRecords, stats.rejectedRows]);
   const snapshotId = snapshot.rows[0].snapshot_id;

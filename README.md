@@ -141,9 +141,11 @@ npm run db:import:casting -- --dry-run   # db_upload/tcm-full.xlsx
 npm run db:import:casting                # new snapshot, becomes active
 npm run db:import:rolling -- --dry-run   # db_upload/roll-full.xlsx
 npm run db:import:rolling                # skips rows dated after today (IST)
+npm run db:import:fg -- --dry-run      # db_upload/fg-full.xlsx (streamed; ~450 MB sheet)
+npm run db:import:fg                     # FG / finishing data
 ```
 
-Both run `database/import-production.mjs <casting|rolling> [file] [--dry-run]
+All three run `database/import-production.mjs <casting|rolling|finishing> [file] [--dry-run]
 [--replace] [--through <date|today>]`. The npm scripts pass `--replace`, which
 makes the new snapshot active and keeps the previous one as `superseded`.
 
