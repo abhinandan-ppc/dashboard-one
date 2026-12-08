@@ -9,7 +9,7 @@ import {
   buildTimeline, buildLineage, layoutTree, elbowPath, defaultExpandedIds, mergeOrderContext,
   searchPlates, summarise, SLICERS, slicerValues, parseNumber, filterIssuedHeatOrders, balanceHeatValue, balanceHeatDisplayRows, isOpenBalanceHeatRecord,
   plateStem, ebtpWorkInProgress, uniqueEbtpOrders, mergeDatabaseRowsWithSheetContext,
-} from './plate-tracker-core.mjs?v=20261208-5';
+} from './plate-tracker-core.mjs?v=20261208-6';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s)
@@ -237,7 +237,7 @@ function getWorker() {
   // A CLASSIC worker: the vendored SheetJS is a classic script loaded via
   // importScripts, which a module worker cannot call. The shared core is pulled
   // in by the worker itself with a dynamic import.
-  worker = new Worker('./plate-tracker-worker.js?v=20261208-5');
+  worker = new Worker('./plate-tracker-worker.js?v=20261208-6');
   worker.onmessage = onWorkerMessage;
   worker.onerror = (e) => {
     $('dataStatus').classList.remove('live');
@@ -1177,7 +1177,10 @@ async function loadDatabaseOrders({ reset = false } = {}) {
     state.databaseNextCursor = null;
     state.databaseError = databaseErrorMessage(error);
     setDatabaseStatus(state.databaseError.startsWith('Local database relay')
-      ? 'Database relay not configured' : 'Database unavailable');
+      ? 'Database relay not configured'
+      : state.databaseError.startsWith('Database host agent is offline') ? 'Database host offline'
+        : state.databaseError.startsWith('Cloudflare database relay') ? 'Database relay unavailable'
+          : 'Database unavailable');
   } finally {
     if (serial === state.databaseRequestSerial && state.dataSource === 'database') {
       state.databaseLoading = false;

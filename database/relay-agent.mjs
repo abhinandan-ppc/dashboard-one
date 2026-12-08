@@ -1,4 +1,18 @@
+import { appendFileSync } from 'node:fs';
+import net from 'node:net';
 import WebSocket from 'ws';
+
+// The agent writes its own log (timestamped) so concurrent launchers never fight
+// over a shell redirect. database/agent.log is gitignored.
+const logFile = new URL('./agent.log', import.meta.url);
+for (const level of ['log', 'error']) {
+  const original = console[level].bind(console);
+  console[level] = (...parts) => {
+    original(...parts);
+    try { appendFileSync(logFile, `${new Date().toISOString()} ${parts.join(' ')}
+`); } catch { /* logging is best-effort */ }
+  };
+}
 
 const relayValue = process.env.AUTOMATION_RELAY_URL;
 const agentSecret = process.env.DATABASE_AGENT_SECRET;
@@ -22,6 +36,20 @@ if (relay.protocol !== 'https:' && relay.protocol !== 'http:') {
 relay.protocol = relay.protocol === 'https:' ? 'wss:' : 'ws:';
 relay.pathname = '/database-connect';
 relay.search = '';
+
+// Single instance: the relay keeps only ONE database agent and a newer connection
+// replaces the older, so two agents on one PC would knock each other offline.
+// Holding a loopback port is the lock; exit code 3 tells the run loop to stop.
+const lockPort = Number(process.env.PLATE_TRACKER_AGENT_LOCK_PORT || 3201);
+const lock = net.createServer();
+lock.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.log('Another relay agent is already running on this PC; exiting.');
+    process.exit(3);
+  }
+  console.error(`Agent lock failed: ${error.message}`);
+});
+await new Promise((resolve) => lock.listen(lockPort, '127.0.0.1', resolve));
 
 let stopped = false;
 let retryDelay = 1000;
@@ -78,6 +106,15 @@ async function handleQuery(socket, message) {
 function connect() {
   if (stopped) return;
   const socket = new WebSocket(relay);
+  let alive = true;
+  // Protocol-level keepalive: idle sockets are dropped silently by proxies, which
+  // would leave the relay thinking the host is up (or us thinking we are).
+  const heartbeat = setInterval(() => {
+    if (!alive) { socket.terminate(); return; }
+    alive = false;
+    try { socket.ping(); } catch { socket.terminate(); }
+  }, 25000);
+  socket.on('pong', () => { alive = true; });
   socket.on('open', () => { retryDelay = 1000; console.log('Relay connected; waiting for challenge.'); });
   socket.on('message', (raw) => {
     if (raw.length > 400000) { socket.close(1009, 'Message too large'); return; }
@@ -89,13 +126,22 @@ function connect() {
       send(socket, { type: 'databaseAuthenticate', nonce: message.nonce, secret: agentSecret });
       return;
     }
+    if (message.type === 'databaseReady') {
+      console.log('Relay accepted the agent; database host is online.');
+      return;
+    }
     if (message.type === 'databaseQuery' && typeof message.requestId === 'string') {
       const task = handleQuery(socket, message).finally(() => running.delete(task));
       running.add(task);
     }
   });
   socket.on('close', (code, reason) => {
+    clearInterval(heartbeat);
     console.log(`Relay connection closed (${code}${reason?.length ? ` ${reason}` : ''}); retrying in ${retryDelay} ms.`);
+    if (String(reason) === 'Database agent replaced') {
+      console.log('Another agent took over the relay; exiting to avoid a reconnect fight.');
+      process.exit(3);
+    }
     if (stopped) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(connect, retryDelay);
