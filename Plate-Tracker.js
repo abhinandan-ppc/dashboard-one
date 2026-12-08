@@ -9,7 +9,7 @@ import {
   buildTimeline, buildLineage, layoutTree, elbowPath, defaultExpandedIds, mergeOrderContext,
   searchPlates, summarise, SLICERS, slicerValues, parseNumber, filterIssuedHeatOrders, balanceHeatValue, balanceHeatDisplayRows, isOpenBalanceHeatRecord,
   plateStem, ebtpWorkInProgress, uniqueEbtpOrders, mergeDatabaseRowsWithSheetContext,
-} from './plate-tracker-core.mjs?v=20261208-4';
+} from './plate-tracker-core.mjs?v=20261208-5';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s)
@@ -20,6 +20,7 @@ const balanceHeatDisplayValue = (value) =>
 
 const state = {
   dataSource: 'workbook',
+  liveFingerprint: null,
   databaseRows: [],
   databaseCursorStack: [''],
   databasePage: 0,
@@ -228,6 +229,7 @@ function setProgress(done, total, label) {
 let worker = null;
 let jobId = 0;
 let liveSheetJobId = null;
+let pendingLiveFingerprint = null;
 let liveSheetsRequestInFlight = false;
 
 function getWorker() {
@@ -235,7 +237,7 @@ function getWorker() {
   // A CLASSIC worker: the vendored SheetJS is a classic script loaded via
   // importScripts, which a module worker cannot call. The shared core is pulled
   // in by the worker itself with a dynamic import.
-  worker = new Worker('./plate-tracker-worker.js?v=20261208-4');
+  worker = new Worker('./plate-tracker-worker.js?v=20261208-5');
   worker.onmessage = onWorkerMessage;
   worker.onerror = (e) => {
     $('dataStatus').classList.remove('live');
@@ -367,9 +369,26 @@ async function loadLiveServiceSheets() {
   report.textContent = 'Loading synced EBTP, Balance Heats, Slab Stock, and Plate Stock…';
   let handedToWorker = false;
   try {
-    const cached = window.parent !== window
+    const inFrame = window.parent !== window;
+    const cached = inFrame
       ? await readHubCacheRecords(['latest', 'heats', 'slabstock', 'zstk'])
       : {};
+    if (inFrame) {
+      const keys = ['latest', 'heats', 'slabstock', 'zstk'];
+      if (keys.some((key) => !cached[key])) {
+        // The hub has not cached every sheet yet: have it sync them, then it
+        // messages back with refresh-plate-tracker-sheets.
+        window.parent.postMessage({ type: 'request-live-plate-tracker-refresh' }, '*');
+        report.hidden = true;
+        return;
+      }
+      // Unchanged hub cache and an index already built from it: no parse, no network.
+      pendingLiveFingerprint = keys.map((key) => cached[key].fetchedAt || 0).join('|');
+      if (pendingLiveFingerprint === state.liveFingerprint && liveSheetsLoaded()) {
+        report.hidden = true;
+        return;
+      }
+    }
     const payload = (sourceId, cacheKey, fallback) => {
       const cachedValue = cached[cacheKey]?.csvText;
       if (sourceId === 'ebtp' || sourceId === 'balanceHeat') {
@@ -416,11 +435,9 @@ function liveSheetsLoaded() {
   return ['ebtp', 'balanceHeat', 'slabStock', 'plateStock'].every((id) => state.loaded?.[id]);
 }
 
+// Reads the hub's already-cached sheets; only a missing cache asks the hub to
+// sync (see loadLiveServiceSheets). The hub's refresh button forces a re-sync.
 function requestLiveDataOnStartup() {
-  if (window.parent !== window) {
-    window.parent.postMessage({ type: 'request-live-plate-tracker-refresh' }, '*');
-    return;
-  }
   loadLiveServiceSheets();
 }
 
@@ -490,7 +507,11 @@ function onWorkerMessage(event) {
     setProgress(0, 0, '');
     // Only cache once the index is built; a half-parsed set would be worse
     // than none, because it would look authoritative on the next visit.
-    idbPut({ plates: state.plates, stocks: state.stocks, loaded: state.loaded, savedAt: Date.now() });
+    if (wasLiveSheetJob) state.liveFingerprint = pendingLiveFingerprint;
+    idbPut({
+      plates: state.plates, stocks: state.stocks, loaded: state.loaded,
+      fingerprint: state.liveFingerprint || null, savedAt: Date.now(),
+    });
     if (wasLiveSheetJob) {
       liveSheetJobId = null;
       liveSheetsRequestInFlight = false;
@@ -3320,6 +3341,7 @@ function wireControls() {
 
   $('clearBtn').addEventListener('click', async () => {
     await idbClear();
+    state.liveFingerprint = null;
     // The worker holds the parsed records, so it has to be emptied too or the
     // next upload would re-index data the user just discarded.
     if (worker) worker.postMessage({ type: 'reset', id: ++jobId });
@@ -3425,6 +3447,7 @@ async function restoreCache() {
   state.plates = cached.plates;
   state.stocks = cached.stocks || { slab: [], plate: [] };
   state.loaded = cached.loaded || {};
+  state.liveFingerprint = cached.fingerprint || null;
   renderSlots();
   renderLinkReport();
   setDataStatus(state.plates.length, state.loaded);
