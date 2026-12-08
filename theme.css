@@ -509,7 +509,7 @@ a.card:hover {
 .fs-toggle-icon,.fs-close-icon{width:16px;height:16px;display:block;flex:0 0 16px}
 .fs-toggle-icon svg,.fs-close-icon{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .fs-toggle-icon svg{width:16px;height:16px;display:block;transition:transform .18s cubic-bezier(.2,0,0,1)}
-.fetch-status:not(.minimized) .fs-toggle-icon svg{transform:rotate(180deg)}
+.fetch-status.minimized .fs-toggle-icon svg{transform:rotate(180deg)}
 .fetch-status-minimize:hover{background:var(--s2);border-color:var(--bdr);color:var(--text)}
 .fetch-status-minimize:active{transform:scale(.96)}
 .fetch-status-minimize:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
@@ -517,8 +517,8 @@ a.card:hover {
 .fetch-status.minimized{padding:12px 14px;gap:10px}
 .fetch-status .fetch-status-minimize{width:36px;height:36px;min-width:36px;padding:0;box-shadow:none;flex-shrink:0}
 .fetch-status .fetch-status-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:none;letter-spacing:0;font-size:13px}
-.fetch-status .fetch-status-sources{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0}
-.fetch-status .fetch-status-src{justify-content:center;min-width:0;padding:5px 6px;font-size:11px;letter-spacing:0}
+.fetch-status .fetch-status-sources{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0}
+.fetch-status .fetch-status-src{justify-content:center;gap:4px;min-width:0;padding:5px 4px;font-size:11px;letter-spacing:0;white-space:nowrap}
 .fetch-status .loader-track{height:3px;background:var(--bdr);margin:0}
 @media(pointer:coarse){
  .fetch-status-head{grid-template-columns:16px minmax(0,1fr) 44px 44px;gap:4px}
