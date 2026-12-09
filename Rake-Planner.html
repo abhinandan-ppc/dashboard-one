@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="theme.css"/>
-<link rel="stylesheet" href="rake-map.css?v=30"/>
+<link rel="stylesheet" href="rake-map.css?v=34"/>
 <script src="jspl-local-api.js"></script>
 <style>
 .rake-probable-backdrop{position:fixed;inset:0;z-index:700;background:#0009;display:grid;place-items:center;padding:16px}
@@ -4084,12 +4084,18 @@ function ReverseLimitProvider({children}){
   const value=useMemo(()=>({km,set:v=>setKm(Math.min(800,Math.max(0,Number(v)||0)))}),[km]);
   return<ReverseLimitContext.Provider value={value}>{children}</ReverseLimitContext.Provider>;
 }
-function ReverseLimitSlider({className='reverse-limit'}){
+function ReverseLimitSlider({className='reverse-limit',main=false}){
   const{km,set}=useReverseLimit();
+  const number=<input type="number" min={0} max={800} value={km} onChange={e=>set(e.target.value)} aria-label="Reverse limit in kilometers"/>;
+  const range=<input type="range" min={0} max={600} step={10} value={Math.min(km,600)} onChange={e=>set(e.target.value)} aria-label="Adjust reverse limit"/>;
+  // Sidebar version mirrors the other filters: caps label above, one pill control below.
+  if(main)return<div className={className} role="group" aria-label="Reverse limit">
+    <div className="reverse-limit-title">Reverse limit</div>
+    <div className="reverse-limit-pill">{range}{number}<span>km</span></div>
+  </div>;
   return<div className={className} role="group" aria-label="Reverse limit">
-    <label><span>Reverse limit</span>
-      <input type="number" min={0} max={800} value={km} onChange={e=>set(e.target.value)} aria-label="Reverse limit in kilometers"/><span>km</span></label>
-    <input type="range" min={0} max={600} step={10} value={Math.min(km,600)} onChange={e=>set(e.target.value)} aria-label="Adjust reverse limit"/>
+    <label><span>Reverse limit</span>{number}<span>km</span></label>
+    {range}
   </div>;
 }
 function haversine(lat1,lng1,lat2,lng2){
@@ -5649,7 +5655,7 @@ function FilterPanel({allR,allS,allO,allM,allWagon,allHTC,allRem,allCust,
 
   return<div style={{width:'100%',display:'flex',flexDirection:'column',gap:14,overflowY:'auto',
     padding:'0 4px 12px',WebkitOverflowScrolling:'touch'}}>
-    <ReverseLimitSlider className="reverse-limit reverse-limit-main"/>
+    <ReverseLimitSlider main className="reverse-limit reverse-limit-main"/>
     {/* header */}
     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexShrink:0,paddingTop:mob?2:0}}>
       <span style={{fontFamily:F.h,fontSize:12,fontWeight:700,color:'var(--mute)',letterSpacing:'.14em',textTransform:'uppercase'}}>Filters</span>
