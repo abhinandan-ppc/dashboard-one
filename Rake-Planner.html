@@ -2352,8 +2352,7 @@ function CompletionBar({items}){
   const pct=v=>total.bal?Math.round(v/total.bal*100):0;
   return <div className="actual-completion" title={stages.map(s=>`${s.label}: ${fmt(s.value)} MT`).join(' · ')}>
     <div className="actual-stock-track" role="progressbar" aria-label="Issued + Slab + WIP + FG stock coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,Math.round(percentage))} aria-valuetext={`${fmt(covered)} MT, ${Math.round(percentage)}% of balance to PGI; ${stages.map(s=>`${s.label} ${fmt(s.value)} MT`).join(', ')}`}><span className="actual-stock-fill" style={{width:`${Math.min(100,percentage)}%`}}>{stages.map(s=><span className="actual-stock-segment" key={s.label} title={`${s.label}: ${fmt(s.value)} MT`} style={{width:`${covered?s.value/covered*100:0}%`,background:s.color}}/>)}</span></div>
-    <small title="(FG + WIP + Slab) ÷ balance to PGI">{pct(total.values[0]+total.values[1]+total.values[2])}% stock coverage</small>
-    <small title="Issued ÷ balance to PGI">{pct(total.values[3])}% plan coverage</small>
+    <small><span title="Stock coverage: (FG + WIP + Slab) ÷ balance to PGI">{pct(total.values[0]+total.values[1]+total.values[2])}% stock</span> | <span title="Plan coverage: Issued ÷ balance to PGI">{pct(total.values[3])}% plan</span></small>
   </div>;
 }
 function usePlanningDialog(onClose){
