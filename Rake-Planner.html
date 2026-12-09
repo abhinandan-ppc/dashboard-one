@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="theme.css"/>
-<link rel="stylesheet" href="rake-map.css?v=34"/>
+<link rel="stylesheet" href="rake-map.css?v=37"/>
 <script src="jspl-local-api.js"></script>
 <style>
 .rake-probable-backdrop{position:fixed;inset:0;z-index:700;background:#0009;display:grid;place-items:center;padding:16px}
@@ -2458,15 +2458,23 @@ function BackupOrderColumnFilter({column,values,selected,onChange,pill=false}){
     </div>,document.body)}
   </>;
 }
-function BackupDestinationMap({hub,listed,picked}){
-  const ref=useRef(null),mapRef=useRef(null),layerRef=useRef(null),fitRef=useRef('');
+function backupOrderDistance(ord,sid){
+  const hub=resolveHub(sid),c=orderCoords(ord),lat=Number(c?.[0]),lng=Number(c?.[1]);
+  if(!hub||!c||!Number.isFinite(lat)||!Number.isFinite(lng))return null;
+  return{km:Math.round(haversine(hub.lat,hub.lng,lat,lng)),forward:forwardDistance(ANGUL.lat,ANGUL.lng,hub.lat,hub.lng,lat,lng)>=0};
+}
+function BackupDestinationMap({hub,listed,picked,onToggleCity}){
+  const ref=useRef(null),mapRef=useRef(null),layerRef=useRef(null),fitRef=useRef(''),toggleRef=useRef(onToggleCity);
+  toggleRef.current=onToggleCity;
   useEffect(()=>{
     if(!ref.current||!window.L)return undefined;
     const map=window.L.map(ref.current,{center:[22.8,80],zoom:4,scrollWheelZoom:false,zoomControl:false,attributionControl:false});
     mapRef.current=map;layerRef.current=window.L.layerGroup().addTo(map);
     window.L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${C.isDark?'Dark':'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{maxZoom:16}).addTo(map);
     const timer=setTimeout(()=>map.invalidateSize({animate:false}),120);
-    return()=>{clearTimeout(timer);map.remove();mapRef.current=null;};
+    const resize=window.ResizeObserver?new ResizeObserver(()=>map.invalidateSize({animate:false})):null;
+    resize?.observe(ref.current);
+    return()=>{clearTimeout(timer);resize?.disconnect();map.remove();mapRef.current=null;};
   },[]);
   useEffect(()=>{
     const map=mapRef.current,layer=layerRef.current,L=window.L;
@@ -2480,11 +2488,12 @@ function BackupDestinationMap({hub,listed,picked}){
       city.mt+=Math.max(0,n2(parseFloat(ord['Bal to PGI'])));city.picked=city.picked||isPicked;cities.set(key,city);
     };
     listed.forEach(o=>add(o,false));picked.forEach(o=>add(o,true));
-    cities.forEach(city=>{
+    cities.forEach((city,key)=>{
       bounds.push([city.lat,city.lng]);
       if(hub&&city.picked)L.polyline([[hub.lat,hub.lng],[city.lat,city.lng]],{color:C.amber,weight:1.5,opacity:.6,dashArray:'5 6'}).addTo(layer);
       L.circleMarker([city.lat,city.lng],{radius:city.picked?7:5,color:'#fff',weight:city.picked?2:1,fillColor:city.picked?C.amber:'#38bdf8',fillOpacity:city.picked?1:.75})
-        .addTo(layer).bindTooltip(`${city.name} · ${fmt(city.mt)} MT${city.picked?' · selected':''}`,{direction:'top'});
+        .addTo(layer).bindTooltip(`${city.name} · ${fmt(city.mt)} MT${city.picked?' · selected':''} — click to ${city.picked?'deselect':'select'}`,{direction:'top'})
+        .on('click',()=>toggleRef.current?.(key));
     });
     if(hub){
       L.circleMarker([hub.lat,hub.lng],{radius:8,color:'#fff',weight:2,fillColor:'#22c55e',fillOpacity:1}).addTo(layer).bindTooltip(`${hub.name||'Siding'} siding`,{direction:'top'});
@@ -2522,6 +2531,11 @@ function ProbableOrders({plan,predictedData,onClose}){
   const visibleIds=visibleOptions.map(o=>RakePlanningRules.orderKey(o.ord));
   const allVisibleSelected=visibleIds.length>0&&visibleIds.every(id=>selected.has(id));
   const toggleAllVisible=()=>setSelected(previous=>{const next=new Set(previous);visibleIds.forEach(id=>allVisibleSelected?next.delete(id):next.add(id));return next;});
+  const toggleCity=key=>{
+    const ids=visibleOptions.filter(o=>orderPlaceKey(o.ord)===key).map(o=>RakePlanningRules.orderKey(o.ord));
+    if(!ids.length)return;
+    setSelected(previous=>{const next=new Set(previous),all=ids.every(id=>next.has(id));ids.forEach(id=>all?next.delete(id):next.add(id));return next;});
+  };
   const planHub=useMemo(()=>resolveHub(plan.siding),[plan.siding]);
   const listedOrds=useMemo(()=>visibleOptions.map(o=>o.ord),[visibleOptions]);
   const picked=options.filter(o=>selected.has(RakePlanningRules.orderKey(o.ord)));
@@ -2540,26 +2554,17 @@ function ProbableOrders({plan,predictedData,onClose}){
   const download=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(picked.map(({ord,release})=>({Siding:plan.siding,SO:ord['SO No.'],Item:ord._LineItem||ord.SOItm,Customer:ord['Sold To Party Name'],City:ord['Ship To Party City'],State:ord._State,Grade:ord['Ext Grade'],'Length (m)':ord['Length Plan'],'Width (mm)':ord.Width,'Supply condition':backupOrderSupplyCategory(ord),'Wagon type':ord._WagonType||'—','Planned mode':ord._ModeC||ord.MODE,Release:release,'Balance MT':ord['Bal to PGI'],Status:'DRAFT'}))),'Draft');XLSX.writeFile(wb,`Rake Draft ${plan.siding}.xlsx`);};
   return ReactDOM.createPortal(<div className="rake-probable-backdrop"><section ref={dialogRef} className="rake-probable backup-dialog" role="dialog" aria-modal="true" aria-label={`Backup orders for ${plan.siding}`}>
     <header><div><h3>{plan.siding} · Backup orders</h3></div><button onClick={onClose}>Close</button></header>
-    <div className="backup-top"><dl className="backup-summary">
-      <div><dt>Planned</dt><dd>{fmt(plan.bal)} <small>MT</small></dd></div>
-      <div><dt>Target</dt><dd>{fmt(limit.target)} <small>MT</small></dd><small>±3%: {fmt(limit.minimum)}–{fmt(limit.maximum)} MT</small></div>
-      <div data-shortfall={limit.missing>0}><dt>Shortfall</dt><dd>{fmt(limit.missing)} <small>MT</small></dd></div>
-    </dl>
-    <BackupDestinationMap hub={planHub} listed={listedOrds} picked={pickedOrds}/></div>
+    <div className="backup-body"><div className="backup-main">
     {options.length>0&&<div className="backup-filter-bar" role="group" aria-label="Filter backup orders">
       <span>Filters</span>
       {BACKUP_QUICK_FILTERS.map(key=>{const column=BACKUP_ORDER_FILTER_COLUMNS.find(c=>c.key===key);
         return<BackupOrderColumnFilter pill key={key} column={column} values={filterValues[key]} selected={columnFilters[key]}
           onChange={values=>updateColumnFilter(key,values)}/>;})}
       {Object.keys(columnFilters).length>0&&<button type="button" className="backup-filter-clear-all" onClick={()=>setColumnFilters({})}>Clear filters</button>}
-      <ReverseLimitSlider className="reverse-limit reverse-limit-inline"/>
       <label className="backup-switch" title="Also list FI(1) released and waiting-for-FI orders">
         <input type="checkbox" role="switch" checked={includeUnreleased} onChange={e=>setIncludeUnreleased(e.target.checked)}/>
         <span className="backup-switch-track" aria-hidden="true"/>Include unreleased
       </label>
-      <button type="button" className="backup-select-all" disabled={!visibleIds.length} onClick={toggleAllVisible}>
-        {allVisibleSelected?'Deselect all':'Select all'} ({visibleIds.length})
-      </button>
     </div>}
     {options.length>0&&<div className="backup-status" aria-live="polite">
       <span><b>{releaseCounts.Released||0}</b> Released</span>
@@ -2567,22 +2572,24 @@ function ProbableOrders({plan,predictedData,onClose}){
       {includeUnreleased&&!!releaseCounts['Other / review']&&<span><b>{releaseCounts['Other / review']}</b> Other</span>}
       {options.length!==reachable.length&&<span className="backup-status-muted">{options.length-reachable.length} hidden beyond {reverseKm} km reverse</span>}
       {filteredOptions.length!==reachable.length&&<span className="backup-status-muted">{filteredOptions.length} of {reachable.length} after filters</span>}
+      <ReverseLimitSlider className="reverse-limit reverse-limit-inline"/>
     </div>}
     {options.length>0?<div className="probable-table-scroll" tabIndex={0} aria-label="Backup orders table"><table>
       <thead><tr>
-        <th><label className="backup-select"><input type="checkbox" aria-label="Select all listed orders" checked={allVisibleSelected} onChange={toggleAllVisible}/></label></th>{BACKUP_ORDER_FILTER_COLUMNS.map(column=><th key={column.key}><div className="backup-column-heading">
+        <th><label className="backup-select"><input type="checkbox" aria-label="Select all listed orders" checked={allVisibleSelected} onChange={toggleAllVisible}/></label></th>{BACKUP_ORDER_FILTER_COLUMNS.map(column=><React.Fragment key={column.key}><th><div className="backup-column-heading">
           <span>{column.label}</span>
           <BackupOrderColumnFilter column={column} values={filterValues[column.key]} selected={columnFilters[column.key]}
             onChange={values=>updateColumnFilter(column.key,values)}/>
-        </div></th>)}
+        </div></th>{column.key==='city'&&<th>Distance</th>}</React.Fragment>)}
       </tr></thead>
       <tbody>
-        {!visibleOptions.length?<tr><td className="backup-filter-empty-row" colSpan={BACKUP_ORDER_FILTER_COLUMNS.length+1}>{filteredOptions.length?'Only unreleased orders match. Turn on “Include unreleased” to list them.':'No orders match the selected filters. Clear one or more filters to show backup orders.'}</td></tr>
+        {!visibleOptions.length?<tr><td className="backup-filter-empty-row" colSpan={BACKUP_ORDER_FILTER_COLUMNS.length+2}>{filteredOptions.length?'Only unreleased orders match. Turn on “Include unreleased” to list them.':'No orders match the selected filters. Clear one or more filters to show backup orders.'}</td></tr>
           :visibleOptions.map(({ord})=>{
             const id=RakePlanningRules.orderKey(ord);
             return<tr key={id} data-selected={selected.has(id)}>
               <td><label className="backup-select"><input aria-label={`Select order ${id}`} type="checkbox" checked={selected.has(id)} onChange={()=>setSelected(previous=>{const next=new Set(previous);next.has(id)?next.delete(id):next.add(id);return next;})}/></label></td>
-              {BACKUP_ORDER_FILTER_COLUMNS.map((column,i)=><td key={column.key} className={i===0?'backup-order-id':undefined}>{column.value(ord)}</td>)}
+              {BACKUP_ORDER_FILTER_COLUMNS.map((column,i)=><React.Fragment key={column.key}><td className={i===0?'backup-order-id':undefined}>{column.value(ord)}</td>{column.key==='city'&&<td>{(()=>{const d=backupOrderDistance(ord,plan.siding);
+                return d?<span className="backup-distance" data-dir={d.forward?'fwd':'rev'} title={d.forward?'Forward of the siding':'Reverse of the siding'}><i aria-hidden="true">{d.forward?'→':'←'}</i>{d.km} km<span className="sr-only">{d.forward?' forward':' reverse'}</span></span>:'—';})()}</td>}</React.Fragment>)}
             </tr>;
           })}
       </tbody>
@@ -2590,6 +2597,15 @@ function ProbableOrders({plan,predictedData,onClose}){
       <strong>No {plan.siding} predictor orders remain outside the {plan.siding} actual plan.</strong>
       <span>All predicted {plan.siding} orders are already present in the {plan.siding} actual plan, or none match this siding.</span>
     </div>}
+    </div>
+    <aside className="backup-side" aria-label="Backup target and destinations">
+    <dl className="backup-summary">
+      <div><dt>Planned</dt><dd>{fmt(plan.bal)} <small>MT</small></dd></div>
+      <div><dt>Target</dt><dd>{fmt(limit.target)} <small>MT</small></dd><small>±3%: {fmt(limit.minimum)}–{fmt(limit.maximum)} MT</small></div>
+      <div data-shortfall={limit.missing>0}><dt>Shortfall</dt><dd>{fmt(limit.missing)} <small>MT</small></dd></div>
+    </dl>
+    <BackupDestinationMap hub={planHub} listed={listedOrds} picked={pickedOrds} onToggleCity={toggleCity}/>
+    </aside></div>
     <footer><div className="backup-selection"><strong>{picked.length} orders selected · {fmt(added)} MT</strong><span>Remaining shortfall: {fmt(remaining)} MT{plan.bal+added>limit.maximum?' · Above target tolerance — review draft':''}</span></div><button className="backup-save" disabled={!picked.length} onClick={save}>Save draft</button><button disabled={!picked.length} onClick={download}>Download draft</button>{notice&&<span className="backup-notice" role="status">{notice}</span>}</footer>
   </section></div>,document.body);
 }
