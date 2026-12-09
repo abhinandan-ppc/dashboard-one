@@ -710,3 +710,7 @@ html body .rake-probable .backup-select-all:disabled{opacity:.5;cursor:default}
 .backup-side{padding:0 0 16px}
 .backup-side .backup-map{border-radius:var(--radius-lg);min-height:240px}
 @media(max-width:900px){.backup-body{padding:12px 14px 16px}.backup-side{padding-bottom:0}}
+
+/* Every popup / window backdrop blurs the page behind it */
+.rake-probable-backdrop,.total-map-backdrop,.rake-unplanned-backdrop,[data-overlay-backdrop]{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+@media(prefers-reduced-transparency:reduce){.rake-probable-backdrop,.total-map-backdrop,.rake-unplanned-backdrop,[data-overlay-backdrop]{-webkit-backdrop-filter:none;backdrop-filter:none;background:#000c}}
