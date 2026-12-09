@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="theme.css"/>
+<link rel="stylesheet" href="theme.css?v=20261208-2"/>
 <script src="jspl-local-api.js"></script>
 <style>
 /* NOTE: most tokens now come from theme.css (linked in <head> above).
@@ -226,6 +226,10 @@ input { font: inherit; color: inherit; }
 }
 .sheet-sync-panel.open { display: flex; }
 .sheet-sync-panel-title { font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tm); padding: 2px 6px 6px; }
+.sheet-sync-all { margin: 0 4px 6px; min-height: 36px; border-radius: var(--radius-pill); border: 1px solid var(--glass-border); background: var(--input-bg); color: var(--tx); font-size: 12px; font-weight: 800; }
+.sheet-sync-all:hover:not(:disabled) { background: var(--input-hover); }
+.sheet-sync-all:disabled { opacity: .6; cursor: progress; }
+.sheet-sync-all:focus-visible { outline: 2px solid var(--sky, currentColor); outline-offset: 2px; }
 .sheet-sync-row {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   padding: 9px 10px; border-radius: var(--radius-s); border: 1px solid transparent;
@@ -1400,6 +1404,7 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
 </div>
 <div class="sheet-sync-panel" id="sheetSyncPanel" role="dialog" aria-label="Sheet sync status">
   <div class="sheet-sync-panel-title">Live sheets</div>
+  <button class="sheet-sync-all" id="sheetSyncAll" type="button">Sync all</button>
   <!-- .sheet-sync-row-act holds a hidden spinner (CSS-swap via .is-busy) so the
        Sync/Retry label is replaced by a spinner while that source is syncing. -->
   <button class="sheet-sync-row" data-src="zstk" type="button">
@@ -1603,9 +1608,11 @@ var DEFAULTS = [
   {id:"rake-planner",     name:"Rake Planner",      path:"Rake-Planner.html",     icon:"train"},
   {id:"pm-yard",          name:"PM Yard",           path:"PM-Yard.html",         icon:"warehouse"},
   {id:"plate-tagging-tool", name:"Plate Tagging Tool", path:"Plate-Tagging-Tool.html", icon:"tag"},
+  {id:"thickness-tolerance", name:"Thickness Tolerance", path:"Thickness-Tolerance.html", icon:"ruler"},
   {id:"vdo-generator",     name:"VDO Generator",     path:"VDO-Generator.html",    icon:"clock"},
   {id:"grade-clubbing-matrix", name:"Grade Clubbing Matrix", path:"Grade-Clubbing-Matrix.html", icon:"layoutDashboard"},
   {id:"order-status-report", name:"Order Status Report", path:"Order-Status-Report.html", icon:"clipboardList"},
+  {id:"plate-tracker", name:"Plate Tracker", path:"Plate-Tracker.html", icon:"layers"},
   {id:"auto-btp", name:"Auto BTR / BTP", path:"Auto-BTP.html", icon:"layoutDashboard"},
   {id:"truck-dashboard",   name:"Truck Dashboard",   path:"Truck-Dashboard.html",   icon:"truck"}
 ];
@@ -1619,9 +1626,8 @@ function loadItems(){
     // AI Chat was retired — prune it from anyone's already-saved layout.
     // Retired/hidden pages: AI Chat was removed, and the SMS Heat Planner Daily/Monthly
     // tiles are folded into the single parent "SMS Heat Planner" card.
-    // Main-only: Plate Tracker remains available in dev, but is unlisted here.
-    var RETIRED_IDS = { "ai-chat":1, "sms-heat-planner-daily":1, "sms-heat-planner-monthly":1, "plate-tracker":1 };
-    var pruned = parsed.filter(function(it){ return !it || (!RETIRED_IDS[it.id] && !/(^|\/)plate-tracker\.html(?:[?#]|$)/i.test(String(it.path||''))); });
+    var RETIRED_IDS = { "ai-chat":1, "sms-heat-planner-daily":1, "sms-heat-planner-monthly":1 };
+    var pruned = parsed.filter(function(it){ return !it || !RETIRED_IDS[it.id]; });
     var seen = new Set(pruned.map(function(it){ return it && it.id; }).filter(Boolean));
     var merged = pruned.slice();
     DEFAULTS.forEach(function(def){
@@ -3330,7 +3336,7 @@ setStyle(readStoredStyle());
 <div class="fetch-status minimized" id="fetchStatus" style="display:none">
   <div class="fetch-status-head">
     <div class="fetch-status-spinner"></div>
-    <div class="fetch-status-label" id="fetchStatusLabel">Fetching EBTP data…</div>
+    <div class="fetch-status-label" id="fetchStatusLabel">Fetching EBTP…</div>
     <button class="fetch-status-minimize" id="fetchStatusMinimize" type="button" aria-label="Expand log" title="Expand log" aria-expanded="false">
       <span class="fs-toggle-icon" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="m4 6 4 4 4-4"/></svg></span>
     </button>
@@ -3338,10 +3344,10 @@ setStyle(readStoredStyle());
   </div>
   <div class="fetch-status-sources">
     <span class="fetch-status-src" data-src="EBTP"><i class="fetch-status-src-dot"></i><span>EBTP</span></span>
-    <span class="fetch-status-src" data-src="AutoBTR"><i class="fetch-status-src-dot"></i><span>AutoBTR</span></span>
-    <span class="fetch-status-src" data-src="Plate Stock"><i class="fetch-status-src-dot"></i><span>Plate Stock</span></span>
-    <span class="fetch-status-src" data-src="Slab Stock"><i class="fetch-status-src-dot"></i><span>Slab Stock</span></span>
-    <span class="fetch-status-src" data-src="Balance Heats"><i class="fetch-status-src-dot"></i><span>Balance Heats</span></span>
+    <span class="fetch-status-src" data-src="AutoBTR"><i class="fetch-status-src-dot"></i><span>BTR</span></span>
+    <span class="fetch-status-src" data-src="Plate Stock"><i class="fetch-status-src-dot"></i><span>Plate</span></span>
+    <span class="fetch-status-src" data-src="Slab Stock"><i class="fetch-status-src-dot"></i><span>Slab</span></span>
+    <span class="fetch-status-src" data-src="Balance Heats"><i class="fetch-status-src-dot"></i><span>Heats</span></span>
   </div>
   <div class="loader-track"><div class="loader-bar" id="fetchStatusBar"></div></div>
   <div class="fetch-status-log" id="fetchStatusLog"></div>
@@ -3645,8 +3651,15 @@ function requestLiveDataRefresh(){
         finishEbtpRefresh();
         return;
       }
+      // EBTP is the order book: show it now instead of waiting on the slower
+      // stock sheets. Their failures are non-fatal; the tracker uses what is cached.
       broadcastToFrame({ type: 'refresh-plate-tracker-sheets' });
-      finishEbtpRefresh();
+      return Promise.allSettled(['zstk', 'slabstock', 'heats'].map(function(source){
+        return Promise.resolve().then(function(){ return window.__hubSyncSheet(source, true); });
+      })).then(function(){
+        broadcastToFrame({ type: 'refresh-plate-tracker-sheets' });
+        finishEbtpRefresh();
+      });
     }).catch(function(error){
       console.error('Dashboard EBTP refresh failed', error);
       broadcastToFrame({
@@ -4345,6 +4358,15 @@ function fetchAndCacheSegment(force){
   }
 
   window.__hubSyncSheet = syncSheet;
+  (function(){
+    var all = document.getElementById('sheetSyncAll');
+    if(!all) return;
+    all.addEventListener('click', function(){
+      all.disabled = true; all.textContent = 'Syncing…';
+      Promise.allSettled(SRC_ORDER.map(function(src){ return syncSheet(src, true); }))
+        .then(function(){ all.disabled = false; all.textContent = 'Sync all'; });
+    });
+  })();
 
   document.querySelectorAll('.sheet-sync-chip').forEach(function(chip){
     render(chip.dataset.src);

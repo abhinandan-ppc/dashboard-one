@@ -28,7 +28,7 @@ const PROBE = {
   ebtp: ['SO No.', 'SOItm', 'UID', 'Current Order Status'],
   balanceHeat: ['Slab Sales document number', 'Sales document no', 'Sales document item', 'Campaign Plan No'],
   slabStock: ['Batch', 'Total Qty', 'LOCATION', 'ROLLABLE STATUS', 'HEAT ID'],
-  plateStock: ['Batch', 'Total Qty', 'Storage Bin', 'Crane Area', 'SLAB ID'],
+  plateStock: ['Batch', 'Total Qty', 'Storage Bin', 'Crane Area', 'SLAB ID', 'Batch Storage Bin', 'Batch Layer', 'Last GR Dt'],
 };
 
 const norm = (h) => String(h || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -111,9 +111,24 @@ function findHeaderRow(rows, sourceId) {
   return -1;
 }
 
+// Rows that arrive already parsed (the hub's cached Google Sheets values) skip
+// the workbook round trip entirely: no CSV text, no SheetJS parse.
+function sheetFromRows(rows, fileName) {
+  const normalised = rows.map((row) => (Array.isArray(row) ? row.map((cell) => (cell == null ? '' : cell)) : []));
+  let best = null;
+  for (let i = 0; i < Math.min(normalised.length, 25); i += 1) {
+    const guess = identifySource(normalised[i], fileName);
+    if (guess.sourceId && guess.score >= 3 && (!best || guess.score > best.score)) best = guess;
+  }
+  return best ? { name: 'Sheet1', rows: normalised, guess: best, count: normalised.length } : null;
+}
+
 function parseWorkbook(buffer, fileName) {
   const workbook = XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true });
-  const sheet = pickSheet(workbook, fileName);
+  return parseSheet(pickSheet(workbook, fileName), fileName);
+}
+
+function parseSheet(sheet, fileName) {
   if (!sheet || !sheet.rows.length) {
     return { ok: false, error: 'No data sheet found in this file.' };
   }
@@ -227,9 +242,14 @@ async function ingestFiles(files, id, atomic = false, requiredSources = []) {
     const file = files[i];
     self.postMessage({ type: 'progress', id, index: i, total: files.length, name: file.name });
     try {
-      const buffer = await file.arrayBuffer();
-      if (id !== activeJobId) return;
-      const result = parseWorkbook(buffer, file.name);
+      let result;
+      if (Array.isArray(file.rows)) {
+        result = parseSheet(sheetFromRows(file.rows, file.name), file.name);
+      } else {
+        const buffer = await file.arrayBuffer();
+        if (id !== activeJobId) return;
+        result = parseWorkbook(buffer, file.name);
+      }
       if (result.ok) {
         if (atomic && !result.records.length) {
           failed = true;
@@ -260,8 +280,7 @@ async function ingestFiles(files, id, atomic = false, requiredSources = []) {
   }
   if (atomic) {
     const parsedSources = new Set(pending.map(({ result }) => result.sourceId));
-    if (failed || parsedSources.size !== requiredSources.length
-      || requiredSources.some((sourceId) => !parsedSources.has(sourceId))) {
+    if (failed || requiredSources.some((sourceId) => !parsedSources.has(sourceId))) {
       failed = true;
       self.postMessage({
         type: 'file-error', id, name: 'Live sheets',
@@ -296,7 +315,7 @@ self.onmessage = async (event) => {
   activeJobId = data.id;
   if (!core) {
     try {
-      core = await import('./plate-tracker-core.mjs?v=20261014-15');
+      core = await import('./plate-tracker-core.mjs?v=20261208-10');
     } catch (err) {
       self.postMessage({ type: 'fatal', id: data.id, error: 'Could not load the parser core: ' + ((err && err.message) || err) });
       return;

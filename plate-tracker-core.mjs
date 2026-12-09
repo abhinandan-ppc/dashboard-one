@@ -68,7 +68,7 @@ export const SOURCES = {
       so: { header: 'SO', required: true },
       lineItem: { header: 'Line Item', required: true },
       date: { header: 'DATE', required: true },
-      slabId: { header: 'SLAB_ID' },
+      slabId: { header: 'SLAB_ID', alt: ['SLAB ID'] },
       status: { header: 'Rolling Status' },
       weight: { header: 'WEIGHT' },
       grade: { header: 'Internal grade' },
@@ -77,7 +77,7 @@ export const SOURCES = {
       length: { header: 'LENGTH' },
       width: { header: 'WIDTH' },
       thickness: { header: 'Thickness' },
-      yield: { header: 'Yield' },
+      yield: { header: 'Yield', alt: ['Yield %'] },
       utLevel: { header: 'UT LEVEL' },
       edgeCondition: { header: 'Edge Condition' },
       rakePoint: { header: 'Rake Point' },
@@ -247,7 +247,7 @@ export const SOURCES = {
       batch: { header: 'Batch', required: true },
       slabId: { header: 'SLAB ID' },
       stockQty: { header: 'Total Qty', required: true },
-      storageBin: { header: 'Storage Bin' },
+      storageBin: { header: 'Storage Bin', alt: ['Batch Storage Bin'] },
       craneArea: { header: 'Crane Area' },
       area: { header: 'Area' },
       sloc: { header: 'Slocation' },
@@ -257,14 +257,14 @@ export const SOURCES = {
       stockStatus: { header: 'Pending Job for Rwip' },
       grade: { header: 'BATCH-V_INT_GRADE' },
       extGrade: { header: 'BATCH-P_EXT_GRADE' },
-      thickness: { header: 'Thick' },
-      width: { header: 'Width' },
-      length: { header: 'Length' },
-      qualityRemark: { header: 'BATCH-V_QUALITYREMARK' },
-      edgeCondition: { header: 'Edge Condition' },
+      thickness: { header: 'Thick', alt: ['BATCH-V_THICKNESS'] },
+      width: { header: 'Width', alt: ['BATCH-V_WIDTH'] },
+      length: { header: 'Length', alt: ['BATCH-V_LENGTH'] },
+      qualityRemark: { header: 'BATCH-V_QUALITYREMARK', alt: ['QC Remarks'] },
+      edgeCondition: { header: 'Edge Condition', alt: ['SO-V_EDGE'] },
       supplyCondition: { header: 'BATCH-V_SUPPLYCONDITION' },
       inspectionBy: { header: 'SO-V_INSPECTION_BY' },
-      fgCreationDate: { header: 'FG Creation Date' },
+      fgCreationDate: { header: 'FG Creation Date', alt: ['Created On'] },
     },
     unit: 'mm',
     lengthUnit: 'm',
@@ -340,6 +340,15 @@ export function toISODate(raw) {
   const text = String(raw).trim();
   if (!text) return null;
   if (/^\d+(\.\d+)?$/.test(text)) return excelSerialToISO(parseFloat(text));
+  // SAP-style day-first text ("01.04.2025" is 1 April). Date() would read it
+  // month-first, or reject any day above 12.
+  const dayFirst = text.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (dayFirst) {
+    const [, d, m, y] = dayFirst.map(Number);
+    const iso = new Date(Date.UTC(y, m - 1, d));
+    return iso.getUTCFullYear() === y && iso.getUTCMonth() === m - 1 && iso.getUTCDate() === d
+      ? iso.toISOString().slice(0, 10) : null;
+  }
   const parsed = new Date(text);
   if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
   return null;
@@ -621,11 +630,17 @@ const PASSTHROUGH_FIELDS = [
 //
 // Unmapped columns are preserved on `raw` so "every characteristic" stays
 // available in the UI without re-parsing.
-export function rowToRecords(row, sourceId, mapping) {
+export function rowToRecords(row, sourceId, mapping, options = {}) {
   const pairs = sourceId === 'balanceHeat'
     ? readBalanceHeatIdPairs(row, mapping)
     : readIdPairs(row, mapping);
-  if (!pairs.length) return [];
+  if (!pairs.length) {
+    // Unallocated rows (no SO + line item) are kept by importers that can track
+    // them through their own batch / slab id; the UI path never asks for this.
+    if (!options.allowUnallocated) return [];
+    const record = buildRecord(row, sourceId, mapping, { so: '', lineItem: '', unallocated: true });
+    return record && (record.batch || record.slabId || record.heatId || record.materialDoc) ? [record] : [];
+  }
   if (pairs.length === 1) {
     const record = buildRecord(row, sourceId, mapping, pairs[0]);
     return record ? [record] : [];
@@ -656,7 +671,7 @@ function buildRecord(row, sourceId, mapping, ids) {
   const so = normalizeKey(ids.so !== undefined ? ids.so : get('so'));
   const lineItem = normalizeLineItem(ids.lineItem !== undefined ? ids.lineItem : get('lineItem'));
   const key = plateKey(so, lineItem);
-  if (!key) return null;
+  if (!key && !ids.unallocated) return null;
 
   const record = { key, so, lineItem, stage: sourceId, date: toISODate(get('date')) };
 
@@ -767,6 +782,8 @@ export function rowToStockRecord(row, sourceId, mapping) {
     if (value === undefined || value === null || value === '') continue;
     record[field] = String(value).trim();
   }
+  // Plate ids start with their parent slab id (=LEFT(PLATE ID, 8) in the sheets).
+  if (source.stockKind === 'plate' && !record.slabId) record.slabId = identity.slice(0, 8);
 
   for (const field of ['stockQty', 'agingDays']) {
     const value = parseNumber(get(field));
@@ -882,6 +899,8 @@ export function buildIndex(byStage) {
     } else {
       const index = kind === 'slab' ? slabOwners : plateOwners;
       keys = new Set(index.get(normalizeKey(record.stockId)) || []);
+      // Plate stock not yet finished/dispatched links through its parent slab.
+      if (!keys.size && kind === 'plate' && record.slabId) keys = new Set(slabOwners.get(normalizeKey(record.slabId)) || []);
     }
     record.linkedKeys = [...keys];
     record.ambiguous = keys.size > 1;
@@ -940,7 +959,11 @@ export function mergeOrderContext(existingPlates, refreshedPlates) {
   const merged = (existingPlates || []).map((plate) => {
     const refreshed = refreshedByKey.get(plate.key);
     refreshedByKey.delete(plate.key);
-    const next = { ...plate, orders: refreshed?.orders || [] };
+    const next = {
+      ...plate,
+      orders: refreshed?.orders || [],
+      stocks: refreshed?.stocks || { slab: [], plate: [] },
+    };
     for (const field of [
       'order', 'orderQty', 'delivered', 'balanceToDeliver', 'plateStockBal',
       'btr', 'slabStockBal', 'btc', 'issued', 'btp', 'orderStatus',
@@ -951,6 +974,65 @@ export function mergeOrderContext(existingPlates, refreshedPlates) {
   });
   for (const plate of refreshedByKey.values()) merged.push(plate);
   return merged;
+}
+
+export function mergeDatabaseRowsWithSheetContext(databaseRows, sheetPlates, sheetStocks = {}) {
+  const contextByKey = new Map();
+  for (const plate of sheetPlates || []) {
+    const key = plateKey(plate.so, plate.lineItem);
+    if (key) contextByKey.set(key, plate);
+  }
+
+  const slabOwners = new Map();
+  const batchOwners = new Map();
+  for (const row of databaseRows || []) {
+    const key = plateKey(row.so, row.lineItem);
+    if (!key) continue;
+    for (const id of row.slabIds || []) addOwner(slabOwners, id, key);
+    for (const id of row.batchIds || []) addOwner(batchOwners, id, key);
+  }
+
+  return (databaseRows || []).map((row) => {
+    const key = plateKey(row.so, row.lineItem);
+    const context = contextByKey.get(key);
+    const attachStock = (records, kind, owners) => (records || []).flatMap((record) => {
+      const directKey = record.key || plateKey(record.so, record.lineItem);
+      if (directKey) return directKey === key ? [{ ...record, linkedKeys: [key], ambiguous: false }] : [];
+      let recordOwners = owners.get(normalizeKey(record.stockId));
+      if (!recordOwners && kind === 'plate' && record.slabId) recordOwners = slabOwners.get(normalizeKey(record.slabId));
+      if (!recordOwners || !recordOwners.has(key)) return [];
+      return [{ ...record, linkedKeys: [...recordOwners], ambiguous: recordOwners.size > 1 }];
+    });
+    const stocks = {
+      slab: attachStock(sheetStocks.slab, 'slab', slabOwners),
+      plate: attachStock(sheetStocks.plate, 'plate', batchOwners),
+    };
+    const stockQty = (records) => records.reduce(
+      (sum, record) => sum + (typeof record.stockQty === 'number' ? record.stockQty : 0), 0,
+    );
+    const orderContext = context?.order || context?.orders?.[0] || null;
+
+    return {
+      ...row,
+      key,
+      orderContext,
+      balanceHeat: orderContext?.balanceHeat || [],
+      stocks,
+      stock: {
+        slabCount: stocks.slab.length,
+        slabQty: round(stockQty(stocks.slab), 3),
+        plateCount: stocks.plate.length,
+        plateQty: round(stockQty(stocks.plate), 3),
+      },
+    };
+  });
+}
+
+function addOwner(index, id, key) {
+  const normalized = normalizeKey(id);
+  if (!normalized) return;
+  if (!index.has(normalized)) index.set(normalized, new Set());
+  index.get(normalized).add(key);
 }
 
 export function finalisePlate(plate) {

@@ -65,6 +65,12 @@ export default async function middleware(req) {
       return;
     }
 
+    // The Plate Tracker database proxy performs its own session and page-grant
+    // checks so API callers receive JSON errors instead of the page gate HTML.
+    if (path.startsWith('api/plate-tracker/')) {
+      return;
+    }
+
     const token = readCookie(req, 'session');
     const session = await verifySession(token);
 

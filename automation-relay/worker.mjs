@@ -34,13 +34,14 @@ export class Pool {
  async fetch(request){try{
   const url=new URL(request.url);
   if(url.pathname==='/connect')return await this.connect(request,url);
+    if(url.pathname==='/database-connect')return await this.connectDatabase(request);
   if(url.pathname==='/enroll'&&request.method==='POST'){
    const b=await request.json();return await this.locked(async()=>{const key='enroll:'+await digest(String(b.code)),grant=await this.ctx.storage.get(key);if(!grant||grant.expires<Date.now())return json({error:'Enrollment code expired'},403);if(typeof b.publicKey!=='string'||b.publicKey.length>4096)throw Error('Invalid device key');const id=crypto.randomUUID(),secret=token();await this.ctx.storage.put('pc:'+id,{id,name:grant.name,secret:await digest(secret),publicKey:b.publicKey,seen:0,accounts:[],lastRun:0});await this.ctx.storage.delete(key);return json({id,secret});});
   }
   if(!this.env.RELAY_SECRET||request.headers.get('Authorization')!==`Bearer ${this.env.RELAY_SECRET}`)return json({error:'Unauthorized'},401);
   if(request.method==='GET')return json(await this.state());
   const b=await request.json(),action=b.action;
-  if(action==='ticket'){const ticket=token();await this.ctx.storage.put('ticket:'+await digest(ticket),{expires:Date.now()+60000,email:b.requestedBy});return json({ticket});}
+    if(action==='ticket'||action==='plate-tracker-ticket'){const ticket=token(),scope=action==='plate-tracker-ticket'?'plate-tracker':'automation';await this.ctx.storage.put('ticket:'+await digest(ticket),{expires:Date.now()+60000,email:b.requestedBy,scope});return json({ticket});}
   if(action==='enroll'){const code=token();await this.ctx.storage.put('enroll:'+await digest(code),{name:String(b.name).slice(0,80),expires:Date.now()+600000});return json({code});}
   if(action==='rename'){const name=String(b.name||'').trim();if(!name||name.length>80)throw Error('Enter a valid PC name');return await this.locked(async()=>{const pc=await this.ctx.storage.get('pc:'+b.pcId);if(!pc||pc.revoked)throw Error('PC not found');await this.ctx.storage.put('pc:'+b.pcId,{...pc,name});await this.broadcast();return json({ok:true});});}
   if(action==='remove'){return await this.locked(async()=>{const run=await this.ctx.storage.get('run');if(run?.pcId===b.pcId&&!terminal(run))throw Error('Stop and confirm this PC’s workflow before removing it');if(!b.pcId)throw Error('Select a PC');await this.clearCheckpoint(b.pcId);await this.ctx.storage.delete('pc:'+b.pcId);await this.ctx.storage.delete('command:'+b.pcId);for(const ws of this.sockets('agent',b.pcId))ws.close(1008,'Removed');await this.broadcast();return json({ok:true});});}
@@ -76,12 +77,75 @@ export class Pool {
  async start(b){return this.locked(async()=>{const previous=await this.ctx.storage.get('request:'+b.id);if(previous)return previous;const state=await this.state();const pending=await this.ctx.storage.list({prefix:'command:'});const machines=state.machines.map(p=>({...p,ready:p.ready&&p.connected&&!p.revoked&&!pending.has('command:'+p.id)}));const run=reserve({run:state.run},b,machines);await this.ctx.storage.put('run',run);await this.ctx.storage.put('request:'+run.id,run);this.send('agent',run.pcId,{type:'command',action:'run',run});return run;});}
  async connect(request,url){
   if(request.headers.get('Upgrade')!=='websocket')return json({error:'WebSocket required'},400);let a;
-  if(url.searchParams.has('ticket')){const key='ticket:'+await digest(url.searchParams.get('ticket'));a=await this.ctx.storage.get(key);await this.ctx.storage.delete(key);if(!a||a.expires<Date.now())return json({error:'Ticket expired'},403);a={role:'browser',id:crypto.randomUUID(),email:a.email,expires:Date.now()+300000};}
+    if(url.searchParams.has('ticket')){const key='ticket:'+await digest(url.searchParams.get('ticket'));a=await this.ctx.storage.get(key);await this.ctx.storage.delete(key);if(!a||a.expires<Date.now())return json({error:'Ticket expired'},403);a={role:'browser',id:crypto.randomUUID(),email:a.email,scope:a.scope||'automation',expires:Date.now()+300000};}
   else{const id=url.searchParams.get('id'),p=await this.ctx.storage.get('pc:'+id);if(!p||p.revoked||await digest((request.headers.get('Authorization')||'').replace(/^Bearer /,''))!==p.secret)return json({error:'Invalid device'},403);a={role:'agent',id};for(const s of this.sockets('agent',id))s.close(1000,'Replaced');}
   const pair=new WebSocketPair();this.ctx.acceptWebSocket(pair[1]);pair[1].serializeAttachment(a);return new Response(null,{status:101,webSocket:pair[0]});
  }
+ async connectDatabase(request){
+  if(request.headers.get('Upgrade')!=='websocket')return json({error:'WebSocket required'},400);
+  const pair=new WebSocketPair(),nonce=token();
+  this.ctx.acceptWebSocket(pair[1]);
+  pair[1].serializeAttachment({role:'database-pending',nonce,expires:Date.now()+15000});
+  pair[1].send(JSON.stringify({type:'databaseChallenge',nonce}));
+  return new Response(null,{status:101,webSocket:pair[0]});
+ }
+ async authenticateDatabase(ws,attachment,message){
+  const expected=this.env.DATABASE_AGENT_SECRET;
+  if(attachment.expires<Date.now()||message?.type!=='databaseAuthenticate'||message.nonce!==attachment.nonce||
+      !expected||typeof message.secret!=='string'||await digest(message.secret)!==await digest(expected)){
+    ws.close(1008,'Database agent authentication failed');
+    return;
+  }
+  for(const old of this.sockets('database','plate-tracker'))old.close(1000,'Database agent replaced');
+  ws.serializeAttachment({role:'database',id:'plate-tracker'});
+  ws.send(JSON.stringify({type:'databaseReady'}));
+ }
+ async databaseQuery(ws,attachment,message){
+  if(attachment.scope!=='plate-tracker'||message?.type!=='databaseQuery'||
+      !/^[A-Za-z0-9_-]{1,80}$/.test(message.requestId||''))throw Error('Invalid database request');
+  const query=message.query;
+  if(!query||!['status','orders'].includes(query.kind))throw Error('Invalid database query');
+  const safeQuery={kind:query.kind};
+  if(query.kind==='orders'){
+    const limit=Number(query.limit??50),search=String(query.q??'').trim(),cursor=query.cursor==null?'':String(query.cursor);
+    if(!Number.isInteger(limit)||limit<1||limit>100||search.length>100||cursor.length>512)throw Error('Invalid database query parameters');
+    if(cursor&&!/^[A-Za-z0-9_-]+$/.test(cursor))throw Error('Invalid database cursor');
+    safeQuery.limit=limit;safeQuery.q=search;safeQuery.cursor=cursor;
+  }
+  const agent=this.sockets('database','plate-tracker')[0];
+  if(!agent){ws.send(JSON.stringify({type:'databaseResult',requestId:message.requestId,status:503,error:'Database host is offline'}));return;}
+  const relayRequestId=token();
+  const pending=await this.ctx.storage.list({prefix:'database-request:'});
+  for(const [key,value] of pending)if(value.expires<Date.now())await this.ctx.storage.delete(key);
+  if(pending.size>=50)throw Error('Database relay is busy');
+  await this.ctx.storage.put('database-request:'+relayRequestId,{
+    clientId:attachment.id,browserRequestId:message.requestId,email:attachment.email,
+    expires:Date.now()+20000,
+  });
+  agent.send(JSON.stringify({type:'databaseQuery',requestId:relayRequestId,query:safeQuery}));
+ }
+ async databaseResult(ws,attachment,message){
+  if(message?.type!=='databaseResult'||typeof message.requestId!=='string')throw Error('Invalid database response');
+  const key='database-request:'+message.requestId,pending=await this.ctx.storage.get(key);
+  if(!pending)return;
+  await this.ctx.storage.delete(key);
+  if(pending.expires<Date.now())return;
+  const body=message.body;
+  const serialized=JSON.stringify(body);
+  if(typeof body!=='object'||body===null||serialized.length>300000){
+    this.send('browser',pending.clientId,{type:'databaseResult',requestId:pending.browserRequestId,status:502,error:'Database response was invalid'});
+    return;
+  }
+  this.send('browser',pending.clientId,{
+    type:'databaseResult',requestId:pending.browserRequestId,
+    status:Number.isInteger(message.status)&&message.status>=200&&message.status<=599?message.status:502,
+    body,
+  });
+ }
  async webSocketMessage(ws,raw){try{
   if(typeof raw!=='string'||raw.length>400000)throw Error('Message too large');const m=JSON.parse(raw),a=ws.deserializeAttachment();
+  if(a.role==='database-pending'){await this.authenticateDatabase(ws,a,m);return;}
+  if(a.role==='database'){await this.databaseResult(ws,a,m);return;}
   if(a.role==='browser'){
    if(a.expires<Date.now()){ws.close(1008,'Renew authorization');return;}
    if(m.type==='runRequest'){
@@ -90,9 +154,10 @@ export class Pool {
     return;
    }
    if(m.type==='state'){ws.send(JSON.stringify({type:'state',...await this.state()}));return;}
+    if(m.type==='databaseQuery'){await this.databaseQuery(ws,a,m);return;}
    if(m.type==='read'){if(!['log','manifest','chunk'].includes(m.kind))throw Error('Invalid read');if(!this.sockets('agent',m.pcId).length){ws.send(JSON.stringify({type:'readResult',requestId:m.requestId,pcId:m.pcId,error:'This run’s PC is offline. Reconnect it to view its logs or outputs.'}));return;}this.send('agent',m.pcId,{type:'read',client:a.id,requestId:String(m.requestId).slice(0,80),kind:m.kind,runId:m.runId,file:m.file,offset:m.offset});return;}throw Error('Invalid message');
   }
-  const pc=await this.ctx.storage.get('pc:'+a.id);if(!pc||pc.revoked){ws.close(1008,'Revoked');return;}
+    const pc=await this.ctx.storage.get('pc:'+a.id);if(!pc||pc.revoked){ws.close(1008,'Revoked');return;}
   if(m.type==='localRequest'){
    try{if(m.action==='stop'){const run=await this.ctx.storage.get('run');if(run?.pcId===a.id&&!terminal(run)){await this.ctx.storage.put('run',{...run,status:'stopping'});this.send('agent',a.id,{type:'command',action:'stop',runId:run.id});}}else await this.start({...m,pcId:a.id,requestedBy:'local:'+a.id});ws.send(JSON.stringify({type:'localReply',id:m.id}));await this.broadcast();}catch(e){ws.send(JSON.stringify({type:'localReply',id:m.id,error:e.message}));}return;
   }

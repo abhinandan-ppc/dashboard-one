@@ -94,3 +94,5 @@ automation-relay/.wrangler/
 automation-relay/.dev.vars
 
 automation-relay/preview-*.png
+database/gateway.log
+database/agent.log

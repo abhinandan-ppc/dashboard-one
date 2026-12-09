@@ -5,8 +5,19 @@
   "engines": {
     "node": ">=18"
   },
-  "scripts": {},
+  "scripts": {
+    "db:setup": "node database/setup.mjs",
+    "db:migrate": "node --env-file-if-exists=.env.database database/migrate.mjs",
+    "db:import:casting": "node --env-file-if-exists=.env.database database/import-production.mjs casting --replace",
+    "db:import:rolling": "node --env-file-if-exists=.env.database database/import-production.mjs rolling --replace --through today",
+    "db:import:fg": "node --max-old-space-size=6144 --env-file-if-exists=.env.database database/import-production.mjs finishing --replace --through today --keep-unallocated",
+    "db:gateway": "node --env-file-if-exists=.env.database local-gateway/server.mjs",
+    "db:local": "node --env-file-if-exists=.env.database local-gateway/server.mjs",
+    "db:agent": "node --env-file-if-exists=.env.database database/relay-agent.mjs"
+  },
   "dependencies": {
-    "@vercel/functions": "^3.9.9"
+    "@vercel/functions": "^3.9.9",
+    "pg": "^8.16.3",
+    "ws": "^8.18.3"
   }
 }

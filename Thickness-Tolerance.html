@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <script src="theme-boot.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>Plate Thickness Tolerance</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="theme.css">
+  <script src="jspl-local-api.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body { margin: 0; font-size: 14px; line-height: 1.5; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    #hubFrameHeaderSlot button { width: 40px !important; height: 40px !important; min-width: 40px !important; min-height: 40px !important; max-width: 40px !important; max-height: 40px !important; padding: 0 !important; }
+    #hubFrameHeaderSlot button img { width: 100% !important; height: 100% !important; border-radius: 50% !important; object-fit: cover !important; }
+
+    /* Header: logo + title, same structure as Truck Dashboard. Surface, logo size,
+       eyebrow and 88px spacer come from theme.css. */
+    .tol-brand { display: flex; align-items: center; gap: 14px; flex: 1 1 360px; min-width: 0; }
+    .tol-brand-copy { min-width: 0; }
+    .tol-brand-copy h1 { margin: 0; font-size: 19px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; }
+
+    .wrap {
+      max-width: 1240px; margin: 0 auto; padding: 0 var(--page-gutter) 44px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    /* Surfaces, radius and shadow for .panel and .table-wrap come from theme.css. */
+    .panel { min-width: 0; margin-bottom: 0; overflow: hidden; }
+    .panel-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; padding: 14px 18px 10px; }
+    .panel-top h2 { margin: 0; font-size: 15px; font-weight: 650; }
+    .panel-top p { margin: 3px 0 0; color: var(--dim); font-size: 12px; }
+
+    .field { display: grid; gap: 7px; }
+    .group-label, .field label { color: var(--tm); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+    .field select { width: 100%; min-height: 38px; padding: 0 11px; border: 1px solid var(--bdr); background: var(--input-bg); color: var(--tx); }
+    .field select:focus-visible, .btn:focus-visible, .choice input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .btn { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+    #removeStandardButton[hidden], #locationOptions[hidden] { display: none; }
+
+    /* Compact standard bar: controls on one line, facts and notes toggle on the next. */
+    .standard-bar { padding: 14px 18px; }
+    .standard-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+    .standard-select { display: flex; align-items: center; gap: 10px; flex: 0 1 340px; }
+    .standard-select label { flex: none; white-space: nowrap; }
+    .standard-select select { flex: 1 1 auto; min-width: 0; }
+    .location-inline { display: flex; flex: none; align-items: center; gap: 6px 16px; white-space: nowrap; }
+    .standard-actions { display: flex; gap: 8px; margin-left: auto; }
+    .standard-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--bdr); }
+    .facts { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0; min-width: 0; }
+    .fact { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12px; }
+    .fact dt { color: var(--tm); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; font-size: 10px; }
+    .fact dd { margin: 0; font-weight: 600; color: var(--tx); }
+    .notes-toggle { min-height: 0 !important; padding: 0 !important; border: 0 !important; outline: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--primary); font-size: 12px; font-weight: 600; }
+    .notes-toggle:hover, .notes-toggle:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+    .notes-toggle::after { content: " \25BE"; }
+    .notes-toggle[aria-expanded="true"]::after { content: " \25B4"; }
+    .standard-details-body { margin-top: 8px; color: var(--dim); font-size: 12px; }
+    .standard-details-body[hidden] { display: none; }
+    .standard-details-body p { margin: 0 0 8px; }
+    .standard-details-body strong { color: var(--tx); }
+    .standard-details-body a { color: var(--primary); }
+    .standard-details-body ul { margin: 6px 0 0; padding-left: 18px; }
+    .standard-details-body li + li { margin-top: 4px; }
+    .standard-note { padding: 8px 12px; border-left: 3px solid var(--primary); border-radius: var(--radius-sm); background: var(--primary-bg); color: var(--tx); }
+    .standard-note strong { display: block; margin-bottom: 2px; }
+
+    .sheet-top { padding: 14px 18px 12px; }
+    .sheet-title { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; }
+    .result-count { margin: 0; color: var(--dim); font-size: 12px; font-weight: 600; }
+    .sheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .copy-group { margin-left: auto; }
+    .choice { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--dim); cursor: pointer; }
+    .choice input { margin: 0; accent-color: var(--primary); }
+
+    .table-wrap { max-height: min(72vh, 760px); overflow: auto; overscroll-behavior: contain; margin: 0 18px; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+    th, td { padding: 0 12px; height: 38px; border-bottom: 1px solid var(--bdr); text-align: right; white-space: nowrap; }
+    th { position: sticky; top: 0; z-index: 1; height: auto; padding: 9px 12px; background: var(--s2); color: var(--tm); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+    td { color: var(--tx); font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+    th:first-child, td:first-child { width: 44px; text-align: center; color: var(--tm); }
+    th:last-child, td:last-child { text-align: left; }
+    tr:last-child td { border-bottom: 0; }
+    /* Input columns read as editable cells; the output block starts after a divider. */
+    th.in-head, td.in { width: 15%; }
+    td.in { padding: 0; background: color-mix(in srgb, var(--input-bg) 70%, transparent); }
+    .out-start, td.out-start { border-left: 2px solid var(--bdr); }
+    td.cell-input-wrap { padding: 0; }
+    .cell-input {
+      display: block; width: 100%; height: 37px; padding: 0 12px; border: 0 !important; border-radius: 0 !important;
+      background: transparent; color: inherit; font: inherit; text-align: right; box-shadow: none;
+    }
+    .cell-input { transition: background-color .14s ease, box-shadow .14s ease; caret-color: var(--primary); }
+    .cell-input:hover { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+    /* Beats the theme's global focus ring so the cell shows a tint and an underline instead of a boxed halo. */
+    .sheet-panel .cell-input:focus, .sheet-panel .cell-input:focus-visible { outline: 0 !important; border-color: transparent !important; background: color-mix(in srgb, var(--primary) 11%, transparent); box-shadow: inset 0 -2px 0 var(--primary) !important; }
+    .cell-input::placeholder { color: var(--mute); }
+    .tol-positive, .tol-negative { font-weight: 600; }
+    tr.row-error td:nth-child(6) { color: var(--warning); white-space: normal; font-family: var(--font-body, var(--font-product)); }
+    tr.row-error td:nth-child(4), tr.row-error td:nth-child(5) { color: var(--mute); }
+    .sheet-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 10px 18px 14px; }
+    .table-footnote, .status-message { margin: 0; color: var(--dim); font-size: 12px; }
+    .status-message[data-kind="error"] { color: var(--danger); }
+    .status-message[data-kind="success"] { color: var(--success); }
+
+    /* Medium widths: title on its own line, then paste group (left) and copy group (right) share one line. */
+    @media (max-width: 1240px) {
+      .sheet-title { flex: 1 1 100%; }
+      .sheet-top { row-gap: 8px; }
+      .include-header span { white-space: nowrap; }
+    }
+    @media (min-width: 1000px) and (max-width: 1240px) {
+      .sheet-actions { flex-wrap: nowrap; }
+    }
+    /* Narrow widths: each group gets a full row and its buttons share it evenly. */
+    @media (max-width: 900px) {
+      .standard-select { flex-basis: 100%; }
+      .location-inline { flex-wrap: wrap; white-space: normal; }
+      .sheet-actions { flex: 1 1 100%; flex-wrap: wrap; }
+      .sheet-actions .btn { flex: 1 1 auto; }
+      .copy-group { margin-left: 0; }
+      .copy-group .include-header { flex: 1 1 100%; }
+    }
+    @media (max-width: 480px) {
+      .tol-brand-copy h1 { font-size: 16px; }
+      .panel-top, .sheet-foot { padding-right: 14px; padding-left: 14px; }
+      .table-wrap { margin-right: 14px; margin-left: 14px; }
+      .sheet-actions .btn { flex: 1 1 auto; }
+      #pasteButton { flex-basis: 100%; }
+      .standard-bar { padding: 12px 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body class="page-tolerance">
+  <div class="app-header-shell">
+    <header class="app-header mobile-header">
+      <div class="tol-brand mobile-header-identity">
+        <img class="jspl-logo" src="jspl-logo.png" alt="Jindal Steel">
+        <div class="tol-brand-copy">
+          <div class="eyebrow">Angul · Plate Mill</div>
+          <h1>Plate thickness tolerance</h1>
+        </div>
+      </div>
+      <div id="hubFrameHeaderSlot"></div>
+    </header>
+  </div>
+  <div class="header-spacer"></div>
+
+  <main class="wrap">
+    <section class="panel standard-bar" aria-label="Tolerance standard">
+      <div class="standard-row">
+        <div class="field standard-select">
+          <label for="standardSelect">Standard</label>
+          <select id="standardSelect" name="standard">
+            <option value="sa20m">ASME SA-20M / ASTM A6M (SI)</option>
+          </select>
+        </div>
+        <div class="location-inline" id="locationOptions" role="radiogroup" aria-label="Measurement location">
+          <span class="group-label">Measured</span>
+          <label class="choice"><input type="radio" name="location" value="edge" checked><span>Edge, 10-20 mm in</span></label>
+          <label class="choice"><input type="radio" name="location" value="interior"><span>Interior, 75% allowance</span></label>
+        </div>
+        <div class="standard-actions">
+          <button class="btn" id="importStandardButton" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="ui-icons.svg#upload"/></svg>Import table</button>
+          <button class="btn" id="removeStandardButton" type="button" hidden>Remove imported</button>
+        </div>
+        <input id="standardFileInput" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div class="standard-meta">
+        <dl class="facts" id="standardFacts" aria-label="Loaded table summary"></dl>
+        <button class="notes-toggle" id="notesToggle" type="button" data-glow-ready="true" aria-expanded="false" aria-controls="standardDetailsBody">Notes and import format</button>
+      </div>
+      <div class="standard-details-body" id="standardDetailsBody" hidden>
+          <p class="standard-note" id="standardNote" aria-live="polite">
+            <strong>Loaded table: ASME SA-20M</strong>
+            This reference covers rectangular plates from 4.6 to 300 mm thick.
+          </p>
+          <p id="standardBasis"><strong>Standard basis:</strong> ASME SA-20/SA-20M, Table A2.1, SI units, using the table supplied in the reference file.</p>
+          <p id="standardCaution">The app validates imported table structure, not the source values. Verify the applicable standard, edition, class, source, and purchase order requirements before release.</p>
+          <ul>
+            <li>Import one authorized edition or class per JSON file. Imported data stays in this browser.</li>
+            <li>Required fields: <code>id</code>, <code>name</code>, <code>edition</code>, <code>sourceUrl</code>, <code>minThickness</code>, <code>thicknessRows</code>, <code>widthUpperBounds</code>, and <code>toleranceRows</code>.</li>
+            <li>Optional fields: <code>boundsMode</code> (<code>"exclusive"</code> for "from this value up to, not including, the next"), <code>minWidth</code> and <code>note</code>.</li>
+            <li>Thickness rows use next-higher lookup. Width limits are inclusive unless <code>boundsMode</code> is exclusive; use <code>null</code> as the final limit for an unbounded column.</li>
+            <li>Each tolerance cell is <code>{"plusTolerance": number, "minusTolerance": number}</code> in mm. Plus values must be non-negative, minus values non-positive. Use <code>null</code> for a table cell that is not specified.</li>
+            <li>Import each required edition or class separately, such as ASTM A480/A480M or another EN 10029 edition.</li>
+            <li>Review the standard, edition, class, units, measurement location, and table source before use. The location allowance applies only to the SA-20M / A6M table.</li>
+          </ul>
+        </div>
+    </section>
+
+    <section class="panel sheet-panel" aria-labelledby="sheet-title">
+      <div class="panel-top sheet-top">
+        <div class="sheet-title">
+          <h2 id="sheet-title">Plate thickness tolerance</h2>
+          <p class="result-count" id="rowCount" aria-live="polite">0 entries processed</p>
+        </div>
+        <div class="sheet-actions paste-group">
+          <button class="btn primary" id="pasteButton" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="ui-icons.svg#clipboardList"/></svg>Paste from clipboard</button>
+          <button class="btn" id="sampleButton" type="button">Load sample</button>
+          <button class="btn" id="clearButton" type="button">Clear</button>
+        </div>
+        <div class="sheet-actions copy-group">
+          <label class="choice include-header"><input type="checkbox" id="includeHeaders" checked><span>With headers</span></label>
+          <button class="btn" id="copyToleranceButton" type="button">Copy tolerances</button>
+          <button class="btn primary" id="copyAllButton" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="ui-icons.svg#clipboardList"/></svg>Copy full table</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table aria-describedby="tableNote">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col" class="in-head">Thickness<br>(mm)</th>
+              <th scope="col" class="in-head">Width<br>(mm)</th>
+              <th scope="col" class="out-start">+ Tolerance<br>(mm)</th>
+              <th scope="col">- Tolerance<br>(mm)</th>
+              <th scope="col">Permissible range (mm)</th>
+            </tr>
+          </thead>
+          <tbody id="resultBody"></tbody>
+        </table>
+      </div>
+      <div class="sheet-foot">
+        <p class="table-footnote" id="tableNote">Paste Excel columns into the first cell or type values; tolerances appear to the right. The next higher listed thickness applies between table entries.</p>
+        <p class="status-message" id="inputStatus" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import {
+      formatMillimetres,
+      BUILTIN_STANDARD_IDS,
+      getIS1852Tolerance,
+      getSA20Tolerance,
+      getStandardProfileTolerance,
+      parsePastedRows,
+      validateStandardProfile,
+    } from './thickness-tolerance-core.js';
+    import { BUNDLED_PROFILES } from './thickness-tolerance-standards.js';
+
+    const resultBody = document.getElementById('resultBody');
+    const rowCount = document.getElementById('rowCount');
+    const inputStatus = document.getElementById('inputStatus');
+    const standardSelect = document.getElementById('standardSelect');
+    const standardNote = document.getElementById('standardNote');
+    const standardFileInput = document.getElementById('standardFileInput');
+    const removeStandardButton = document.getElementById('removeStandardButton');
+    const locationOptions = document.getElementById('locationOptions');
+    const standardBasis = document.getElementById('standardBasis');
+    const STANDARD_PROFILES_KEY = 'thickness-tolerance-standard-profiles-v1';
+    let currentRows = [];
+    let importedProfiles = [];
+
+    function setStatus(message, kind = '') {
+      inputStatus.textContent = message;
+      if (kind) inputStatus.dataset.kind = kind;
+      else delete inputStatus.dataset.kind;
+    }
+
+    function selectedLocation() {
+      return document.querySelector('input[name="location"]:checked').value;
+    }
+
+    function selectedProfile() {
+      return [...BUNDLED_PROFILES, ...importedProfiles].find((profile) => profile.id === standardSelect.value);
+    }
+
+    function isBundled(profile) {
+      return BUNDLED_PROFILES.some(({ id }) => id === profile?.id);
+    }
+
+    const standardFacts = document.getElementById('standardFacts');
+    function setFacts(pairs) {
+      standardFacts.replaceChildren(...pairs.map(([label, value]) => {
+        const group = document.createElement('div');
+        const dt = document.createElement('dt');
+        const dd = document.createElement('dd');
+        group.className = 'fact';
+        dt.textContent = label;
+        dd.textContent = value;
+        group.append(dt, dd);
+        return group;
+      }));
+    }
+
+    const tableNote = document.getElementById('tableNote');
+    const DEFAULT_TABLE_NOTE = tableNote.textContent;
+
+    function updateStandardDetails() {
+      const profile = selectedProfile();
+      const heading = document.createElement('strong');
+      removeStandardButton.hidden = !profile || isBundled(profile);
+      tableNote.textContent = DEFAULT_TABLE_NOTE;
+      if (standardSelect.value === 'is1852') {
+        heading.textContent = 'Loaded table: IS 1852:1985, clause 7.3';
+        standardNote.replaceChildren(
+          heading,
+          document.createTextNode('Hot-rolled plates. Tolerance is a percentage of nominal thickness: under 8 mm +12.5/-5.0%; 8 to 12 mm +7.5/-5.0%; over 12 mm ±5.0%. Width does not affect the result.'),
+        );
+        const label = document.createElement('strong');
+        label.textContent = 'Standard basis:';
+        standardBasis.replaceChildren(label, document.createTextNode(' IS 1852:1985 (Fourth Revision), clause 7.3, from the BIS text published at law.resource.org. Thickness is measured 25 mm from the plate edge at the corners and mid-width/mid-length.'));
+        tableNote.textContent = 'Tolerances are calculated from the supplied thickness, rounded to 0.01 mm. Check the current edition and purchase order before release.';
+        setFacts([['Edition', 'IS 1852:1985'], ['Thickness', 'Any plate thickness'], ['Width', 'Not used'], ['Tolerance', '% of nominal thickness']]);
+        locationOptions.hidden = true;
+        return;
+      }
+      if (!profile) {
+        heading.textContent = 'Loaded table: ASME SA-20M';
+        standardNote.replaceChildren(
+          heading,
+          document.createTextNode('Rectangular plates from 4.6 to 300 mm thick. SA-20M Table A2.1 and ASTM A6/A6M-05a Table A1.1 carry identical values (cross-checked cell by cell).'),
+        );
+        standardBasis.replaceChildren(
+          document.createElement('strong'),
+          document.createTextNode(' ASME SA-20/SA-20M, Table A2.1, SI units, using the table supplied in the reference file.'),
+        );
+        standardBasis.querySelector('strong').textContent = 'Standard basis:';
+        setFacts([['Edition', 'SA-20M Table A2.1; A6M-05a'], ['Thickness', '4.6 to 300 mm'], ['Width', 'All widths'], ['Tolerance', 'Table in mm, location factor']]);
+        locationOptions.hidden = false;
+        return;
+      }
+
+      heading.textContent = `Loaded table: ${profile.name} (${profile.edition})`;
+      standardNote.replaceChildren(
+        heading,
+        document.createTextNode(profile.note
+          ? `${profile.note} Measurement location is not adjusted.`
+          : `Imported table. Thickness scope: ${profile.minThickness} to ${profile.thicknessRows.at(-1)} mm. Measurement location is not adjusted.`),
+      );
+      const widthTo = profile.widthUpperBounds.at(-1);
+      setFacts([
+        ['Edition', profile.edition],
+        ['Thickness', `${profile.minThickness} to ${profile.thicknessRows.at(-1)} mm`],
+        ['Width', `${profile.minWidth ? `${profile.minWidth} mm` : 'Any'}${widthTo ? ` to ${widthTo} mm` : ' and over'}`],
+        ['Tolerance', isBundled(profile) ? 'Bundled table in mm' : 'Imported table in mm'],
+      ]);
+      const label = document.createElement('strong');
+      label.textContent = 'Standard basis:';
+      const link = document.createElement('a');
+      link.href = profile.sourceUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = `${profile.name}, ${profile.edition}`;
+      standardBasis.replaceChildren(label, document.createTextNode(' '), link, document.createTextNode(isBundled(profile)
+        ? '. Bundled table in mm, transcribed from the linked source; verify against the licensed standard.'
+        : '. User-imported table in mm.'));
+      locationOptions.hidden = true;
+    }
+
+    function renderStandardOptions(selectedId = standardSelect.value) {
+      const options = [
+        new Option('ASME SA-20M / ASTM A6M (SI)', 'sa20m'),
+        new Option('IS 1852:1985, plates (clause 7.3)', 'is1852'),
+      ];
+      for (const profile of [...BUNDLED_PROFILES, ...importedProfiles]) {
+        options.push(new Option(isBundled(profile) ? profile.name : `${profile.name} (${profile.edition})`, profile.id));
+      }
+      standardSelect.replaceChildren(...options);
+      standardSelect.value = options.some((option) => option.value === selectedId) ? selectedId : 'sa20m';
+      updateStandardDetails();
+    }
+
+    function loadImportedProfiles() {
+      try {
+        const stored = localStorage.getItem(STANDARD_PROFILES_KEY);
+        if (!stored) return [];
+        const parsed = JSON.parse(stored);
+        if (!Array.isArray(parsed)) throw new TypeError('Stored table data is not a list.');
+        return parsed.map(validateStandardProfile);
+      } catch (error) {
+        setStatus(`Saved table data could not be loaded: ${error.message}`, 'error');
+        return [];
+      }
+    }
+
+    function saveImportedProfiles(profiles) {
+      localStorage.setItem(STANDARD_PROFILES_KEY, JSON.stringify(profiles));
+      importedProfiles = profiles;
+    }
+
+    const decimalPlaces = (value) => (String(Math.abs(value)).split('.')[1] ?? '').length;
+    let currentDigits = 1;
+    function formatTolerance(value, entry) {
+      return Number(value).toFixed(entry.toleranceDigits ?? currentDigits);
+    }
+
+    const MIN_ROWS = 12;
+    const COLUMNS = ['t', 'w'];
+    let rows = [];
+
+    function ensureRows() {
+      while (rows.length < MIN_ROWS) rows.push({ t: '', w: '' });
+      const last = rows.at(-1);
+      if (last.t || last.w) rows.push({ t: '', w: '' });
+    }
+
+    function computeRow(row) {
+      if (!row.t.trim() && !row.w.trim()) return null;
+      if (!row.t.trim() || !row.w.trim()) return { pending: true };
+      const parsed = parsePastedRows(`${row.t.trim()}\t${row.w.trim()}`)[0]
+        ?? { thicknessText: row.t, widthText: row.w, thickness: Number.NaN, width: Number.NaN };
+      const profile = selectedProfile();
+      const result = standardSelect.value === 'is1852'
+        ? getIS1852Tolerance(parsed.thickness)
+        : profile
+          ? getStandardProfileTolerance(profile, parsed.thickness, parsed.width)
+          : getSA20Tolerance(parsed.thickness, parsed.width, selectedLocation());
+      return { ...parsed, ...result };
+    }
+
+    function makeInputCell(index, column) {
+      const cell = document.createElement('td');
+      const input = document.createElement('input');
+      cell.className = 'in';
+      input.className = 'cell-input';
+      input.type = 'text';
+      input.inputMode = 'decimal';
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.value = rows[index][column];
+      input.dataset.row = String(index);
+      input.dataset.col = column;
+      input.setAttribute('aria-label', `${column === 't' ? 'Thickness' : 'Width'} in mm, row ${index + 1}`);
+      cell.append(input);
+      return cell;
+    }
+
+    function makeRow(index) {
+      const tr = document.createElement('tr');
+      const number = document.createElement('td');
+      number.textContent = String(index + 1);
+      const plus = document.createElement('td');
+      plus.className = 'out-start';
+      tr.append(number, makeInputCell(index, 't'), makeInputCell(index, 'w'), plus, document.createElement('td'), document.createElement('td'));
+      return tr;
+    }
+
+    function buildTable() {
+      ensureRows();
+      resultBody.replaceChildren(...rows.map((_, index) => makeRow(index)));
+      refreshOutputs();
+    }
+
+    function refreshOutputs() {
+      const results = rows.map(computeRow);
+      currentRows = results.filter((entry) => entry && !entry.pending);
+      // One decimal count for the whole table so a column never mixes +0.5 and +0.65.
+      currentDigits = Math.min(3, Math.max(1, ...currentRows
+        .filter((entry) => entry.plusTolerance !== undefined)
+        .map((entry) => Math.max(decimalPlaces(entry.plusTolerance), decimalPlaces(entry.minusTolerance)))));
+
+      [...resultBody.rows].forEach((tr, index) => {
+        const entry = results[index];
+        const [, , , plus, minus, range] = tr.cells;
+        tr.classList.toggle('row-error', Boolean(entry && !entry.pending && entry.plusTolerance === undefined));
+        if (!entry || entry.pending) {
+          plus.textContent = minus.textContent = range.textContent = '';
+        } else if (entry.plusTolerance === undefined) {
+          plus.textContent = minus.textContent = '-';
+          range.textContent = entry.error || 'Could not calculate this row.';
+        } else {
+          plus.textContent = `+${formatTolerance(entry.plusTolerance, entry)}`;
+          minus.textContent = formatTolerance(entry.minusTolerance, entry);
+          range.textContent = `${formatMillimetres(entry.permissibleMinimum, 2)} to ${formatMillimetres(entry.permissibleMaximum, 2)}`;
+        }
+      });
+
+      const errors = currentRows.filter((entry) => entry.plusTolerance === undefined).length;
+      rowCount.textContent = `${currentRows.length} ${currentRows.length === 1 ? 'entry' : 'entries'} processed${errors ? `, ${errors} need review` : ''}`;
+    }
+    const renderResults = refreshOutputs;
+
+    function splitLine(line) {
+      const trimmed = line.trim();
+      if (trimmed.includes('\t')) return line.split('\t').map((cell) => cell.trim());
+      if (trimmed.includes(';')) return trimmed.split(';').map((cell) => cell.trim());
+      if (trimmed.includes(',')) return trimmed.split(',').map((cell) => cell.trim());
+      return trimmed.split(/\s+/);
+    }
+
+    // Excel-style paste: fills down and across from the target cell. Pasting into the
+    // very first cell replaces the whole table.
+    function applyPaste(text, startRow = 0, startColumn = 't') {
+      const lines = String(text).split(/\r?\n/).filter((line) => line.trim());
+      if (lines.length && /thick/i.test(lines[0]) && /width/i.test(lines[0])) lines.shift();
+      if (!lines.length) return;
+      if (startRow === 0 && startColumn === 't') rows = [];
+      const firstColumn = COLUMNS.indexOf(startColumn);
+      lines.forEach((line, offset) => {
+        const target = startRow + offset;
+        while (rows.length <= target) rows.push({ t: '', w: '' });
+        splitLine(line).forEach((cell, index) => {
+          const column = COLUMNS[firstColumn + index];
+          if (column) rows[target][column] = cell;
+        });
+      });
+      buildTable();
+      setStatus(`Pasted ${lines.length} ${lines.length === 1 ? 'row' : 'rows'}.`, 'success');
+    }
+
+    function focusCell(index, column) {
+      resultBody.querySelector(`input[data-row="${index}"][data-col="${column}"]`)?.focus();
+    }
+
+    resultBody.addEventListener('input', (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement)) return;
+      const index = Number(input.dataset.row);
+      rows[index][input.dataset.col] = input.value;
+      const before = rows.length;
+      ensureRows();
+      for (let next = before; next < rows.length; next += 1) resultBody.append(makeRow(next));
+      refreshOutputs();
+      setStatus('');
+    });
+    resultBody.addEventListener('paste', (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement)) return;
+      const text = event.clipboardData?.getData('text') ?? '';
+      if (!/[\t\r\n]/.test(text.trim()) && !/[;]/.test(text)) return;
+      event.preventDefault();
+      applyPaste(text, Number(input.dataset.row), input.dataset.col);
+    });
+    resultBody.addEventListener('keydown', (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || event.ctrlKey || event.metaKey || event.altKey) return;
+      const index = Number(input.dataset.row);
+      const column = input.dataset.col;
+      if (event.key === 'Enter' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        focusCell(Math.min(index + 1, rows.length - 1), column);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        focusCell(Math.max(index - 1, 0), column);
+      }
+    });
+
+    async function pasteFromClipboard() {
+      if (!navigator.clipboard?.readText) {
+        setStatus('Clipboard access is unavailable here. Click the first cell and press Ctrl+V or Cmd+V.', 'error');
+        focusCell(0, 't');
+        return;
+      }
+      try {
+        applyPaste(await navigator.clipboard.readText());
+      } catch {
+        focusCell(0, 't');
+        setStatus('Clipboard permission was denied. Click the first cell and press Ctrl+V or Cmd+V.', 'error');
+      }
+    }
+
+    async function copyToClipboard(tolerancesOnly) {
+      if (!currentRows.length) {
+        setStatus('There are no results to copy.', 'error');
+        return;
+      }
+      if (!navigator.clipboard?.writeText) {
+        setStatus('Clipboard access is unavailable. Select and copy the results manually.', 'error');
+        return;
+      }
+      const includeHeaders = document.getElementById('includeHeaders').checked;
+      const output = [];
+      if (includeHeaders) {
+        output.push(tolerancesOnly
+          ? ['+ Tolerance (mm)', '- Tolerance (mm)'].join('\t')
+          : ['Thickness (mm)', 'Width (mm)', '+ Tolerance (mm)', '- Tolerance (mm)'].join('\t'));
+      }
+      for (const entry of currentRows) {
+        const plus = entry.plusTolerance === undefined ? entry.error || 'Calculation unavailable' : `+${formatTolerance(entry.plusTolerance, entry)}`;
+        const minus = entry.minusTolerance === undefined ? entry.error || 'Calculation unavailable' : formatTolerance(entry.minusTolerance, entry);
+        output.push(tolerancesOnly
+          ? `${plus}\t${minus}`
+          : `${entry.thicknessText}\t${entry.widthText}\t${plus}\t${minus}`);
+      }
+      try {
+        await navigator.clipboard.writeText(output.join('\r\n'));
+        setStatus('Results copied to clipboard.', 'success');
+      } catch {
+        setStatus('Could not write to the clipboard. Check browser permissions and try again.', 'error');
+      }
+    }
+
+    async function importStandardFile(file) {
+      if (!file) return;
+      if (file.size > 1024 * 1024) {
+        setStatus('The table JSON file must be 1 MB or smaller.', 'error');
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(await file.text());
+        const profile = validateStandardProfile(parsed);
+        if (BUILTIN_STANDARD_IDS.includes(profile.id.toLowerCase()) || isBundled(profile)) {
+          throw new TypeError(`The id "${profile.id}" is reserved for a built-in standard.`);
+        }
+        const existingIndex = importedProfiles.findIndex(({ id }) => id === profile.id);
+        const nextProfiles = [...importedProfiles];
+        if (existingIndex >= 0) nextProfiles[existingIndex] = profile;
+        else nextProfiles.push(profile);
+        saveImportedProfiles(nextProfiles);
+        renderStandardOptions(profile.id);
+        renderResults();
+        setStatus(`Imported ${profile.name} (${profile.edition}). Check the source and table scope before use.`, 'success');
+      } catch (error) {
+        setStatus(`Could not import the table: ${error.message}`, 'error');
+      }
+    }
+
+    standardSelect.addEventListener('change', () => {
+      updateStandardDetails();
+      renderResults();
+      setStatus('');
+    });
+    document.querySelectorAll('input[name="location"]').forEach((input) => {
+      input.addEventListener('change', renderResults);
+    });
+    document.getElementById('importStandardButton').addEventListener('click', () => standardFileInput.click());
+    removeStandardButton.addEventListener('click', () => {
+      const profile = selectedProfile();
+      if (!profile) return;
+      try {
+        saveImportedProfiles(importedProfiles.filter(({ id }) => id !== profile.id));
+        renderStandardOptions('sa20m');
+        renderResults();
+        setStatus(`Removed ${profile.name} (${profile.edition}) from this browser.`, 'success');
+      } catch (error) {
+        setStatus(`Could not remove the table: ${error.message}`, 'error');
+      }
+    });
+    standardFileInput.addEventListener('change', async () => {
+      await importStandardFile(standardFileInput.files?.[0]);
+      standardFileInput.value = '';
+    });
+    document.getElementById('pasteButton').addEventListener('click', pasteFromClipboard);
+    // Stock plate thicknesses and mill widths that sit inside every bundled table's scope.
+    const SAMPLE_THICKNESSES = [6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40, 45, 50, 60, 70, 80, 100];
+    const SAMPLE_WIDTHS = [1250, 1500, 1600, 1800, 2000, 2100, 2250, 2400, 2500, 2600, 2800, 3000, 3200, 3500, 3800];
+    const pick = (list) => list[Math.floor(Math.random() * list.length)];
+    document.getElementById('sampleButton').addEventListener('click', () => {
+      applyPaste(Array.from({ length: 10 }, () => `${pick(SAMPLE_THICKNESSES)}\t${pick(SAMPLE_WIDTHS)}`).join('\n'));
+      setStatus('Sample dimensions loaded.', 'success');
+    });
+    document.getElementById('clearButton').addEventListener('click', () => {
+      rows = [];
+      buildTable();
+      setStatus('');
+      focusCell(0, 't');
+    });
+    document.getElementById('copyToleranceButton').addEventListener('click', () => copyToClipboard(true));
+    document.getElementById('copyAllButton').addEventListener('click', () => copyToClipboard(false));
+    window.addEventListener('paste', (event) => {
+      if (event.defaultPrevented || event.target instanceof HTMLInputElement ||
+        event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement ||
+        event.target?.isContentEditable) return;
+      const text = event.clipboardData?.getData('text');
+      if (!text) return;
+      event.preventDefault();
+      applyPaste(text);
+    });
+
+    document.getElementById('notesToggle').addEventListener('click', (event) => {
+      const body = document.getElementById('standardDetailsBody');
+      body.hidden = !body.hidden;
+      event.currentTarget.setAttribute('aria-expanded', String(!body.hidden));
+    });
+
+    importedProfiles = loadImportedProfiles();
+    renderStandardOptions();
+    buildTable();
+  </script>
+  <script src="glow.js"></script>
+  <script src="card-tilt.js"></script>
+  <script src="dashboard-overlays.js" defer></script>
+</body>
+</html>

@@ -6,8 +6,8 @@ Industrial planning, yard management and logistics dashboards for Jindal Steel A
 
 | Environment | URL | Branch |
 | --- | --- | --- |
-| Production | https://pmppc.vercel.app | `main` |
-| Development | https://pmppc-dev.vercel.app | `dev` |
+| Production | [pmppc.vercel.app](https://pmppc.vercel.app) | `main` |
+| Development | [pmppc-dev.vercel.app](https://pmppc-dev.vercel.app) | `dev` |
 
 Commit day-to-day work to `dev`. Review the development deployment before promoting it to production. Promote changes by merging `dev` into `main`; do not force-push or rewrite shared history. Pushing a connected branch triggers its configured Vercel deployment.
 
@@ -65,6 +65,12 @@ Set secrets in the deployment environment or an ignored local environment file. 
 | `ADMIN_EMAILS` | Access administrators |
 | `BLOB_READ_WRITE_TOKEN` | Access-registry storage |
 | `GOOGLE_SA_CLIENT_EMAIL`, `GOOGLE_SA_PRIVATE_KEY`, `GOOGLE_SA_IMPERSONATE` | Directory integration, when enabled |
+| `DATABASE_URL` | PostgreSQL connection used only by the local migration/gateway process |
+| `PLATE_TRACKER_GATEWAY_TOKEN` | Shared bearer credential for loopback gateway requests and the relay database agent |
+| `PLATE_TRACKER_GATEWAY_URL` | Loopback gateway URL, normally `http://127.0.0.1:3200` |
+| `AUTOMATION_RELAY_URL` | Existing Cloudflare Worker relay URL, for example `https://relay.example.com` |
+| `AUTOMATION_RELAY_SECRET` | Server-only relay control secret used by Vercel |
+| `DATABASE_AGENT_SECRET` | Secret used to authenticate the on-prem relay database agent |
 
 AI routes have additional `OMNIROUTE_*` settings; configure them only when using that integration. See the relevant files in `api/` for feature-specific settings.
 
@@ -87,7 +93,113 @@ This working environment also supports VS Code Live Preview at `http://127.0.0.1
 node local-auth.mjs
 ```
 
-`dashboard-api-url.js` routes localhost API requests to `http://127.0.0.1:3100`. Verify data loading through the Live Preview page, not just the API endpoint. The helper is not included in a fresh clone; use Vercel local development or obtain the approved local tooling. There is no `npm run dev` script.
+`dashboard-api-url.js` routes localhost API requests to `http://127.0.0.1:3100`, except Plate Tracker database endpoints, which use port `3200`. Verify data loading through the Live Preview page, not just the API endpoint. The helper is not included in a fresh clone; use Vercel local development or obtain the approved local tooling. There is no `npm run dev` script.
+
+### Plate Tracker local database
+
+### Plate Tracker database setup (local PC and on-prem)
+
+One idempotent command creates the database, applies migrations, and writes a
+git-ignored `.env.database` (connection string, random gateway token):
+
+```powershell
+$env:PGPASSWORD = '<postgres password>'   # optional: PGHOST, PGPORT, PGUSER, PGDATABASE
+npm run db:setup
+npm run db:local        # gateway on 127.0.0.1:3200; Plate Tracker's Database tab reads it directly
+```
+
+`db:local` enables `PLATE_TRACKER_LOCAL_PREVIEW=1` (from `.env.database`): the page,
+served from `localhost`/`127.0.0.1:3000`, queries `/api/plate-tracker/local/*` with no
+relay. Other origins: set `PLATE_TRACKER_ALLOWED_ORIGINS`.
+
+On-prem move: install PostgreSQL and Node 22+, copy the repo, run the same
+`npm run db:setup` with the on-prem `PG*` values, then delete the
+`PLATE_TRACKER_LOCAL_PREVIEW` line from `.env.database`, add
+`AUTOMATION_RELAY_URL` and `DATABASE_AGENT_SECRET`, and run `npm run db:gateway`
+plus `npm run db:agent` (relay mode below). Use a dedicated least-privilege
+database user instead of `postgres` in production. The schema is empty after
+setup; no workbook importer exists yet.
+
+The provisional PostgreSQL gateway is separate from the port-3100 helper and
+listens on `127.0.0.1:3200`. It is loopback-only and currently exposes health, active
+snapshot status, and a cursor-paginated order-line lookup. PostgreSQL must be
+installed and running locally; it is not bundled with this repository. Set
+`DATABASE_URL` in the shell, then apply migrations and start the gateway:
+
+```powershell
+$env:DATABASE_URL = 'postgresql://postgres:PASSWORD@127.0.0.1:5432/DatabaseOne'
+$env:PLATE_TRACKER_GATEWAY_TOKEN = 'generate-a-long-random-secret'
+npm run db:migrate
+npm run db:gateway
+```
+
+To inspect or import the TCM casting workbook, run the schema-mapped dry-run
+first, then run the same command without `--dry-run` to load it transactionally:
+
+```powershell
+npm run db:import:casting -- --dry-run   # db_upload/tcm-full.xlsx
+npm run db:import:casting                # new snapshot, becomes active
+npm run db:import:rolling -- --dry-run   # db_upload/roll-full.xlsx
+npm run db:import:rolling                # skips rows dated after today (IST)
+npm run db:import:fg -- --dry-run      # db_upload/fg-full.xlsx (streamed; ~450 MB sheet)
+npm run db:import:fg                     # FG / finishing data
+```
+
+All three run `database/import-production.mjs <casting|rolling|finishing> [file] [--dry-run]
+[--replace] [--through <date|today>]`. The npm scripts pass `--replace`, which
+makes the new snapshot active and keeps the previous one as `superseded`.
+`db:import:fg` also passes `--keep-unallocated`: rows with no SO + line item are
+kept with a NULL order line and stay traceable by batch ID (add the flag to any
+import to do the same).
+
+The importer reads only the casting columns declared in
+`plate-tracker-core.mjs`, keeps the mapped source cells for provenance, and
+stores workbook-only columns nowhere. Without `--replace` it refuses to replace a different
+active snapshot, and it skips the same workbook if already active.
+
+For an on-prem host enrolled into the existing Cloudflare relay, start the
+separate outbound database agent:
+
+```powershell
+$env:AUTOMATION_RELAY_URL = 'https://relay.example.com'
+$env:DATABASE_AGENT_SECRET = 'generate-a-separate-long-random-secret'
+$env:PLATE_TRACKER_GATEWAY_TOKEN = 'the-same-gateway-secret'
+$env:PLATE_TRACKER_GATEWAY_URL = 'http://127.0.0.1:3200'
+npm run db:agent
+```
+
+Configure the same Cloudflare relay URL and its control secret in Vercel:
+`AUTOMATION_RELAY_URL`, `AUTOMATION_RELAY_SECRET`, and
+`DATABASE_AGENT_SECRET`. The database agent connects outward to the relay, so
+PostgreSQL and port 3200 remain private. Do not put database credentials or
+relay secrets in `Plate-Tracker.js`, `dashboard-api-url.js`, or the HTML page.
+
+For local page previews, `dashboard-api-url.js` routes only
+`/api/plate-tracker/ticket` and `/api/plate-tracker/v1/*` requests to port 3200;
+other API routes retain the port-3100 behavior. For Live Preview, configure
+`AUTOMATION_RELAY_URL` and `AUTOMATION_RELAY_SECRET` in the same shell that
+starts `npm run db:gateway`; configure `DATABASE_AGENT_SECRET` and the matching
+`PLATE_TRACKER_GATEWAY_TOKEN` in the shell that starts `npm run db:agent`.
+The gateway does not accept workbook data yet. Import filtering and loading will
+be added after the source files and desired retention rules are supplied. Do
+not bind this gateway to a network interface; network access needs an agreed
+authentication and deployment model first.
+
+### Database troubleshooting
+
+The deployed site reaches PostgreSQL only through the relay agent running on the
+database PC (`database/run-agent.cmd`, started by `run-gateway.cmd` at logon).
+
+- Header says **Database host offline**: the agent is not connected. Read
+  `database/agent.log`; a healthy start ends with "Relay accepted the agent".
+  Only one agent may run per PC (a second exits with "Another relay agent is
+  already running"); never start the agent by hand while the startup one runs.
+- **Database relay unavailable**: check `AUTOMATION_RELAY_URL` and
+  `AUTOMATION_RELAY_SECRET` in Vercel.
+- On `localhost`, the page queries the gateway directly; `.env.database` needs
+  `PLATE_TRACKER_LOCAL_PREVIEW=1`.
+- Order pages are capped at about 240 KB so the relay never drops a response;
+  a page can therefore hold fewer than the requested rows.
 
 ## Verification and repository scope
 

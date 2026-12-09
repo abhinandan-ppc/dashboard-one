@@ -31,11 +31,9 @@ html,body{min-height:100%}
    band above the first card. The theme also zeroes that spacer under 768px,
    where the shell flips to sticky and rejoins the flow. */
 @media (min-width:769px){
-  /* The theme's 88px spacer is sized for the theme's own bar height; this
-     page's bar measures 76px, so 88px would leave a 12px gap against the 24px
-     the sections use between themselves — a visibly tighter seam right under
-     the header. 100px restores the same step as the rest of the stack. */
-  .page-trace .header-spacer{height:100px!important}
+  /* Runtime measurement replaces this fallback with the fixed shell's actual
+     height plus one stack step, including when the header wraps. */
+  .page-trace .header-spacer{height:130px!important}
 }
 /* The brand logo. The shared theme pins .app-header .jspl-logo to 46x21, which
    suits a squarer lockup; this asset is 986x366 (2.69:1), so object-fit:contain
@@ -86,6 +84,9 @@ html,body{min-height:100%}
 .page-trace .app-header #uploadButton .ui-icon{margin:0;flex-shrink:0}
 .page-trace .app-header #uploadButton .section-title{font-family:inherit;font-size:12px;font-weight:600;line-height:1.3;color:inherit}
 .page-trace .app-header #uploadButton .upload-summary-status{font-weight:400;line-height:1.3}
+.page-trace .app-header #dataSourceSwitch{margin:0;flex:0 0 auto}
+.page-trace .app-header #dataSourceSwitch .view-tab{min-height:40px;padding:7px 12px;font-size:11px}
+.page-trace .app-header #dataSourceSwitch .view-tab[disabled]{opacity:.5;cursor:not-allowed}
 .upload-summary::after{content:'';width:8px;height:8px;flex-shrink:0;margin-left:auto;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg)}
 .upload-summary .section-title{margin:0}
 .upload-summary-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -777,6 +778,10 @@ button.stage-marker{cursor:pointer}button.stage-marker:hover{border-color:curren
         <h1>Casting → Dispatch Trace</h1>
       </div>
       <div style="flex:1"></div>
+      <div class="view-switch" id="dataSourceSwitch" role="group" aria-label="Plate Tracker data source">
+        <button class="view-tab active" type="button" data-source="workbook" aria-pressed="true">Workbooks</button>
+        <button class="view-tab" type="button" data-source="database" aria-pressed="false">Database</button>
+      </div>
       <button type="button" class="upload-summary" id="uploadButton" popovertarget="uploadPanel" aria-controls="uploadPanel" aria-expanded="false" title="Data uploads — drop workbooks here or anywhere on the page">
         <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="ui-icons.svg#upload"/></svg>
         <span class="upload-summary-copy"><span class="section-title">Data uploads</span><span class="upload-summary-status" id="uploadSummaryStatus" role="status">Drop files or click to manage</span></span>
@@ -973,7 +978,7 @@ button.stage-marker{cursor:pointer}button.stage-marker:hover{border-color:curren
   importScripts() in the page, where it does not exist.
 -->
 <script src="plate-tracker-xlsx.js"></script>
-<script type="module" src="Plate-Tracker.js?v=20261014-15"></script>
+<script type="module" src="Plate-Tracker.js?v=20261208-10"></script>
 <script src="glow.js"></script>
 <script src="card-tilt.js"></script>
 </body>
