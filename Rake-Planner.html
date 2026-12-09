@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="theme.css"/>
-<link rel="stylesheet" href="rake-map.css?v=27"/>
+<link rel="stylesheet" href="rake-map.css?v=30"/>
 <script src="jspl-local-api.js"></script>
 <style>
 .rake-probable-backdrop{position:fixed;inset:0;z-index:700;background:#0009;display:grid;place-items:center;padding:16px}
@@ -1468,10 +1468,20 @@ function packOrdersIntoRakes(grpOrders,wagType){
   return fr;
 }
 
-function packRakes(rows){
+/* Reverse rule: an order behind the siding's unloading point (relative to Angul) and farther
+   than the reverse limit is not a candidate. Unknown siding/location never excludes. */
+function beyondReverseLimit(ord,sid,km){
+  const hub=resolveHub(sid);
+  if(!hub)return false;
+  const c=orderCoords(ord),lat=Number(c?.[0]),lng=Number(c?.[1]);
+  if(!c||!Number.isFinite(lat)||!Number.isFinite(lng))return false;
+  return forwardDistance(ANGUL.lat,ANGUL.lng,hub.lat,hub.lng,lat,lng)<0&&haversine(hub.lat,hub.lng,lat,lng)>km;
+}
+function packRakes(rows,reverseKm=Infinity){
   const by={};
   for(const r of rows){
     if(/ROAD/i.test(r._Siding)||r._Region==='Road'||r._Region==='Export'||!r._Siding)continue;
+    if(beyondReverseLimit(r,r._Siding,reverseKm))continue;
     const q=n2(parseFloat(r['Bal to PGI']));
     if(q<=0)continue;
     if(!by[r._Siding])by[r._Siding]={region:r._Region,orders:[]};
@@ -2449,29 +2459,74 @@ function BackupOrderColumnFilter({column,values,selected,onChange,pill=false}){
     </div>,document.body)}
   </>;
 }
+function BackupDestinationMap({hub,listed,picked}){
+  const ref=useRef(null),mapRef=useRef(null),layerRef=useRef(null),fitRef=useRef('');
+  useEffect(()=>{
+    if(!ref.current||!window.L)return undefined;
+    const map=window.L.map(ref.current,{center:[22.8,80],zoom:4,scrollWheelZoom:false,zoomControl:false,attributionControl:false});
+    mapRef.current=map;layerRef.current=window.L.layerGroup().addTo(map);
+    window.L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${C.isDark?'Dark':'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{maxZoom:16}).addTo(map);
+    const timer=setTimeout(()=>map.invalidateSize({animate:false}),120);
+    return()=>{clearTimeout(timer);map.remove();mapRef.current=null;};
+  },[]);
+  useEffect(()=>{
+    const map=mapRef.current,layer=layerRef.current,L=window.L;
+    if(!map||!layer||!L)return;
+    layer.clearLayers();
+    const bounds=[],cities=new Map();
+    const add=(ord,isPicked)=>{
+      const c=orderCoords(ord),lat=Number(c?.[0]),lng=Number(c?.[1]);
+      if(!c||!Number.isFinite(lat)||!Number.isFinite(lng))return;
+      const key=orderPlaceKey(ord),city=cities.get(key)||{name:ord['Ship To Party City']||'Unknown',lat,lng,mt:0,picked:false};
+      city.mt+=Math.max(0,n2(parseFloat(ord['Bal to PGI'])));city.picked=city.picked||isPicked;cities.set(key,city);
+    };
+    listed.forEach(o=>add(o,false));picked.forEach(o=>add(o,true));
+    cities.forEach(city=>{
+      bounds.push([city.lat,city.lng]);
+      if(hub&&city.picked)L.polyline([[hub.lat,hub.lng],[city.lat,city.lng]],{color:C.amber,weight:1.5,opacity:.6,dashArray:'5 6'}).addTo(layer);
+      L.circleMarker([city.lat,city.lng],{radius:city.picked?7:5,color:'#fff',weight:city.picked?2:1,fillColor:city.picked?C.amber:'#38bdf8',fillOpacity:city.picked?1:.75})
+        .addTo(layer).bindTooltip(`${city.name} · ${fmt(city.mt)} MT${city.picked?' · selected':''}`,{direction:'top'});
+    });
+    if(hub){
+      L.circleMarker([hub.lat,hub.lng],{radius:8,color:'#fff',weight:2,fillColor:'#22c55e',fillOpacity:1}).addTo(layer).bindTooltip(`${hub.name||'Siding'} siding`,{direction:'top'});
+      bounds.push([hub.lat,hub.lng]);
+    }
+    const fitKey=(hub?.lat||'')+'|'+[...cities.keys()].join(',');
+    if(bounds.length&&fitRef.current!==fitKey){map.fitBounds(L.latLngBounds(bounds),{padding:[24,24],maxZoom:8,animate:false});fitRef.current=fitKey;}
+  },[hub,listed,picked]);
+  return<div className="backup-map" ref={ref} role="region" aria-label="Destinations of listed and selected backup orders">
+    <span className="backup-map-legend"><i data-k="siding"/>Siding<i data-k="listed"/>Listed<i data-k="picked"/>Selected</span>
+  </div>;
+}
 function ProbableOrders({plan,predictedData,onClose}){
   const dialogRef=usePlanningDialog(onClose);
   const [selected,setSelected]=useState(()=>{try{const drafts=JSON.parse(localStorage.getItem('rake-plan-drafts-v1')||'[]');return new Set(drafts.filter(d=>d.siding===plan.siding).at(-1)?.orders||[]);}catch{return new Set();}});
   const [notice,setNotice]=useState('');
   const[columnFilters,setColumnFilters]=useState({});
   const[includeUnreleased,setIncludeUnreleased]=useState(false);
+  const{km:reverseKm}=useReverseLimit();
   const options=useMemo(()=>RakePlanningRules.predictedOrdersMissingFromActual(predictedData,plan)
     .map(ord=>({ord,release:RakePlanningRules.release(ord)})),
   [plan,predictedData]);
+  // Orders behind the unloading point and farther than the reverse limit are not backup candidates.
+  const reachable=useMemo(()=>options.filter(({ord})=>!beyondReverseLimit(ord,plan.siding,reverseKm)),[options,plan.siding,reverseKm]);
   const filterValues=useMemo(()=>Object.fromEntries(BACKUP_ORDER_FILTER_COLUMNS.map(column=>[
-    column.key,[...new Set(options.map(({ord})=>column.value(ord)))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})),
-  ])),[options]);
-  const filteredOptions=useMemo(()=>options.filter(({ord})=>BACKUP_ORDER_FILTER_COLUMNS.every(column=>{
+    column.key,[...new Set(reachable.map(({ord})=>column.value(ord)))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})),
+  ])),[reachable]);
+  const filteredOptions=useMemo(()=>reachable.filter(({ord})=>BACKUP_ORDER_FILTER_COLUMNS.every(column=>{
     const allowed=columnFilters[column.key];
     return !allowed||allowed.has(column.value(ord));
-  })),[options,columnFilters]);
+  })),[reachable,columnFilters]);
   const releaseCounts=useMemo(()=>filteredOptions.reduce((c,o)=>({...c,[o.release]:(c[o.release]||0)+1}),{}),[filteredOptions]);
   const visibleOptions=useMemo(()=>['Released','Unreleased','Other / review'].flatMap(group=>
     includeUnreleased||group==='Released'?filteredOptions.filter(o=>o.release===group):[]),[filteredOptions,includeUnreleased]);
   const visibleIds=visibleOptions.map(o=>RakePlanningRules.orderKey(o.ord));
   const allVisibleSelected=visibleIds.length>0&&visibleIds.every(id=>selected.has(id));
   const toggleAllVisible=()=>setSelected(previous=>{const next=new Set(previous);visibleIds.forEach(id=>allVisibleSelected?next.delete(id):next.add(id));return next;});
+  const planHub=useMemo(()=>resolveHub(plan.siding),[plan.siding]);
+  const listedOrds=useMemo(()=>visibleOptions.map(o=>o.ord),[visibleOptions]);
   const picked=options.filter(o=>selected.has(RakePlanningRules.orderKey(o.ord)));
+  const pickedOrds=useMemo(()=>picked.map(o=>o.ord),[selected,options]);
   const added=picked.reduce((a,{ord})=>a+n2(parseFloat(ord['Bal to PGI'])),0);
   const limit=RakePlanningRules.shortfall(plan.bal);
   const remaining=Math.max(0,limit.minimum-plan.bal-added);
@@ -2486,17 +2541,19 @@ function ProbableOrders({plan,predictedData,onClose}){
   const download=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(picked.map(({ord,release})=>({Siding:plan.siding,SO:ord['SO No.'],Item:ord._LineItem||ord.SOItm,Customer:ord['Sold To Party Name'],City:ord['Ship To Party City'],State:ord._State,Grade:ord['Ext Grade'],'Length (m)':ord['Length Plan'],'Width (mm)':ord.Width,'Supply condition':backupOrderSupplyCategory(ord),'Wagon type':ord._WagonType||'—','Planned mode':ord._ModeC||ord.MODE,Release:release,'Balance MT':ord['Bal to PGI'],Status:'DRAFT'}))),'Draft');XLSX.writeFile(wb,`Rake Draft ${plan.siding}.xlsx`);};
   return ReactDOM.createPortal(<div className="rake-probable-backdrop"><section ref={dialogRef} className="rake-probable backup-dialog" role="dialog" aria-modal="true" aria-label={`Backup orders for ${plan.siding}`}>
     <header><div><h3>{plan.siding} · Backup orders</h3></div><button onClick={onClose}>Close</button></header>
-    <dl className="backup-summary">
+    <div className="backup-top"><dl className="backup-summary">
       <div><dt>Planned</dt><dd>{fmt(plan.bal)} <small>MT</small></dd></div>
       <div><dt>Target</dt><dd>{fmt(limit.target)} <small>MT</small></dd><small>±3%: {fmt(limit.minimum)}–{fmt(limit.maximum)} MT</small></div>
       <div data-shortfall={limit.missing>0}><dt>Shortfall</dt><dd>{fmt(limit.missing)} <small>MT</small></dd></div>
     </dl>
+    <BackupDestinationMap hub={planHub} listed={listedOrds} picked={pickedOrds}/></div>
     {options.length>0&&<div className="backup-filter-bar" role="group" aria-label="Filter backup orders">
       <span>Filters</span>
       {BACKUP_QUICK_FILTERS.map(key=>{const column=BACKUP_ORDER_FILTER_COLUMNS.find(c=>c.key===key);
         return<BackupOrderColumnFilter pill key={key} column={column} values={filterValues[key]} selected={columnFilters[key]}
           onChange={values=>updateColumnFilter(key,values)}/>;})}
       {Object.keys(columnFilters).length>0&&<button type="button" className="backup-filter-clear-all" onClick={()=>setColumnFilters({})}>Clear filters</button>}
+      <ReverseLimitSlider className="reverse-limit reverse-limit-inline"/>
       <label className="backup-switch" title="Also list FI(1) released and waiting-for-FI orders">
         <input type="checkbox" role="switch" checked={includeUnreleased} onChange={e=>setIncludeUnreleased(e.target.checked)}/>
         <span className="backup-switch-track" aria-hidden="true"/>Include unreleased
@@ -2509,7 +2566,8 @@ function ProbableOrders({plan,predictedData,onClose}){
       <span><b>{releaseCounts.Released||0}</b> Released</span>
       {includeUnreleased&&<span><b>{releaseCounts.Unreleased||0}</b> Unreleased</span>}
       {includeUnreleased&&!!releaseCounts['Other / review']&&<span><b>{releaseCounts['Other / review']}</b> Other</span>}
-      {filteredOptions.length!==options.length&&<span className="backup-status-muted">{filteredOptions.length} of {options.length} after filters</span>}
+      {options.length!==reachable.length&&<span className="backup-status-muted">{options.length-reachable.length} hidden beyond {reverseKm} km reverse</span>}
+      {filteredOptions.length!==reachable.length&&<span className="backup-status-muted">{filteredOptions.length} of {reachable.length} after filters</span>}
     </div>}
     {options.length>0?<div className="probable-table-scroll" tabIndex={0} aria-label="Backup orders table"><table>
       <thead><tr>
@@ -2994,14 +3052,15 @@ function OverviewMapModal({rows,onClose}){
   const flowRendererRef=useRef(null);
   const[lightMap,setLightMap]=useState(()=>!C.isDark);
   const[selSid,setSelSid]=useState(null);
-  const[reverseKm,setReverseKm]=useState(150);
+  const{km:reverseKm,set:setReverseKm}=useReverseLimit();
   const[cityDrill,setCityDrill]=useState(null); // {cityName, rows}
   const[searchQ,setSearchQ]=useState('');
   const[searchBusy,setSearchBusy]=useState(false);
   const[searchErr,setSearchErr]=useState('');
   const[searchResult,setSearchResult]=useState(null); // {name,lat,lng,distAngul,distHub}
   const prevSelRef=useRef(null); // detect selection changes for flyTo
-  const data=useMemo(()=>packRakes(rows),[rows]);
+  const{km:rakeReverseKm}=useReverseLimit();
+  const data=useMemo(()=>packRakes(rows,rakeReverseKm),[rows,rakeReverseKm]);
 
   // Computed from selected siding — same as RakeMapModal's cities useMemo
   const selHub=selSid?resolveHub(selSid):null;
@@ -3450,7 +3509,7 @@ function RakeMapModal({rakePlan,rakeIdx,onClose}){
   const fittedViewRef=useRef(null);
   const[lightMap,setLightMap]=useState(()=>!C.isDark);
   const[cityDrill,setCityDrill]=useState(null); // {cityName, rows}
-  const[reverseKm,setReverseKm]=useState(100);  // reverse range limit
+  const{km:reverseKm,set:setReverseKm}=useReverseLimit();  // linked to the sidebar limit
   const[searchQ,setSearchQ]=useState('');
   const[searchBusy,setSearchBusy]=useState(false);
   const[searchErr,setSearchErr]=useState('');
@@ -4016,6 +4075,23 @@ function RakeAIAnalysis({sidingData,onClose}){
 }
 /* ═══════════════════ TRANSPORTATION PLAN ═══════════════════ */
 /* Haversine distance in km */
+/* One reverse limit (km, default 100) shared by every map, plan and the backup list.
+   The sidebar slider is the main control; the other sliders edit the same value. */
+const ReverseLimitContext=React.createContext({km:100,set:()=>{}});
+const useReverseLimit=()=>React.useContext(ReverseLimitContext);
+function ReverseLimitProvider({children}){
+  const[km,setKm]=useState(100);
+  const value=useMemo(()=>({km,set:v=>setKm(Math.min(800,Math.max(0,Number(v)||0)))}),[km]);
+  return<ReverseLimitContext.Provider value={value}>{children}</ReverseLimitContext.Provider>;
+}
+function ReverseLimitSlider({className='reverse-limit'}){
+  const{km,set}=useReverseLimit();
+  return<div className={className} role="group" aria-label="Reverse limit">
+    <label><span>Reverse limit</span>
+      <input type="number" min={0} max={800} value={km} onChange={e=>set(e.target.value)} aria-label="Reverse limit in kilometers"/><span>km</span></label>
+    <input type="range" min={0} max={600} step={10} value={Math.min(km,600)} onChange={e=>set(e.target.value)} aria-label="Adjust reverse limit"/>
+  </div>;
+}
 function haversine(lat1,lng1,lat2,lng2){
   const R=6371,dLat=(lat2-lat1)*Math.PI/180,dLng=(lng2-lng1)*Math.PI/180;
   const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
@@ -4042,7 +4118,7 @@ function TransportPlan({sidingData,onClose}){
   const[srcLng,setSrcLng]=useState(ANGUL.lng);
   const[unloadLat,setUnloadLat]=useState(sidCoords?.lat||ANGUL.lat);
   const[unloadLng,setUnloadLng]=useState(sidCoords?.lng||ANGUL.lng);
-  const[reverseLimit,setReverseLimit]=useState(100);
+  const{km:reverseLimit,set:setReverseLimit}=useReverseLimit();
   const[showAll,setShowAll]=useState(false);
 
   const plan=useMemo(()=>{
@@ -4888,7 +4964,8 @@ function RakePredictor({rows,visible=true,plannedData}){
   const[combineSel,setCombineSel]=useState([]); // up to 2 {sid,idx} refs
   const[rkCombine,setRkCombine]=useState(null); // {selA,selB} once "Combine →" clicked
   const{mob}=useBreakpoint();
-  const data=useMemo(()=>plannedData||packRakes(rows),[rows,plannedData]);
+  const{km:predictorReverseKm}=useReverseLimit();
+  const data=useMemo(()=>plannedData||packRakes(rows,predictorReverseKm),[rows,plannedData,predictorReverseKm]);
   const toggleCombineSel=(sid,idx,wagonType)=>{
     setCombineSel(sel=>{
       const already=sel.find(s=>s.sid===sid&&s.idx===idx);
@@ -5572,6 +5649,7 @@ function FilterPanel({allR,allS,allO,allM,allWagon,allHTC,allRem,allCust,
 
   return<div style={{width:'100%',display:'flex',flexDirection:'column',gap:14,overflowY:'auto',
     padding:'0 4px 12px',WebkitOverflowScrolling:'touch'}}>
+    <ReverseLimitSlider className="reverse-limit reverse-limit-main"/>
     {/* header */}
     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexShrink:0,paddingTop:mob?2:0}}>
       <span style={{fontFamily:F.h,fontSize:12,fontWeight:700,color:'var(--mute)',letterSpacing:'.14em',textTransform:'uppercase'}}>Filters</span>
@@ -6144,7 +6222,7 @@ function SimulatorIndiaMap({rows,dialogRows,plannedRows,includeYellow=false,onTo
   onToggleRef.current=onToggleCustomer;
   selectedRef.current=selectedCustomers;
   const live=useLiveDestinations(rows);
-  const[reverseKm,setReverseKm]=useState(100);
+  const{km:reverseKm,set:setReverseKm}=useReverseLimit();
   const destinations=useMemo(()=>{
     const grouped=new Map();
     for(const row of rows){
@@ -7064,7 +7142,8 @@ function App(){
     if(excHold)s=s.filter(r=>!String(r['MODE']||'').toUpperCase().startsWith('HOLD'));
     return s;
   },[filtered,selRem,excHold]);
-  const predictedData=useMemo(()=>packRakes(pivSrc),[pivSrc]);
+  const{km:appReverseKm}=useReverseLimit();
+  const predictedData=useMemo(()=>packRakes(pivSrc,appReverseKm),[pivSrc,appReverseKm]);
 
   const kpis=useMemo(()=>{
     let qty=0,bal=0,fg=0,wip=0,btr=0,slab=0,btc=0,issued=0;
@@ -7726,7 +7805,7 @@ function App(){
 }
 
 var _s=document.getElementById('load-status');if(_s)_s.style.display='none';
-ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+ReactDOM.createRoot(document.getElementById('root')).render(<ReverseLimitProvider><App/></ReverseLimitProvider>);
 </script>
 <script>
 // Hub message listener: accept theme/reset from parent hub
