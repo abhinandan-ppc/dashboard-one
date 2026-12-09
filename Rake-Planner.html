@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="theme.css"/>
-<link rel="stylesheet" href="rake-map.css?v=22"/>
+<link rel="stylesheet" href="rake-map.css?v=26"/>
 <script src="jspl-local-api.js"></script>
 <style>
 .rake-probable-backdrop{position:fixed;inset:0;z-index:700;background:#0009;display:grid;place-items:center;padding:16px}
@@ -40,7 +40,7 @@
 .rake-probable .backup-column-filter-clear:disabled{opacity:.55;cursor:default}
 .rake-probable .probable-table-scroll{min-height:140px}.rake-probable .probable-table-scroll table{min-width:760px}.rake-probable header,.rake-probable footer,.probable-mapping,.rake-probable p{flex-shrink:0}
 .probable-mapping>div{position:static!important;max-width:none!important}.rake-probable button{padding:8px 12px;cursor:pointer}
-.actual-completion{min-width:70px;margin-top:5px}.actual-completion small{font-size:9px;color:var(--dim);white-space:nowrap}
+.actual-completion{min-width:70px;margin-top:5px}.actual-completion small{display:block;font-size:9px;color:var(--dim);white-space:nowrap}
 .transport-stock{padding:14px;background:var(--component-surface);border-radius:12px}.transport-stock summary{cursor:pointer;font-weight:600}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html,body,#root{min-height:100%;height:100%}
@@ -2339,9 +2339,11 @@ function CompletionBar({items}){
   const stages=[{label:'Issued',value:total.values[3],color:ACTUAL_STOCK_COLORS.issued},{label:'Slab',value:total.values[2],color:ACTUAL_STOCK_COLORS.slab},{label:'WIP',value:total.values[1],color:ACTUAL_STOCK_COLORS.wip},{label:'FG',value:total.values[0],color:ACTUAL_STOCK_COLORS.fg}];
   const covered=total.values.reduce((a,b)=>a+b,0);
   const percentage=total.bal?covered/total.bal*100:0;
+  const pct=v=>total.bal?Math.round(v/total.bal*100):0;
   return <div className="actual-completion" title={stages.map(s=>`${s.label}: ${fmt(s.value)} MT`).join(' · ')}>
     <div className="actual-stock-track" role="progressbar" aria-label="Issued + Slab + WIP + FG stock coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,Math.round(percentage))} aria-valuetext={`${fmt(covered)} MT, ${Math.round(percentage)}% of balance to PGI; ${stages.map(s=>`${s.label} ${fmt(s.value)} MT`).join(', ')}`}><span className="actual-stock-fill" style={{width:`${Math.min(100,percentage)}%`}}>{stages.map(s=><span className="actual-stock-segment" key={s.label} title={`${s.label}: ${fmt(s.value)} MT`} style={{width:`${covered?s.value/covered*100:0}%`,background:s.color}}/>)}</span></div>
-    <small>{Math.round(percentage)}% stock coverage</small>
+    <small title="(FG + WIP + Slab) ÷ balance to PGI">{pct(total.values[0]+total.values[1]+total.values[2])}% stock coverage</small>
+    <small title="Issued ÷ balance to PGI">{pct(total.values[3])}% plan coverage</small>
   </div>;
 }
 function usePlanningDialog(onClose){
@@ -2369,11 +2371,15 @@ const BACKUP_ORDER_FILTER_COLUMNS=[
   {key:'customer',label:'Customer',value:ord=>ord['Sold To Party Name']||'—'},
   {key:'city',label:'City',value:ord=>ord['Ship To Party City']||'—'},
   {key:'state',label:'State',value:ord=>ord._State||ord.STO||'—'},
+  {key:'grade',label:'Grade',value:ord=>ord['Ext Grade']||'—'},
+  {key:'length',label:'Length (m)',value:ord=>String(ord['Length Plan']||'—')},
+  {key:'width',label:'Width (mm)',value:ord=>String(ord.Width||'—')},
   {key:'supply',label:'Supply condition',value:backupOrderSupplyCategory},
   {key:'wagon',label:'Wagon type',value:ord=>ord._WagonType||'—'},
   {key:'mode',label:'Planned mode',value:ord=>ord._ModeC||ord.MODE||'—'},
 ];
-function BackupOrderColumnFilter({column,values,selected,onChange}){
+const BACKUP_QUICK_FILTERS=['supply','length','width','grade','city'];
+function BackupOrderColumnFilter({column,values,selected,onChange,pill=false}){
   const[open,setOpen]=useState(false),[query,setQuery]=useState(''),[position,setPosition]=useState(null);
   const triggerRef=useRef(null),menuRef=useRef(null);
   const active=selected!==undefined;
@@ -2400,12 +2406,12 @@ function BackupOrderColumnFilter({column,values,selected,onChange}){
     const closeOnScroll=()=>close();
     document.addEventListener('pointerdown',closeOnOutside);
     window.addEventListener('resize',closeOnScroll);
-    const tableScroll=triggerRef.current?.closest('.probable-table-scroll');
-    tableScroll?.addEventListener('scroll',closeOnScroll,{passive:true});
+    const scroller=triggerRef.current?.closest('.probable-table-scroll,.rake-probable');
+    scroller?.addEventListener('scroll',closeOnScroll,{passive:true});
     return()=>{
       document.removeEventListener('pointerdown',closeOnOutside);
       window.removeEventListener('resize',closeOnScroll);
-      tableScroll?.removeEventListener('scroll',closeOnScroll);
+      scroller?.removeEventListener('scroll',closeOnScroll);
     };
   },[open]);
   const toggleValue=value=>{
@@ -2419,10 +2425,12 @@ function BackupOrderColumnFilter({column,values,selected,onChange}){
     onChange(next.size===values.length?null:next);
   };
   return <>
-    <button ref={triggerRef} type="button" className="backup-column-filter-trigger"
+    <button ref={triggerRef} type="button" className={pill?'backup-filter-pill':'backup-column-filter-trigger'}
       data-active={active?'true':'false'} aria-label={`Filter ${column.label}`} aria-expanded={open}
-      aria-controls={`backup-filter-${column.key}`} onClick={toggleOpen}>▾</button>
-    {open&&position&&ReactDOM.createPortal(<div ref={menuRef} id={`backup-filter-${column.key}`}
+      aria-controls={`backup-filter-${pill?'bar-':''}${column.key}`} onClick={toggleOpen}>
+      {pill?<><span>{column.label.replace(/ \(.*\)/,'')}</span>{active&&<b>{selectedValues.size}</b>}<i aria-hidden="true">▾</i></>:'▾'}
+    </button>
+    {open&&position&&ReactDOM.createPortal(<div ref={menuRef} id={`backup-filter-${pill?'bar-':''}${column.key}`}
       className="backup-column-filter-menu" role="group" aria-label={`${column.label} filter`}
       style={{top:position.top,left:position.left,width:position.width}}>
       <input className="backup-column-filter-search" type="search" value={query}
@@ -2453,7 +2461,7 @@ function ProbableOrders({plan,predictedData,onClose}){
     .map(ord=>({ord,release:RakePlanningRules.release(ord)})),
   [plan,predictedData]);
   const filterValues=useMemo(()=>Object.fromEntries(BACKUP_ORDER_FILTER_COLUMNS.map(column=>[
-    column.key,[...new Set(options.map(({ord})=>column.value(ord)))].sort((a,b)=>a.localeCompare(b)),
+    column.key,[...new Set(options.map(({ord})=>column.value(ord)))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})),
   ])),[options]);
   const filteredOptions=useMemo(()=>options.filter(({ord})=>BACKUP_ORDER_FILTER_COLUMNS.every(column=>{
     const allowed=columnFilters[column.key];
@@ -2471,7 +2479,7 @@ function ProbableOrders({plan,predictedData,onClose}){
     if(values!==null)return{...previous,[key]:values};
     const next={...previous};delete next[key];return next;
   });
-  const download=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(picked.map(({ord,release})=>({Siding:plan.siding,SO:ord['SO No.'],Item:ord._LineItem||ord.SOItm,Customer:ord['Sold To Party Name'],City:ord['Ship To Party City'],State:ord._State,'Supply condition':backupOrderSupplyCategory(ord),'Wagon type':ord._WagonType||'—','Planned mode':ord._ModeC||ord.MODE,Release:release,'Balance MT':ord['Bal to PGI'],Status:'DRAFT'}))),'Draft');XLSX.writeFile(wb,`Rake Draft ${plan.siding}.xlsx`);};
+  const download=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(picked.map(({ord,release})=>({Siding:plan.siding,SO:ord['SO No.'],Item:ord._LineItem||ord.SOItm,Customer:ord['Sold To Party Name'],City:ord['Ship To Party City'],State:ord._State,Grade:ord['Ext Grade'],'Length (m)':ord['Length Plan'],'Width (mm)':ord.Width,'Supply condition':backupOrderSupplyCategory(ord),'Wagon type':ord._WagonType||'—','Planned mode':ord._ModeC||ord.MODE,Release:release,'Balance MT':ord['Bal to PGI'],Status:'DRAFT'}))),'Draft');XLSX.writeFile(wb,`Rake Draft ${plan.siding}.xlsx`);};
   return ReactDOM.createPortal(<div className="rake-probable-backdrop"><section ref={dialogRef} className="rake-probable" role="dialog" aria-modal="true" aria-label={`Backup orders for ${plan.siding}`}>
     <header><div><h3>{plan.siding} · Backup orders</h3><p>Select whole orders to prepare a backup draft.</p></div><button onClick={onClose}>Close</button></header>
     <dl className="backup-summary">
@@ -2483,6 +2491,13 @@ function ProbableOrders({plan,predictedData,onClose}){
       <span>Predicted {plan.siding} orders not in the {plan.siding} actual plan</span>
       <span>{filteredOptions.length===options.length?`${options.length} available orders`:`${filteredOptions.length} of ${options.length} available orders`}</span>
     </div>
+    {options.length>0&&<div className="backup-filter-bar" role="group" aria-label="Filter backup orders">
+      <span>Filters</span>
+      {BACKUP_QUICK_FILTERS.map(key=>{const column=BACKUP_ORDER_FILTER_COLUMNS.find(c=>c.key===key);
+        return<BackupOrderColumnFilter pill key={key} column={column} values={filterValues[key]} selected={columnFilters[key]}
+          onChange={values=>updateColumnFilter(key,values)}/>;})}
+      {Object.keys(columnFilters).length>0&&<button type="button" className="backup-filter-clear-all" onClick={()=>setColumnFilters({})}>Clear all</button>}
+    </div>}
     {options.length>0?<div className="probable-table-scroll" tabIndex={0} aria-label="Backup orders table"><table>
       <thead><tr>
         <th>Select</th>{BACKUP_ORDER_FILTER_COLUMNS.map(column=><th key={column.key}><div className="backup-column-heading">
@@ -2492,9 +2507,9 @@ function ProbableOrders({plan,predictedData,onClose}){
         </div></th>)}
       </tr></thead>
       <tbody>
-        {!filteredOptions.length?<tr><td className="backup-filter-empty-row" colSpan={8}>No orders match the selected filters. Clear one or more column filters to show backup orders.</td></tr>
+        {!filteredOptions.length?<tr><td className="backup-filter-empty-row" colSpan={BACKUP_ORDER_FILTER_COLUMNS.length+1}>No orders match the selected filters. Clear one or more column filters to show backup orders.</td></tr>
           :['Released','Unreleased','Other / review'].map(group=><React.Fragment key={group}>
-          {filteredOptions.some(option=>option.release===group)&&<tr className="backup-group"><th colSpan={8}>{group} <span>{filteredOptions.filter(option=>option.release===group).length}</span></th></tr>}
+          {filteredOptions.some(option=>option.release===group)&&<tr className="backup-group"><th colSpan={BACKUP_ORDER_FILTER_COLUMNS.length+1}>{group} <span>{filteredOptions.filter(option=>option.release===group).length}</span></th></tr>}
           {filteredOptions.filter(option=>option.release===group).map(({ord,km,band})=>{
             const id=RakePlanningRules.orderKey(ord);
             return<tr key={id} data-selected={selected.has(id)}>
@@ -2503,6 +2518,9 @@ function ProbableOrders({plan,predictedData,onClose}){
               <td>{ord['Sold To Party Name']||'—'}</td>
               <td>{ord['Ship To Party City']||'—'}</td>
               <td>{ord._State||ord.STO||'—'}</td>
+              <td>{BACKUP_ORDER_FILTER_COLUMNS[4].value(ord)}</td>
+              <td>{BACKUP_ORDER_FILTER_COLUMNS[5].value(ord)}</td>
+              <td>{BACKUP_ORDER_FILTER_COLUMNS[6].value(ord)}</td>
               <td>{backupOrderSupplyCategory(ord)||'—'}</td>
               <td>{ord._WagonType||'—'}</td>
               <td>{ord._ModeC||ord.MODE||'—'}</td>
@@ -6396,7 +6414,8 @@ function SimulatorIndiaMap({rows,dialogRows,plannedRows,includeYellow=false,onTo
       </div>
       {!hub&&<span className="rake-simulator-map-note">Select a rake to calculate siding distances and reverse limits.</span>}
       {hub&&<span className="rake-simulator-map-note">Straight-line distances · road distances may vary.</span>}
-      <div className="rake-simulator-delivery-cities" aria-label="Planned and unplanned orders">
+    </div>
+    <aside className="rake-simulator-delivery-cities" aria-label="Planned and unplanned orders">
         <div className="rake-simulator-planned-card">
           <div className="rake-simulator-planned-summary" title="Sum of Bal to PGI for orders assigned to the selected rake"><span>Planned</span><strong>{fmt(plannedBalance)} <small>MT</small></strong>
             <button type="button" className="rake-simulator-unplanned-picker-button"
@@ -6453,8 +6472,7 @@ function SimulatorIndiaMap({rows,dialogRows,plannedRows,includeYellow=false,onTo
           {!destinations.length&&<p>No unplanned locations match the current filters.</p>}
         </div>
         </div>
-      </div>
-    </div>
+    </aside>
     <div className="rake-simulator-map-controls">
       <label>Reverse limit
         <input type="number" min={0} max={800} value={reverseKm}
@@ -6888,6 +6906,11 @@ function App(){
     setPlanningView(view);
     setSideOpen(false);
   };
+  const viewSwitch=<div className="rake-view-switch" role="group" aria-label="Planning view">
+    <button aria-pressed={planningView==='actual'} aria-controls="actual-plan-view" title="Actual plan" onClick={()=>choosePlanningView('actual')}>Actual</button>
+    <button aria-pressed={planningView==='predictor'} aria-controls="predictor-view" title="Rake predictor" onClick={()=>choosePlanningView('predictor')}>Predictor</button>
+    <button aria-pressed={planningView==='simulator'} aria-controls="simulator-view" title="Simulator" onClick={()=>choosePlanningView('simulator')}>Simulator</button>
+  </div>;
   const fileRef=useRef();
 
   useEffect(()=>{
@@ -7587,11 +7610,15 @@ function App(){
           overflowY:auto inert. --rake-header-clearance is the height the fixed
           header actually occupies (published by the ResizeObserver in App), so
           the panel stays clear of it and scrolls within the remaining viewport. */}
-      {planningView!=='simulator'&&!isNarrow&&<div className="app-side-panel" style={{width:248,flexShrink:0,alignSelf:'flex-start',
+      {/* The view switch sits on top of the filter panel; both stay sticky together. */}
+      {planningView!=='simulator'&&!isNarrow&&<div className="rake-side-column" style={{width:248,flexShrink:0,alignSelf:'flex-start',
         position:'sticky',top:'calc(var(--rake-header-clearance, 100px) + 8px)',
         maxHeight:'calc(100dvh - var(--rake-header-clearance, 100px) - 24px)',
-        display:'flex',flexDirection:'column',overflowY:'auto',padding:'14px 12px 4px',boxSizing:'border-box'}}>
-        <FilterPanel {...filterProps}/>
+        display:'flex',flexDirection:'column',gap:8}}>
+        {viewSwitch}
+        <div className="app-side-panel" style={{flex:1,minHeight:0,display:'flex',flexDirection:'column',overflowY:'auto',padding:'14px 12px 4px',boxSizing:'border-box'}}>
+          <FilterPanel {...filterProps}/>
+        </div>
       </div>}
 
       {/* Mobile/Tablet Drawer (glassmorphic)
@@ -7635,11 +7662,8 @@ function App(){
 
       {/* Main content */}
       <div style={{flex:1,display:'flex',flexDirection:'column',minWidth:0,gap:'var(--space-stack)'}}>
-        <div className="rake-view-switch" role="group" aria-label="Planning view">
-          <button aria-pressed={planningView==='actual'} aria-controls="actual-plan-view" onClick={()=>choosePlanningView('actual')}>Actual plan</button>
-          <button aria-pressed={planningView==='predictor'} aria-controls="predictor-view" onClick={()=>choosePlanningView('predictor')}>Rake predictor</button>
-          <button aria-pressed={planningView==='simulator'} aria-controls="simulator-view" onClick={()=>choosePlanningView('simulator')}>Simulator</button>
-        </div>
+        {/* Simulator has its own filters, so the switch keeps the column's width and spot here. */}
+        {isNarrow?viewSwitch:planningView==='simulator'&&<div className="rake-side-column" style={{width:248,display:'flex',flexDirection:'column'}}>{viewSwitch}</div>}
         <section id="actual-plan-view" className="rake-view-panel" aria-label="Actual plan" hidden={planningView!=='actual'}>
         <ActualRakePlan
           data={actualPlanData}

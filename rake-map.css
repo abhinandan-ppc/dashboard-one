@@ -96,6 +96,9 @@ html[data-theme-style=neomorph] .total-map button,html[data-theme-style=neomorph
 .rake-view-switch{display:flex;align-items:center;flex-wrap:wrap;gap:4px;align-self:flex-start;background:var(--s1);border-radius:var(--radius-pill,999px);padding:4px}
 html body.page-rake .rake-view-switch>button{min-height:40px;padding:8px 18px;border:0!important;border-radius:var(--radius-pill,999px);background:transparent!important;color:var(--dim)!important;box-shadow:none!important;cursor:pointer;font:inherit;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none}
 html body.page-rake .rake-view-switch>button[aria-pressed=true]{background:var(--s3)!important;color:var(--text)!important}
+/* Desktop: the switch tops the filter column, filling its width in three equal segments. */
+.rake-side-column .rake-view-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-self:stretch;flex-shrink:0}
+html body.page-rake .rake-side-column .rake-view-switch>button{min-width:0;padding:8px 4px;white-space:nowrap}
 .rake-view-panel{display:flex;flex-direction:column;gap:16px;min-width:0}
 .rake-view-panel[hidden]{display:none!important}
 .page-rake .rake-entry-toggle .rake-name{white-space:nowrap;flex-shrink:0}
@@ -253,13 +256,14 @@ html[data-theme-style=classic] body .rake-probable{border-radius:0}
 .rake-probable>header h3{font-size:18px;text-wrap:pretty}
 .rake-probable>header p{font-size:12px!important;font-weight:400;color:var(--dim)!important;margin:4px 0 0;line-height:1.5}
 .rake-probable>header button{flex-shrink:0}
-.backup-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:18px 20px;flex-shrink:0}
+.backup-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px 20px 0;flex-shrink:0}
+.backup-summary>div{padding:14px 16px;border-radius:var(--radius-md);background:var(--s2)}
 .backup-summary dt{font-size:11px;color:var(--dim);margin-bottom:4px}
 .backup-summary dd{font-size:22px;font-weight:650;line-height:1.4;font-variant-numeric:tabular-nums}
 .backup-summary dd small{font-size:11px;font-weight:400;color:var(--dim)}
 .backup-summary>div>small{font-size:10px;color:var(--dim);display:block;margin-top:3px}
 .backup-summary [data-shortfall=true] dd{color:var(--amber)}
-.backup-list-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;font-size:11px;color:var(--dim);border-top:1px solid var(--bdr);flex-shrink:0}
+.backup-list-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 20px 0;font-size:11px;color:var(--dim);flex-shrink:0}
 .backup-list-heading>span:last-child{white-space:nowrap}
 .backup-mapping-status{font-size:11px;color:var(--sky);padding:0 20px 10px;flex-shrink:0}
 .rake-probable>.probable-table-scroll{min-height:0;overflow:auto;max-height:50dvh;flex:1 1 auto;overscroll-behavior:contain}
@@ -287,7 +291,8 @@ html body .rake-probable .backup-save:not(:disabled){background:var(--primary-bg
   .rake-probable-backdrop{padding:10px}
   .rake-probable>header{padding:14px;gap:10px}
   .rake-probable>header h3{font-size:16px}
-  .backup-summary{padding:14px;gap:12px}
+  .backup-summary{gap:8px;padding:12px 14px 0}
+  .backup-summary>div{padding:10px 12px}
   .backup-summary dd{font-size:18px}
   .backup-summary>div>small{font-size:9px}
   .backup-list-heading{padding:10px 14px;gap:8px;font-size:10px}
@@ -339,9 +344,6 @@ html[data-theme-style=neomorph] body .transport-stock tbody th{background:var(--
 html body .rake-simulator button{min-height:38px;padding:7px 13px;border:1px solid var(--bdr);border-radius:var(--radius-pill);background:var(--s2);color:var(--text);font:600 12px var(--font-body,system-ui);cursor:pointer}
 html body .rake-simulator button:hover{border-color:var(--sky);color:var(--sky)}
 html body .rake-simulator .rake-simulator-mode-options button.is-selected{border-color:var(--sky);background:var(--primary-bg);color:var(--sky)}
-.rake-simulator-map-panel{display:grid;grid-template-rows:560px auto;gap:10px;min-width:0;min-height:0}
-.rake-simulator-map-wrap{position:relative;z-index:0;min-width:0;min-height:560px;overflow:hidden;border:1px solid var(--bdr);border-radius:var(--radius-md)}
-.rake-simulator-map{position:absolute;inset:0;min-height:560px;background:var(--s2)}
 .rake-simulator-map-note{position:absolute;left:10px;top:10px;z-index:500;padding:6px 9px;border:1px solid var(--bdr);border-radius:var(--radius-pill);background:rgb(from var(--s1) r g b / .92);color:var(--dim);font-size:10px}
 .rake-simulator-map-legend{position:absolute;bottom:10px;left:10px;z-index:500;display:flex;flex-wrap:wrap;gap:6px 10px;padding:6px 9px;border:1px solid var(--bdr);border-radius:var(--radius-pill);background:rgb(from var(--s1) r g b / .92);color:var(--text);font-size:10px}
 .rake-simulator-map-legend>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
@@ -360,11 +362,6 @@ html body .rake-simulator .rake-simulator-mode-options button.is-selected{border
 .rake-simulator-route-reverse{color:#bb6b13}
 .rake-simulator-route-excluded{color:#d1435b}
 .rake-simulator-map-select-rake{color:var(--dim);font-size:10px}
-.rake-simulator-delivery-cities{position:absolute;right:10px;bottom:10px;z-index:500;display:flex;flex-direction:column;gap:6px;width:min(320px,38%);height:360px;max-height:calc(100% - 20px);overflow:visible;padding:0;border:0;border-radius:0;background:transparent}
-.rake-simulator-planned-card,.rake-simulator-unplanned-card{border:1px solid var(--bdr);border-radius:var(--radius-md);background:rgb(from var(--s1) r g b / .94);box-shadow:0 2px 6px #0003}
-.rake-simulator-planned-card,.rake-simulator-unplanned-card{display:flex;flex-direction:column;min-height:0;overflow:hidden}
-.rake-simulator-planned-card,.rake-simulator-unplanned-card{flex:1 1 0;width:100%;padding:0 8px 4px}
-.rake-simulator-planned-summary{display:grid;width:100%;flex:0 0 auto;grid-template-columns:minmax(0,1fr) auto 24px;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--bdr);font-size:10px}
 .rake-simulator-planned-summary>span,.rake-simulator-unplanned-heading{color:var(--dim);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 .rake-simulator-planned-summary>strong{color:var(--text);font-size:11px;font-variant-numeric:tabular-nums}
 .rake-simulator-planned-summary>strong small{color:var(--dim);font-size:9px;font-weight:500}
@@ -383,7 +380,6 @@ html body .rake-simulator .rake-simulator-mode-options button.is-selected{border
 .rake-simulator-planned-customer-row>strong{flex:0 0 auto;color:var(--text);font-size:10px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rake-simulator-planned-customer-row>strong small{display:block;color:var(--dim);font-size:9px;font-weight:400}
 .rake-simulator-planned-location-list>p{padding:10px 3px;color:var(--dim);font-size:10px}
-.rake-simulator-unplanned-summary{display:grid;width:100%;flex:0 0 auto;grid-template-columns:minmax(0,1fr) auto 24px;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #fff;box-shadow:0 -1px 0 rgb(15 23 42 / .14)}
 .rake-simulator-unplanned-heading{color:var(--dim);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 html body .rake-simulator button.rake-simulator-unplanned-picker-button{grid-column:3;justify-self:end;display:grid;width:24px;height:24px;min-height:24px;place-items:center;padding:0;border:1px solid var(--bdr);border-radius:50%!important;background:var(--s2);color:var(--text);font:600 16px/1 var(--font-body,system-ui);cursor:pointer}
 .rake-simulator-unplanned-picker-button:hover{border-color:var(--sky);color:var(--sky)}
@@ -508,7 +504,7 @@ html body .rake-simulator .rake-simulator-selected-filter>button:hover{backgroun
 .rake-simulator-table-wrap .rake-simulator-total-row td{background:var(--s1);border-bottom:0;font-weight:700}
 .rake-simulator-empty{text-align:center!important;color:var(--dim);padding:24px!important}
 .rake-simulator-table-note{padding:8px 10px}
-@media(max-width:800px){.rake-simulator-map-panel{grid-template-rows:460px auto}.rake-simulator-map-wrap,.rake-simulator-map{min-height:460px}.rake-simulator-delivery-cities{right:8px;bottom:8px;width:min(300px,52%);height:360px;max-height:calc(100% - 16px)}.rake-simulator-planned-location-heading>.rake-simulator-city-state{flex-basis:54px;font-size:9px}.rake-simulator-city-button{gap:5px!important}.rake-simulator-city-button>.rake-simulator-city-state{flex-basis:54px!important;font-size:9px!important}.rake-simulator-content{padding:0 12px 12px}.rake-simulator-page-heading{padding:14px}}
+@media(max-width:800px){.rake-simulator-planned-location-heading>.rake-simulator-city-state{flex-basis:54px;font-size:9px}.rake-simulator-city-button{gap:5px!important}.rake-simulator-city-button>.rake-simulator-city-state{flex-basis:54px!important;font-size:9px!important}.rake-simulator-content{padding:0 12px 12px}.rake-simulator-page-heading{padding:14px}}
 @media(max-width:600px){.rake-simulator-multi-filter:nth-of-type(n) .rake-simulator-filter-menu{right:auto;left:0;width:min(360px,calc(100vw - 64px))}}
 @media(max-width:420px){.rake-simulator-results-heading{align-items:flex-start}}
 
@@ -538,3 +534,48 @@ html body.page-rake .total-map-orders .map-orders-table td small{font-size:10px;
 .map-stock-legend [data-stage="2"]::before{background:var(--sky)}
 
 .rake-unplanned-yellow-tag{margin-left:6px;color:var(--dim);font-size:10px;font-weight:500}
+
+/* ── Simulator polish: borderless map, Planned / Unplanned as a right sidebar ── */
+.rake-simulator{border:0;box-shadow:var(--shadow-sm)}
+.rake-simulator-page-heading{border-bottom:0;background:transparent;padding:20px 22px 12px}
+.rake-simulator-content{gap:14px;padding:0 22px 22px}
+.rake-simulator-mode,.rake-simulator-filters,.rake-simulator-map-controls,.rake-simulator-table-wrap{border:0;border-radius:var(--radius-lg)}
+.rake-simulator-mode,.rake-simulator-filters{padding:16px}
+.rake-simulator-table-wrap{background:var(--s1)}
+.rake-simulator-total-scroll{border-top:1px solid var(--bdr)}
+.rake-simulator-map-panel{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:600px auto;gap:12px;min-width:0}
+.rake-simulator-map-wrap{grid-column:1;grid-row:1;position:relative;z-index:0;min-width:0;min-height:0;overflow:hidden;isolation:isolate;border:0;border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+.rake-simulator-map{position:absolute;inset:0;min-height:0;background:var(--s2)}
+.rake-simulator-map-controls{grid-column:1;grid-row:2;padding:10px 14px}
+.rake-simulator-map-note,.rake-simulator-map-legend{border:0;box-shadow:0 1px 6px #0003;backdrop-filter:blur(8px)}
+.rake-simulator-delivery-cities{grid-column:2;grid-row:1/span 2;contain:size;display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+.rake-simulator-planned-card,.rake-simulator-unplanned-card{flex:1 1 0;display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:14px 14px 6px;border:0;border-radius:var(--radius-lg);background:var(--s1);box-shadow:none}
+.rake-simulator-planned-summary,.rake-simulator-unplanned-summary{display:grid;grid-template-columns:minmax(0,1fr) auto 28px;align-items:center;gap:8px;flex:0 0 auto;padding:0 0 10px;border:0;box-shadow:none}
+.rake-simulator-planned-summary>span,.rake-simulator-unplanned-heading{display:flex;align-items:center;gap:7px;font-size:11px}
+.rake-simulator-planned-summary>span::before,.rake-simulator-unplanned-heading::before{content:'';width:9px;height:9px;border-radius:50%;background:#22c55e}
+.rake-simulator-unplanned-heading::before{background:#ec4899}
+.rake-simulator-planned-summary>strong,.rake-simulator-unplanned-total{font-size:15px;font-weight:700}
+html body .rake-simulator button.rake-simulator-unplanned-picker-button{width:28px;height:28px;min-height:28px;border:0;background:var(--s2)}
+.rake-simulator-planned-location,.rake-simulator-delivery-city{padding:4px 0;font-size:12px}
+.rake-simulator-planned-location-heading>.rake-simulator-city-state,.rake-simulator-city-button small,.rake-simulator-planned-customer-row>span,.rake-simulator-planned-customer-row>strong,.rake-simulator-city-customer-list label{font-size:11px}
+.rake-simulator-planned-location details,.rake-simulator-delivery-city details{font-size:11px}
+@media(max-width:1100px){.rake-simulator-map-panel{grid-template-columns:minmax(0,1fr) 300px}}
+@media(max-width:900px){
+  .rake-simulator-map-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:460px auto 460px}
+  .rake-simulator-map-controls{grid-column:1;grid-row:2}
+  .rake-simulator-delivery-cities{grid-column:1;grid-row:3;contain:none;height:460px}
+}
+@media(min-width:1100px){.rake-simulator-mode{grid-template-columns:minmax(0,1fr) auto;align-items:center}}
+
+/* ── Backup orders: quick filter bar ── */
+.backup-filter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 20px 8px;flex-shrink:0}
+.backup-filter-bar>span{color:var(--dim);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-right:2px}
+html body .rake-probable .backup-filter-pill{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:6px 12px;border:0;border-radius:var(--radius-pill,999px);background:var(--s2);color:var(--text);font:600 12px var(--font-body,system-ui);cursor:pointer}
+html body .rake-probable .backup-filter-pill:hover{background:var(--s3)}
+html body .rake-probable .backup-filter-pill[data-active=true]{background:var(--primary-bg);color:var(--sky);box-shadow:inset 0 0 0 1px var(--sky)}
+.backup-filter-pill b{min-width:18px;padding:0 5px;border-radius:9px;background:var(--sky);color:var(--bg,#000);font-size:10px;line-height:18px;text-align:center}
+.backup-filter-pill i{font-style:normal;font-size:10px;color:var(--dim)}
+html body .rake-probable .backup-filter-clear-all{min-height:34px;padding:6px 10px;border:0;background:transparent;color:var(--dim);font:600 12px var(--font-body,system-ui)}
+html body .rake-probable .backup-filter-clear-all:hover{color:var(--text)}
+.rake-simulator-map-note{left:auto;right:10px}
+.rake-simulator-planned-location-list,.rake-simulator-delivery-city-list{overflow-x:hidden}
