@@ -686,3 +686,16 @@ html body .rake-probable .backup-select-all:disabled{opacity:.5;cursor:default}
 .backup-distance[data-dir=fwd] i,.backup-distance[data-dir=rev] i{color:inherit}
 @media(max-width:900px){.backup-body{padding:0 14px}.backup-side .backup-summary{padding:0}.backup-side .backup-map{border-radius:var(--radius-lg)}}
 .backup-side{padding-top:2px}
+
+/* Backup orders on narrow screens: one scrolling column, footer never overlaps content */
+@media(max-width:900px){
+  .rake-probable.backup-dialog>header{padding:16px 14px 12px}
+  .backup-body{flex:0 0 auto;min-height:auto;gap:16px;padding:0 14px 16px}
+  .backup-main{padding-bottom:0}
+  .backup-main>.probable-table-scroll{flex:0 0 auto;min-height:240px;max-height:52dvh}
+  .backup-dialog .backup-side .backup-summary{padding:0}
+  .backup-side .backup-summary{grid-template-columns:minmax(0,1fr)}
+  .backup-side .backup-map{flex:0 0 auto;height:240px;min-height:240px;border-radius:var(--radius-lg)}
+  .backup-main .backup-filter-bar .backup-switch,.backup-status .reverse-limit-inline{margin-left:0}
+  .rake-probable.backup-dialog>footer{position:sticky;bottom:0;padding:12px 14px;background:rgb(from var(--s1) r g b / 1)}
+}
