@@ -667,3 +667,22 @@ html body .rake-probable .backup-select-all:disabled{opacity:.5;cursor:default}
 .backup-status .reverse-limit-inline input[type=range]{flex:0 0 84px;min-width:84px}
 .backup-status .backup-switch{white-space:nowrap}
 .backup-filter-bar .backup-switch{margin-left:auto}
+
+/* ── Backup orders polish: roomier rhythm, corner-bleed map, green/red distance ── */
+.rake-probable.backup-dialog{gap:0;padding-top:0}
+.backup-dialog>header{padding:20px 24px 16px}
+.backup-body{gap:24px;padding:0 0 0 24px;align-items:stretch}
+.backup-main{gap:14px;padding-bottom:16px}
+.backup-main .backup-filter-bar{gap:8px 10px}
+.backup-main .backup-status{gap:8px 18px;padding-bottom:2px}
+.backup-side{gap:10px;padding-bottom:0}
+.backup-dialog .backup-side .backup-summary{gap:8px;padding:0 24px 0 0}
+.backup-side .backup-summary>div{padding:12px 16px}
+.backup-side .backup-map{border-radius:var(--radius-lg) 0 0 0;min-height:260px;margin-bottom:0}
+.rake-probable.backup-dialog>footer{padding:16px 24px;margin-top:0}
+.backup-distance[data-dir=fwd]{color:var(--green,#16a34a)}
+.backup-distance[data-dir=rev]{color:var(--rose,#dc2626)}
+.backup-distance i{color:inherit}
+.backup-distance[data-dir=fwd] i,.backup-distance[data-dir=rev] i{color:inherit}
+@media(max-width:900px){.backup-body{padding:0 14px}.backup-side .backup-summary{padding:0}.backup-side .backup-map{border-radius:var(--radius-lg)}}
+.backup-side{padding-top:2px}
