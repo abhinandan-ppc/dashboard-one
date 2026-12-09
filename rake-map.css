@@ -699,3 +699,14 @@ html body .rake-probable .backup-select-all:disabled{opacity:.5;cursor:default}
   .backup-main .backup-filter-bar .backup-switch,.backup-status .reverse-limit-inline{margin-left:0}
   .rake-probable.backup-dialog>footer{position:sticky;bottom:0;padding:12px 14px;background:rgb(from var(--s1) r g b / 1)}
 }
+
+/* Backup orders: even gutters on all sides, framed rounded map (no edge bleed) */
+.backup-body{padding:16px 24px 0}
+.backup-main{padding-bottom:16px;gap:12px}
+.backup-main .backup-status{row-gap:8px;min-height:36px;align-items:center}
+.backup-status .reverse-limit-inline{flex-wrap:nowrap}
+.backup-status .reverse-limit-inline input[type=range]{margin:0 4px}
+.backup-dialog .backup-side .backup-summary{padding:0}
+.backup-side{padding:0 0 16px}
+.backup-side .backup-map{border-radius:var(--radius-lg);min-height:240px}
+@media(max-width:900px){.backup-body{padding:12px 14px 16px}.backup-side{padding-bottom:0}}
