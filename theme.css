@@ -3681,3 +3681,19 @@ html[data-theme-style] body .app-header{
   backdrop-filter:blur(22px) saturate(135%)!important;
   -webkit-backdrop-filter:blur(22px) saturate(135%)!important;
 }
+
+/* ── Shared motion layer (all pages) ──
+   One easing family and a short enter animation for everything that appears:
+   backdrops fade, dialogs rise in, menus and disclosures reveal. Transform and opacity
+   only (no layout properties); the reduced-motion rule above neutralises all of it. */
+:root{--ease-out:cubic-bezier(.22,1,.36,1);--ease-in-out:cubic-bezier(.45,0,.2,1);--motion-fast:140ms;--motion-base:220ms}
+@keyframes motionBackdropIn{from{opacity:0}}
+@keyframes motionDialogIn{from{opacity:0;transform:translateY(12px) scale(.985)}}
+@keyframes motionReveal{from{opacity:0;transform:translateY(-4px)}}
+[data-overlay-backdrop],.rake-probable-backdrop,.total-map-backdrop,.rake-unplanned-backdrop,[class$="-backdrop"],[class*="-backdrop "]{animation:motionBackdropIn var(--motion-base) var(--ease-out) backwards}
+[role=dialog],dialog[open]{animation:motionDialogIn 280ms var(--ease-out) backwards}
+[role=menu],[role=listbox],.backup-column-filter-menu,.rake-simulator-filter-menu{animation:motionReveal var(--motion-base) var(--ease-out) backwards}
+details[open]>:not(summary){animation:motionReveal var(--motion-base) var(--ease-out) backwards}
+.rake-view-panel:not([hidden]){animation:motionReveal 240ms var(--ease-out) backwards}
+tbody tr{transition:background-color var(--motion-fast) ease}
+.probable-table-scroll,.table-wrap,.data-table-wrap,.tw{scroll-behavior:smooth}
