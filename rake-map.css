@@ -579,3 +579,25 @@ html body .rake-probable .backup-filter-clear-all{min-height:34px;padding:6px 10
 html body .rake-probable .backup-filter-clear-all:hover{color:var(--text)}
 .rake-simulator-map-note{left:auto;right:10px}
 .rake-simulator-planned-location-list,.rake-simulator-delivery-city-list{overflow-x:hidden}
+
+/* ── Backup orders: spacing, release switch, status line ── */
+.rake-probable.backup-dialog{padding:20px 0 0;gap:16px}
+.backup-dialog>header{padding:0 20px}
+.backup-dialog>.probable-table-scroll{margin:0 20px;padding:0}
+.backup-dialog .backup-filter-bar{padding:0 20px;gap:8px 10px}
+.backup-filter-bar .backup-switch{margin-left:auto}
+.backup-switch{display:inline-flex;align-items:center;gap:8px;color:var(--text);font-size:12px;font-weight:600;cursor:pointer}
+.backup-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.backup-switch-track{position:relative;width:32px;height:18px;border-radius:999px;background:var(--bdrHi,#64748b);transition:background .15s}
+.backup-switch-track::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+.backup-switch input:checked+.backup-switch-track{background:var(--sky)}
+.backup-switch input:checked+.backup-switch-track::after{transform:translateX(14px)}
+.backup-switch input:focus-visible+.backup-switch-track{outline:2px solid var(--sky);outline-offset:2px}
+html body .rake-probable .backup-select-all{min-height:34px;padding:6px 14px;border:0;border-radius:var(--radius-pill,999px);background:var(--primary-bg);color:var(--sky);font:600 12px var(--font-body,system-ui)}
+html body .rake-probable .backup-select-all:disabled{opacity:.5;cursor:default}
+.backup-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:0 20px;color:var(--dim);font-size:12px}
+.backup-status b{color:var(--text);font-size:14px;font-variant-numeric:tabular-nums;margin-right:4px}
+.backup-status-muted{margin-left:auto;font-size:11px}
+.backup-dialog .backup-summary{padding:0 20px}
+.rake-probable .probable-table-scroll th:first-child,.rake-probable .probable-table-scroll td:first-child{padding-left:8px;padding-right:8px;width:44px}
+@media(max-width:700px){.backup-dialog>header,.backup-dialog .backup-summary,.backup-dialog .backup-filter-bar,.backup-status{padding-left:14px;padding-right:14px}.backup-dialog>.probable-table-scroll{margin:0 14px}.backup-filter-bar .backup-switch{margin-left:0}}

@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="theme.css"/>
-<link rel="stylesheet" href="rake-map.css?v=26"/>
+<link rel="stylesheet" href="rake-map.css?v=27"/>
 <script src="jspl-local-api.js"></script>
 <style>
 .rake-probable-backdrop{position:fixed;inset:0;z-index:700;background:#0009;display:grid;place-items:center;padding:16px}
@@ -2370,13 +2370,10 @@ const BACKUP_ORDER_FILTER_COLUMNS=[
   {key:'order',label:'SO / Item',value:ord=>`${ord['SO No.']||'—'} / ${ord._LineItem||ord.SOItm||'—'}`},
   {key:'customer',label:'Customer',value:ord=>ord['Sold To Party Name']||'—'},
   {key:'city',label:'City',value:ord=>ord['Ship To Party City']||'—'},
-  {key:'state',label:'State',value:ord=>ord._State||ord.STO||'—'},
   {key:'grade',label:'Grade',value:ord=>ord['Ext Grade']||'—'},
   {key:'length',label:'Length (m)',value:ord=>String(ord['Length Plan']||'—')},
   {key:'width',label:'Width (mm)',value:ord=>String(ord.Width||'—')},
   {key:'supply',label:'Supply condition',value:backupOrderSupplyCategory},
-  {key:'wagon',label:'Wagon type',value:ord=>ord._WagonType||'—'},
-  {key:'mode',label:'Planned mode',value:ord=>ord._ModeC||ord.MODE||'—'},
 ];
 const BACKUP_QUICK_FILTERS=['supply','length','width','grade','city'];
 function BackupOrderColumnFilter({column,values,selected,onChange,pill=false}){
@@ -2457,6 +2454,7 @@ function ProbableOrders({plan,predictedData,onClose}){
   const [selected,setSelected]=useState(()=>{try{const drafts=JSON.parse(localStorage.getItem('rake-plan-drafts-v1')||'[]');return new Set(drafts.filter(d=>d.siding===plan.siding).at(-1)?.orders||[]);}catch{return new Set();}});
   const [notice,setNotice]=useState('');
   const[columnFilters,setColumnFilters]=useState({});
+  const[includeUnreleased,setIncludeUnreleased]=useState(false);
   const options=useMemo(()=>RakePlanningRules.predictedOrdersMissingFromActual(predictedData,plan)
     .map(ord=>({ord,release:RakePlanningRules.release(ord)})),
   [plan,predictedData]);
@@ -2467,6 +2465,12 @@ function ProbableOrders({plan,predictedData,onClose}){
     const allowed=columnFilters[column.key];
     return !allowed||allowed.has(column.value(ord));
   })),[options,columnFilters]);
+  const releaseCounts=useMemo(()=>filteredOptions.reduce((c,o)=>({...c,[o.release]:(c[o.release]||0)+1}),{}),[filteredOptions]);
+  const visibleOptions=useMemo(()=>['Released','Unreleased','Other / review'].flatMap(group=>
+    includeUnreleased||group==='Released'?filteredOptions.filter(o=>o.release===group):[]),[filteredOptions,includeUnreleased]);
+  const visibleIds=visibleOptions.map(o=>RakePlanningRules.orderKey(o.ord));
+  const allVisibleSelected=visibleIds.length>0&&visibleIds.every(id=>selected.has(id));
+  const toggleAllVisible=()=>setSelected(previous=>{const next=new Set(previous);visibleIds.forEach(id=>allVisibleSelected?next.delete(id):next.add(id));return next;});
   const picked=options.filter(o=>selected.has(RakePlanningRules.orderKey(o.ord)));
   const added=picked.reduce((a,{ord})=>a+n2(parseFloat(ord['Bal to PGI'])),0);
   const limit=RakePlanningRules.shortfall(plan.bal);
@@ -2480,53 +2484,50 @@ function ProbableOrders({plan,predictedData,onClose}){
     const next={...previous};delete next[key];return next;
   });
   const download=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(picked.map(({ord,release})=>({Siding:plan.siding,SO:ord['SO No.'],Item:ord._LineItem||ord.SOItm,Customer:ord['Sold To Party Name'],City:ord['Ship To Party City'],State:ord._State,Grade:ord['Ext Grade'],'Length (m)':ord['Length Plan'],'Width (mm)':ord.Width,'Supply condition':backupOrderSupplyCategory(ord),'Wagon type':ord._WagonType||'—','Planned mode':ord._ModeC||ord.MODE,Release:release,'Balance MT':ord['Bal to PGI'],Status:'DRAFT'}))),'Draft');XLSX.writeFile(wb,`Rake Draft ${plan.siding}.xlsx`);};
-  return ReactDOM.createPortal(<div className="rake-probable-backdrop"><section ref={dialogRef} className="rake-probable" role="dialog" aria-modal="true" aria-label={`Backup orders for ${plan.siding}`}>
-    <header><div><h3>{plan.siding} · Backup orders</h3><p>Select whole orders to prepare a backup draft.</p></div><button onClick={onClose}>Close</button></header>
+  return ReactDOM.createPortal(<div className="rake-probable-backdrop"><section ref={dialogRef} className="rake-probable backup-dialog" role="dialog" aria-modal="true" aria-label={`Backup orders for ${plan.siding}`}>
+    <header><div><h3>{plan.siding} · Backup orders</h3></div><button onClick={onClose}>Close</button></header>
     <dl className="backup-summary">
       <div><dt>Planned</dt><dd>{fmt(plan.bal)} <small>MT</small></dd></div>
       <div><dt>Target</dt><dd>{fmt(limit.target)} <small>MT</small></dd><small>±3%: {fmt(limit.minimum)}–{fmt(limit.maximum)} MT</small></div>
       <div data-shortfall={limit.missing>0}><dt>Shortfall</dt><dd>{fmt(limit.missing)} <small>MT</small></dd></div>
     </dl>
-    <div className="backup-list-heading">
-      <span>Predicted {plan.siding} orders not in the {plan.siding} actual plan</span>
-      <span>{filteredOptions.length===options.length?`${options.length} available orders`:`${filteredOptions.length} of ${options.length} available orders`}</span>
-    </div>
     {options.length>0&&<div className="backup-filter-bar" role="group" aria-label="Filter backup orders">
       <span>Filters</span>
       {BACKUP_QUICK_FILTERS.map(key=>{const column=BACKUP_ORDER_FILTER_COLUMNS.find(c=>c.key===key);
         return<BackupOrderColumnFilter pill key={key} column={column} values={filterValues[key]} selected={columnFilters[key]}
           onChange={values=>updateColumnFilter(key,values)}/>;})}
-      {Object.keys(columnFilters).length>0&&<button type="button" className="backup-filter-clear-all" onClick={()=>setColumnFilters({})}>Clear all</button>}
+      {Object.keys(columnFilters).length>0&&<button type="button" className="backup-filter-clear-all" onClick={()=>setColumnFilters({})}>Clear filters</button>}
+      <label className="backup-switch" title="Also list FI(1) released and waiting-for-FI orders">
+        <input type="checkbox" role="switch" checked={includeUnreleased} onChange={e=>setIncludeUnreleased(e.target.checked)}/>
+        <span className="backup-switch-track" aria-hidden="true"/>Include unreleased
+      </label>
+      <button type="button" className="backup-select-all" disabled={!visibleIds.length} onClick={toggleAllVisible}>
+        {allVisibleSelected?'Deselect all':'Select all'} ({visibleIds.length})
+      </button>
+    </div>}
+    {options.length>0&&<div className="backup-status" aria-live="polite">
+      <span><b>{releaseCounts.Released||0}</b> Released</span>
+      {includeUnreleased&&<span><b>{releaseCounts.Unreleased||0}</b> Unreleased</span>}
+      {includeUnreleased&&!!releaseCounts['Other / review']&&<span><b>{releaseCounts['Other / review']}</b> Other</span>}
+      {filteredOptions.length!==options.length&&<span className="backup-status-muted">{filteredOptions.length} of {options.length} after filters</span>}
     </div>}
     {options.length>0?<div className="probable-table-scroll" tabIndex={0} aria-label="Backup orders table"><table>
       <thead><tr>
-        <th>Select</th>{BACKUP_ORDER_FILTER_COLUMNS.map(column=><th key={column.key}><div className="backup-column-heading">
+        <th><label className="backup-select"><input type="checkbox" aria-label="Select all listed orders" checked={allVisibleSelected} onChange={toggleAllVisible}/></label></th>{BACKUP_ORDER_FILTER_COLUMNS.map(column=><th key={column.key}><div className="backup-column-heading">
           <span>{column.label}</span>
           <BackupOrderColumnFilter column={column} values={filterValues[column.key]} selected={columnFilters[column.key]}
             onChange={values=>updateColumnFilter(column.key,values)}/>
         </div></th>)}
       </tr></thead>
       <tbody>
-        {!filteredOptions.length?<tr><td className="backup-filter-empty-row" colSpan={BACKUP_ORDER_FILTER_COLUMNS.length+1}>No orders match the selected filters. Clear one or more column filters to show backup orders.</td></tr>
-          :['Released','Unreleased','Other / review'].map(group=><React.Fragment key={group}>
-          {filteredOptions.some(option=>option.release===group)&&<tr className="backup-group"><th colSpan={BACKUP_ORDER_FILTER_COLUMNS.length+1}>{group} <span>{filteredOptions.filter(option=>option.release===group).length}</span></th></tr>}
-          {filteredOptions.filter(option=>option.release===group).map(({ord,km,band})=>{
+        {!visibleOptions.length?<tr><td className="backup-filter-empty-row" colSpan={BACKUP_ORDER_FILTER_COLUMNS.length+1}>{filteredOptions.length?'Only unreleased orders match. Turn on “Include unreleased” to list them.':'No orders match the selected filters. Clear one or more filters to show backup orders.'}</td></tr>
+          :visibleOptions.map(({ord})=>{
             const id=RakePlanningRules.orderKey(ord);
             return<tr key={id} data-selected={selected.has(id)}>
               <td><label className="backup-select"><input aria-label={`Select order ${id}`} type="checkbox" checked={selected.has(id)} onChange={()=>setSelected(previous=>{const next=new Set(previous);next.has(id)?next.delete(id):next.add(id);return next;})}/></label></td>
-              <td className="backup-order-id">{BACKUP_ORDER_FILTER_COLUMNS[0].value(ord)}</td>
-              <td>{ord['Sold To Party Name']||'—'}</td>
-              <td>{ord['Ship To Party City']||'—'}</td>
-              <td>{ord._State||ord.STO||'—'}</td>
-              <td>{BACKUP_ORDER_FILTER_COLUMNS[4].value(ord)}</td>
-              <td>{BACKUP_ORDER_FILTER_COLUMNS[5].value(ord)}</td>
-              <td>{BACKUP_ORDER_FILTER_COLUMNS[6].value(ord)}</td>
-              <td>{backupOrderSupplyCategory(ord)||'—'}</td>
-              <td>{ord._WagonType||'—'}</td>
-              <td>{ord._ModeC||ord.MODE||'—'}</td>
+              {BACKUP_ORDER_FILTER_COLUMNS.map((column,i)=><td key={column.key} className={i===0?'backup-order-id':undefined}>{column.value(ord)}</td>)}
             </tr>;
           })}
-        </React.Fragment>)}
       </tbody>
     </table></div>:<div className="backup-empty" role="status">
       <strong>No {plan.siding} predictor orders remain outside the {plan.siding} actual plan.</strong>
