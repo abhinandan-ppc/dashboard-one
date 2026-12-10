@@ -4,10 +4,11 @@ import { fetchWithSheetsAuth, getSheetsAccessToken } from './_sheets-sa.js';
 
 const SPREADSHEET_ID = '1KP7GV1jcbKFrXUH5_ZjraQM5231nhs7yrkJyuJ2Dq5I';
 const SHEET_NAME = 'ZSTK_LIVE_TEMP';
-// Fetch only the columns that actually contain data (A:BT = 60 columns, ~72 rows).
-// A:FZ was too wide and caused Edge function timeouts (~30s Google Sheets API).
+// Fetch only the columns that actually contain data (A:Z = 26 columns).
+// A:BT (60 cols) and A:FZ (160 cols) still timed out on the Edge function's
+// 30s limit — Google Sheets API is simply slow for this sheet.
 // Single request is simpler and avoids parallel timeout issues.
-const SHEET_RANGE = 'A:BT';
+const SHEET_RANGE = 'A:Z';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
