@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
-<script src="theme-boot.js"></script>
+<script src="public/js/theme-boot.js"></script>
 <title>Truck Dashboard · Jindal Steel</title>
-<link rel="icon" type="image/png" href="favicon.png"/>
+<link rel="icon" type="image/png" href="public/assets/favicon.png"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link rel="stylesheet" href="theme.css"/>
+<link rel="stylesheet" href="public/css/theme.css"/>
 <script src="jspl-local-api.js"></script>
 <script>
 (function(){
@@ -354,7 +354,7 @@ tbody tr:nth-child(even):not(.state-row):not(:hover){background:rgba(var(--prima
 <div class="app-header-shell">
   <header class="top app-header mobile-header">
     <div class="truck-brand mobile-header-identity">
-      <img class="jspl-logo" src="jspl-logo.png" alt="Jindal Steel"/>
+      <img class="jspl-logo" src="public/assets/jspl-logo.png" alt="Jindal Steel"/>
       <div class="truck-brand-copy">
         <div class="eyebrow">Angul · Plate Mill</div>
         <h1>Truck Dashboard</h1>
@@ -409,11 +409,11 @@ window.addEventListener('unhandledrejection',function(e){var b=document.getEleme
 // Theme glow integration
 document.documentElement.style.setProperty('--boot-glow','var(--primary)');
 </script>
-<script src="truck-dashboard-xlsx.js"></script>
-<script src="truck-dashboard-libs.js"></script>
-<script src="truck-dashboard-app.js"></script>
-<script src="glow.js"></script>
-<script src="card-tilt.js"></script>
+<script src="public/js/modules/truck-dashboard-xlsx.js"></script>
+<script src="public/js/modules/truck-dashboard-libs.js"></script>
+<script src="public/js/modules/truck-dashboard-app.js"></script>
+<script src="public/js/glow.js"></script>
+<script src="public/js/card-tilt.js"></script>
 <script>
 // Warm the plan engine's worker while the Drive files are still on the wire, so the
 // first Run/auto-build does not pay the engine-load cost. Purely a prefetch: the
@@ -421,10 +421,12 @@ document.documentElement.style.setProperty('--boot-glow','var(--primary)');
 (function(){
   var boot=document.getElementById('boot-status');
   function idle(fn){ if('requestIdleCallback' in window) requestIdleCallback(fn,{timeout:3000}); else setTimeout(fn,1200); }
-  function go(){ try{ var w=new Worker('truck-plan-worker.js'); w.postMessage({warmup:true}); setTimeout(function(){ w.terminate(); },15000); }catch(e){} }
+  function go(){ try{ var w=new Worker('public/js/modules/truck-plan-worker.js'); w.postMessage({warmup:true}); setTimeout(function(){ w.terminate(); },15000); }catch(e){} }
   // The worker only serves to warm the HTTP cache here; it is terminated once loaded.
   idle(go);
 })();
 </script>
 </body>
 </html>
+
+

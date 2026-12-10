@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script src="theme-boot.js"></script>
+<script src="public/js/theme-boot.js"></script>
 <title>SMS Heat Planner &middot; Jindal Steel Angul</title>
-<link rel="icon" type="image/png" href="favicon.png"/>
+<link rel="icon" type="image/png" href="public/assets/favicon.png"/>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="theme.css"/>
+<link rel="stylesheet" href="public/css/theme.css"/>
 <style>
 /* The --glass-border-rule shorthand token comes from theme.css, next to the
    --glass-border color it derives from. */
@@ -139,11 +139,11 @@ button { font: inherit; cursor: pointer; border: none; outline: none; }
       </div>
     </div>
     <nav class="view-tabs mobile-header-controls" id="viewTabs">
-      <button data-view="daily" title="Daily planner" aria-label="Daily planner" class="on" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="ui-icons.svg#calendar"/></svg> Daily Planner</button>
-      <button data-view="monthly" title="Monthly planner" aria-label="Monthly planner" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="ui-icons.svg#calendarDays"/></svg> Monthly Planner</button>
+      <button data-view="daily" title="Daily planner" aria-label="Daily planner" class="on" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#calendar"/></svg> Daily Planner</button>
+      <button data-view="monthly" title="Monthly planner" aria-label="Monthly planner" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#calendarDays"/></svg> Monthly Planner</button>
     </nav>
     <div class="hdr-r">
-      <button class="reset-btn" id="resetAllBtn" title="Reset planners" aria-label="Reset planners" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="ui-icons.svg#refresh"/></svg> Reset</button>
+      <button class="reset-btn" id="resetAllBtn" title="Reset planners" aria-label="Reset planners" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#refresh"/></svg> Reset</button>
     </div>
     <div id="hubFrameHeaderSlot"></div>
   </div>
@@ -321,7 +321,9 @@ monthlyFrame.addEventListener('load', broadcastFrameTop);
   }
 })();
 </script>
-<script src="glow.js"></script>
-<script src="card-tilt.js"></script>
+<script src="public/js/glow.js"></script>
+<script src="public/js/card-tilt.js"></script>
 </body>
 </html>
+
+
