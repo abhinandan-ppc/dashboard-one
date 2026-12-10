@@ -89,6 +89,7 @@ input:focus{outline:none;border-color:var(--amber) !important;box-shadow:var(--s
 .rake-predictor>.rake-region-list{padding:14px!important}
 .rake-siding-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding-top:12px;align-items:start}
 .rake-siding-grid>.rake-siding-card{min-width:0}
+.rake-region-block .rake-siding-grid{padding:12px!important}
 .rake-predictor .rake-siding-grid{grid-auto-rows:1px;row-gap:0;grid-auto-flow:row dense;padding-top:8px}
 /* ── Rake folder: each siding card holds a deck of rake cards ──
    Collapsed, the rakes sit as a stack: the front card plus up to two narrowing
@@ -4962,7 +4963,6 @@ function RakePredictor({rows,visible=true,plannedData}){
   const[open,setOpen]=useState(true);
   const[rkDrill,setRkDrill]=useState(null);
   const[rkMap,setRkMap]=useState(null);
-  const[rkAI,setRkAI]=useState(null);
   const[rkTransport,setRkTransport]=useState(null);
   const[expandedRakes,setExpandedRakes]=useState(new Set());
   const[openSidings,setOpenSidings]=useState(new Set());
@@ -5069,12 +5069,13 @@ function RakePredictor({rows,visible=true,plannedData}){
         const isRegionOpen=regionOpen[region]!==false;
         const regRakes=list.reduce((s,d)=>s+d.rakes.filter(r=>r.totalBal>=RAKE_CAP*RAKE_MIN_SHOW).length,0);
         const regBal=list.reduce((s,d)=>s+d.totalBal,0);
-        return<div key={region} style={{marginBottom:24}}>
+        return<div key={region} className="rake-region-block" style={{marginBottom:24,border:`1px solid ${rrc.bdr}`,borderRadius:'var(--radius-md,14px)',background:`color-mix(in srgb,${rrc.bg} 45%,transparent)`}}>
           <div className="rake-region-heading" onClick={()=>setRegionOpen(p=>({...p,[region]:!isRegionOpen}))} style={{
             cursor:'pointer',display:'flex',alignItems:'center',gap:12,padding:'14px 16px',flexWrap:'wrap',
-            background:rrc.bg,border:`1px solid ${rrc.bdr}`,
-            borderRadius:isRegionOpen?'var(--radius-sm) var(--radius-sm) 0 0':'var(--radius-sm)',
-            userSelect:'none',transition:'border-radius .15s'}}>
+            background:rrc.bg,border:0,
+            borderBottom:isRegionOpen?`1px solid ${rrc.bdr}`:'0',
+            borderRadius:isRegionOpen?'var(--radius-md,14px) var(--radius-md,14px) 0 0':'var(--radius-md,14px)',
+            userSelect:'none',transition:'border-radius .2s'}}>
             <RBadge region={region}/>
             <span style={{fontSize:13,color:rrc.txt,opacity:.85}}>
               {list.length} siding{list.length!==1?'s':''} · {regRakes} rake{regRakes!==1?'s':''} · {fmt(regBal)} MT bal
@@ -5219,7 +5220,7 @@ function RakePredictor({rows,visible=true,plannedData}){
             })})()}
           </div>
 
-          {/* Siding footer: AI + Map + Excel */}
+          {/* Siding footer: Plan + Map + Excel */}
           <div className="rake-siding-actions" role="group" aria-label={`${siding} actions`}>
             <button onClick={()=>setRkTransport(siding)} style={{
               flex:1,padding:'12px 8px',minHeight:44,background:'rgba(0,0,0,.18)',border:'none',
@@ -5230,16 +5231,6 @@ function RakePredictor({rows,visible=true,plannedData}){
               onMouseEnter={e=>{e.currentTarget.style.opacity='1';e.currentTarget.style.background='rgba(255,255,255,.05)'}}
               onMouseLeave={e=>{e.currentTarget.style.opacity='.8';e.currentTarget.style.background='rgba(0,0,0,.18)'}}>
                <svg className="ui-icon" aria-hidden="true" focusable="false"><use href="ui-icons.svg#truck"/></svg> Plan
-            </button>
-            <button onClick={()=>setRkAI(siding)} style={{
-              flex:1,padding:'12px 8px',minHeight:44,background:'rgba(0,0,0,.18)',border:'none',
-              borderRight:`1px solid ${rc.bdr}30`,
-              color:'#a78bfa',opacity:.8,fontFamily:F.h,fontSize:11,fontWeight:700,
-              letterSpacing:'.05em',textTransform:'uppercase',
-              cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',gap:4,transition:'opacity .15s,background .15s'}}
-              onMouseEnter={e=>{e.currentTarget.style.opacity='1';e.currentTarget.style.background='rgba(255,255,255,.05)'}}
-              onMouseLeave={e=>{e.currentTarget.style.opacity='.8';e.currentTarget.style.background='rgba(0,0,0,.18)'}}>
-               <svg className="ui-icon" aria-hidden="true" focusable="false"><use href="ui-icons.svg#cpu"/></svg> AI
             </button>
             <button onClick={()=>setRkMap({sid:siding,idx:null})} style={{
               flex:1,padding:'12px 8px',minHeight:44,background:'rgba(0,0,0,.18)',border:'none',
@@ -5285,10 +5276,6 @@ function RakePredictor({rows,visible=true,plannedData}){
       />,document.body
     )}
 
-    {rkAI&&data[rkAI]&&ReactDOM.createPortal(
-      <RakeAIAnalysis sidingData={data[rkAI]} onClose={()=>setRkAI(null)}/>,
-      document.body
-    )}
     {rkTransport&&data[rkTransport]&&ReactDOM.createPortal(
       <TransportPlan sidingData={data[rkTransport]} onClose={()=>setRkTransport(null)}/>,
       document.body
