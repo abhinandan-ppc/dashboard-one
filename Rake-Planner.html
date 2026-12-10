@@ -98,12 +98,9 @@ input:focus{outline:none;border-color:var(--amber) !important;box-shadow:var(--s
 .rake-siding-card.rake-folder{position:relative;overflow:hidden;isolation:isolate}
 .rake-folder-cover{display:flex;align-items:flex-start;gap:8px;padding:16px 14px 12px;cursor:pointer}
 .rake-folder-cover:focus-visible{outline:2px solid var(--primary);outline-offset:-3px;border-radius:var(--radius-lg)}
-.rake-folder-hint{display:block;margin-top:10px;color:var(--primary);font-size:12px;font-weight:600}
-.rake-folder[data-stack-open="true"] .rake-folder-hint::after{content:'Collapse rakes ↑'}
-.rake-folder[data-stack-open="false"] .rake-folder-hint::after{content:'Open rakes ↓'}
 @media(max-width:1080px){.rake-siding-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .rake-folder .rake-list{gap:8px;padding:0 10px 10px;min-height:0}
-.rake-folder .rake-entry{position:relative;z-index:calc(20 - var(--stack-i,0));min-width:0;border:1px solid var(--bdr);border-radius:14px;background:rgb(from var(--s1) r g b / 1);box-shadow:none;overflow:hidden;transform-origin:50% 100%;transition:scale 320ms cubic-bezier(.2,0,0,1),opacity 220ms ease,border-color 150ms ease,box-shadow 220ms ease}
+.rake-folder .rake-entry{position:relative;z-index:calc(20 - var(--stack-i,0));min-width:0;border:1px solid var(--bdr);border-radius:14px;background:rgb(from var(--s1) r g b / 1);box-shadow:none;overflow:hidden;transform-origin:50% 100%;transition:scale 460ms cubic-bezier(.32,.72,0,1),opacity 300ms ease,border-color 150ms ease,box-shadow 300ms ease}
 .rake-folder .rake-entry-heading{min-height:48px;padding:2px 12px 2px 6px;gap:8px;flex-wrap:nowrap}
 .rake-folder .rake-name{font-size:16px}
 .rake-folder[data-stack-open="true"] .rake-name{font-size:18px}
@@ -112,11 +109,11 @@ input:focus{outline:none;border-color:var(--amber) !important;box-shadow:var(--s
 .rake-peek-quantity{font-size:13px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
 /* Collapsed deck: every card is 48px tall; later cards tuck behind the one
    above, leaving a 7px sliver that narrows and fades with depth. */
-.rake-folder[data-stack-open="false"] .rake-list{gap:0;padding-bottom:12px}
+.rake-folder[data-stack-open="false"] .rake-list{display:flex;flex-direction:column-reverse;gap:0;padding-bottom:12px}
 .rake-folder[data-stack-open="false"] .rake-entry{box-shadow:0 4px 12px rgb(0 0 0 / .16)}
 .rake-folder[data-stack-open="false"] .rake-entry-heading{height:46px;min-height:0;padding:0 14px}
-.rake-folder[data-stack-open="false"] .rake-entry:not(:first-child){margin-top:-40px;scale:calc(1 - var(--stack-i) * .05);opacity:calc(1 - var(--stack-i) * .2);background:rgb(from var(--s2) r g b / 1)}
-.rake-folder[data-stack-open="false"] .rake-entry:nth-child(n+4){margin-top:-48px;opacity:0}
+.rake-folder[data-stack-open="false"] .rake-entry:not(:first-child){margin-bottom:-40px;transform-origin:50% 0;scale:calc(1 - var(--stack-i) * .05);opacity:calc(1 - var(--stack-i) * .2);background:rgb(from var(--s2) r g b / 1)}
+.rake-folder[data-stack-open="false"] .rake-entry:nth-child(n+4){margin-bottom:-48px;opacity:0}
 .rake-folder[data-stack-open="false"] .rake-entry:not(:first-child) .rake-entry-heading{visibility:hidden}
 .rake-folder[data-stack-open="false"] :is(.rake-select,.rake-order-count,.rake-entry-caret,.rake-siding-actions){display:none}
 .rake-folder[data-stack-open="true"] .rake-peek-quantity{display:none}
@@ -5008,11 +5005,12 @@ function RakePredictor({rows,visible=true,plannedData}){
   React.useLayoutEffect(()=>{
     const snap=flipRef.current;flipRef.current=null;
     if(!snap||!snap.card.isConnected)return;
-    const{card,height,tops}=snap,timing={duration:340,easing:'cubic-bezier(.2,0,0,1)'};
+    const{card,height,tops}=snap,base={duration:460,easing:'cubic-bezier(.32,.72,0,1)'},timing=base;
+    let step=0;
     tops.forEach((from,el)=>{
       if(!el.isConnected||!el.offsetParent)return;
       const dy=from-offsetIn(el,card);
-      if(dy)el.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],timing);
+      if(dy)el.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{...base,delay:Math.min(step++,5)*22,fill:'backwards'});
     });
     const grow=card.offsetHeight-height,r=getComputedStyle(card).borderRadius;
     if(grow>0)card.animate([{clipPath:`inset(0 0 ${grow}px 0 round ${r})`},{clipPath:`inset(0 round ${r})`}],timing);
@@ -5104,8 +5102,6 @@ function RakePredictor({rows,visible=true,plannedData}){
                 <span>Bal: <span style={{color:C.amber,fontWeight:600}}>{fmt(totalBal)}</span> MT</span>
                 <span style={{color:'var(--dim)'}}>Qty: {fmt(totalQty)} MT</span>
               </div>
-              <span className="rake-folder-hint" aria-hidden="true"/>
-
             </div>
             <div style={{textAlign:'right',flexShrink:0}}>
               <div style={{fontFamily:F.m,fontSize:26,fontWeight:700,color:'var(--text)',lineHeight:1}}>{visRakes.length}</div>
