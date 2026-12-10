@@ -724,3 +724,7 @@ html body .rake-simulator .rake-simulator-city-button>span:last-child{white-spac
 .rake-simulator-delivery-city details{padding:0 6px 5px 24px}
 /* Smaller map labels; siding/plant labels are the only permanent ones. */
 .rake-simulator-map-label{font-size:9px;line-height:1.2;padding:1px 6px}
+/* Unplanned row buttons: no pill. Global button theming sets radius/border/shadow with !important. */
+html body .rake-simulator button.rake-simulator-city-button{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;outline-offset:-2px}
+html body .rake-simulator button.rake-simulator-city-button:hover:not(:disabled){background:color-mix(in srgb,var(--sky) 8%,transparent)!important;color:var(--sky)}
+html body .rake-simulator button.rake-simulator-city-button:focus-visible{outline:2px solid var(--sky)}
