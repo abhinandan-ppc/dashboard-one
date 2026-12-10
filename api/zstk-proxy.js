@@ -11,8 +11,8 @@ const CHUNK_WIDTHS = [6, 10, 144];
 const MAX_COLUMNS = CHUNK_WIDTHS.reduce((sum, width) => sum + width, 0); // A..FZ = 160
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 
-// Edge functions have a 30s limit; give each chunk 8s max, total 25s with margin.
-const CHUNK_TIMEOUT_MS = 8000;
+// Edge functions have a 30s limit; give each chunk 15s max, total ~25s with margin.
+const CHUNK_TIMEOUT_MS = 15000;
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
