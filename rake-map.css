@@ -728,3 +728,6 @@ html body .rake-simulator .rake-simulator-city-button>span:last-child{white-spac
 html body .rake-simulator button.rake-simulator-city-button{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;outline-offset:-2px}
 html body .rake-simulator button.rake-simulator-city-button:hover:not(:disabled){background:color-mix(in srgb,var(--sky) 8%,transparent)!important;color:var(--sky)}
 html body .rake-simulator button.rake-simulator-city-button:focus-visible{outline:2px solid var(--sky)}
+
+/* Popups use the full screen width (minus the backdrop gutter) instead of per-dialog caps. */
+html body .rake-probable,html body .total-map,html body .rake-unplanned-picker{width:calc(100vw - 32px);max-width:none}
