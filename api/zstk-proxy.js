@@ -4,15 +4,16 @@ import { fetchWithSheetsAuth, getSheetsAccessToken } from './_sheets-sa.js';
 
 const SPREADSHEET_ID = '1KP7GV1jcbKFrXUH5_ZjraQM5231nhs7yrkJyuJ2Dq5I';
 const SHEET_NAME = 'ZSTK_LIVE_TEMP';
-// Fetch entire range A:FZ in one request (160 columns, covers data ending at BT/~72).
+// Fetch only the columns that actually contain data (A:BT = 60 columns, ~72 rows).
+// A:FZ was too wide and caused Edge function timeouts (~30s Google Sheets API).
 // Single request is simpler and avoids parallel timeout issues.
-const SHEET_RANGE = 'A:FZ';
+const SHEET_RANGE = 'A:BT';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 async function fetchSheet() {
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${encodeURIComponent(`${SHEET_NAME}!${SHEET_RANGE}`)}?valueRenderOption=UNFORMATTED_VALUE`;
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${encodeURIComponent(`${SHEET_NAME}!${SHEET_RANGE}`)}?valueRenderOption=UNFORMATTED_VALUE&fields=values`;
   let lastErr;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
