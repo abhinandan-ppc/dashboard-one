@@ -20,7 +20,7 @@ import { resolveAccess, DEV_HOSTS, CHILD_PAGE_PARENTS, KNOWN_PAGES } from './api
 //                      and served HTML in place of JavaScript modules.
 export const config = {
   matcher: [
-    '/((?!api/auth|api/admin/|theme-boot\\.js|favicon\\.|.*\\.(?:m?js|css|png|svg|woff2)|index\\.html|$).*)',
+    '/((?!api/auth|api/admin/|api/segment-proxy|api/ebtp-proxy|api/balance-heat-proxy|api/zstk-proxy|api/autobtr-proxy|api/truckdb-proxy|api/automation|api/rake-geocode|theme-boot\\.js|favicon\\.|.*\\.(?:m?js|css|png|svg|woff2)|index\\.html|$).*)',
   ],
 };
 
@@ -91,23 +91,6 @@ export default async function middleware(req) {
     }
 
     if (admin) return; // admins (env-configured or promoted) have full access everywhere, including dev previews
-
-    // The automation handler requires an explicit page grant and rechecks the
-    // session. Allow it through so API errors remain JSON rather than HTML.
-    if (path === 'api/automation' || path === 'api/rake-geocode') return;
-
-    if (path === 'api/segment-proxy' || path === 'api/ebtp-proxy' || path === 'api/balance-heat-proxy'
-      || path === 'api/zstk-proxy' || path === 'api/autobtr-proxy'
-      || path === 'api/truckdb-proxy') {
-      // Shared live-data proxies used by Rake-Planner, Order-Status-Report,
-      // VDO-Generator and Plate Tracker (EBTP), Plate Tracker (Balance Heat),
-      // and PM-Yard / Plate-Tagging-Tool (ZSTK, AutoBTR).
-      // Any authenticated user may call them — the page-level ACL below
-      // already gates access to those tools themselves. Without this, a
-      // non-admin gets the HTML "Access pending" deny page here, and the
-      // caller's r.json() blows up with "Unexpected token '<' …".
-      return;
-    }
 
     if (isAdminArea) {
       return denyPage('Admins only', "This area is restricted to administrators.");
