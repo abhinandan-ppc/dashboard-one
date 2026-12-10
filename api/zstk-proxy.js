@@ -4,26 +4,37 @@ import { fetchWithSheetsAuth, getSheetsAccessToken } from './_sheets-sa.js';
 
 const SPREADSHEET_ID = '1KP7GV1jcbKFrXUH5_ZjraQM5231nhs7yrkJyuJ2Dq5I';
 const SHEET_NAME = 'ZSTK_LIVE_TEMP';
-// The tab's grid is 143 columns wide but the data ends near column BT (72).
-// Asking for the whole tab by name takes ~50s (the function is cut off at 25s).
-// An explicit range is ~5s, and fetching the columns as parallel chunks is ~2s:
-// Google's cost scales with the cells in each request.
-const SHEET_RANGES = ['A:Q', 'R:AH', 'AI:AY', 'AZ:BP', 'BQ:CZ'];
-const CHUNK_WIDTHS = [17, 17, 17, 17, 28];
-const MAX_COLUMNS = CHUNK_WIDTHS.reduce((sum, width) => sum + width, 0); // A..CZ = 104
+// Fetch in 3 larger chunks instead of 5 to reduce parallel requests and timeout risk.
+// A..FZ covers 156 columns, well past the data ending at BT (~72).
+const SHEET_RANGES = ['A:F', 'G:P', 'Q:FZ'];
+const CHUNK_WIDTHS = [6, 10, 144];
+const MAX_COLUMNS = CHUNK_WIDTHS.reduce((sum, width) => sum + width, 0); // A..FZ = 160
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+
+// Edge functions have a 30s limit; give each chunk 8s max, total 25s with margin.
+const CHUNK_TIMEOUT_MS = 8000;
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-async function fetchChunk(range) {
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timeout after ${ms}ms`)), ms))
+  ]);
+}
+
+async function fetchChunk(range, index) {
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${encodeURIComponent(`${SHEET_NAME}!${range}`)}?valueRenderOption=UNFORMATTED_VALUE`;
   let lastErr;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const upstream = await fetchWithSheetsAuth(SCOPE, url, { cache: 'no-store' });
+      const upstream = await withTimeout(
+        fetchWithSheetsAuth(SCOPE, url, { cache: 'no-store' }),
+        CHUNK_TIMEOUT_MS,
+        `Chunk ${index}`
+      );
       if (!upstream.ok) {
         const text = await upstream.text().catch(() => '');
-        // 5xx from Google is transient often enough to be worth one retry.
         if (upstream.status >= 500 && attempt === 0) { await sleep(300); continue; }
         throw Object.assign(new Error(`Upstream ${upstream.status}: ${text}`), { hard: true });
       }
