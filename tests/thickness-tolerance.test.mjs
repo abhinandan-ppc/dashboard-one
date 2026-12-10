@@ -9,7 +9,7 @@ import {
   parsePastedRows,
   roundToTenthHalfEven,
   validateStandardProfile,
-} from '../thickness-tolerance-core.js';
+} from '../public/js/modules/thickness-tolerance-core.js';
 
 test('SA-20M data retains the full thickness range from the reference', () => {
   assert.equal(SA20M_TABLE.length, 39);
