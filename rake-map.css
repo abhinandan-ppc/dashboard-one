@@ -715,11 +715,12 @@ html body .rake-probable .backup-select-all:disabled{opacity:.5;cursor:default}
 .rake-probable-backdrop,.total-map-backdrop,.rake-unplanned-backdrop,[data-overlay-backdrop]{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 @media(prefers-reduced-transparency:reduce){.rake-probable-backdrop,.total-map-backdrop,.rake-unplanned-backdrop,[data-overlay-backdrop]{-webkit-backdrop-filter:none;backdrop-filter:none;background:#000c}}
 
-/* Unplanned list: every row is the same full-width block with fixed columns, so
-   pills/boundaries line up regardless of how the distance or balance text wraps. */
-.rake-simulator-delivery-city-list{display:grid;gap:6px;align-content:start;padding-right:2px}
-html body .rake-simulator .rake-simulator-delivery-city{box-sizing:border-box;width:100%;min-width:0;padding:6px 8px;border:1px solid var(--bdr);border-radius:var(--radius-md,12px);background:var(--s2)}
-html body .rake-simulator .rake-simulator-city-button{display:grid;grid-template-columns:minmax(0,1fr) 72px 92px;gap:8px;align-items:start;padding:2px 0}
-html body .rake-simulator .rake-simulator-city-button>.rake-simulator-city-state{flex:none;min-width:0;overflow-wrap:anywhere}
-html body .rake-simulator .rake-simulator-city-button>span:last-child{min-width:0;white-space:normal;text-align:right}
-.rake-simulator-delivery-city details{padding:2px 0 2px 16px}
+/* Unplanned rows mirror the Planned rows: flat, divider between, same columns. */
+.rake-simulator-delivery-city-list{display:block;padding-right:0}
+html body .rake-simulator .rake-simulator-delivery-city{box-sizing:border-box;width:100%;min-width:0;padding:3px 0;border:0;border-top:1px solid var(--bdr);border-radius:0;background:transparent}
+html body .rake-simulator .rake-simulator-city-button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;padding:4px 3px;background:transparent;border-radius:0;box-shadow:none}
+html body .rake-simulator .rake-simulator-city-button>.rake-simulator-city-state{flex:0 0 64px}
+html body .rake-simulator .rake-simulator-city-button>span:last-child{white-space:nowrap;text-align:right}
+.rake-simulator-delivery-city details{padding:0 6px 5px 24px}
+/* Smaller map labels; siding/plant labels are the only permanent ones. */
+.rake-simulator-map-label{font-size:9px;line-height:1.2;padding:1px 6px}

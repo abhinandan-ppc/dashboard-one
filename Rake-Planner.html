@@ -6405,10 +6405,10 @@ function SimulatorIndiaMap({rows,dialogRows,plannedRows,includeYellow=false,onTo
     if(hub){
       L.polyline(mapRoutePoints(ANGUL.lat,ANGUL.lng,hub.lat,hub.lng),{color:C.amber,weight:2,opacity:.75,dashArray:'6 7'}).addTo(layer);
       L.circleMarker([hub.lat,hub.lng],{radius:8,color:'#fff',weight:2,fillColor:C.amber,fillOpacity:1})
-        .addTo(layer).bindTooltip(`${hub.name} siding`,{direction:'top'});
+        .addTo(layer).bindTooltip(`${hub.name} siding`,{permanent:true,direction:'top',className:'rake-simulator-map-label',opacity:0.95});
       bounds.push([hub.lat,hub.lng]);
       L.circleMarker([ANGUL.lat,ANGUL.lng],{radius:6,color:'#fff',weight:2,fillColor:'#f97316',fillOpacity:1})
-        .addTo(layer).bindTooltip('Angul PlateMill',{direction:'top'});
+        .addTo(layer).bindTooltip('Angul PlateMill',{permanent:true,direction:'top',className:'rake-simulator-map-label',opacity:0.95});
       bounds.push([ANGUL.lat,ANGUL.lng]);
     }
     const labelled=[];
@@ -6481,28 +6481,15 @@ function SimulatorIndiaMap({rows,dialogRows,plannedRows,includeYellow=false,onTo
     const coordinateKey=destinations.filter(city=>city.coords)
     .concat(plannedLocations.filter(location=>location.coords))
     .map(city=>city.key+':'+city.coords.join(',')).join(';');
-    // Permanent labels only while few markers are in view; in a crowd they
-    // collapse to hover/focus-only tooltips so they stop overlapping.
-    let crowded=null;
-    const syncLabels=()=>{
-      const view=map.getBounds();
-      const next=labelled.filter(l=>view.contains(l.marker.getLatLng())).length>12;
-      if(next===crowded)return;
-      crowded=next;
-      for(const{marker,labelText}of labelled){
-        marker.unbindTooltip();
-        marker.bindTooltip(labelText,{permanent:!next,direction:'top',offset:[0,-12],className:'rake-simulator-map-label',opacity:0.95});
-      }
-    };
-    map.on('moveend zoomend',syncLabels);
-    syncLabels();
+    // City labels show on hover/focus only; siding and plant labels stay on.
+    for(const{marker,labelText}of labelled)
+      marker.bindTooltip(labelText,{direction:'top',offset:[0,-12],className:'rake-simulator-map-label',opacity:0.95});
     const fitKey=(hub?.name||'')+'|'+coordinateKey;
     if(bounds.length&&fitKeyRef.current!==fitKey){
       map.fitBounds(L.latLngBounds(bounds),{padding:[35,35],maxZoom:7,animate:false});
       fitKeyRef.current=fitKey;
     }
     return()=>{
-      map.off('moveend zoomend',syncLabels);
       layer.remove();
       if(popupCheckboxesRef.current===popupCheckboxes)popupCheckboxesRef.current=new Map();
     };
