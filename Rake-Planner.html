@@ -6411,6 +6411,7 @@ function SimulatorIndiaMap({rows,dialogRows,plannedRows,includeYellow=false,onTo
         .addTo(layer).bindTooltip('Angul PlateMill',{direction:'top'});
       bounds.push([ANGUL.lat,ANGUL.lng]);
     }
+    const labelled=[];
     for(const city of mapLocations){
       if(!city.coords)continue;
       const[lat,lng]=city.coords;
@@ -6424,8 +6425,7 @@ function SimulatorIndiaMap({rows,dialogRows,plannedRows,includeYellow=false,onTo
       const marker=L.marker([lat,lng],{icon,keyboard:true,title:city.name}).addTo(layer);
       marker.on('click',()=>{marker.openPopup();});
       const labelText=city.distance!=null&&hub?`${city.name} · ${city.distance} km`:`${city.name}`;
-      marker.bindTooltip(labelText,
-        {permanent:true,direction:'top',offset:[0,-12],className:'rake-simulator-map-label',opacity:0.95});
+      labelled.push({marker,labelText});
       const popup=document.createElement('div');
       popup.className='rake-simulator-map-popup';
       const title=document.createElement('strong');
@@ -6481,12 +6481,28 @@ function SimulatorIndiaMap({rows,dialogRows,plannedRows,includeYellow=false,onTo
     const coordinateKey=destinations.filter(city=>city.coords)
     .concat(plannedLocations.filter(location=>location.coords))
     .map(city=>city.key+':'+city.coords.join(',')).join(';');
+    // Permanent labels only while few markers are in view; in a crowd they
+    // collapse to hover/focus-only tooltips so they stop overlapping.
+    let crowded=null;
+    const syncLabels=()=>{
+      const view=map.getBounds();
+      const next=labelled.filter(l=>view.contains(l.marker.getLatLng())).length>12;
+      if(next===crowded)return;
+      crowded=next;
+      for(const{marker,labelText}of labelled){
+        marker.unbindTooltip();
+        marker.bindTooltip(labelText,{permanent:!next,direction:'top',offset:[0,-12],className:'rake-simulator-map-label',opacity:0.95});
+      }
+    };
+    map.on('moveend zoomend',syncLabels);
+    syncLabels();
     const fitKey=(hub?.name||'')+'|'+coordinateKey;
     if(bounds.length&&fitKeyRef.current!==fitKey){
       map.fitBounds(L.latLngBounds(bounds),{padding:[35,35],maxZoom:7,animate:false});
       fitKeyRef.current=fitKey;
     }
     return()=>{
+      map.off('moveend zoomend',syncLabels);
       layer.remove();
       if(popupCheckboxesRef.current===popupCheckboxes)popupCheckboxesRef.current=new Map();
     };

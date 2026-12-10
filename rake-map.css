@@ -714,3 +714,12 @@ html body .rake-probable .backup-select-all:disabled{opacity:.5;cursor:default}
 /* Every popup / window backdrop blurs the page behind it */
 .rake-probable-backdrop,.total-map-backdrop,.rake-unplanned-backdrop,[data-overlay-backdrop]{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 @media(prefers-reduced-transparency:reduce){.rake-probable-backdrop,.total-map-backdrop,.rake-unplanned-backdrop,[data-overlay-backdrop]{-webkit-backdrop-filter:none;backdrop-filter:none;background:#000c}}
+
+/* Unplanned list: every row is the same full-width block with fixed columns, so
+   pills/boundaries line up regardless of how the distance or balance text wraps. */
+.rake-simulator-delivery-city-list{display:grid;gap:6px;align-content:start;padding-right:2px}
+html body .rake-simulator .rake-simulator-delivery-city{box-sizing:border-box;width:100%;min-width:0;padding:6px 8px;border:1px solid var(--bdr);border-radius:var(--radius-md,12px);background:var(--s2)}
+html body .rake-simulator .rake-simulator-city-button{display:grid;grid-template-columns:minmax(0,1fr) 72px 92px;gap:8px;align-items:start;padding:2px 0}
+html body .rake-simulator .rake-simulator-city-button>.rake-simulator-city-state{flex:none;min-width:0;overflow-wrap:anywhere}
+html body .rake-simulator .rake-simulator-city-button>span:last-child{min-width:0;white-space:normal;text-align:right}
+.rake-simulator-delivery-city details{padding:2px 0 2px 16px}
