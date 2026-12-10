@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="en" data-theme="dark">
 <head>
-  <script src="theme-boot.js"></script>
+  <script src="public/js/theme-boot.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111827">
   <title>Plate Thickness Tolerance</title>
-  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="icon" type="image/png" href="public/assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="public/css/theme.css">
   <script src="jspl-local-api.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
@@ -143,7 +143,7 @@
   <div class="app-header-shell">
     <header class="app-header mobile-header">
       <div class="tol-brand mobile-header-identity">
-        <img class="jspl-logo" src="jspl-logo.png" alt="Jindal Steel">
+        <img class="jspl-logo" src="public/assets/jspl-logo.png" alt="Jindal Steel">
         <div class="tol-brand-copy">
           <div class="eyebrow">Angul · Plate Mill</div>
           <h1>Plate thickness tolerance</h1>
@@ -169,7 +169,7 @@
           <label class="choice"><input type="radio" name="location" value="interior"><span>Interior, 75% allowance</span></label>
         </div>
         <div class="standard-actions">
-          <button class="btn" id="importStandardButton" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="ui-icons.svg#upload"/></svg>Import table</button>
+          <button class="btn" id="importStandardButton" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#upload"/></svg>Import table</button>
           <button class="btn" id="removeStandardButton" type="button" hidden>Remove imported</button>
         </div>
         <input id="standardFileInput" type="file" accept=".json,application/json" hidden>
@@ -204,14 +204,14 @@
           <p class="result-count" id="rowCount" aria-live="polite">0 entries processed</p>
         </div>
         <div class="sheet-actions paste-group">
-          <button class="btn primary" id="pasteButton" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="ui-icons.svg#clipboardList"/></svg>Paste from clipboard</button>
+          <button class="btn primary" id="pasteButton" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#clipboardList"/></svg>Paste from clipboard</button>
           <button class="btn" id="sampleButton" type="button">Load sample</button>
           <button class="btn" id="clearButton" type="button">Clear</button>
         </div>
         <div class="sheet-actions copy-group">
           <label class="choice include-header"><input type="checkbox" id="includeHeaders" checked><span>With headers</span></label>
           <button class="btn" id="copyToleranceButton" type="button">Copy tolerances</button>
-          <button class="btn primary" id="copyAllButton" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="ui-icons.svg#clipboardList"/></svg>Copy full table</button>
+          <button class="btn primary" id="copyAllButton" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#clipboardList"/></svg>Copy full table</button>
         </div>
       </div>
       <div class="table-wrap">
@@ -245,8 +245,8 @@
       getStandardProfileTolerance,
       parsePastedRows,
       validateStandardProfile,
-    } from './thickness-tolerance-core.js';
-    import { BUNDLED_PROFILES } from './thickness-tolerance-standards.js';
+    } from 'public/js/modules/thickness-tolerance-core.js';
+    import { BUNDLED_PROFILES } from 'public/js/modules/thickness-tolerance-standards.js';
 
     const resultBody = document.getElementById('resultBody');
     const rowCount = document.getElementById('rowCount');
@@ -679,8 +679,10 @@
     renderStandardOptions();
     buildTable();
   </script>
-  <script src="glow.js"></script>
-  <script src="card-tilt.js"></script>
-  <script src="dashboard-overlays.js" defer></script>
+  <script src="public/js/glow.js"></script>
+  <script src="public/js/card-tilt.js"></script>
+  <script src="public/js/dashboard-overlays.js" defer></script>
 </body>
 </html>
+
+

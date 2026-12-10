@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="dashboard-api-url.js"></script>
+<script src="public/js/dashboard-api-url.js"></script>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
-<script src="theme-boot.js"></script>
+<script src="public/js/theme-boot.js"></script>
 <title>Order Status Report · Jindal Steel Angul</title>
-<link rel="icon" type="image/png" href="favicon.png"/>
+<link rel="icon" type="image/png" href="public/assets/favicon.png"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <!-- React, ReactDOM, Babel and Leaflet are all render-blocking below; opening
@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://unpkg.com" crossorigin/>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<link rel="stylesheet" href="theme.css"/>
+<link rel="stylesheet" href="public/css/theme.css"/>
 <script src="jspl-local-api.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -1578,7 +1578,7 @@ function Dashboard({rawRows,rawArr,headers,fileName}){
           color:releasedOnly?C.sky:'var(--dim)',fontFamily:F.h,fontSize:13,fontWeight:700,cursor:'pointer',
           display:'flex',alignItems:'center',justifyContent:'center',gap:2,
           textTransform:'uppercase',transition:'all .15s',flexShrink:0}}>
-          <svg className="ui-icon" aria-hidden="true" focusable="false"><use href="ui-icons.svg#checkCircle"/></svg>
+          <svg className="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#checkCircle"/></svg>
         </button>
         <button onClick={clearAll} disabled={!anyFilterActive} title="Clear Filters" style={{height:34,width:34,padding:0,borderRadius:'var(--radius-pill)',
           border:'1.5px solid var(--bdrHi)',background:'var(--s2)',color:anyFilterActive?C.rose:'var(--mute)',
@@ -2159,7 +2159,7 @@ function ThemeToggle({pref,setThemeConcrete}){
     {opts.map(([v,ic])=>(
       <button key={v} onClick={()=>setThemeConcrete(v)} title={v} style={{
         minWidth:44,height:36,borderRadius:'var(--radius-sm)',border:'none',cursor:'pointer',fontSize:14,
-        background:pref===v?C.amber:'transparent',color:pref===v?'#1a1200':'var(--dim)'}} aria-label={`${ic} theme`}><svg className="ui-icon" aria-hidden="true" focusable="false"><use href={`ui-icons.svg#${v==='light'?'sun':v==='dark'?'moon':'clock'}`}/></svg></button>
+        background:pref===v?C.amber:'transparent',color:pref===v?'#1a1200':'var(--dim)'}} aria-label={`${ic} theme`}><svg className="ui-icon" aria-hidden="true" focusable="false"><use href={`public/js/ui-icons.svg#${v==='light'?'sun':v==='dark'?'moon':'clock'}`}/></svg></button>
     ))}
   </div>;
 }
@@ -2168,7 +2168,9 @@ const root=ReactDOM.createRoot(document.getElementById('root'));
 root.render(<App/>);
 checkReady();
 </script>
-<script src="glow.js"></script>
-<script src="card-tilt.js"></script>
+<script src="public/js/glow.js"></script>
+<script src="public/js/card-tilt.js"></script>
 </body>
 </html>
+
+

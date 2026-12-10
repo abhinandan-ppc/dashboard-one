@@ -136,7 +136,7 @@
   let planWorker = null, planWorkerBroken = false, planWorkerSeq = 0, planWorkerJobs = null;
   function getPlanWorker() {
     if (planWorker || planWorkerBroken || !window.Worker) return planWorker;
-    try { planWorker = new Worker('truck-plan-worker.js'); }
+    try { planWorker = new Worker('public/js/modules/truck-plan-worker.js'); }
     catch (err) { console.warn('Plan worker unavailable, running inline', err && err.message); planWorkerBroken = true; return null; }
     planWorker.onmessage = (e) => {
       const job = planWorkerJobs; if (!job || !e.data) return;
