@@ -3,5 +3,13 @@
   "outputDirectory": ".",
   "framework": null,
   "cleanUrls": true,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/api/zstk-proxy",
+      "headers": [
+        { "key": "X-Middleware-Updated", "value": "2026-12-10" }
+      ]
+    }
+  ]
 }
