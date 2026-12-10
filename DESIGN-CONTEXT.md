@@ -1,6 +1,6 @@
 # Dashboard design context
 
-Read this before changing dashboard presentation. Use DESIGN_SAP_CLASSIC.md for Classic and DESIGN_NEOMORPH.md for Neomorph; this document governs all three themes.
+Read this before changing dashboard presentation. Use docs/design/DESIGN_SAP_CLASSIC.md for Classic and docs/design/DESIGN_NEOMORPH.md for Neomorph; this document governs all three themes.
 
 ## Direction
 
