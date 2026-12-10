@@ -3,7 +3,7 @@ import {readAutomationResponse} from './automation-response.js';
 import {outputGroups} from './automation-outputs.js';
 
 import {availability,selectedHostAvailability,hostStatus,statusLabel} from './automation-status.js';
-import {setupScheduleControls} from './schedule-controls.js';
+import {setupScheduleControls} from '../schedule-controls.js';
 
 const $=s=>document.querySelector(s);
 
