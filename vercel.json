@@ -1,4 +1,7 @@
 {
+  "buildCommand": "echo 'static site - no build needed'",
+  "outputDirectory": ".",
+  "framework": null,
   "cleanUrls": true,
   "trailingSlash": false
 }
