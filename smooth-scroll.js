@@ -1,5 +1,7 @@
 (function () {
   'use strict';
+  // Fixed-shell pages (own scroll regions, height:100% layout) opt out: Lenis's html.lenis{height:auto} collapses them.
+  if (document.documentElement.hasAttribute('data-no-smooth-scroll')) return;
   var preference = matchMedia('(prefers-reduced-motion: reduce)');
   var instance = null;
   function sync() {
