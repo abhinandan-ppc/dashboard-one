@@ -806,3 +806,10 @@ html body .rake-probable,html body .total-map,html body .rake-unplanned-picker{w
   html body .rake-map-workspace::before,.total-map-orders{background:var(--s1)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 @media(min-width:851px){html body .total-map-fit{right:auto;left:60px;top:12px}}
+
+/* Simulator overlay menus: no outlines. */
+html body .rake-simulator-left-overlay .rake-simulator-mode,
+html body .rake-simulator-left-overlay .rake-simulator-filters,
+html body .rake-simulator-left-overlay .rake-simulator-map-controls,
+html body .rake-simulator-delivery-cities .rake-simulator-planned-card,
+html body .rake-simulator-delivery-cities .rake-simulator-unplanned-card{border:0}
