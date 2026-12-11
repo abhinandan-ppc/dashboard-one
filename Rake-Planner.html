@@ -7703,7 +7703,7 @@ function App(){
         maxHeight:'calc(100dvh - var(--rake-header-clearance, 100px) - 24px)',
         display:'flex',flexDirection:'column',gap:8}}>
         {viewSwitch}
-        <div className="app-side-panel" style={{flex:1,minHeight:0,display:'flex',flexDirection:'column',overflowY:'auto',padding:'14px 12px 4px',boxSizing:'border-box'}}>
+        <div className="app-side-panel" style={{flex:1,minHeight:0,display:'flex',flexDirection:'column',overflowY:'auto',overscrollBehavior:'contain',padding:'14px 12px 4px',boxSizing:'border-box'}}>
           <FilterPanel {...filterProps}/>
         </div>
       </div>}
