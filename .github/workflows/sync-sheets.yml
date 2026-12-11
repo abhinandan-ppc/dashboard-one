@@ -9,7 +9,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          out=$(curl -sS -m 120 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            https://pmppc.vercel.app/api/cron-sync-sheets)
-          echo "$out" | head -c 2000
-          echo "$out" | grep -q '"syncedAt"' && ! echo "$out" | grep -q '"ok":false'
+          fail=0
+          for id in zstk balance-heat slab-stock ebtp autobtr; do
+            out=$(curl -sS -m 120 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+              "https://pmppc.vercel.app/api/cron-sync-sheets?id=$id")
+            echo "$id: $(echo "$out" | head -c 500)"
+            echo "$out" | grep -q '"ok":true' || fail=1
+          done
+          exit $fail

@@ -144,8 +144,13 @@ export default async function handler(req) {
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
     return new Response('Unauthorized', { status: 401 });
   }
+  // ?id=zstk syncs one sheet. All five in one invocation exceed the Edge response
+  // deadline (~25s), so the GitHub workflow calls this once per sheet. No id = all.
+  const only = new URL(req.url).searchParams.get('id');
+  const targets = only ? SHEETS.filter((s) => s.id === only) : SHEETS;
+  if (!targets.length) return new Response('Unknown sheet id', { status: 400 });
   const results = await Promise.allSettled(
-    SHEETS.map((sheet) =>
+    targets.map((sheet) =>
       syncSheet(sheet).then((rows) => ({ id: sheet.id, ok: true, rows }))
         .catch((e) => ({ id: sheet.id, ok: false, error: String(e && e.message || e) })),
     )
