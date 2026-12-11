@@ -780,26 +780,29 @@ html body .rake-probable,html body .total-map,html body .rake-unplanned-picker{w
 /* ── Rake / Overview / Total EBTP maps: the side menus float over the map on frosted glass ── */
 @media(min-width:701px){
   html body .rake-map-workspace .rake-map-canvas{grid-column:1 / -1;grid-row:1 / -1}
-  html body .rake-map-workspace>div:not(.rake-map-canvas){
-    position:relative;z-index:3;
-    background:var(--glass-card,color-mix(in srgb,var(--s1) 72%,transparent))!important;
+  /* One continuous frosted strip behind the whole left column (a single blur layer, no seams between panels). */
+  html body .rake-map-workspace::before{
+    content:'';grid-column:1;grid-row:1 / -1;z-index:2;pointer-events:none;
+    border-radius:20px 24px 24px 20px;
+    background:var(--glass-card,color-mix(in srgb,var(--s1) 72%,transparent));
     -webkit-backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);
+    box-shadow:0 4px 18px #0003;
   }
-  /* Keep the menus' own rounded top/bottom on the first and last panels. */
-  html body .rake-map-workspace>div:first-child{border-radius:20px 0 0 0}
-  html body .rake-map-workspace>div:last-child{border-radius:0 0 0 20px}
+  html body .rake-map-workspace>div:not(.rake-map-canvas){position:relative;z-index:3;background:transparent!important}
+  html body .rake-map-workspace>div:nth-child(2){background:color-mix(in srgb,var(--s2) 55%,transparent)!important;border:0!important}
+  html body .rake-map-workspace .rake-map-destinations{border-top:0}
 }
 @media(min-width:851px){
   .total-map-body{position:relative;display:block}
   .total-map-canvas{position:absolute;inset:0}
   .total-map-orders{
     position:absolute;z-index:3;top:12px;right:12px;bottom:12px;width:min(520px,45%);
-    border:1px solid var(--glass-border,var(--bdr));border-radius:var(--radius-lg,16px);
+    border:0;border-radius:var(--radius-lg,16px);
     background:var(--glass-card,color-mix(in srgb,var(--s1) 72%,transparent));
     -webkit-backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);
     box-shadow:0 4px 18px #0003;overflow:hidden}
 }
 @media(prefers-reduced-transparency:reduce){
-  html body .rake-map-workspace>div:not(.rake-map-canvas),.total-map-orders{background:var(--s1)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+  html body .rake-map-workspace::before,.total-map-orders{background:var(--s1)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 @media(min-width:851px){html body .total-map-fit{right:auto;left:60px;top:12px}}
