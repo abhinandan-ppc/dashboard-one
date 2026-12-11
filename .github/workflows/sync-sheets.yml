@@ -1,0 +1,13 @@
+# Vercel Hobby only allows daily crons, so this triggers the blob sync every 4 hours.
+name: Sync sheets to blob
+on:
+  schedule:
+    - cron: '0 */4 * * *'
+  workflow_dispatch:
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl --fail-with-body -sS -m 120 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            https://dashboard-one-jindal-steel-plate-mill-ppc.vercel.app/api/cron-sync-sheets
