@@ -776,3 +776,30 @@ html body .rake-probable,html body .total-map,html body .rake-unplanned-picker{w
 
 /* Map note ("Straight-line distances…") sat under the right menu: centre it at the top, above both overlays. */
 .rake-simulator-map-note{left:50%;right:auto;top:12px;transform:translateX(-50%);z-index:950;max-width:calc(100% - 700px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── Rake / Overview / Total EBTP maps: the side menus float over the map on frosted glass ── */
+@media(min-width:701px){
+  html body .rake-map-workspace .rake-map-canvas{grid-column:1 / -1;grid-row:1 / -1}
+  html body .rake-map-workspace>div:not(.rake-map-canvas){
+    position:relative;z-index:3;
+    background:var(--glass-card,color-mix(in srgb,var(--s1) 72%,transparent))!important;
+    -webkit-backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);
+  }
+  /* Keep the menus' own rounded top/bottom on the first and last panels. */
+  html body .rake-map-workspace>div:first-child{border-radius:20px 0 0 0}
+  html body .rake-map-workspace>div:last-child{border-radius:0 0 0 20px}
+}
+@media(min-width:851px){
+  .total-map-body{position:relative;display:block}
+  .total-map-canvas{position:absolute;inset:0}
+  .total-map-orders{
+    position:absolute;z-index:3;top:12px;right:12px;bottom:12px;width:min(520px,45%);
+    border:1px solid var(--glass-border,var(--bdr));border-radius:var(--radius-lg,16px);
+    background:var(--glass-card,color-mix(in srgb,var(--s1) 72%,transparent));
+    -webkit-backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);
+    box-shadow:0 4px 18px #0003;overflow:hidden}
+}
+@media(prefers-reduced-transparency:reduce){
+  html body .rake-map-workspace>div:not(.rake-map-canvas),.total-map-orders{background:var(--s1)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media(min-width:851px){html body .total-map-fit{right:auto;left:60px;top:12px}}
