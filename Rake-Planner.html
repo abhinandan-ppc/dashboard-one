@@ -7741,7 +7741,7 @@ function App(){
               the ✕ dismiss button. Keeping a second header here just stacked a
               near-identical label pair (with and without the count) before the
               real content. The drawer is still dismissible via that ✕. */}
-          <div style={{flex:1,overflowY:'auto',padding:'14px 16px'}}>
+          <div style={{flex:1,overflowY:'auto',overscrollBehavior:'contain',padding:'14px 16px'}}>
             <FilterPanel {...filterProps} mob onClose={()=>setSideOpen(false)}/>
           </div>
         </div>
