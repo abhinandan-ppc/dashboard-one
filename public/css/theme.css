@@ -3697,16 +3697,3 @@ details[open]>:not(summary){animation:motionReveal var(--motion-base) var(--ease
 .rake-view-panel:not([hidden]){animation:motionReveal 240ms var(--ease-out) backwards}
 tbody tr{transition:background-color var(--motion-fast) ease}
 .probable-table-scroll,.table-wrap,.data-table-wrap,.tw{scroll-behavior:smooth}
-
-
-/* ── Glassmorphism (default theme): iOS-style corners ──────────────────────────
-   Larger radius tokens plus continuous "squircle" curvature where supported
-   (Chromium 139+). Classic and Neomorph set their own geometry and are excluded. */
-html:not([data-theme-style="classic"]):not([data-theme-style="neomorph"]){
-  --radius-xs:6px; --radius-sm:10px; --radius-md:14px;
-  --radius-lg:20px; --radius-xl:28px;
-}
-/* Squircle only on the main surfaces — a universal selector made every page slow to paint. */
-@supports (corner-shape: squircle){
-  html:not([data-theme-style="classic"]):not([data-theme-style="neomorph"]) :is(.card,.panel,.glass-card,.m3-surface,.kpi,.kcard,.kpi-card,.stat-card,dialog,[data-overlay-surface],.rake-simulator-mode,.rake-simulator-filters,.rake-simulator-map-controls,.rake-simulator-planned-card,.rake-simulator-unplanned-card){corner-shape:squircle}
-}

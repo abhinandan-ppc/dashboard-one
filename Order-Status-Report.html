@@ -163,16 +163,16 @@ window.addEventListener('error',function(e){
   var el=document.getElementById('load-status');
   if(el&&el.style.display!=='none'){
     document.getElementById('load-msg').style.color='#f43f5e';
-    document.getElementById('load-msg').textContent='JS Error: '+(e.message||'unknown').slice(0,120);
+    document.getElementById('load-msg').textContent='JS Error: '+(e.message||'unknown').slice(0,120)+(e.filename?' ('+String(e.filename).split('/').pop()+':'+e.lineno+')':'');
     document.getElementById('load-spinner').style.display='none';
   }
 });
 </script>
-<script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js" onload="window._loadOk['react.pr']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: react.production.min';document.getElementById('load-spinner').style.display='none'"></script>
-<script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" onload="window._loadOk['react-do']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: react-dom/umd/react-';document.getElementById('load-spinner').style.display='none'"></script>
-<script src="https://unpkg.com/@babel/standalone@7.23.10/babel.min.js" onload="window._loadOk['babel.mi']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: babel.min.js';document.getElementById('load-spinner').style.display='none'"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" onload="window._loadOk['leaflet.']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: leaflet.js';document.getElementById('load-spinner').style.display='none'"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" onload="window._loadOk['xlsx.ful']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: xlsx.full.min.js';document.getElementById('load-spinner').style.display='none'"></script>
+<script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js" crossorigin="anonymous" onload="window._loadOk['react.pr']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: react.production.min';document.getElementById('load-spinner').style.display='none'"></script>
+<script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" crossorigin="anonymous" onload="window._loadOk['react-do']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: react-dom/umd/react-';document.getElementById('load-spinner').style.display='none'"></script>
+<script src="https://unpkg.com/@babel/standalone@7.23.10/babel.min.js" crossorigin="anonymous" onload="window._loadOk['babel.mi']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: babel.min.js';document.getElementById('load-spinner').style.display='none'"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous" onload="window._loadOk['leaflet.']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: leaflet.js';document.getElementById('load-spinner').style.display='none'"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" crossorigin="anonymous" onload="window._loadOk['xlsx.ful']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: xlsx.full.min.js';document.getElementById('load-spinner').style.display='none'"></script>
 <script type="text/babel" data-presets="react" data-type="text/javascript">
 const{useState,useCallback,useMemo,useEffect,useRef}=React;
 

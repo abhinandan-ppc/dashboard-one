@@ -290,16 +290,16 @@ window.addEventListener('error',function(e){
   var el=document.getElementById('load-status');
   if(el&&el.style.display!=='none'){
     document.getElementById('load-msg').style.color='#f43f5e';
-    document.getElementById('load-msg').textContent='JS Error: '+(e.message||'unknown').slice(0,120);
+    document.getElementById('load-msg').textContent='JS Error: '+(e.message||'unknown').slice(0,120)+(e.filename?' ('+String(e.filename).split('/').pop()+':'+e.lineno+')':'');
     document.getElementById('load-spinner').style.display='none';
   }
 });
 </script>
-<script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js" onload="window._loadOk['react.pr']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: react.production.min';document.getElementById('load-spinner').style.display='none'"></script>
-<script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" onload="window._loadOk['react-do']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: react-dom/umd/react-';document.getElementById('load-spinner').style.display='none'"></script>
-<script src="https://unpkg.com/@babel/standalone@7.23.10/babel.min.js" onload="window._loadOk['babel.mi']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: babel.min.js';document.getElementById('load-spinner').style.display='none'"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" onload="window._loadOk['leaflet.']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: leaflet.js';document.getElementById('load-spinner').style.display='none'"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" onload="window._loadOk['xlsx.ful']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: xlsx.full.min.js';document.getElementById('load-spinner').style.display='none'"></script>
+<script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js" crossorigin="anonymous" onload="window._loadOk['react.pr']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: react.production.min';document.getElementById('load-spinner').style.display='none'"></script>
+<script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" crossorigin="anonymous" onload="window._loadOk['react-do']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: react-dom/umd/react-';document.getElementById('load-spinner').style.display='none'"></script>
+<script src="https://unpkg.com/@babel/standalone@7.23.10/babel.min.js" crossorigin="anonymous" onload="window._loadOk['babel.mi']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: babel.min.js';document.getElementById('load-spinner').style.display='none'"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous" onload="window._loadOk['leaflet.']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: leaflet.js';document.getElementById('load-spinner').style.display='none'"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" crossorigin="anonymous" onload="window._loadOk['xlsx.ful']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: xlsx.full.min.js';document.getElementById('load-spinner').style.display='none'"></script>
 <script type="text/babel" data-presets="react" data-type="text/javascript">
 const{useState,useCallback,useMemo,useEffect,useRef,createContext,useContext}=React;
 
@@ -7823,7 +7823,20 @@ function App(){
 }
 
 var _s=document.getElementById('load-status');if(_s)_s.style.display='none';
-ReactDOM.createRoot(document.getElementById('root')).render(<ReverseLimitProvider><App/></ReverseLimitProvider>);
+class RootErrorBoundary extends React.Component{
+  constructor(p){super(p);this.state={error:null};}
+  static getDerivedStateFromError(error){return{error};}
+  componentDidCatch(error,info){console.error('Rake Planner render error:',error,info&&info.componentStack);}
+  render(){
+    if(!this.state.error)return this.props.children;
+    return<div role="alert" style={{margin:'80px auto',maxWidth:560,padding:20,color:'var(--text)',font:'14px system-ui'}}>
+      <strong>Something went wrong rendering the Rake Planner.</strong>
+      <pre style={{whiteSpace:'pre-wrap',color:'#f43f5e',marginTop:10}}>{String(this.state.error&&this.state.error.stack||this.state.error).slice(0,600)}</pre>
+      <button type="button" onClick={()=>location.reload()}>Reload</button>
+    </div>;
+  }
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<RootErrorBoundary><ReverseLimitProvider><App/></ReverseLimitProvider></RootErrorBoundary>);
 </script>
 <script>
 // Hub message listener: accept theme/reset from parent hub
