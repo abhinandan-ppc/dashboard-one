@@ -6362,6 +6362,11 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
     const map=window.L.map(mapRef.current,{center:[22.8,80],zoom:4,scrollWheelZoom:false,zoomControl:false});
     window.L.control.zoom({position:'bottomleft'}).addTo(map);
     mapInst.current=map;
+    // Backdrop blur re-rasterises on every map frame; drop it while the map is moving.
+    const panel=mapRef.current.closest('.rake-simulator-map-panel');
+    const setMoving=on=>()=>panel&&panel.classList.toggle('is-moving',on);
+    map.on('movestart zoomstart',setMoving(true));
+    map.on('moveend zoomend',setMoving(false));
     const resizeTimer=window.setTimeout(()=>map.invalidateSize({animate:false}),80);
     return()=>{
       window.clearTimeout(resizeTimer);

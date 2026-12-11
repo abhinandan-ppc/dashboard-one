@@ -773,3 +773,11 @@ html body .rake-probable,html body .total-map,html body .rake-unplanned-picker{w
 
 /* Long destination lists: skip layout/paint of rows that are scrolled out of view. */
 .rake-simulator-delivery-city,.rake-simulator-planned-location{content-visibility:auto;contain-intrinsic-size:auto 52px}
+
+/* Map note ("Straight-line distances…") sat under the right menu: centre it at the top, above both overlays. */
+.rake-simulator-map-note{left:50%;right:auto;top:12px;transform:translateX(-50%);z-index:950;max-width:calc(100% - 700px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Opaque-enough glass at rest; blur only when the map is idle (see is-moving in Rake-Planner.html). */
+.rake-simulator-left-overlay .rake-simulator-mode,.rake-simulator-left-overlay .rake-simulator-filters,.rake-simulator-left-overlay .rake-simulator-map-controls,
+.rake-simulator-delivery-cities .rake-simulator-planned-card,.rake-simulator-delivery-cities .rake-simulator-unplanned-card{background:color-mix(in srgb,var(--s1) 78%,transparent)}
+.rake-simulator-map-panel.is-moving :is(.rake-simulator-mode,.rake-simulator-filters,.rake-simulator-map-controls,.rake-simulator-planned-card,.rake-simulator-unplanned-card){-webkit-backdrop-filter:none;backdrop-filter:none}
+.rake-simulator-map-note,.rake-simulator-map-legend{-webkit-backdrop-filter:none;backdrop-filter:none}
