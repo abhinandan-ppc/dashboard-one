@@ -25,14 +25,21 @@ async function serveBlobFallback() {
   });
 }
 
-export default async function handler() {
+export default async function handler(req) {
+  const url = req ? new URL(req.url) : null;
+  if (url && url.searchParams.get('blob') === '1') {
+    // Blob-only read: serve the last cron-synced snapshot, skip Google Sheets.
+    const fallback = await serveBlobFallback();
+    if (fallback) return fallback;
+    return new Response('Balance Heat blob snapshot unavailable', { status: 502 });
+  }
   let lastErr;
   const range = `'${SHEET_NAME}'`;
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE`;
+  const sheetUrl = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE`;
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const upstream = await fetchWithSheetsAuth(SCOPE, url, { cache: 'no-store' });
+      const upstream = await fetchWithSheetsAuth(SCOPE, sheetUrl, { cache: 'no-store' });
       if (!upstream.ok) {
         if (upstream.status >= 500 && attempt === 0) {
           await sleep(300);

@@ -52,7 +52,17 @@ async function fetchSheet() {
   throw lastErr;
 }
 
-export default async function handler() {
+export default async function handler(req) {
+  const url = req ? new URL(req.url) : null;
+  if (url && url.searchParams.get('blob') === '1') {
+    // Blob-only read: serve the last cron-synced snapshot, skip Google Sheets.
+    const fallback = await serveBlobFallback();
+    if (fallback) return fallback;
+    return new Response(JSON.stringify({ error: 'ZSTK blob snapshot unavailable' }), {
+      status: 502,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
   try {
     await getSheetsAccessToken(SCOPE);
     const values = await fetchSheet();

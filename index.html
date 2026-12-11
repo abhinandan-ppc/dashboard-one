@@ -3423,8 +3423,8 @@ function tryProxyFetch(proxyUrl, json){
     return json ? r.json().then(function(d){ var t = (d && (d.contents || d.data)) || ''; if(!t) throw new Error('empty'); return t; }) : r.text();
   });
 }
-function tryApiProxy(){
-  return fetch(dashboardApiUrl('/api/ebtp-proxy'), { cache: 'no-store', credentials: 'same-origin' }).then(function(r){
+function tryApiProxy(blobOnly){
+  return fetch(dashboardApiUrl('/api/ebtp-proxy' + (blobOnly ? '?blob=1' : '')), { cache: 'no-store', credentials: 'same-origin' }).then(function(r){
     if(!r.ok) throw new Error('HTTP ' + r.status);
     return r.text();
   });
@@ -3698,7 +3698,7 @@ function fetchAndCacheEBTP(force){
     fetchStatusShow('fetching', 'EBTP');
     fetchStatusLog('→ Requesting EBTP via service account…', 'EBTP');
     try{
-      var text = await tryApiProxy();
+      var text = await tryApiProxy(!force);
       if(!text || text.length < 50) throw new Error('empty');
       if(text.split('\n')[0].indexOf(',') === -1) throw new Error('not CSV');
       fetchStatusShow('parsing', 'EBTP');
@@ -4199,6 +4199,10 @@ function fetchAndCacheSegment(force){
       : src === 'slabstock' ? '/api/slab-stock-proxy'
       : src === 'heats' ? '/api/balance-heat-proxy'
       : '/api/autobtr-proxy';
+    // Auto (page-load) syncs read from the cron-synced blob snapshot instead of
+    // hitting Google Sheets; only a manual refresh goes to the live sheet.
+    // Autobtr is not cron-synced to blob, so it always reads live.
+    if(src !== 'autobtr' && !force) endpoint += '?blob=1';
     fetchStatusShow('fetching', label);
     fetchStatusLog('→ Requesting ' + label + '…', label);
     return fetch(dashboardApiUrl(endpoint), { cache: 'no-store' }).then(function(r){
