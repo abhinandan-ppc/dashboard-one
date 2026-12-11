@@ -2466,7 +2466,7 @@ function BackupDestinationMap({hub,sidingName,listed,picked,onToggleCity}){
   toggleRef.current=onToggleCity;
   useEffect(()=>{
     if(!ref.current||!window.L)return undefined;
-    const map=window.L.map(ref.current,{center:[22.8,80],zoom:4,scrollWheelZoom:false,zoomControl:false,attributionControl:false,preferCanvas:true,markerZoomAnimation:false});
+    const map=window.L.map(ref.current,{center:[22.8,80],zoom:4,scrollWheelZoom:true,wheelPxPerZoomLevel:100,wheelDebounceTime:30,zoomControl:false,attributionControl:false,preferCanvas:true,markerZoomAnimation:false});
     mapRef.current=map;layerRef.current=window.L.layerGroup().addTo(map);
     window.L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${C.isDark?'Dark':'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{maxZoom:16,keepBuffer:3,updateWhenZooming:false,updateWhenIdle:true}).addTo(map);
     const timer=setTimeout(()=>map.invalidateSize({animate:false}),120);
@@ -2975,7 +2975,7 @@ function TotalEbtpMap({rows,onClose}){
   const mappedGroups=groups.filter(g=>g.coords),activePlace=groups.find(g=>g.key===city),activeSiding=sidings.find(h=>h.key===siding);
   const fitLocations=()=>{const points=[[ANGUL.lat,ANGUL.lng],...sidings.map(h=>[h.lat,h.lng]),...groups.filter(g=>g.coords).map(g=>g.coords)];map.current?.stop().fitBounds(points,{padding:[40,40],maxZoom:8,animate:false});};
   useEffect(()=>{setCity(null);setSiding(null);setPage(0);setSelected(null);setDetailsCity(null);},[actualOnly,road,odc,exports]);
-  useEffect(()=>{const m=L.map(mapRef.current,{center:[22,80],zoom:5,preferCanvas:true,markerZoomAnimation:false});map.current=m;L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Powered by <a href="https://www.geoapify.com/">Geoapify</a>',maxZoom:19,keepBuffer:3,updateWhenZooming:false,updateWhenIdle:true}).addTo(m);const resize=new ResizeObserver(()=>m.invalidateSize({animate:false}));resize.observe(mapRef.current);return()=>{resize.disconnect();m.remove();map.current=null;};},[]);
+  useEffect(()=>{const m=L.map(mapRef.current,{center:[22,80],zoom:5,preferCanvas:true,scrollWheelZoom:true,touchZoom:true,wheelPxPerZoomLevel:100,wheelDebounceTime:30,markerZoomAnimation:false});map.current=m;L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Powered by <a href="https://www.geoapify.com/">Geoapify</a>',maxZoom:19,keepBuffer:3,updateWhenZooming:false,updateWhenIdle:true}).addTo(m);const resize=new ResizeObserver(()=>m.invalidateSize({animate:false}));resize.observe(mapRef.current);return()=>{resize.disconnect();m.remove();map.current=null;};},[]);
   useEffect(()=>{
     if(!map.current)return;
     const layer=L.layerGroup().addTo(map.current);markers.current.clear();sidingMarkers.current.clear();routes.current=[];
@@ -3114,7 +3114,7 @@ function OverviewMapModal({rows,onClose}){
   React.useLayoutEffect(()=>{
     if(!mapRef.current||!window.L)return;
     const L=window.L;
-    const map=L.map(mapRef.current,{center:[22,80],zoom:5,zoomControl:true,preferCanvas:true,markerZoomAnimation:false});
+    const map=L.map(mapRef.current,{center:[22,80],zoom:5,zoomControl:true,preferCanvas:true,scrollWheelZoom:true,touchZoom:true,wheelPxPerZoomLevel:100,wheelDebounceTime:30,markerZoomAnimation:false});
     const resize=new ResizeObserver(()=>map.invalidateSize({animate:false}));resize.observe(mapRef.current);
     mapInst.current=map;
     flowRendererRef.current=L.svg({padding:.5}).addTo(map);
@@ -3193,21 +3193,10 @@ function OverviewMapModal({rows,onClose}){
       const incl=ct.included;
       const clr=!incl?'#64748b':fwd?(ct.fgOk?'#48a872':'#d96868'):(ct.fgOk?C.amber:'#f97316');
       const opVal=incl?1:.38;
-      const icon=mkDivIcon(`
-        <div style="position:relative;width:24px;height:24px;opacity:${opVal}">
-          <div style="position:absolute;left:4px;top:4px;width:12px;height:12px;border-radius:50%;
-            background:${clr};border:2px solid #fff;box-shadow:0 1px 4px rgba(15,23,42,.28)"></div>
-          <div style="position:absolute;left:22px;top:1px;white-space:nowrap;padding:2px 7px;
-            border-radius:999px;background:${lightMap?'rgba(255,255,255,.92)':'rgba(15,23,42,.88)'};
-            border:1px solid ${lightMap?'rgba(15,23,42,.10)':'rgba(255,255,255,.18)'};
-            font-family:'Poppins',Poppins,system-ui,sans-serif;font-size:10px;font-weight:600;
-            color:${lightMap?'#334155':'#f1f5f9'};box-shadow:0 1px 4px rgba(15,23,42,.16)">
-            ${escHtml(ct.name.length>18?ct.name.slice(0,16)+'\u2026':ct.name)}
-          </div>
-        </div>`,[24,24]);
+      // Canvas circle marker (name shows on hover via the tooltip below) — far cheaper than a DOM label per city.
       try{
         // Tooltip with customer table (same as RakeMapModal)
-        const cityMarker=L.marker([ct.lat,ct.lng],{icon,zIndexOffset:5}).addTo(layerGroup);
+        const cityMarker=L.circleMarker([ct.lat,ct.lng],{radius:8,weight:2,color:'#fff',fillColor:clr,fillOpacity:opVal,opacity:opVal}).addTo(layerGroup);
         cityMarker.bindTooltip(()=>{
           try{
             const custMap={};
@@ -3617,7 +3606,7 @@ function RakeMapModal({rakePlan,rakeIdx,onClose}){
   React.useLayoutEffect(()=>{
     if(!mapRef.current||!window.L)return;
     const L=window.L;
-    const map=L.map(mapRef.current,{center:[22,80],zoom:5,zoomControl:true,attributionControl:true,preferCanvas:true,markerZoomAnimation:false});
+    const map=L.map(mapRef.current,{center:[22,80],zoom:5,zoomControl:true,attributionControl:true,preferCanvas:true,scrollWheelZoom:true,touchZoom:true,wheelPxPerZoomLevel:100,wheelDebounceTime:30,markerZoomAnimation:false});
     const resize=new ResizeObserver(()=>map.invalidateSize({animate:false}));resize.observe(mapRef.current);
     mapInst.current=map;
     flowRendererRef.current=L.svg({padding:.5}).addTo(map);
@@ -3691,18 +3680,7 @@ function RakeMapModal({rakePlan,rakeIdx,onClose}){
       const incl=ct.included;
       const clr=!incl?'#64748b':fwd?(ct.fgOk?'#48a872':'#d96868'):(ct.fgOk?C.amber:'#f97316');
       const opVal=incl?1:.38;
-      const icon=mkDivIcon(`
-        <div style="position:relative;width:24px;height:24px;opacity:${opVal}">
-          <div style="position:absolute;left:4px;top:4px;width:12px;height:12px;border-radius:50%;
-            background:${clr};border:2px solid #fff;box-shadow:0 1px 4px rgba(15,23,42,.28)"></div>
-          <div style="position:absolute;left:22px;top:1px;white-space:nowrap;padding:2px 7px;
-            border-radius:999px;background:${lightMap?'rgba(255,255,255,.92)':'rgba(15,23,42,.88)'};
-            border:1px solid ${lightMap?'rgba(15,23,42,.10)':'rgba(255,255,255,.18)'};
-            font-family:'Poppins',Poppins,system-ui,sans-serif;font-size:10px;font-weight:600;
-            color:${lightMap?'#334155':'#f1f5f9'};box-shadow:0 1px 4px rgba(15,23,42,.16)">
-            ${escHtml(ct.name.length>18?ct.name.slice(0,16)+'…':ct.name)}
-          </div>
-        </div>`,[24,24]);
+      // Canvas circle marker; details appear on hover via the tooltip below.
       {
         const _ctOrd=rakePlan.rakes.flatMap(rk=>rk.items.filter(({ord})=>{
           const c=String(ord['Ship To Party City']||'').toUpperCase().trim();
@@ -3711,7 +3689,7 @@ function RakeMapModal({rakePlan,rakeIdx,onClose}){
         }).map(x=>x.ord));
         const _ctot=_ctOrd.reduce((s,o)=>{const f=freightCost(o);return f?{r:s.r+f.rake,t:s.t+f.truck,x:s.x+f.total}:s;},{r:0,t:0,x:0});
         const _cr=v=>'&#8377;'+(v/1e5).toFixed(1)+'L';
-        L.marker([ct.lat,ct.lng],{icon,zIndexOffset:5}).addTo(layerGroup)
+        L.circleMarker([ct.lat,ct.lng],{radius:8,weight:2,color:'#fff',fillColor:clr,fillOpacity:opVal,opacity:opVal}).addTo(layerGroup)
           .bindTooltip(()=>{
             // Group orders by customer, sum Bal to PGI
             const custMap={};
@@ -6359,7 +6337,7 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
 
   useEffect(()=>{
     if(!mapRef.current||!window.L)return undefined;
-    const map=window.L.map(mapRef.current,{center:[22.8,80],zoom:4,scrollWheelZoom:false,zoomControl:false,preferCanvas:true,markerZoomAnimation:false});
+    const map=window.L.map(mapRef.current,{center:[22.8,80],zoom:4,scrollWheelZoom:true,wheelPxPerZoomLevel:100,wheelDebounceTime:30,zoomControl:false,preferCanvas:true,markerZoomAnimation:false});
     window.L.control.zoom({position:'bottomleft'}).addTo(map);
     mapInst.current=map;
     const resizeTimer=window.setTimeout(()=>map.invalidateSize({animate:false}),80);
