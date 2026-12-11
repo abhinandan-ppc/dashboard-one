@@ -40,13 +40,8 @@ export default async function handler() {
     const values = await fetchSheet();
     const json = JSON.stringify({ values });
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
-    // ~5 MB of JSON compresses to well under 1 MB; the browser decodes it transparently.
-    if (typeof CompressionStream === 'function') {
-      return new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip')), {
-        status: 200,
-        headers: { ...headers, 'Content-Encoding': 'gzip' },
-      });
-    }
+    // No manual gzip: a hand-set Content-Encoding broke the body on Vercel (HTTP 200, unparseable).
+    // The platform compresses automatically.
     return new Response(json, { status: 200, headers });
   } catch (e) {
     return new Response(JSON.stringify({ error: (e && e.message) || 'ZSTK fetch failed' }), {
