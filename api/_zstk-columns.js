@@ -29,7 +29,7 @@ function colLetter(i) {
 
 async function getJson(url) {
   const r = await fetchWithSheetsAuth(SCOPE, url, { cache: 'no-store' });
-  if (!r.ok) throw Object.assign(new Error(`Upstream ${r.status}: ${await r.text().catch(() => '')}`), { hard: r.status < 500 });
+  if (!r.ok) throw Object.assign(new Error(`Upstream ${r.status}: ${await r.text().catch(() => '')}`), { hard: r.status < 500 && r.status !== 429 });
   return r.json();
 }
 
@@ -57,12 +57,18 @@ export async function fetchZstkValues() {
   if (!idx.length) throw new Error('ZSTK header not found');
 
   // 2) Only those columns, as columns, then transpose back to rows.
-  // One request per column, in parallel: far faster than one batchGet, which Google serves serially.
-  const cols = await Promise.all(idx.map((i) => withRetries(async () => {
-    const c = colLetter(i);
-    const d = await getJson(`${base}/${encodeURIComponent(`${SHEET}!${c}:${c}`)}?majorDimension=COLUMNS&valueRenderOption=UNFORMATTED_VALUE&fields=values`);
-    return (d.values && d.values[0]) || [];
+  // Google serves one batchGet's ranges serially and caps reads at 60/min, so split the
+  // columns across a few parallel batchGets: ~5 reads per sync, a fraction of the time.
+  const GROUPS = 4;
+  const groups = Array.from({ length: GROUPS }, (_, g) => idx.filter((_, k) => k % GROUPS === g)).filter((x) => x.length);
+  const parts = await Promise.all(groups.map((g) => withRetries(async () => {
+    const q = g.map((i) => `ranges=${encodeURIComponent(`${SHEET}!${colLetter(i)}:${colLetter(i)}`)}`).join('&');
+    const d = await getJson(`${base}:batchGet?${q}&majorDimension=COLUMNS&valueRenderOption=UNFORMATTED_VALUE&fields=valueRanges.values`);
+    return (d.valueRanges || []).map((v) => (v.values && v.values[0]) || []);
   })));
+  // Restore original column order.
+  const cols = [];
+  groups.forEach((g, gi) => g.forEach((i, k) => { cols[idx.indexOf(i)] = parts[gi][k]; }));
   const n = Math.max(0, ...cols.map((c) => c.length));
   const values = [];
   for (let r = 0; r < n; r++) values.push(cols.map((c) => (c[r] === undefined ? '' : c[r])));
