@@ -9,6 +9,7 @@ export const config = { runtime: 'edge' };
 
 import { put } from '@vercel/blob';
 import { fetchWithSheetsAuth, valuesToCsv } from './_sheets-sa.js';
+import { fetchZstkValues } from './_zstk-columns.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 
@@ -72,6 +73,11 @@ async function fetchWithRetries(fetchFn, tries = 3) {
 }
 
 async function syncSheet(sheet) {
+  if (sheet.id === 'zstk') {
+    const values = await fetchWithRetries(fetchZstkValues);
+    await put(sheet.pathname, JSON.stringify({ values }), { access: 'private', addRandomSuffix: false, contentType: sheet.contentType });
+    return values.length;
+  }
   let url;
   if (sheet.needsMetadata) {
     // Slab Stock addresses its tab by numeric sheetId; resolve the title first.

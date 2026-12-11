@@ -2,6 +2,7 @@ export const config = { runtime: 'edge' };
 
 import { fetchWithSheetsAuth, getSheetsAccessToken } from './_sheets-sa.js';
 import { get } from '@vercel/blob';
+import { fetchZstkValues } from './_zstk-columns.js';
 
 const BLOB_PATH = 'sheets/zstk.json';
 
@@ -20,37 +21,7 @@ async function serveBlobFallback() {
   });
 }
 
-const SPREADSHEET_ID = '1KP7GV1jcbKFrXUH5_ZjraQM5231nhs7yrkJyuJ2Dq5I';
-const SHEET_NAME = 'ZSTK_LIVE_TEMP';
-// Fetch only the columns that actually contain data (A:Z = 26 columns).
-// A:BT (60 cols) and A:FZ (160 cols) still timed out on the Edge function's
-// 30s limit — Google Sheets API is simply slow for this sheet.
-// Single request is simpler and avoids parallel timeout issues.
-const SHEET_RANGE = 'A:Z';
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-
-function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-async function fetchSheet() {
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${encodeURIComponent(`${SHEET_NAME}!${SHEET_RANGE}`)}?valueRenderOption=UNFORMATTED_VALUE&fields=values`;
-  let lastErr;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const upstream = await fetchWithSheetsAuth(SCOPE, url, { cache: 'no-store' });
-      if (!upstream.ok) {
-        const text = await upstream.text().catch(() => '');
-        if (upstream.status >= 500 && attempt < 2) { await sleep(500 * (attempt + 1)); continue; }
-        throw Object.assign(new Error(`Upstream ${upstream.status}: ${text}`), { hard: true });
-      }
-      return (await upstream.json()).values || [];
-    } catch (e) {
-      lastErr = e;
-      if (e.hard) break;
-      if (attempt < 2) await sleep(500 * (attempt + 1));
-    }
-  }
-  throw lastErr;
-}
 
 export default async function handler(req) {
   const url = req ? new URL(req.url) : null;
@@ -65,7 +36,7 @@ export default async function handler(req) {
   }
   try {
     await getSheetsAccessToken(SCOPE);
-    const values = await fetchSheet();
+    const values = await fetchZstkValues();
     const json = JSON.stringify({ values });
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
     // No manual gzip: a hand-set Content-Encoding broke the body on Vercel (HTTP 200, unparseable).
