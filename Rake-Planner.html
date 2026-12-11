@@ -6492,7 +6492,22 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
     onClearSelection();
   };
   return <div className="rake-simulator-map-panel">
-    <aside className="rake-simulator-left-overlay" aria-label="Rake and order filters">{leftPanel}</aside>
+    <aside className="rake-simulator-left-overlay" aria-label="Rake and order filters">{leftPanel}
+      <div className="rake-simulator-map-controls">
+        <label>Reverse limit
+          <input type="number" min={0} max={800} value={reverseKm}
+            onChange={event=>changeReverseLimit(event.target.value)} aria-label="Reverse limit in kilometers" disabled={!hub}/>
+          <span>km</span>
+        </label>
+        <input type="range" min={0} max={600} step={10} value={Math.min(reverseKm,600)}
+          onChange={event=>changeReverseLimit(event.target.value)} aria-label="Adjust reverse limit" disabled={!hub}/>
+        {hub?<>
+          <span className="rake-simulator-route-count rake-simulator-route-forward">→ {fwdCount} Fwd</span>
+          <span className="rake-simulator-route-count rake-simulator-route-reverse">← {revIncluded} Rev (≤{reverseKm}km)</span>
+          <span className="rake-simulator-route-count rake-simulator-route-excluded">× {revExcluded} Excl</span>
+        </>:<span className="rake-simulator-map-select-rake">Choose a rake to calculate directions.</span>}
+      </div>
+    </aside>
     <div className="rake-simulator-map-wrap">
       <div ref={mapRef} className="rake-simulator-map" role="region" aria-label="Filtered order destinations and selected siding"/>
       <div className="rake-simulator-map-legend" aria-label="Map marker legend">
@@ -6560,20 +6575,6 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
         </div>
         </div>
     </aside>
-    <div className="rake-simulator-map-controls">
-      <label>Reverse limit
-        <input type="number" min={0} max={800} value={reverseKm}
-          onChange={event=>changeReverseLimit(event.target.value)} aria-label="Reverse limit in kilometers" disabled={!hub}/>
-        <span>km</span>
-      </label>
-      <input type="range" min={0} max={600} step={10} value={Math.min(reverseKm,600)}
-        onChange={event=>changeReverseLimit(event.target.value)} aria-label="Adjust reverse limit" disabled={!hub}/>
-      {hub?<>
-        <span className="rake-simulator-route-count rake-simulator-route-forward">→ {fwdCount} Fwd</span>
-        <span className="rake-simulator-route-count rake-simulator-route-reverse">← {revIncluded} Rev (≤{reverseKm}km)</span>
-        <span className="rake-simulator-route-count rake-simulator-route-excluded">× {revExcluded} Excl</span>
-      </>:<span className="rake-simulator-map-select-rake">Choose a rake to calculate directions.</span>}
-    </div>
     {plannedSummaryOpen&&<PlannedOrderSummary plannedRows={plannedRows} onClose={()=>setPlannedSummaryOpen(false)}/>}
     {orderPickerOpen&&<UnplannedOrderPicker orderLines={orderLines} selectedCustomers={selectedCustomers} includeYellow={includeYellow} onToggleYellow={onToggleYellow}
       onClose={()=>setOrderPickerOpen(false)} onApply={onApplyCustomerSelection}/>}
