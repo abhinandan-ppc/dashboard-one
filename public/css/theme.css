@@ -3706,6 +3706,7 @@ html:not([data-theme-style="classic"]):not([data-theme-style="neomorph"]){
   --radius-xs:6px; --radius-sm:10px; --radius-md:14px;
   --radius-lg:20px; --radius-xl:28px;
 }
+/* Squircle only on the main surfaces — a universal selector made every page slow to paint. */
 @supports (corner-shape: squircle){
-  html:not([data-theme-style="classic"]):not([data-theme-style="neomorph"]) *{corner-shape:squircle}
+  html:not([data-theme-style="classic"]):not([data-theme-style="neomorph"]) :is(.card,.panel,.glass-card,.m3-surface,.kpi,.kcard,.kpi-card,.stat-card,dialog,[data-overlay-surface],.rake-simulator-mode,.rake-simulator-filters,.rake-simulator-map-controls,.rake-simulator-planned-card,.rake-simulator-unplanned-card){corner-shape:squircle}
 }

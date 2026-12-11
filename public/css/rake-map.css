@@ -734,10 +734,10 @@ html body .rake-probable,html body .total-map,html body .rake-unplanned-picker{w
 
 /* ── Simulator: rake/filters (left) and planned/unplanned (right) float over the map on frosted glass ── */
 @media(min-width:901px){
-  .rake-simulator-map-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:680px}
+  .rake-simulator-map-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:720px}
   .rake-simulator-map-wrap{grid-column:1;grid-row:1}
   .rake-simulator-left-overlay,.rake-simulator-delivery-cities{grid-column:1;grid-row:1;position:relative;z-index:2;margin:12px;min-height:0;contain:none;pointer-events:none}
-  .rake-simulator-left-overlay{justify-self:start;align-self:start;width:310px;max-height:calc(100% - 24px);display:flex;flex-direction:column;gap:10px}
+  .rake-simulator-left-overlay{justify-self:start;align-self:start;width:310px;max-height:calc(100% - 96px);display:flex;flex-direction:column;gap:10px}
   .rake-simulator-delivery-cities{justify-self:end;align-self:stretch;width:340px}
 }
 .rake-simulator-left-overlay{display:flex;flex-direction:column;gap:10px}
@@ -746,7 +746,7 @@ html body .rake-probable,html body .total-map,html body .rake-unplanned-picker{w
 .rake-simulator-delivery-cities .rake-simulator-planned-card,.rake-simulator-delivery-cities .rake-simulator-unplanned-card{
   background:var(--glass-card,color-mix(in srgb,var(--s1) 70%,transparent));
   border:1px solid var(--glass-border,var(--bdr));
-  -webkit-backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   box-shadow:0 4px 18px #0003}
 .rake-simulator-left-overlay .rake-simulator-mode{grid-template-columns:minmax(0,1fr);padding:12px}
 .rake-simulator-left-overlay .rake-simulator-filters{padding:12px}
@@ -766,3 +766,7 @@ html body .rake-probable,html body .total-map,html body .rake-unplanned-picker{w
 /* Map controls live in the left overlay, stacked under the filters. */
 .rake-simulator-left-overlay .rake-simulator-map-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px;border-radius:var(--radius-lg)}
 .rake-simulator-left-overlay .rake-simulator-map-controls>input[type=range]{flex:1 1 100%;min-width:0}
+
+/* Zoom sits bottom-left under the menus; the legend moves beside it. */
+.rake-simulator-map-wrap .leaflet-bottom.leaflet-left{z-index:900;margin:0 0 12px 12px}
+.rake-simulator-map-legend{left:64px;bottom:12px}

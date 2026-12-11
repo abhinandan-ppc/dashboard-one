@@ -3066,6 +3066,7 @@ function OverviewMapModal({rows,onClose}){
   const[lightMap,setLightMap]=useState(()=>!C.isDark);
   const[selSid,setSelSid]=useState(null);
   const{km:reverseKm,set:setReverseKm}=useReverseLimit();
+  const slowKm=React.useDeferredValue(reverseKm); // heavy memos follow the slider after it settles
   const[cityDrill,setCityDrill]=useState(null); // {cityName, rows}
   const[searchQ,setSearchQ]=useState('');
   const[searchBusy,setSearchBusy]=useState(false);
@@ -6260,10 +6261,10 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
         ?forwardDistance(ANGUL.lat,ANGUL.lng,hub.lat,hub.lng,city.coords[0],city.coords[1])>=0
         :null;
       const direction=forward===null?'unknown':forward?'forward':'reverse';
-      return{...city,distance,direction,included:direction!=='reverse'||distance<=reverseKm,
+      return{...city,distance,direction,included:direction!=='reverse'||distance<=slowKm,
         customers:[...city.customers.values()].sort((a,b)=>a.name.localeCompare(b.name))};
     }).sort((a,b)=>a.name.localeCompare(b.name));
-  },[rows,live.revision,hub,reverseKm]);
+  },[rows,live.revision,hub,slowKm]);
   const orderLines=useMemo(()=>{
     const cityIncluded=new Map(destinations.map(city=>[city.key,city.included]));
     const cityDistance=new Map(destinations.map(city=>[city.key,city.distance]));
@@ -6333,7 +6334,7 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
           :null;
         const direction=forward===null?'unknown':forward?'forward':'reverse';
         city={key:location.key,name:location.name,state:location.state,coords:location.coords,
-          distance,direction,included:direction!=='reverse'||distance<=reverseKm,
+          distance,direction,included:direction!=='reverse'||distance<=slowKm,
           customers:[],unplannedBalance:0,isUnplanned:false,plannedBalance:0,plannedCustomers:[]};
       }
       city={...city,coords:city.coords||location.coords,
@@ -6341,7 +6342,7 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
       grouped.set(location.key,city);
     }
     return[...grouped.values()].sort((a,b)=>a.name.localeCompare(b.name));
-  },[destinations,plannedLocations,selectedCustomers,hub,reverseKm]);
+  },[destinations,plannedLocations,selectedCustomers,hub,slowKm]);
   const unplannedBalance=useMemo(()=>{
     if(!selectedCustomers.size)return null;
     return destinations.reduce((total,city)=>total+city.customers.reduce((cityTotal,customer)=>
@@ -6358,7 +6359,8 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
 
   useEffect(()=>{
     if(!mapRef.current||!window.L)return undefined;
-    const map=window.L.map(mapRef.current,{center:[22.8,80],zoom:4,scrollWheelZoom:false});
+    const map=window.L.map(mapRef.current,{center:[22.8,80],zoom:4,scrollWheelZoom:false,zoomControl:false});
+    window.L.control.zoom({position:'bottomleft'}).addTo(map);
     mapInst.current=map;
     const resizeTimer=window.setTimeout(()=>map.invalidateSize({animate:false}),80);
     return()=>{
