@@ -1,7 +1,7 @@
 export const config = { runtime: 'edge' };
 
 import { fetchWithSheetsAuth } from './_sheets-sa.js';
-import { get } from '@vercel/blob';
+import { get } from './_blob.js';
 
 const BLOB_PATH = 'sheets/autobtr.xlsx';
 

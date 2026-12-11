@@ -16,7 +16,6 @@
     "db:agent": "node --env-file-if-exists=.env.database database/relay-agent.mjs"
   },
   "dependencies": {
-    "@vercel/blob": "^2.9.0",
     "@vercel/functions": "^3.9.9",
     "pg": "^8.16.3",
     "ws": "^8.18.3"

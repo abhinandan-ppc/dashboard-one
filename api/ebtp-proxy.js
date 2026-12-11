@@ -1,7 +1,7 @@
 export const config = { runtime: 'edge' };
 
 import { fetchWithSheetsAuth, valuesToCsv } from './_sheets-sa.js';
-import { get } from '@vercel/blob';
+import { get } from './_blob.js';
 
 // Private sheet (service-account shared, not published-to-web) — replaces the
 // old publish-to-web CSV export. Downstream (index.html's fetchAndCacheEBTP)

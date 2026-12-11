@@ -1,7 +1,7 @@
 export const config = { runtime: 'edge' };
 
 import { fetchWithSheetsAuth, valuesToCsv } from './_sheets-sa.js';
-import { get } from '@vercel/blob';
+import { get } from './_blob.js';
 
 const SPREADSHEET_ID = '1GTkvWjV890lVIZWc4d-SEz-2plHzeanMuTf9Q8P7pVo';
 const SHEET_NAME = 'SAP';

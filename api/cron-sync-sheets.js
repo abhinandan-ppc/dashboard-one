@@ -7,7 +7,7 @@
 // Required env var: BLOB_READ_WRITE_TOKEN (Vercel Blob, read+write).
 export const config = { runtime: 'edge' };
 
-import { put } from '@vercel/blob';
+import { put } from './_blob.js';
 import { fetchWithSheetsAuth, valuesToCsv } from './_sheets-sa.js';
 import { fetchZstkValues } from './_zstk-columns.js';
 

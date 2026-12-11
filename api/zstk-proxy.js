@@ -1,7 +1,7 @@
 export const config = { runtime: 'edge' };
 
 import { fetchWithSheetsAuth, getSheetsAccessToken } from './_sheets-sa.js';
-import { get } from '@vercel/blob';
+import { get } from './_blob.js';
 import { fetchZstkValues } from './_zstk-columns.js';
 
 const BLOB_PATH = 'sheets/zstk.json';
