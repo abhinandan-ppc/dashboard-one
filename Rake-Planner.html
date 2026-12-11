@@ -3066,7 +3066,6 @@ function OverviewMapModal({rows,onClose}){
   const[lightMap,setLightMap]=useState(()=>!C.isDark);
   const[selSid,setSelSid]=useState(null);
   const{km:reverseKm,set:setReverseKm}=useReverseLimit();
-  const slowKm=React.useDeferredValue(reverseKm); // heavy memos follow the slider after it settles
   const[cityDrill,setCityDrill]=useState(null); // {cityName, rows}
   const[searchQ,setSearchQ]=useState('');
   const[searchBusy,setSearchBusy]=useState(false);
@@ -6228,6 +6227,7 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
   selectedRef.current=selectedCustomers;
   const live=useLiveDestinations(rows);
   const{km:reverseKm,set:setReverseKm}=useReverseLimit();
+  const slowKm=React.useDeferredValue(reverseKm); // heavy memos follow the slider after it settles
   const destinations=useMemo(()=>{
     const grouped=new Map();
     for(const row of rows){
@@ -6411,7 +6411,11 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
       marker.on('click',()=>{marker.openPopup();});
       const labelText=city.distance!=null&&hub?`${city.name} · ${city.distance} km`:`${city.name}`;
       labelled.push({marker,labelText});
-      const popup=document.createElement('div');
+      // Popup DOM is built on first open, not for every city up front (hundreds of cities × customers).
+      let popup=null;
+      const buildPopup=()=>{
+        if(popup)return popup;
+      popup=document.createElement('div');
       popup.className='rake-simulator-map-popup';
       const title=document.createElement('strong');
       title.textContent=city.name;
@@ -6458,7 +6462,9 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
         customers.appendChild(label);
       });
       popup.appendChild(customers);
-      marker.bindPopup(popup,{maxWidth:320});
+        return popup;
+      };
+      marker.bindPopup(buildPopup,{maxWidth:320});
       markers.set(city.key,marker);
     }
     markersRef.current=markers;

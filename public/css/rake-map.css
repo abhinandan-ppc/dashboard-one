@@ -770,3 +770,6 @@ html body .rake-probable,html body .total-map,html body .rake-unplanned-picker{w
 /* Zoom sits bottom-left under the menus; the legend moves beside it. */
 .rake-simulator-map-wrap .leaflet-bottom.leaflet-left{z-index:900;margin:0 0 12px 12px}
 .rake-simulator-map-legend{left:64px;bottom:12px}
+
+/* Long destination lists: skip layout/paint of rows that are scrolled out of view. */
+.rake-simulator-delivery-city,.rake-simulator-planned-location{content-visibility:auto;contain-intrinsic-size:auto 52px}
