@@ -4200,9 +4200,8 @@ function fetchAndCacheSegment(force){
       : src === 'heats' ? '/api/balance-heat-proxy'
       : '/api/autobtr-proxy';
     // Auto (page-load) syncs read from the cron-synced blob snapshot instead of
-    // hitting Google Sheets; only a manual refresh goes to the live sheet.
-    // Autobtr is not cron-synced to blob, so it always reads live.
-    if(src !== 'autobtr' && !force) endpoint += '?blob=1';
+    // hitting Google/Drive APIs; only a manual refresh goes to the live source.
+    if(!force) endpoint += '?blob=1';
     fetchStatusShow('fetching', label);
     fetchStatusLog('→ Requesting ' + label + '…', label);
     return fetch(dashboardApiUrl(endpoint), { cache: 'no-store' }).then(function(r){

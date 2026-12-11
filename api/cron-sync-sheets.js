@@ -1,8 +1,8 @@
 // Vercel Cron: every 4 hours (see vercel.json), fetches each live sheet
 // through the shared service-account auth and writes a snapshot to Vercel
-// Blob. The live proxies (zstk, slab-stock, balance-heat, ebtp) fall back to
-// these snapshots when the Sheets API / service-account fetch fails, so an
-// auth outage never leaves the dashboard stuck on "Syncing…".
+// Blob. The live proxies (zstk, slab-stock, balance-heat, ebtp, autobtr) fall
+// back to these snapshots when the Sheets/Drive API / service-account fetch
+// fails, so an auth outage never leaves the dashboard stuck on "Syncing…".
 //
 // Required env var: BLOB_READ_WRITE_TOKEN (Vercel Blob, read+write).
 export const config = { runtime: 'edge' };
@@ -12,6 +12,7 @@ import { fetchWithSheetsAuth, valuesToCsv } from './_sheets-sa.js';
 import { fetchZstkValues } from './_zstk-columns.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
@@ -57,6 +58,16 @@ const SHEETS = [
     query: 'valueRenderOption=UNFORMATTED_VALUE',
     csv: true,
   },
+  {
+    id: 'autobtr',
+    pathname: 'sheets/autobtr.xlsx',
+    contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    drive: true,
+    fileId: '1mY8UlWqgTSZku0GYcrDRDzPb5XL7tf-v',
+    scope: DRIVE_SCOPE,
+    binary: true,
+    csv: false,
+  },
 ];
 
 async function fetchWithRetries(fetchFn, tries = 3) {
@@ -79,7 +90,12 @@ async function syncSheet(sheet) {
     return values.length;
   }
   let url;
-  if (sheet.needsMetadata) {
+  const scope = sheet.scope || SCOPE;
+
+  if (sheet.drive) {
+    // Drive API binary export (AutoBTR .xlsx) — not a native Google Sheet.
+    url = `https://www.googleapis.com/drive/v3/files/${sheet.fileId}?alt=media`;
+  } else if (sheet.needsMetadata) {
     // Slab Stock addresses its tab by numeric sheetId; resolve the title first.
     const metaUrl = `https://sheets.googleapis.com/v4/spreadsheets/${sheet.spreadsheetId}?fields=sheets.properties(sheetId,title)`;
     const meta = await fetchWithRetries(() => fetchWithSheetsAuth(SCOPE, metaUrl, { cache: 'no-store' }));
@@ -94,16 +110,24 @@ async function syncSheet(sheet) {
     url = `https://sheets.googleapis.com/v4/spreadsheets/${sheet.spreadsheetId}/values/${encodeURIComponent(range)}?${sheet.query}`;
   }
 
-  const res = await fetchWithRetries(() => fetchWithSheetsAuth(SCOPE, url, { cache: 'no-store' }));
+  const res = await fetchWithRetries(() => fetchWithSheetsAuth(scope, url, { cache: 'no-store' }));
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new Error(`upstream ${res.status}: ${text}`);
   }
-  const data = await res.json();
 
-  // Store CSV for text consumers, raw { values } JSON for JSON consumers —
-  // exactly what the corresponding proxy returns on a live hit.
-  const body = sheet.csv ? valuesToCsv(data.values || []) : JSON.stringify({ values: data.values || [] });
+  let body;
+  let rows;
+  if (sheet.binary) {
+    body = await res.arrayBuffer();
+    rows = body ? body.byteLength : 0;
+  } else {
+    const data = await res.json();
+    // Store CSV for text consumers, raw { values } JSON for JSON consumers —
+    // exactly what the corresponding proxy returns on a live hit.
+    body = sheet.csv ? valuesToCsv(data.values || []) : JSON.stringify({ values: data.values || [] });
+    rows = (data.values || []).length;
+  }
 
   // addRandomSuffix: false so repeated runs overwrite the same snapshot.
   await put(sheet.pathname, body, {
@@ -111,7 +135,7 @@ async function syncSheet(sheet) {
     addRandomSuffix: false,
     contentType: sheet.contentType,
   });
-  return (data.values || []).length;
+  return rows;
 }
 
 export default async function handler() {
