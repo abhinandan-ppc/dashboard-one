@@ -9,5 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl --fail-with-body -sS -m 120 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            https://dashboard-one-jindal-steel-plate-mill-ppc.vercel.app/api/cron-sync-sheets
+          out=$(curl -sS -m 120 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            https://dashboard-one-jindal-steel-plate-mill-ppc.vercel.app/api/cron-sync-sheets)
+          echo "$out" | head -c 2000
+          echo "$out" | grep -q '"syncedAt"' && ! echo "$out" | grep -q '"ok":false'
