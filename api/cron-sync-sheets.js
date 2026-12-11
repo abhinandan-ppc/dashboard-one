@@ -1,4 +1,4 @@
-// Vercel Cron: every 4 hours (see vercel.json), fetches each live sheet
+// Vercel Cron: daily (see vercel.json), fetches each live sheet
 // through the shared service-account auth and writes a snapshot to Vercel
 // Blob. The live proxies (zstk, slab-stock, balance-heat, ebtp, autobtr) fall
 // back to these snapshots when the Sheets/Drive API / service-account fetch
