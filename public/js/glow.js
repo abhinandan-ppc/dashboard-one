@@ -183,39 +183,42 @@
       var mx = tiltMouseX;
       var my = tiltMouseY;
       var len = tiltElements.length;
+      var next = new Array(len);
 
+      // Read pass first, write pass second: interleaving them forced a layout per element.
       for (var i = 0; i < len; i++) {
-        var el = tiltElements[i];
-        var rect = el.getBoundingClientRect();
-
-        if (mx >= rect.left && mx <= rect.right &&
-            my >= rect.top && my <= rect.bottom) {
-          var x = mx - rect.left;
-          var y = my - rect.top;
-          var cx = rect.width / 2;
-          var cy = rect.height / 2;
-
-          var rotateX = ((cy - y) / cy) * TILT_MAX;
-          var rotateY = ((x - cx) / cx) * TILT_MAX;
-
-          rotateX = Math.max(-TILT_MAX, Math.min(TILT_MAX, rotateX));
-          rotateY = Math.max(-TILT_MAX, Math.min(TILT_MAX, rotateY));
-
-          el.style.setProperty('--tilt-x', rotateX.toFixed(2) + 'deg');
-          el.style.setProperty('--tilt-y', rotateY.toFixed(2) + 'deg');
+        var rect = tiltElements[i].getBoundingClientRect();
+        if (mx >= rect.left && mx <= rect.right && my >= rect.top && my <= rect.bottom) {
+          var cx = rect.width / 2, cy = rect.height / 2;
+          var rotateX = Math.max(-TILT_MAX, Math.min(TILT_MAX, ((cy - (my - rect.top)) / cy) * TILT_MAX));
+          var rotateY = Math.max(-TILT_MAX, Math.min(TILT_MAX, (((mx - rect.left) - cx) / cx) * TILT_MAX));
+          next[i] = rotateX.toFixed(2) + 'deg|' + rotateY.toFixed(2) + 'deg';
         } else {
-          el.style.setProperty('--tilt-x', '0deg');
-          el.style.setProperty('--tilt-y', '0deg');
+          next[i] = '0deg|0deg';
         }
+      }
+      for (var j = 0; j < len; j++) {
+        var el = tiltElements[j];
+        if (el._tiltKey === next[j]) continue; // unchanged: no style write, no invalidation
+        el._tiltKey = next[j];
+        var parts = next[j].split('|');
+        el.style.setProperty('--tilt-x', parts[0]);
+        el.style.setProperty('--tilt-y', parts[1]);
       }
       tiltTicking = false;
     });
+  }
+
+  // Pointer effects are pointless (and costly) while dragging or while over a Leaflet map.
+  function skipPointerFx(e) {
+    return e.buttons > 0 || !!(e.target && e.target.closest && e.target.closest('.leaflet-container'));
   }
 
   // Global mouse tracker with edge detection and proximity falloff
   var ticking = false;
   window.addEventListener('pointermove', function(e) {
     if (prefersReducedMotion() || e.pointerType === 'touch') { clearPointerEffects(); return; }
+    if (skipPointerFx(e)) return;
     if (ticking) return;
     ticking = true;
 
@@ -223,10 +226,12 @@
       var mouseX = e.clientX;
       var mouseY = e.clientY;
       var len = activeElements.length;
+      var rects = new Array(len);
+      for (var r = 0; r < len; r++) rects[r] = activeElements[r].getBoundingClientRect(); // all reads before any write
 
       for (var i = 0; i < len; i++) {
         var el = activeElements[i];
-        var rect = el.getBoundingClientRect();
+        var rect = rects[i];
 
         // Edge detection threshold (pixels from perimeter)
         var prox = 45;
@@ -274,7 +279,7 @@
 
   // Separate pointermove listener for tilt (shares the same event, lighter weight)
   window.addEventListener('pointermove', function(e) {
-    if (prefersReducedMotion() || e.pointerType === 'touch') return;
+    if (prefersReducedMotion() || e.pointerType === 'touch' || skipPointerFx(e)) return;
     tiltMouseX = e.clientX;
     tiltMouseY = e.clientY;
     updateTilt();
@@ -301,14 +306,25 @@
   }
 
   if (window.MutationObserver) {
+    var pending = [], scheduled = false;
     var observer = new MutationObserver(function(mutations) {
-      var added = [];
       for (var i = 0; i < mutations.length; i++) {
-        Array.prototype.forEach.call(mutations[i].addedNodes, function(node) {
-          if (node.nodeType === 1 && !node.matches('.glow-edge,.glow-sheen,.glow-ripple')) added.push(node);
-        });
+        var added = mutations[i].addedNodes;
+        for (var k = 0; k < added.length; k++) {
+          var node = added[k];
+          if (node.nodeType !== 1 || node.matches('.glow-edge,.glow-sheen,.glow-ripple')) continue;
+          // Map tiles / markers churn on every pan; they never need glow or tilt.
+          if (node.closest && node.closest('.leaflet-container')) continue;
+          pending.push(node);
+        }
       }
-      added.forEach(function(node) { if (node.isConnected) scan(node); });
+      if (!pending.length || scheduled) return;
+      scheduled = true;
+      window.requestAnimationFrame(function() {
+        scheduled = false;
+        var batch = pending; pending = [];
+        batch.forEach(function(node) { if (node.isConnected) scan(node); });
+      });
     });
     observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
   }

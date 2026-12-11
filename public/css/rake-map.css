@@ -732,35 +732,47 @@ html body .rake-simulator button.rake-simulator-city-button:focus-visible{outlin
 /* Popups use the full screen width (minus the backdrop gutter) instead of per-dialog caps. */
 html body .rake-probable,html body .total-map,html body .rake-unplanned-picker{width:calc(100vw - 32px);max-width:none}
 
-/* ── Simulator: filters (left) | map (centre) | planned/unplanned (right) — menus sit beside the map, not over it ── */
+/* ── Simulator: rake/filters (left) and planned/unplanned (right) float over the map on frosted glass ── */
 @media(min-width:901px){
-  .rake-simulator-map-panel{grid-template-columns:310px minmax(0,1fr) 340px;grid-template-rows:720px;gap:12px}
-  .rake-simulator-left-overlay{grid-column:1;grid-row:1;align-self:start;max-height:100%;overflow-y:auto;overscroll-behavior:contain}
-  .rake-simulator-map-wrap{grid-column:2;grid-row:1}
-  .rake-simulator-delivery-cities{grid-column:3;grid-row:1;contain:none}
+  .rake-simulator-map-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:720px}
+  .rake-simulator-map-wrap{grid-column:1;grid-row:1}
+  .rake-simulator-left-overlay,.rake-simulator-delivery-cities{grid-column:1;grid-row:1;position:relative;z-index:2;margin:12px;min-height:0;contain:none;pointer-events:none}
+  .rake-simulator-left-overlay{justify-self:start;align-self:start;width:310px;max-height:calc(100% - 96px);display:flex;flex-direction:column;gap:10px}
+  .rake-simulator-delivery-cities{justify-self:end;align-self:stretch;width:340px}
 }
-@media(max-width:1100px) and (min-width:901px){.rake-simulator-map-panel{grid-template-columns:270px minmax(0,1fr) 290px}}
-.rake-simulator-left-overlay{display:flex;flex-direction:column;gap:10px;min-width:0}
-.rake-simulator-left-overlay .rake-simulator-mode,.rake-simulator-left-overlay .rake-simulator-filters,.rake-simulator-left-overlay .rake-simulator-map-controls{background:var(--s1);border:0;border-radius:var(--radius-lg)}
+.rake-simulator-left-overlay{display:flex;flex-direction:column;gap:10px}
+.rake-simulator-left-overlay>*,.rake-simulator-delivery-cities>*{pointer-events:auto}
+.rake-simulator-left-overlay .rake-simulator-mode,.rake-simulator-left-overlay .rake-simulator-filters,.rake-simulator-left-overlay .rake-simulator-map-controls,
+.rake-simulator-delivery-cities .rake-simulator-planned-card,.rake-simulator-delivery-cities .rake-simulator-unplanned-card{
+  background:var(--glass-card,color-mix(in srgb,var(--s1) 70%,transparent));
+  border:1px solid var(--glass-border,var(--bdr));
+  -webkit-backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);
+  box-shadow:0 4px 18px #0003}
 .rake-simulator-left-overlay .rake-simulator-mode{grid-template-columns:minmax(0,1fr);padding:12px}
 .rake-simulator-left-overlay .rake-simulator-filters{padding:12px}
+.rake-simulator-left-overlay .rake-simulator .rake-simulator-filters>.rake-simulator-filter-row,
 .rake-simulator .rake-simulator-left-overlay .rake-simulator-filters>.rake-simulator-filter-row{grid-template-columns:minmax(0,1fr)}
 .rake-simulator-left-overlay .rake-simulator-multi-filter .rake-simulator-filter-menu{left:0;right:auto}
-.rake-simulator-left-overlay .rake-simulator-map-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px}
-.rake-simulator-left-overlay .rake-simulator-map-controls>input[type=range]{flex:1 1 100%;min-width:0}
+@media(prefers-reduced-transparency:reduce){
+  .rake-simulator-left-overlay .rake-simulator-mode,.rake-simulator-left-overlay .rake-simulator-filters,
+  .rake-simulator-delivery-cities .rake-simulator-planned-card,.rake-simulator-delivery-cities .rake-simulator-unplanned-card{background:var(--s1);backdrop-filter:none;-webkit-backdrop-filter:none}}
 @media(max-width:900px){
-  .rake-simulator-map-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:460px auto 460px}
-  .rake-simulator-map-wrap{grid-column:1;grid-row:1}
+  .rake-simulator-map-panel{grid-template-rows:460px auto 460px}
+  .rake-simulator-map-wrap{grid-row:1}
   .rake-simulator-left-overlay{grid-column:1;grid-row:2}
-  .rake-simulator-delivery-cities{grid-column:1;grid-row:3;contain:none;height:460px}
+  .rake-simulator-delivery-cities{grid-row:3}
 }
 
-/* Zoom bottom-left of the map; legend beside it. */
+/* Map controls live in the left overlay, stacked under the filters. */
+.rake-simulator-left-overlay .rake-simulator-map-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px;border-radius:var(--radius-lg)}
+.rake-simulator-left-overlay .rake-simulator-map-controls>input[type=range]{flex:1 1 100%;min-width:0}
+
+/* Zoom sits bottom-left under the menus; the legend moves beside it. */
 .rake-simulator-map-wrap .leaflet-bottom.leaflet-left{z-index:900;margin:0 0 12px 12px}
-.rake-simulator-map-legend{left:64px;bottom:12px;-webkit-backdrop-filter:none;backdrop-filter:none}
+.rake-simulator-map-legend{left:64px;bottom:12px}
 
 /* Long destination lists: skip layout/paint of rows that are scrolled out of view. */
 .rake-simulator-delivery-city,.rake-simulator-planned-location{content-visibility:auto;contain-intrinsic-size:auto 52px}
 
 /* Map note ("Straight-line distances…") sat under the right menu: centre it at the top, above both overlays. */
-.rake-simulator-map-note{left:50%;right:auto;top:12px;transform:translateX(-50%);z-index:950;max-width:calc(100% - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rake-simulator-map-note{left:50%;right:auto;top:12px;transform:translateX(-50%);z-index:950;max-width:calc(100% - 700px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
