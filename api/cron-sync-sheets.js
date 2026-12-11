@@ -138,7 +138,12 @@ async function syncSheet(sheet) {
   return rows;
 }
 
-export default async function handler() {
+export default async function handler(req) {
+  // Vercel Cron and the GitHub Actions schedule both send Authorization: Bearer $CRON_SECRET.
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
+    return new Response('Unauthorized', { status: 401 });
+  }
   const results = await Promise.allSettled(
     SHEETS.map((sheet) =>
       syncSheet(sheet).then((rows) => ({ id: sheet.id, ok: true, rows }))
