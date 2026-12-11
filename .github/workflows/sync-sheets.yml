@@ -15,5 +15,6 @@ jobs:
               "https://pmppc.vercel.app/api/cron-sync-sheets?id=$id")
             echo "$id: $(echo "$out" | head -c 500)"
             echo "$out" | grep -q '"ok":true' || fail=1
+            echo "$out" | grep -q '"ok":false' && fail=1
           done
           exit $fail

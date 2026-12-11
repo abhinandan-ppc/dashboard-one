@@ -149,22 +149,22 @@ export default async function handler(req) {
   const only = new URL(req.url).searchParams.get('id');
   const targets = only ? SHEETS.filter((s) => s.id === only) : SHEETS;
   if (!targets.length) return new Response('Unknown sheet id', { status: 400 });
-  const results = await Promise.allSettled(
-    targets.map((sheet) =>
-      syncSheet(sheet).then((rows) => ({ id: sheet.id, ok: true, rows }))
-        .catch((e) => ({ id: sheet.id, ok: false, error: String(e && e.message || e) })),
-    )
-  );
-
-  const failures = results.filter((r) => r.status === 'rejected' || !r.value.ok);
-  return new Response(
-    JSON.stringify({
-      syncedAt: new Date().toISOString(),
-      results: results.map((r) => (r.status === 'fulfilled' ? r.value : { ok: false, error: String(r.reason && r.reason.message || r.reason) })),
-    }),
-    {
-      status: failures.length ? 500 : 200,
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-    }
-  );
+  // Edge must start responding within ~25s; ZSTK alone can take longer. Stream a leading
+  // space immediately, then the JSON result once every sync finishes (status is always 200 —
+  // callers must check "ok" in the body).
+  const enc = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      controller.enqueue(enc.encode(' '));
+      const results = await Promise.all(
+        targets.map((sheet) =>
+          syncSheet(sheet).then((rows) => ({ id: sheet.id, ok: true, rows }))
+            .catch((e) => ({ id: sheet.id, ok: false, error: String(e && e.message || e) })),
+        )
+      );
+      controller.enqueue(enc.encode(JSON.stringify({ syncedAt: new Date().toISOString(), results })));
+      controller.close();
+    },
+  });
+  return new Response(stream, { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
