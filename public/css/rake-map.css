@@ -731,3 +731,35 @@ html body .rake-simulator button.rake-simulator-city-button:focus-visible{outlin
 
 /* Popups use the full screen width (minus the backdrop gutter) instead of per-dialog caps. */
 html body .rake-probable,html body .total-map,html body .rake-unplanned-picker{width:calc(100vw - 32px);max-width:none}
+
+/* ── Simulator: rake/filters (left) and planned/unplanned (right) float over the map on frosted glass ── */
+@media(min-width:901px){
+  .rake-simulator-map-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:680px auto}
+  .rake-simulator-map-wrap{grid-column:1;grid-row:1}
+  .rake-simulator-left-overlay,.rake-simulator-delivery-cities{grid-column:1;grid-row:1;position:relative;z-index:2;margin:12px;min-height:0;contain:none;pointer-events:none}
+  .rake-simulator-left-overlay{justify-self:start;align-self:start;width:310px;max-height:calc(100% - 24px);display:flex;flex-direction:column;gap:10px}
+  .rake-simulator-delivery-cities{justify-self:end;align-self:stretch;width:340px}
+}
+.rake-simulator-left-overlay{display:flex;flex-direction:column;gap:10px}
+.rake-simulator-left-overlay>*,.rake-simulator-delivery-cities>*{pointer-events:auto}
+.rake-simulator-left-overlay .rake-simulator-mode,.rake-simulator-left-overlay .rake-simulator-filters,
+.rake-simulator-delivery-cities .rake-simulator-planned-card,.rake-simulator-delivery-cities .rake-simulator-unplanned-card{
+  background:var(--glass-card,color-mix(in srgb,var(--s1) 70%,transparent));
+  border:1px solid var(--glass-border,var(--bdr));
+  -webkit-backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);backdrop-filter:var(--glass-blur,blur(16px)) saturate(1.2);
+  box-shadow:0 4px 18px #0003}
+.rake-simulator-left-overlay .rake-simulator-mode{grid-template-columns:minmax(0,1fr);padding:12px}
+.rake-simulator-left-overlay .rake-simulator-filters{padding:12px}
+.rake-simulator-left-overlay .rake-simulator .rake-simulator-filters>.rake-simulator-filter-row,
+.rake-simulator .rake-simulator-left-overlay .rake-simulator-filters>.rake-simulator-filter-row{grid-template-columns:minmax(0,1fr)}
+.rake-simulator-left-overlay .rake-simulator-multi-filter .rake-simulator-filter-menu{left:0;right:auto}
+@media(prefers-reduced-transparency:reduce){
+  .rake-simulator-left-overlay .rake-simulator-mode,.rake-simulator-left-overlay .rake-simulator-filters,
+  .rake-simulator-delivery-cities .rake-simulator-planned-card,.rake-simulator-delivery-cities .rake-simulator-unplanned-card{background:var(--s1);backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media(max-width:900px){
+  .rake-simulator-map-panel{grid-template-rows:460px auto auto 460px}
+  .rake-simulator-map-wrap{grid-row:1}
+  .rake-simulator-left-overlay{grid-column:1;grid-row:2}
+  .rake-simulator-map-controls{grid-row:3}
+  .rake-simulator-delivery-cities{grid-row:4}
+}

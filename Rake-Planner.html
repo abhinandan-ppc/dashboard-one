@@ -6213,7 +6213,7 @@ function PlannedOrderSummary({plannedRows,onClose}){
   </div>,document.body);
 }
 
-function SimulatorIndiaMap({rows,dialogRows,plannedRows,includeYellow=false,onToggleYellow=()=>{},hub,selectedCustomers,onToggleCustomer,onApplyCustomerSelection,onClearSelection,isDark,plannedBalance=0}){
+function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=false,onToggleYellow=()=>{},hub,selectedCustomers,onToggleCustomer,onApplyCustomerSelection,onClearSelection,isDark,plannedBalance=0}){
   const mapRef=useRef(null);
   const mapInst=useRef(null);
   const markersRef=useRef(new Map());
@@ -6492,6 +6492,7 @@ function SimulatorIndiaMap({rows,dialogRows,plannedRows,includeYellow=false,onTo
     onClearSelection();
   };
   return <div className="rake-simulator-map-panel">
+    <aside className="rake-simulator-left-overlay" aria-label="Rake and order filters">{leftPanel}</aside>
     <div className="rake-simulator-map-wrap">
       <div ref={mapRef} className="rake-simulator-map" role="region" aria-label="Filtered order destinations and selected siding"/>
       <div className="rake-simulator-map-legend" aria-label="Map marker legend">
@@ -6749,6 +6750,7 @@ function RakeSimulator({rows,active}){
       <small>Select a rake to explore eligible customers, cities, and distances.</small>
     </div>
     <div className="rake-simulator-content">
+      <SimulatorIndiaMap leftPanel={<>
       <div className="rake-simulator-mode">
         <div>
           <strong>Select a view or rake</strong>
@@ -6781,7 +6783,7 @@ function RakeSimulator({rows,active}){
           </div>}
           <button className="rake-simulator-clear-filters" type="button" onClick={()=>{clearLocations();setSupplyConditions(new Set());}}>Clear filters</button>
       </div>
-      <SimulatorIndiaMap rows={visibleRows} dialogRows={filteredRows} plannedRows={plannedRows} includeYellow={includeYellow} onToggleYellow={()=>setIncludeYellow(value=>!value)} hub={sidingHub} isDark={C.isDark} selectedCustomers={selectedCustomers} plannedBalance={plannedBalance}
+      </>} rows={visibleRows} dialogRows={filteredRows} plannedRows={plannedRows} includeYellow={includeYellow} onToggleYellow={()=>setIncludeYellow(value=>!value)} hub={sidingHub} isDark={C.isDark} selectedCustomers={selectedCustomers} plannedBalance={plannedBalance}
         onToggleCustomer={toggleCustomer} onApplyCustomerSelection={setSelectedCustomers} onClearSelection={()=>setSelectedCustomers(new Set())}/>
       <div className="rake-simulator-results">
         <div className="rake-simulator-results-heading">
