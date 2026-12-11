@@ -4,6 +4,9 @@
   "framework": null,
   "cleanUrls": true,
   "trailingSlash": false,
+  "crons": [
+    { "path": "/api/cron-sync-sheets", "schedule": "0 */4 * * *" }
+  ],
   "headers": [
     {
       "source": "/api/zstk-proxy",
