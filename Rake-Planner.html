@@ -6359,14 +6359,9 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
 
   useEffect(()=>{
     if(!mapRef.current||!window.L)return undefined;
-    const map=window.L.map(mapRef.current,{center:[22.8,80],zoom:4,scrollWheelZoom:false,zoomControl:false});
+    const map=window.L.map(mapRef.current,{center:[22.8,80],zoom:4,scrollWheelZoom:false,zoomControl:false,preferCanvas:true});
     window.L.control.zoom({position:'bottomleft'}).addTo(map);
     mapInst.current=map;
-    // Backdrop blur re-rasterises on every map frame; drop it while the map is moving.
-    const panel=mapRef.current.closest('.rake-simulator-map-panel');
-    const setMoving=on=>()=>panel&&panel.classList.toggle('is-moving',on);
-    map.on('movestart zoomstart',setMoving(true));
-    map.on('moveend zoomend',setMoving(false));
     const resizeTimer=window.setTimeout(()=>map.invalidateSize({animate:false}),80);
     return()=>{
       window.clearTimeout(resizeTimer);
@@ -6407,12 +6402,12 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
       const[lat,lng]=city.coords;
       bounds.push([lat,lng]);
       const kind=city.isPlanned&&city.isUnplanned?'mixed':city.isPlanned?'planned':'unplanned';
-      const icon=L.divIcon({
-        className:'rake-simulator-map-marker-icon',
-        html:`<span class="rake-simulator-map-marker" data-kind="${kind}"></span>`,
-        iconSize:[18,18],iconAnchor:[9,9],
-      });
-      const marker=L.marker([lat,lng],{icon,keyboard:true,title:city.name}).addTo(layer);
+      // Canvas circle markers: one <canvas> instead of a styled DOM node per city (much cheaper to pan/zoom).
+      const marker=L.circleMarker([lat,lng],{
+        radius:8,weight:kind==='mixed'?3:2,
+        color:kind==='mixed'?'#ec4899':'#fff',
+        fillColor:kind==='unplanned'?'#ec4899':'#22c55e',fillOpacity:1,
+      }).addTo(layer);
       marker.on('click',()=>{marker.openPopup();});
       const labelText=city.distance!=null&&hub?`${city.name} · ${city.distance} km`:`${city.name}`;
       labelled.push({marker,labelText});
