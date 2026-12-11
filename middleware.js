@@ -20,7 +20,7 @@ import { resolveAccess, DEV_HOSTS, CHILD_PAGE_PARENTS, KNOWN_PAGES } from './api
 //                      and served HTML in place of JavaScript modules.
 export const config = {
   matcher: [
-    '/((?!api/auth|api/admin/|api/segment-proxy|api/ebtp-proxy|api/balance-heat-proxy|api/zstk-proxy|api/autobtr-proxy|api/truckdb-proxy|api/automation|api/rake-geocode|theme-boot\\.js|favicon\\.|.*\\.(?:m?js|css|png|svg|woff2)|index\\.html|$).*)',
+    '/((?!api/auth|api/admin/|api/segment-proxy|api/ebtp-proxy|api/balance-heat-proxy|api/zstk-proxy|api/cron-sync-sheets|api/autobtr-proxy|api/truckdb-proxy|api/automation|api/rake-geocode|theme-boot\\.js|favicon\\.|.*\\.(?:m?js|css|png|svg|woff2)|index\\.html|$).*)',
   ],
 };
 

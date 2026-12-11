@@ -1,6 +1,24 @@
 export const config = { runtime: 'edge' };
 
 import { fetchWithSheetsAuth, getSheetsAccessToken } from './_sheets-sa.js';
+import { get } from '@vercel/blob';
+
+const BLOB_PATH = 'sheets/zstk.json';
+
+// Serve the last cron-synced snapshot from blob so the dashboard keeps working
+// when the service-account / Sheets API fetch fails.
+async function serveBlobFallback() {
+  const blob = await get(BLOB_PATH).catch(() => null);
+  if (!blob?.body) return null;
+  return new Response(blob.body, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      'X-Data-Source': 'blob',
+    },
+  });
+}
 
 const SPREADSHEET_ID = '1KP7GV1jcbKFrXUH5_ZjraQM5231nhs7yrkJyuJ2Dq5I';
 const SHEET_NAME = 'ZSTK_LIVE_TEMP';
@@ -49,6 +67,8 @@ export default async function handler() {
     }
     return new Response(json, { status: 200, headers });
   } catch (e) {
+    const fallback = await serveBlobFallback();
+    if (fallback) return fallback;
     return new Response(JSON.stringify({ error: (e && e.message) || 'ZSTK fetch failed' }), {
       status: 502,
       headers: { 'Content-Type': 'application/json' },

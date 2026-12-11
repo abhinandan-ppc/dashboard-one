@@ -1,0 +1,130 @@
+// Vercel Cron: every 4 hours (see vercel.json), fetches each live sheet
+// through the shared service-account auth and writes a snapshot to Vercel
+// Blob. The live proxies (zstk, slab-stock, balance-heat, ebtp) fall back to
+// these snapshots when the Sheets API / service-account fetch fails, so an
+// auth outage never leaves the dashboard stuck on "Syncing…".
+//
+// Required env var: BLOB_READ_WRITE_TOKEN (Vercel Blob, read+write).
+export const config = { runtime: 'edge' };
+
+import { put } from '@vercel/blob';
+import { fetchWithSheetsAuth, valuesToCsv } from './_sheets-sa.js';
+
+const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+// One entry per synced sheet. Each entry mirrors the range/params its live
+// proxy uses, and the stored payload matches exactly what the proxy returns
+// (JSON { values } or CSV text) so fallback is transparent to callers.
+const SHEETS = [
+  {
+    id: 'zstk',
+    pathname: 'sheets/zstk.json',
+    contentType: 'application/json',
+    spreadsheetId: '1KP7GV1jcbKFrXUH5_ZjraQM5231nhs7yrkJyuJ2Dq5I',
+    sheetName: 'ZSTK_LIVE_TEMP',
+    range: 'A:Z',
+    query: 'valueRenderOption=UNFORMATTED_VALUE&fields=values',
+    csv: false,
+  },
+  {
+    id: 'balance-heat',
+    pathname: 'sheets/balance-heat.csv',
+    contentType: 'text/csv; charset=utf-8',
+    spreadsheetId: '1GTkvWjV890lVIZWc4d-SEz-2plHzeanMuTf9Q8P7pVo',
+    sheetName: 'SAP',
+    query: 'valueRenderOption=UNFORMATTED_VALUE',
+    csv: true,
+  },
+  {
+    id: 'slab-stock',
+    pathname: 'sheets/slab-stock.json',
+    contentType: 'application/json',
+    spreadsheetId: '1fYUhWU6mOetaY3Z6yC5pdbCuF_Nvkm0xWKHuIOgvU0o',
+    sheetId: 0,
+    needsMetadata: true,
+    query: 'valueRenderOption=UNFORMATTED_VALUE',
+    csv: false,
+  },
+  {
+    id: 'ebtp',
+    pathname: 'sheets/ebtp.csv',
+    contentType: 'text/csv; charset=utf-8',
+    spreadsheetId: '1mIoA3R9LCUozGBLx4okQoQYWHjZD4tDf-OFM9m6OsQU',
+    sheetName: 'LIVE',
+    query: 'valueRenderOption=UNFORMATTED_VALUE',
+    csv: true,
+  },
+];
+
+async function fetchWithRetries(fetchFn, tries = 3) {
+  let lastErr;
+  for (let attempt = 0; attempt < tries; attempt++) {
+    try {
+      return await fetchFn();
+    } catch (e) {
+      lastErr = e;
+      if (attempt < tries - 1) await sleep(500 * (attempt + 1));
+    }
+  }
+  throw lastErr;
+}
+
+async function syncSheet(sheet) {
+  let url;
+  if (sheet.needsMetadata) {
+    // Slab Stock addresses its tab by numeric sheetId; resolve the title first.
+    const metaUrl = `https://sheets.googleapis.com/v4/spreadsheets/${sheet.spreadsheetId}?fields=sheets.properties(sheetId,title)`;
+    const meta = await fetchWithRetries(() => fetchWithSheetsAuth(SCOPE, metaUrl, { cache: 'no-store' }));
+    if (!meta.ok) throw new Error(`sheet metadata ${meta.status}`);
+    const md = await meta.json();
+    const tab = (md.sheets || []).find((s) => s.properties?.sheetId === sheet.sheetId);
+    if (!tab) throw new Error(`sheet tab ${sheet.sheetId} not found`);
+    const title = String(tab.properties.title).replace(/'/g, "''");
+    url = `https://sheets.googleapis.com/v4/spreadsheets/${sheet.spreadsheetId}/values/${encodeURIComponent(`'${title}'`)}?${sheet.query}`;
+  } else {
+    const range = sheet.range ?? sheet.sheetName;
+    url = `https://sheets.googleapis.com/v4/spreadsheets/${sheet.spreadsheetId}/values/${encodeURIComponent(range)}?${sheet.query}`;
+  }
+
+  const res = await fetchWithRetries(() => fetchWithSheetsAuth(SCOPE, url, { cache: 'no-store' }));
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`upstream ${res.status}: ${text}`);
+  }
+  const data = await res.json();
+
+  // Store CSV for text consumers, raw { values } JSON for JSON consumers —
+  // exactly what the corresponding proxy returns on a live hit.
+  const body = sheet.csv ? valuesToCsv(data.values || []) : JSON.stringify({ values: data.values || [] });
+
+  // addRandomSuffix: false so repeated runs overwrite the same snapshot.
+  await put(sheet.pathname, body, {
+    access: 'private',
+    addRandomSuffix: false,
+    contentType: sheet.contentType,
+  });
+  return (data.values || []).length;
+}
+
+export default async function handler() {
+  const results = await Promise.allSettled(
+    SHEETS.map((sheet) =>
+      syncSheet(sheet).then((rows) => ({ id: sheet.id, ok: true, rows }))
+        .catch((e) => ({ id: sheet.id, ok: false, error: String(e && e.message || e) })),
+    )
+  );
+
+  const failures = results.filter((r) => r.status === 'rejected' || !r.value.ok);
+  return new Response(
+    JSON.stringify({
+      syncedAt: new Date().toISOString(),
+      results: results.map((r) => (r.status === 'fulfilled' ? r.value : { ok: false, error: String(r.reason && r.reason.message || r.reason) })),
+    }),
+    {
+      status: failures.length ? 500 : 200,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    }
+  );
+}
