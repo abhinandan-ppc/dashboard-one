@@ -4916,13 +4916,15 @@ function computeMerge(data,sel){
 function exportMergeXLSX(data,sel){
   const res=computeMerge(data,sel);if(!res)return;
   const wb=XLSX.utils.book_new(),date=new Date().toLocaleString();
-  const rank=[...res.candidates].sort((x,y)=>x.totalCost-y.totalCost).slice(0,10);
+  const byCost=[...res.candidates].sort((x,y)=>x.totalCost-y.totalCost).slice(0,10);
+  const byDist=[...res.candidates].sort((x,y)=>(x.avgKm??Infinity)-(y.avgKm??Infinity)||x.totalCost-y.totalCost).slice(0,10);
+  const tbl=(title,list)=>[[title],['#','Target siding','Region','Total cost ₹','Saving ₹','Avg dest km','Rakes','Util %'],
+    ...list.map((c,i)=>[i+1,c.siding+(c.originalLabel?' (selected)':''),c.region,Math.round(c.totalCost),Math.round(c.savings),c.avgKm??'',c.rakesNeeded??'',c.utilizationPct??''])];
   const sum=[['JINDAL STEEL LIMITED — Angul PlateMill'],['Rake merge · '+sel.join(' + ')+'  |  Generated: '+date],[],
     ['Combined MT',Math.round(res.totalBal)],['Current cost ₹',Math.round(res.baselineCost)],['Rakes before → after',res.before+' → '+res.after+' ('+res.afterUtil+'% util)'],['Wagon',res.wagon],[],
     ['Selected siding','Rakes','Orders','Bal PGI MT'],
     ...sel.map(id=>[id,(data[id]?.rakes||[]).length,mergedItemsOf(data[id]).length,Math.round(data[id]?.totalBal||0)]),[],
-    ['#','Target siding','Region','Total cost ₹','Saving ₹','Avg dest km','Rakes','Util %'],
-    ...rank.map((c,i)=>[i+1,c.siding+(c.originalLabel?' (selected)':''),c.region,Math.round(c.totalCost),Math.round(c.savings),c.avgKm??'',c.rakesNeeded??'',c.utilizationPct??''])];
+    ...tbl('Top 10 — lowest cost',byCost),[],...tbl('Top 10 — lowest distance',byDist)];
   const sws=XLSX.utils.aoa_to_sheet(sum);sws['!cols']=[{wch:22},{wch:26},{wch:14},{wch:14},{wch:12},{wch:12},{wch:8},{wch:8}];
   XLSX.utils.book_append_sheet(wb,sws,'Merge');
   const used=new Set(['Merge']);
