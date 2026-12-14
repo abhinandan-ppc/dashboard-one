@@ -58,7 +58,7 @@ html body .rake-predictor .rake-download-btn:hover{background:rgba(255,255,255,.
 .merge-pick[data-on="true"]{border-color:var(--primary);color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,var(--s2))}
 .merge-pick-box{width:14px;height:14px;border-radius:3px;border:1.5px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1}
 .merge-pick[data-on="true"] .merge-pick-box{background:var(--primary);border-color:var(--primary);color:var(--bg,#0b0d12)}
-.rake-action-btn{display:inline-flex;align-items:center;gap:6px;background:var(--s2);border:1px solid var(--bdrHi);border-radius:6px;color:var(--text);font-family:var(--font-heading,var(--font-body));font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:6px 12px;cursor:pointer;flex-shrink:0;white-space:nowrap;transition:all .15s}.rake-action-btn:hover:not(:disabled){background:var(--s3);color:var(--primary)}.rake-action-btn[data-on=true],.rake-action-btn[aria-pressed=true]{border-color:var(--sky);color:var(--sky)}.rake-action-btn:disabled{opacity:.5;cursor:default}.rake-predictor-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.rake-action-btn{display:inline-flex;align-items:center;gap:6px;background:var(--s2);border:1px solid var(--bdrHi);border-radius:6px;color:var(--text);font-family:var(--font-heading,var(--font-body));font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:4px 9px;line-height:1.2;cursor:pointer;flex-shrink:0;white-space:nowrap;transition:all .15s}.rake-action-btn:hover:not(:disabled){background:var(--s3);color:var(--primary)}.rake-action-btn[data-on=true],.rake-action-btn[aria-pressed=true]{border-color:var(--sky);color:var(--sky)}.rake-action-btn:disabled{opacity:.5;cursor:default}.rake-predictor-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .rake-probable .backup-main .probable-table-scroll th,.rake-probable .backup-main .probable-table-scroll td{padding:3px 6px;font-size:11px;line-height:1.25;white-space:nowrap}.rake-probable .backup-main .probable-table-scroll td:nth-child(3){max-width:170px;overflow:hidden;text-overflow:ellipsis}.rake-probable .backup-main .probable-table-scroll .backup-qty{text-align:right;font-variant-numeric:tabular-nums}.rake-probable .probable-table-scroll{min-height:140px}.rake-probable .probable-table-scroll table{min-width:760px}.rake-probable header,.rake-probable footer,.probable-mapping,.rake-probable p{flex-shrink:0}
 .probable-mapping>div{position:static!important;max-width:none!important}.rake-probable button{padding:8px 12px;cursor:pointer}
 .actual-completion{min-width:70px;margin-top:5px}.actual-completion small{display:block;font-size:9px;color:var(--dim);white-space:nowrap}
@@ -6060,15 +6060,15 @@ function DrillPanel({rows,info,onClose,mob}){
       {/* Export Excel */}
       <button onClick={()=>exportXLSX(filt,info)} style={{
         background:`${C._green}18`,border:`1px solid ${C._green}70`,borderRadius:'var(--radius-xs)',
-        color:C.green,fontFamily:F.h,fontSize:12,fontWeight:700,letterSpacing:'.07em',
-        textTransform:'uppercase',padding:'7px 14px',cursor:'pointer',flexShrink:0,transition:'all .15s'}}
+        color:C.green,fontFamily:F.h,fontSize:11,fontWeight:700,letterSpacing:'.05em',
+        textTransform:'uppercase',padding:'4px 10px',cursor:'pointer',flexShrink:0,transition:'all .15s'}}
         onMouseEnter={e=>e.currentTarget.style.background=`${C._green}30`}
         onMouseLeave={e=>e.currentTarget.style.background=`${C._green}18`}>
         <svg className="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#download"/></svg> Excel
       </button>
       <button onClick={onClose} style={{
         background:'transparent',border:'1px solid var(--bdrHi)',borderRadius:'var(--radius-xs)',
-        color:'var(--dim)',padding:'7px 12px',cursor:'pointer',fontSize:13,flexShrink:0,transition:'all .15s'}}
+        color:'var(--dim)',padding:'4px 10px',cursor:'pointer',fontSize:12,flexShrink:0,transition:'all .15s'}}
         onMouseEnter={e=>{e.currentTarget.style.background='var(--s2)';e.currentTarget.style.color='var(--text)'}}
         onMouseLeave={e=>{e.currentTarget.style.background='transparent';e.currentTarget.style.color='var(--dim)'}}>
         ✕ Close
@@ -7592,9 +7592,10 @@ function App(){
     let alive=true;
     const load=()=>fetch(dashboardApiUrl('/api/plan-uid'),{cache:'no-store',credentials:'same-origin'})
       .then(r=>r.ok?r.json():null).then(j=>{if(alive&&j?.modes)setPlanModes(j.modes);}).catch(()=>{});
-    load();const t=setInterval(load,60000);
-    window.addEventListener('rake-plan-refresh',load);
-    return()=>{alive=false;clearInterval(t);window.removeEventListener('rake-plan-refresh',load);};
+    load();const t=setInterval(()=>{if(document.visibilityState==='visible')load();},15000);
+    const vis=()=>{if(document.visibilityState==='visible')load();};
+    window.addEventListener('rake-plan-refresh',load);document.addEventListener('visibilitychange',vis);window.addEventListener('focus',load);
+    return()=>{alive=false;clearInterval(t);window.removeEventListener('rake-plan-refresh',load);document.removeEventListener('visibilitychange',vis);window.removeEventListener('focus',load);};
   },[]);
   // Orders whose Plan UID rows were just deleted: hidden from the Actual Plan until EBTP itself reports a new mode.
   const[hiddenPlan,setHiddenPlan]=useState(()=>new Map()); // uid -> EBTP mode at deletion time
