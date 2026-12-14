@@ -38,7 +38,7 @@
 .rake-probable .probable-table-scroll .backup-filter-empty-row{padding:24px 12px;color:var(--dim);text-align:center}
 .rake-probable .backup-column-filter-clear{align-self:flex-end;min-height:30px;padding:4px 8px;border:1px solid var(--bdr);border-radius:6px;background:var(--s2);color:var(--text);font-size:11px}
 .rake-probable .backup-column-filter-clear:disabled{opacity:.55;cursor:default}
-.rake-probable .probable-table-scroll{min-height:140px}.rake-probable .probable-table-scroll table{min-width:760px}.rake-probable header,.rake-probable footer,.probable-mapping,.rake-probable p{flex-shrink:0}
+.rake-probable .backup-main .probable-table-scroll th,.rake-probable .backup-main .probable-table-scroll td{padding:3px 6px;font-size:11px;line-height:1.25;white-space:nowrap}.rake-probable .backup-main .probable-table-scroll td:nth-child(3){max-width:170px;overflow:hidden;text-overflow:ellipsis}.rake-probable .backup-main .probable-table-scroll .backup-qty{text-align:right;font-variant-numeric:tabular-nums}.rake-probable .probable-table-scroll{min-height:140px}.rake-probable .probable-table-scroll table{min-width:760px}.rake-probable header,.rake-probable footer,.probable-mapping,.rake-probable p{flex-shrink:0}
 .probable-mapping>div{position:static!important;max-width:none!important}.rake-probable button{padding:8px 12px;cursor:pointer}
 .actual-completion{min-width:70px;margin-top:5px}.actual-completion small{display:block;font-size:9px;color:var(--dim);white-space:nowrap}
 .transport-stock{padding:14px;background:var(--component-surface);border-radius:12px}.transport-stock summary{cursor:pointer;font-weight:600}
@@ -779,11 +779,22 @@ function computeRow(row){
   if(destination.group!=='Domestic'){region='Export';siding=destination.group;}
   if(isYellowGoodsCust(row['Sold To Party Name'])){siding='ROAD';region='Road';}
   if(RakePlanningRules.odc(row)){siding='ROAD-ODC';region='Road';}
+  // Export: EU → PICP/CBSP rake, Middle East → CCJS(EXP) rake; ODC-size → container siding.
+  if(destination.group==='EURO'||destination.group==='Middle East'){
+    const eu=destination.group==='EURO',ct=RakePlanningRules.odc(row);
+    siding=ct?(eu?'CT-PICP':'CT-VZG'):(eu?'PICP/CBSP':'CCJS(EXP)');region='Export';
+  }
   const originalMode=String(row._ModeC||row.MODE||'');
-  return{_State:state,_Region:region,_Siding:siding,
+  // Dormant sidings never receive orders: re-route to the nearest active siding.
+  let reroutedFrom='';
+  if(DORMANT_SIDINGS.size&&region!=='Road'&&region!=='Export'&&siding&&!/ROAD|^CT-/i.test(siding)){
+    const alt=nearestActiveSiding(siding);
+    if(alt&&alt!==siding){reroutedFrom=siding;siding=alt;const fr=FREIGHT_RATES[alt.replace(/\s*\(Long\)/i,'')];if(fr?.region)region=fr.region;}
+  }
+  return{_ReroutedFrom:reroutedFrom,_State:state,_Region:region,_Siding:siding,
     _City:RakePlanningRules.city(row['Ship To Party City']).toUpperCase(),
     _Country:destination.country,_ExportGroup:destination.group,
-    _CustomerSegment:SEGMENT_MAP.get(normCustKey(row['Sold To Party Name']))||RakePlanningRules.clean(row.Segment)||'Unmapped',
+    _CustomerSegment:segmentFor(row['Sold To Party Name'])||RakePlanningRules.clean(row.Segment)||'Unmapped',
     _GradeSegment:GRADE_SEGMENT_MAP.get(normCustKey(row['Int Grade']))||RakePlanningRules.clean(row['Grade Segment'])||'Unmapped',
     _SupplyCondition:RakePlanningRules.clean(row['Supply Condition']).toUpperCase()||'Unspecified',
     _ODC:RakePlanningRules.odc(row)?'ROAD-ODC':'',_OriginalMode:originalMode,
@@ -1475,10 +1486,14 @@ function beyondReverseLimit(ord,sid,km){
   if(!c||!Number.isFinite(lat)||!Number.isFinite(lng))return false;
   return forwardDistance(ANGUL.lat,ANGUL.lng,hub.lat,hub.lng,lat,lng)<0&&haversine(hub.lat,hub.lng,lat,lng)>km;
 }
-function packRakes(rows,reverseKm=Infinity){
+/* Export orders pack into rakes only at these dedicated export sidings (rakeable EU / Middle East). */
+const EXPORT_RAKE_SIDINGS=new Set(['PICP/CBSP','CCJS(EXP)']);
+function packRakes(rows,reverseKm=Infinity,includeHTC=false){
   const by={};
   for(const r of rows){
-    if(/ROAD/i.test(r._Siding)||r._Region==='Road'||r._Region==='Export'||!r._Siding)continue;
+    if(/ROAD|^CT-/i.test(r._Siding)||r._Region==='Road'||(r._Region==='Export'&&!EXPORT_RAKE_SIDINGS.has(r._Siding))||!r._Siding)continue;
+    // Rake planning defaults to NON HTC orders only (domestic + export); HTC is opt-in.
+    if(!includeHTC&&r._HTC&&r._HTC!=='NON HTC')continue;
     if(beyondReverseLimit(r,r._Siding,reverseKm))continue;
     const q=n2(parseFloat(r['Bal to PGI']));
     if(q<=0)continue;
@@ -1796,11 +1811,31 @@ const SIDING_ALIASES={
   'HDCG':'DKAE',            // Haldia Dock Complex = Dankuni corridor (East WB)
   'JSPP':'GFCJ',            // Jamshedpur hub = Jharsuguda (East corridor)
   'RXL':'DKAE',             // Raxaul, Bihar = East corridor
+  'PICP/CBSP':'PICP',        // EU export rake siding (Paradip hub)
+  'CCJS(EXP)':'CCJS',        // Middle East export rake siding (Visakhapatnam hub)
 };
 /* Resolve any siding code (aliased or not, with/without " (Long)" suffix) to its SIDING_COORDS hub, or null */
 function resolveHub(sid){
   const base=String(sid||'').replace(/\s*\(Long\)/i,'').trim().toUpperCase();
   return SIDING_COORDS[SIDING_ALIASES[base]||base]||null;
+}
+/* ── Active / dormant sidings ── DORMANT_SIDINGS is loaded from /api/rake-config (admin-managed,
+   shared). A dormant siding's orders route to the nearest active siding by hub distance. */
+let DORMANT_SIDINGS=new Set();
+const sidingCodeOf=sid=>String(sid||'').replace(/\s*\(Long\)/i,'').trim().toUpperCase();
+const isDormantSiding=code=>DORMANT_SIDINGS.has(code)||DORMANT_SIDINGS.has(SIDING_ALIASES[code]);
+function nearestActiveSiding(sid){
+  const code=sidingCodeOf(sid);
+  if(!isDormantSiding(code))return sid;
+  const hub=resolveHub(code);
+  if(!hub)return sid;
+  let best=null,bestKm=Infinity;
+  for(const[c,h]of Object.entries(SIDING_COORDS)){
+    if(c===code||isDormantSiding(c)||!FREIGHT_RATES[c]||h.region==='Export')continue;
+    const km=haversine(hub.lat,hub.lng,h.lat,h.lng);
+    if(km<bestKm){bestKm=km;best=c;}
+  }
+  return best?(/\(Long\)/i.test(sid)?`${best} (Long)`:best):sid;
 }
 /* Secondary transport (siding → final destination city) varies per destination
    in the source freight file, unlike rail rate/handling which are flat per siding.
@@ -1954,9 +1989,33 @@ function evaluateCombineCandidates(mergedOrders,wagonType,originalSidings){
 let SEGMENT_MAP=new Map(); // normalized "SOLD TO PARTY NAME" -> normalized "SEGMENT"
 let GRADE_SEGMENT_MAP=new Map();
 function normCustKey(name){return String(name||'').trim().toUpperCase();}
+/* Name-regex fallback for customers missing from the SEGMENT sheet. Rules are derived
+   from the sheet itself on load: a distinctive name token (>=4 letters, not a generic
+   company word) seen on >=2 customers with >=90% in one segment becomes token -> segment. */
+let SEGMENT_RULES=[]; // [{re,seg}]
+const SEGMENT_STOP=new Set('LIMITED PRIVATE PVT LTD INDIA INDUSTRIES INDUSTRY STEEL STEELS ENGINEERING ENTERPRISES ENTERPRISE TRADING TRADERS CORPORATION COMPANY INFRA INFRASTRUCTURE PROJECTS PROJECT METAL METALS WORKS SERVICES SYSTEMS TECHNOLOGIES GROUP AND THE UNIT'.split(' '));
+function buildSegmentRules(map){
+  const tally=new Map();
+  for(const[name,seg]of map){
+    for(const t of new Set(name.match(/[A-Z]{4,}/g)||[])){
+      if(SEGMENT_STOP.has(t))continue;
+      const e=tally.get(t)||new Map();e.set(seg,(e.get(seg)||0)+1);tally.set(t,e);
+    }
+  }
+  const rules=[];
+  for(const[t,e]of tally){
+    const total=[...e.values()].reduce((a,b)=>a+b,0),[seg,n]=[...e.entries()].sort((a,b)=>b[1]-a[1])[0];
+    if(total>=2&&n/total>=.9)rules.push({re:new RegExp('\\b'+t+'\\b'),seg,w:total});
+  }
+  return rules.sort((a,b)=>b.w-a.w);
+}
+function segmentFor(name){
+  const k=normCustKey(name);if(!k)return'';
+  const hit=SEGMENT_MAP.get(k);if(hit)return hit;
+  return SEGMENT_RULES.find(r=>r.re.test(k))?.seg||'';
+}
 function isYellowGoodsCust(name){
-  if(!name)return false;
-  return SEGMENT_MAP.get(normCustKey(name))==='YELLOW GOODS';
+  return segmentFor(name)==='YELLOW GOODS';
 }
 /* Heat Treatment Category — mirrors CASE formula from BI */
 function getHTC(extGrade, supplyCondition){
@@ -2380,9 +2439,22 @@ const BACKUP_ORDER_FILTER_COLUMNS=[
   {key:'grade',label:'Grade',value:ord=>ord['Ext Grade']||'—'},
   {key:'length',label:'Length (m)',value:ord=>String(ord['Length Plan']||'—')},
   {key:'width',label:'Width (mm)',value:ord=>String(ord.Width||'—')},
+  {key:'line',label:'Line',value:ord=>backupOrderLine(ord)},
   {key:'supply',label:'Supply condition',value:backupOrderSupplyCategory},
 ];
-const BACKUP_QUICK_FILTERS=['supply','length','width','grade','city'];
+const BACKUP_QUICK_FILTERS=['supply','line','length','width','grade','city'];
+/* Offline line = plate thicker than 32 mm; Online line = 32 mm or thinner. */
+const backupOrderLine=ord=>{const t=parseFloat(ord.Thick);return Number.isFinite(t)&&t>0?(t>32?'Offline':'Online'):'—';};
+const backupNum=v=>n2(parseFloat(v));
+const BACKUP_QTY_COLUMNS=[
+  {key:'ord',label:'Ord',value:o=>backupNum(o['Order Qty_Live'])},
+  {key:'bal',label:'Bal PGI',value:o=>backupNum(o['Bal to PGI'])},
+  {key:'fg',label:'FG',value:o=>backupNum(o['FG UR Stock'])},
+  {key:'wip',label:'WIP',value:o=>Math.max(0,backupNum(o['Plate Stock'])-backupNum(o['FG UR Stock']))},
+  {key:'btr',label:'BTR',value:o=>backupNum(o.BTR)},
+  {key:'slab',label:'Slab',value:o=>backupNum(o['Slab Stock'])+backupNum(o['NO PLAN'])},
+  {key:'btc',label:'BTC',value:o=>backupNum(o.BTC)},
+];
 function BackupOrderColumnFilter({column,values,selected,onChange,pill=false}){
   const[open,setOpen]=useState(false),[query,setQuery]=useState(''),[position,setPosition]=useState(null);
   const triggerRef=useRef(null),menuRef=useRef(null);
@@ -2549,7 +2621,7 @@ function ProbableOrders({plan,predictedData,onClose}){
     if(values!==null)return{...previous,[key]:values};
     const next={...previous};delete next[key];return next;
   });
-  const download=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(picked.map(({ord,release})=>({Siding:plan.siding,SO:ord['SO No.'],Item:ord._LineItem||ord.SOItm,Customer:ord['Sold To Party Name'],City:ord['Ship To Party City'],State:ord._State,Grade:ord['Ext Grade'],'Length (m)':ord['Length Plan'],'Width (mm)':ord.Width,'Supply condition':backupOrderSupplyCategory(ord),'Wagon type':ord._WagonType||'—','Planned mode':ord._ModeC||ord.MODE,Release:release,'Balance MT':ord['Bal to PGI'],Status:'DRAFT'}))),'Draft');XLSX.writeFile(wb,`Rake Draft ${plan.siding}.xlsx`);};
+  const download=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(picked.map(({ord,release})=>({Siding:plan.siding,SO:ord['SO No.'],Item:ord._LineItem||ord.SOItm,Customer:ord['Sold To Party Name'],City:ord['Ship To Party City'],State:ord._State,Grade:ord['Ext Grade'],'Length (m)':ord['Length Plan'],'Width (mm)':ord.Width,'Line':backupOrderLine(ord),'Supply condition':backupOrderSupplyCategory(ord),...Object.fromEntries(BACKUP_QTY_COLUMNS.map(q=>[q.label+' MT',q.value(ord)])),'Wagon type':ord._WagonType||'—','Planned mode':ord._ModeC||ord.MODE,Release:release,'Balance MT':ord['Bal to PGI'],Status:'DRAFT'}))),'Draft');XLSX.writeFile(wb,`Rake Draft ${plan.siding}.xlsx`);};
   return ReactDOM.createPortal(<div className="rake-probable-backdrop"><section ref={dialogRef} className="rake-probable backup-dialog" role="dialog" aria-modal="true" aria-label={`Backup orders for ${plan.siding}`}>
     <header><div><h3>{plan.siding} · Backup orders</h3></div><button onClick={onClose}>Close</button></header>
     <div className="backup-body"><div className="backup-main">
@@ -2578,16 +2650,16 @@ function ProbableOrders({plan,predictedData,onClose}){
           <span>{column.label}</span>
           <BackupOrderColumnFilter column={column} values={filterValues[column.key]} selected={columnFilters[column.key]}
             onChange={values=>updateColumnFilter(column.key,values)}/>
-        </div></th>{column.key==='city'&&<th>Distance</th>}</React.Fragment>)}
+        </div></th>{column.key==='city'&&<th>Distance</th>}</React.Fragment>)}{BACKUP_QTY_COLUMNS.map(q=><th key={q.key} className="backup-qty" title={q.label+' (MT)'}>{q.label}</th>)}
       </tr></thead>
       <tbody>
-        {!visibleOptions.length?<tr><td className="backup-filter-empty-row" colSpan={BACKUP_ORDER_FILTER_COLUMNS.length+2}>{filteredOptions.length?'Only unreleased orders match. Turn on “Include unreleased” to list them.':'No orders match the selected filters. Clear one or more filters to show backup orders.'}</td></tr>
+        {!visibleOptions.length?<tr><td className="backup-filter-empty-row" colSpan={BACKUP_ORDER_FILTER_COLUMNS.length+BACKUP_QTY_COLUMNS.length+2}>{filteredOptions.length?'Only unreleased orders match. Turn on “Include unreleased” to list them.':'No orders match the selected filters. Clear one or more filters to show backup orders.'}</td></tr>
           :visibleOptions.map(({ord})=>{
             const id=RakePlanningRules.orderKey(ord);
             return<tr key={id} data-selected={selected.has(id)}>
               <td><label className="backup-select"><input aria-label={`Select order ${id}`} type="checkbox" checked={selected.has(id)} onChange={()=>setSelected(previous=>{const next=new Set(previous);next.has(id)?next.delete(id):next.add(id);return next;})}/></label></td>
               {BACKUP_ORDER_FILTER_COLUMNS.map((column,i)=><React.Fragment key={column.key}><td className={i===0?'backup-order-id':undefined}>{column.value(ord)}</td>{column.key==='city'&&<td>{(()=>{const d=backupOrderDistance(ord,plan.siding);
-                return d?<span className="backup-distance" data-dir={d.forward?'fwd':'rev'} title={d.forward?'Forward of the siding':'Reverse of the siding'}><i aria-hidden="true">{d.forward?'→':'←'}</i>{d.km} km<span className="sr-only">{d.forward?' forward':' reverse'}</span></span>:'—';})()}</td>}</React.Fragment>)}
+                return d?<span className="backup-distance" data-dir={d.forward?'fwd':'rev'} title={d.forward?'Forward of the siding':'Reverse of the siding'}><i aria-hidden="true">{d.forward?'→':'←'}</i>{d.km} km<span className="sr-only">{d.forward?' forward':' reverse'}</span></span>:'—';})()}</td>}</React.Fragment>)}{BACKUP_QTY_COLUMNS.map(q=><td key={q.key} className="backup-qty">{fmt(q.value(ord),1)}</td>)}
             </tr>;
           })}
       </tbody>
@@ -3073,7 +3145,8 @@ function OverviewMapModal({rows,onClose}){
   const[searchResult,setSearchResult]=useState(null); // {name,lat,lng,distAngul,distHub}
   const prevSelRef=useRef(null); // detect selection changes for flyTo
   const{km:rakeReverseKm}=useReverseLimit();
-  const data=useMemo(()=>packRakes(rows,rakeReverseKm),[rows,rakeReverseKm]);
+  const{htc:includeHTC}=useReverseLimit();
+  const data=useMemo(()=>packRakes(rows,rakeReverseKm,includeHTC),[rows,rakeReverseKm,includeHTC]);
 
   // Computed from selected siding — same as RakeMapModal's cities useMemo
   const selHub=selSid?resolveHub(selSid):null;
@@ -4068,11 +4141,12 @@ function RakeAIAnalysis({sidingData,onClose}){
 /* Haversine distance in km */
 /* One reverse limit (km, default 100) shared by every map, plan and the backup list.
    The sidebar slider is the main control; the other sliders edit the same value. */
-const ReverseLimitContext=React.createContext({km:100,set:()=>{}});
+const ReverseLimitContext=React.createContext({km:100,set:()=>{},htc:false,setHtc:()=>{}});
 const useReverseLimit=()=>React.useContext(ReverseLimitContext);
 function ReverseLimitProvider({children}){
   const[km,setKm]=useState(100);
-  const value=useMemo(()=>({km,set:v=>setKm(Math.min(800,Math.max(0,Number(v)||0)))}),[km]);
+  const[htc,setHtc]=useState(false); // include HTC orders in rake planning (default off)
+  const value=useMemo(()=>({km,set:v=>setKm(Math.min(800,Math.max(0,Number(v)||0))),htc,setHtc}),[km,htc]);
   return<ReverseLimitContext.Provider value={value}>{children}</ReverseLimitContext.Provider>;
 }
 function ReverseLimitSlider({className='reverse-limit',main=false}){
@@ -4088,6 +4162,50 @@ function ReverseLimitSlider({className='reverse-limit',main=false}){
     <label><span>Reverse limit</span>{number}<span>km</span></label>
     {range}
   </div>;
+}
+function SidingActiveManager(){
+  const[open,setOpen]=useState(false);
+  const[admin,setAdmin]=useState(false);
+  const[draft,setDraft]=useState(()=>new Set());
+  const[msg,setMsg]=useState('');
+  useEffect(()=>{
+    let alive=true;
+    fetch(dashboardApiUrl('/api/rake-config'),{cache:'no-store',credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(c=>{
+      if(!alive||!c)return;
+      DORMANT_SIDINGS=new Set(c.dormant||[]);setAdmin(!!c.admin);setDraft(new Set(c.dormant||[]));
+      window.dispatchEvent(new Event('rake-dormant-changed'));
+    }).catch(()=>{});
+    return()=>{alive=false;};
+  },[]);
+  const byRegion=useMemo(()=>{const m={};for(const[c,h]of Object.entries(SIDING_COORDS))if(FREIGHT_RATES[c]&&h.region!=='Export')(m[h.region]=m[h.region]||[]).push(c);
+    for(const k in m)m[k].sort();return m;},[]);
+  const save=async()=>{
+    setMsg('Saving…');
+    try{
+      const r=await fetch(dashboardApiUrl('/api/rake-config'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({dormant:[...draft]})});
+      const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);
+      DORMANT_SIDINGS=new Set(j.dormant);window.dispatchEvent(new Event('rake-dormant-changed'));setMsg('Saved');
+    }catch(e){setMsg('Save failed: '+e.message);}
+  };
+  const toggle=c=>setDraft(p=>{const n=new Set(p);n.has(c)?n.delete(c):n.add(c);return n;});
+  return<>
+    <button type="button" onClick={()=>setOpen(true)} style={{margin:'4px 0',fontSize:12,cursor:'pointer'}}>Active / dormant sidings{DORMANT_SIDINGS.size?` (${DORMANT_SIDINGS.size} dormant)`:''}</button>
+    {open&&ReactDOM.createPortal(<div className="rake-probable-backdrop" onClick={()=>setOpen(false)}><section className="rake-probable" role="dialog" aria-label="Active and dormant sidings" onClick={e=>e.stopPropagation()}>
+      <header><div><h3>Active / dormant sidings</h3><small>Dormant sidings get no orders — they route to the nearest active siding.{!admin&&' View only: admin access required to change.'}</small></div><button onClick={()=>setOpen(false)}>Close</button></header>
+      <div style={{overflow:'auto',padding:12,display:'grid',gap:12}}>
+        {Object.entries(byRegion).map(([region,list])=><div key={region}><strong>{region}</strong>
+          <div style={{display:'flex',flexWrap:'wrap',gap:'4px 14px',marginTop:4}}>{list.map(c=><label key={c} style={{fontSize:12,display:'flex',gap:4,alignItems:'center'}}>
+            <input type="checkbox" disabled={!admin} checked={!draft.has(c)} onChange={()=>toggle(c)}/>{c}</label>)}</div></div>)}
+      </div>
+      <footer>{admin&&<button onClick={save}>Save</button>}<span role="status">{msg}</span></footer>
+    </section></div>,document.body)}
+  </>;
+}
+function IncludeHtcToggle(){
+  const{htc,setHtc}=useReverseLimit();
+  return<label className="reverse-limit-title" style={{display:'flex',alignItems:'center',gap:6,cursor:'pointer',margin:'8px 0'}} title="Rake planning uses NON HTC orders only unless this is on">
+    <input type="checkbox" checked={htc} onChange={e=>setHtc(e.target.checked)}/>Include HTC orders in rakes
+  </label>;
 }
 function haversine(lat1,lng1,lat2,lng2){
   const R=6371,dLat=(lat2-lat1)*Math.PI/180,dLng=(lng2-lng1)*Math.PI/180;
@@ -4429,6 +4547,65 @@ function exportRakeXLSX(rakePlan){
    in FREIGHT_RATES as a place to route the combined load (evaluateCombineCandidates),
    and previews the repacked rake(s) at the chosen candidate. Read-only — this
    never mutates the live rows/data; it only recommends + exports. */
+/* ═══════════════════ MERGE SIDINGS — whole-siding merge advisor ═══════════════════
+   Merges ALL rakes' orders of two sidings and ranks every siding that could take the merged
+   load by total freight cost OR by MT-weighted average distance to the destinations.
+   Advisory only (no orders are re-assigned). Reuses evaluateCombineCandidates. */
+function mergedItemsOf(entry){return(entry?.rakes||[]).flatMap(rk=>rk.items);}
+function mergeWagonOf(items){return items.some(({ord})=>ord._WagonType==='LONG')?'LONG':'BOSM/BRN';}
+function avgDestKm(items,sid){
+  const hub=resolveHub(sid);if(!hub)return null;
+  let w=0,t=0;
+  for(const{ord,q}of items){const c=orderCoords(ord);if(!c)continue;const m=n2(q)||1;t+=m*haversine(hub.lat,hub.lng,c[0],c[1]);w+=m;}
+  return w?Math.round(t/w):null;
+}
+function evaluateSidingMerge(data,a,b){
+  const items=[...mergedItemsOf(data[a]),...mergedItemsOf(data[b])];
+  if(!items.length)return null;
+  const res=evaluateCombineCandidates(items,mergeWagonOf(items),[a,b]);
+  const candidates=res.candidates.map(c=>({...c,avgKm:avgDestKm(items,c.siding)}));
+  return{...res,items,candidates};
+}
+function SidingMergeModal({data,onClose}){
+  const dialogRef=usePlanningDialog(onClose);
+  const ids=useMemo(()=>Object.keys(data).filter(k=>(data[k].rakes||[]).length).sort(),[data]);
+  const[a,setA]=useState(''),[b,setB]=useState(''),[by,setBy]=useState('cost');
+  const suggestions=useMemo(()=>{
+    const out=[];
+    for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){
+      if(data[ids[i]].region!==data[ids[j]].region)continue;
+      const r=evaluateSidingMerge(data,ids[i],ids[j]);if(!r)continue;
+      const best=r.candidates[0];
+      if(best&&best.savings>0)out.push({a:ids[i],b:ids[j],best,savings:best.savings});
+    }
+    return out.sort((x,y)=>y.savings-x.savings).slice(0,12);
+  },[data,ids]);
+  const result=useMemo(()=>a&&b&&a!==b?evaluateSidingMerge(data,a,b):null,[data,a,b]);
+  const rows=useMemo(()=>{
+    if(!result)return[];
+    const c=[...result.candidates];
+    c.sort(by==='cost'?(x,y)=>x.totalCost-y.totalCost:(x,y)=>(x.avgKm??Infinity)-(y.avgKm??Infinity));
+    return c.slice(0,10);
+  },[result,by]);
+  return ReactDOM.createPortal(<div className="rake-probable-backdrop" onClick={onClose}><section ref={dialogRef} className="rake-probable" role="dialog" aria-label="Merge sidings" onClick={e=>e.stopPropagation()}>
+    <header><div><h3>Merge sidings</h3><small>Combine two whole sidings and find the best siding for the merged load.</small></div><button onClick={onClose}>Close</button></header>
+    <div style={{padding:12,display:'grid',gap:12,overflow:'auto'}}>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}}>
+        <select value={a} onChange={e=>setA(e.target.value)} aria-label="First siding"><option value="">Siding A…</option>{ids.map(i=><option key={i}>{i}</option>)}</select>
+        <select value={b} onChange={e=>setB(e.target.value)} aria-label="Second siding"><option value="">Siding B…</option>{ids.map(i=><option key={i}>{i}</option>)}</select>
+        <span role="group" aria-label="Rank by">Rank by
+          {['cost','distance'].map(k=><button key={k} aria-pressed={by===k} onClick={()=>setBy(k)} style={{marginLeft:6,fontWeight:by===k?700:400}}>{k==='cost'?'Lowest cost':'Lowest distance'}</button>)}</span>
+      </div>
+      {result?<>
+        <small>{a} + {b}: {fmt(result.totalBal)} MT · current cost ₹{fmt(result.baselineCost)}</small>
+        <table><thead><tr><th>Target siding</th><th>Region</th><th>Total cost ₹</th><th>Saving ₹</th><th>Avg dest km</th><th>Rakes</th><th>Util %</th></tr></thead>
+        <tbody>{rows.map(c=><tr key={c.siding}><td>{c.siding}{c.originalLabel?` (current: ${c.originalLabel})`:''}</td><td>{c.region}</td><td>{fmt(c.totalCost)}</td><td style={{color:c.savings>0?'var(--green,#4ade80)':undefined}}>{fmt(c.savings)}</td><td>{c.avgKm??'—'}</td><td>{c.rakesNeeded}</td><td>{c.utilizationPct}</td></tr>)}</tbody></table>
+      </>:<small>Pick two different sidings, or choose a suggestion below.</small>}
+      <div><strong>Suggested merges (same region, by saving)</strong>
+        {suggestions.length?<ul style={{margin:'6px 0',paddingLeft:18}}>{suggestions.map(s=><li key={s.a+s.b}><button onClick={()=>{setA(s.a);setB(s.b);}}>{s.a} + {s.b}</button> → {s.best.siding}, saves ₹{fmt(s.savings)}</li>)}</ul>:<div><small>No cost-saving merges found.</small></div>}</div>
+    </div>
+  </section></div>,document.body);
+}
 function CombineRakesModal({rakeA,rakeB,sidA,sidB,onClose}){
   const wagonMismatch=rakeA.wagonType!==rakeB.wagonType;
 
@@ -4958,10 +5135,12 @@ function RakePredictor({rows,visible=true,plannedData}){
   const toggleSiding=sid=>{snapshotFolder(sid);setOpenSidings(prev=>{const next=new Set(prev);next.has(sid)?next.delete(sid):next.add(sid);return next;});};
   const[regionOpen,setRegionOpen]=useState({});
   const[combineSel,setCombineSel]=useState([]); // up to 2 {sid,idx} refs
+  const[mergeOpen,setMergeOpen]=useState(false);
   const[rkCombine,setRkCombine]=useState(null); // {selA,selB} once "Combine →" clicked
   const{mob}=useBreakpoint();
   const{km:predictorReverseKm}=useReverseLimit();
-  const data=useMemo(()=>plannedData||packRakes(rows,predictorReverseKm),[rows,plannedData,predictorReverseKm]);
+  const{htc:includeHTC}=useReverseLimit();
+  const data=useMemo(()=>plannedData||packRakes(rows,predictorReverseKm,includeHTC),[rows,plannedData,predictorReverseKm,includeHTC]);
   const toggleCombineSel=(sid,idx,wagonType)=>{
     setCombineSel(sel=>{
       const already=sel.find(s=>s.sid===sid&&s.idx===idx);
@@ -5028,6 +5207,18 @@ function RakePredictor({rows,visible=true,plannedData}){
           <span style={{color:'var(--mute)'}}>1 rake ≈ {RAKE_CAP} MT</span>
         </div>
       </div>
+      <button onClick={e=>{e.stopPropagation();setMergeOpen(true);}} title="Merge two whole sidings">Merge sidings</button>
+      <button onClick={async e=>{
+        e.stopPropagation();
+        const assignments=sids.flatMap(sd=>sd.rakes.flatMap(rk=>rk.items.map(({ord})=>({uid:String(ord.UID||'').trim(),mode:'RAKE-'+sd.siding})))).filter(a=>a.uid);
+        if(!assignments.length||!window.confirm(`Write ${assignments.length} predicted rake assignments to the shared Plan UID sheet? Existing modes for these UIDs will be overwritten.`))return;
+        try{
+          const r=await fetch(dashboardApiUrl('/api/plan-uid'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({assignments})});
+          const j=await r.json();
+          window.alert(r.ok?`Plan UID sheet updated: ${j.updated} changed, ${j.appended} added.`:'Failed: '+j.error);
+          if(r.ok)window.dispatchEvent(new Event('rake-plan-refresh'));
+        }catch(err){window.alert('Failed: '+err.message);}
+      }} title="Write predicted assignments to the Plan UID sheet">Save plan to sheet</button>
       <button onClick={e=>{e.stopPropagation();exportRakeXLSX({siding:'All-Sidings',region:'All',rakes:sids.flatMap(s=>s.rakes)});}}
         style={{background:`${C._green}18`,border:`1px solid ${C._green}70`,borderRadius:6,
           color:C.green,fontFamily:F.h,fontSize:11,fontWeight:700,letterSpacing:'.07em',
@@ -5292,6 +5483,7 @@ function RakePredictor({rows,visible=true,plannedData}){
       </div>,document.body
     )}
 
+    {mergeOpen&&<SidingMergeModal data={data} onClose={()=>setMergeOpen(false)}/>}
     {rkCombine&&combineRakeA&&combineRakeB&&ReactDOM.createPortal(
       <CombineRakesModal
         rakeA={combineRakeA} rakeB={combineRakeB}
@@ -5632,6 +5824,8 @@ function FilterPanel({allR,allS,allO,allM,allWagon,allHTC,allRem,allCust,
   return<div style={{width:'100%',display:'flex',flexDirection:'column',gap:14,overflowY:'auto',
     padding:'0 4px 12px',WebkitOverflowScrolling:'touch'}}>
     <ReverseLimitSlider main className="reverse-limit reverse-limit-main"/>
+    <IncludeHtcToggle/>
+    <SidingActiveManager/>
     {/* header */}
     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexShrink:0,paddingTop:mob?2:0}}>
       <span style={{fontFamily:F.h,fontSize:12,fontWeight:700,color:'var(--mute)',letterSpacing:'.14em',textTransform:'uppercase'}}>Filters</span>
@@ -5892,6 +6086,7 @@ function loadSegmentCsvIntoMap(csvText){
     if(gradeIdx>=0&&gradeSegIdx>=0&&cols[gradeIdx]&&cols[gradeSegIdx])gradeMap.set(normCustKey(cols[gradeIdx]),RakePlanningRules.clean(cols[gradeSegIdx]));
   }
   SEGMENT_MAP=map;
+  SEGMENT_RULES=buildSegmentRules(map);
   GRADE_SEGMENT_MAP=gradeMap;
   return true;
 }
@@ -6987,6 +7182,35 @@ function App(){
     <button aria-pressed={planningView==='simulator'} aria-controls="simulator-view" title="Simulator" onClick={()=>choosePlanningView('simulator')}>Simulator</button>
   </div>;
   const fileRef=useRef();
+  // Plan UID sheet → live overlay on EBTP's mode (matched on the EBTP UID column).
+  const[planModes,setPlanModes]=useState(null);
+  useEffect(()=>{
+    let alive=true;
+    const load=()=>fetch(dashboardApiUrl('/api/plan-uid'),{cache:'no-store',credentials:'same-origin'})
+      .then(r=>r.ok?r.json():null).then(j=>{if(alive&&j?.modes)setPlanModes(j.modes);}).catch(()=>{});
+    load();const t=setInterval(load,60000);
+    window.addEventListener('rake-plan-refresh',load);
+    return()=>{alive=false;clearInterval(t);window.removeEventListener('rake-plan-refresh',load);};
+  },[]);
+  useEffect(()=>{
+    if(!planModes)return;
+    setRows(prev=>{
+      let changed=false;
+      const next=prev.map(r=>{
+        const uid=String(r.UID??'').trim(),live=uid?planModes[uid]:undefined;
+        const base=r._ModeEbtp??r._ModeC;
+        if(live&&live!==r._ModeC){changed=true;return{...r,_ModeEbtp:base,_ModeC:live,_PlanSheetMode:live};}
+        if(!live&&r._ModeEbtp!==undefined&&r._ModeEbtp!==r._ModeC){changed=true;const{_PlanSheetMode,...rest}=r;return{...rest,_ModeC:r._ModeEbtp};}
+        return r;
+      });
+      return changed?next:prev;
+    });
+  },[planModes,rows.length]);
+  useEffect(()=>{
+    const redo=()=>setRows(prev=>prev.length?prev.map(r=>({...r,...computeRow(r)})):prev);
+    window.addEventListener('rake-dormant-changed',redo);
+    return()=>window.removeEventListener('rake-dormant-changed',redo);
+  },[]);
 
   useEffect(()=>{
     let alive=true;
@@ -7052,12 +7276,13 @@ function App(){
         const allRows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
         if(!allRows.length){setLoading(false);return;}
         const headers=(allRows[0]||[]).map(h=>h!=null?String(h).trim():'');
+        const m2i=headers.findIndex(h=>/^MODE[_ ]?2$/i.test(h)); // exact siding names from the Plan UID sheet
         const raw=allRows.slice(1).map(row=>{
           const obj={};
           headers.forEach((h,i)=>{if(h!=='')obj[h]=row[i]!=null?row[i]:'';});
           // Column E (index 4) = SO Line Item — by position, not by header name
           obj['_LineItem']=String(row[4]!=null?row[4]:'');
-          obj['_ModeC']   =String(row[2]!=null?row[2]:''); // Column C — raw Mode from EBTP
+          obj['_ModeC']   =(m2i>=0&&String(row[m2i]??'').trim())||String(row[2]!=null?row[2]:''); // MODE_2 (exact siding) when present, else Column C
           obj['_MODE1_HI']=String(row[216]!=null?row[216]:''); // HI col
           return obj;
           });
@@ -7138,8 +7363,8 @@ function App(){
     if(excHold)s=s.filter(r=>!String(r['MODE']||'').toUpperCase().startsWith('HOLD'));
     return s;
   },[filtered,selRem,excHold]);
-  const{km:appReverseKm}=useReverseLimit();
-  const predictedData=useMemo(()=>packRakes(pivSrc,appReverseKm),[pivSrc,appReverseKm]);
+  const{km:appReverseKm,htc:includeHTC}=useReverseLimit();
+  const predictedData=useMemo(()=>packRakes(pivSrc,appReverseKm,includeHTC),[pivSrc,appReverseKm,includeHTC]);
 
   const kpis=useMemo(()=>{
     let qty=0,bal=0,fg=0,wip=0,btr=0,slab=0,btc=0,issued=0;
@@ -7224,12 +7449,13 @@ function App(){
         };
         const headers=splitCSV(lines[0]);
         const HL=Math.min(headers.length-1,219); // up to column HL
+        const m2i=headers.findIndex(h=>/^MODE[_ ]?2$/i.test(h)); // exact siding names from the Plan UID sheet
         const raw=lines.slice(1).map(line=>{
           const cols=splitCSV(line);
           const obj={};
           headers.slice(0,HL+1).forEach((h,i)=>{if(h)obj[h]=cols[i]??'';});
           obj['_LineItem']=String(cols[4]??'');
-          obj['_ModeC']   =String(cols[2]??''); // Column C — raw Mode from EBTP
+          obj['_ModeC']   =(m2i>=0&&String(cols[m2i]??'').trim())||String(cols[2]??''); // MODE_2 (exact siding) when present, else Column C
           obj['_MODE1_HI']=String(cols[216]??'');
           return obj;
           }).filter(r=>Object.values(r).some(v=>v!==''));
