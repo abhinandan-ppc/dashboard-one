@@ -2176,6 +2176,14 @@ function defaultCustomerSelection(rows){
   const ok=[...all].filter(n=>!skip.has(n));
   return new Set(ok.length?ok:all);
 }
+const DEFAULT_WAGONS=['BOSM','BRN','LONG']; // ROAD-ODC is not rakeable -> unticked
+const DEFAULT_HTC_ONLY=['NON HTC'];
+const sameSet=(a,b)=>a.size===b.size&&[...a].every(x=>b.has(x));
+function defaultSegmentSelection(rows){
+  const all=[...new Set(rows.map(r=>r._CustomerSegment).filter(Boolean))];
+  const ok=all.filter(v=>!EXCLUDED_CUST_SEGMENT.test(v));
+  return new Set(ok.length?ok:all);
+}
 function isYellowGoodsCust(name){
   return segmentFor(name)==='YELLOW GOODS';
 }
@@ -7632,7 +7640,7 @@ function App(){
   const[custT,setCustT]       =useState('All');
   const[selM,setSelM]         =useState(new Set());
   const[selWagon,setSelWagon]  =useState(new Set()); // wagon type slicer
-  const{supply:selHTC,setSupply:setSelHTC}=useReverseLimit();  // supply-condition master slicer (shared with Simulator & Backup orders)
+  const{supply:selHTC,setSupply:setSelHTC,htc}=useReverseLimit();  // supply-condition master slicer (shared with Simulator & Backup orders)
   // Default: every remark except Captive, POR, Short Close (+Pending), Marketing Hold. Also applied when a cached session is restored.
   const[selRem,setSelRem]     =useState(()=>defaultRemarkSelection([...new Set((initialSessionState?.rows||[]).map(r=>r['Remarks']).filter(Boolean))]));
   const[excHold,setExcHold]   =useState(true);
@@ -7640,7 +7648,15 @@ function App(){
   const{customer:selCust,setCustomer:setSelCust}=useReverseLimit(); // shared with Backup orders & Map table
   const custDefault=useMemo(()=>defaultCustomerSelection(rows),[rows]);
   const custInit=useRef(false);
-  useEffect(()=>{if(rows.length&&!custInit.current){custInit.current=true;if(!selCust.size)setSelCust(custDefault);}},[rows]); // restored session
+  // Slicers open with the inclusive values ticked and the excluded ones (ODC wagon, HTC, Defence/Yellow Goods segment) unticked.
+  const applyDefaultSlicers=rs=>{
+    setSelWagon(new Set(DEFAULT_WAGONS));
+    setSelHTC(new Set(htc?allHTC:DEFAULT_HTC_ONLY));
+    setExtraSelection(p=>({...p,_CustomerSegment:defaultSegmentSelection(rs)}));
+  };
+  useEffect(()=>{if(rows.length&&!custInit.current){custInit.current=true;if(!selCust.size)setSelCust(custDefault);if(!selWagon.size&&!selHTC.size)applyDefaultSlicers(rows);}},[rows]); // restored session
+  const htcSeen=useRef(htc);
+  useEffect(()=>{if(htcSeen.current===htc)return;htcSeen.current=htc;setSelHTC(new Set(htc?allHTC:DEFAULT_HTC_ONLY));},[htc]);
   const[extraSelection,setExtraSelection]=useState({});
   const extraLabels={_State:'State / STO',_City:'City',_CustomerSegment:'Customer Segment',_GradeSegment:'Grade Segment',_ExportGroup:'Destination Group'};
   const extraOptions=useMemo(()=>Object.fromEntries(Object.keys(extraLabels).map(k=>[k,[...new Set(rows.map(r=>r[k]).filter(Boolean))].sort()])),[rows]);
@@ -7805,6 +7821,7 @@ function App(){
         });
         setSelM(new Set(defaultModes));
         setSelCust(defaultCustomerSelection(processed)); // all customers ticked except Defence / Yellow Goods
+        applyDefaultSlicers(processed);
       }catch(err){alert('Parse error: '+err.message);}
       setLoading(false);
     };
@@ -7917,15 +7934,16 @@ function App(){
     setExtraSelection({});
     setSrch('');setSelR(new Set());setSelS(new Set());
     setCustT('All');setSelRem(defaultRemarkSelection(allRem));setExcHold(false);setExcDummy(false);
-    setSelO(new Set(allO));setSelM(new Set(allM));setSelCust(defaultCustomerSelection(rows));
+    setSelO(new Set(allO));setSelM(new Set(allM));setSelCust(defaultCustomerSelection(rows));applyDefaultSlicers(rows);
   };
   // Count only truly-narrowed filters (deselecting from a full set counts as active)
-  const actCnt=selR.size+selS.size+Object.values(extraSelection).filter(s=>s.size).length
+  const segDef=defaultSegmentSelection(rows);
+  const actCnt=selR.size+selS.size+Object.entries(extraSelection).filter(([k,s])=>s.size&&!(k==='_CustomerSegment'&&sameSet(s,segDef))).length
     +(selO.size<allO.length?1:0)
     +(custT!=='All'?1:0)
     +(selM.size<allM.length?1:0)
-    +(selWagon.size>0?1:0)
-    +(selHTC.size>0?1:0)
+    +(sameSet(selWagon,new Set(DEFAULT_WAGONS))?0:1)
+    +(sameSet(selHTC,new Set(htc?allHTC:DEFAULT_HTC_ONLY))?0:1)
     +(srch?1:0)
     +(selRem.size>0?1:0)
     +(excHold?1:0)+(excDummy?1:0)
@@ -7984,6 +8002,7 @@ function App(){
         const allModes=[...new Set(processed.map(r=>r['MODE']).filter(Boolean))];
         setSelM(new Set(allModes.filter(m=>{const mu=String(m).toUpperCase();return !mu.startsWith('HOLD')&&!mu.includes('PT');})));
         setSelCust(defaultCustomerSelection(processed)); // all customers ticked except Defence / Yellow Goods
+        applyDefaultSlicers(processed);
       }catch(e){console.error('CSV parse:',e);}
       setLoading(false);
       },50);
