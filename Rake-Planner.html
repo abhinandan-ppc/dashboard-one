@@ -755,9 +755,9 @@ function compactCityMap(){
 /* Wagon type based on plate dimensions */
 function wagonType(w,l){
   if(w>3150||l>14.2)return'ROAD-ODC';
-  if(w<=2550&&l<=12.5)return'BOSM/BRN';
-  if(w<=3200&&l<=13.5)return'BRN';
-  if(w<=3200&&l<=14.2)return'LONG';
+  if(w<=2580&&l<=12.5)return'BOSM';
+  if(w<=3180&&l<=13.5)return'BRN';
+  if(w<=3180&&l<=14.2)return'LONG';
   return'LONG'; // oversized still try LONG
 }
 
@@ -1500,6 +1500,23 @@ function beyondReverseLimit(ord,sid,km){
 }
 /* Export orders pack into rakes only at these dedicated export sidings (rakeable EU / Middle East). */
 const EXPORT_RAKE_SIDINGS=new Set(['PICP/CBSP','CCJS(EXP)']);
+function packByWagonType(orders){
+  const bal=list=>list.reduce((t,r)=>t+n2(parseFloat(r['Bal to PGI'])),0);
+  const sortBest=list=>[...list].sort((a,b)=>rkPriority(a)-rkPriority(b)||n2(parseFloat(b['Bal to PGI']))-n2(parseFloat(a['Bal to PGI'])));
+  const make=(list,label)=>{
+    if(!list.length)return null;
+    let rk=null;
+    for(const ord of sortBest(list)){const q=n2(parseFloat(ord['Bal to PGI']));if(q<=0)continue;if(!rk)rk=mkRake(ord,q);else addOrd(rk,ord,q);}
+    if(rk)rk.wagonType=label;
+    return rk;
+  };
+  const bosm=orders.filter(r=>r._WagonType==='BOSM'),brn=orders.filter(r=>r._WagonType==='BRN'),long=orders.filter(r=>r._WagonType==='LONG');
+  const min=RakePlanningRules.shortfall(0).minimum;
+  const std=bosm.length&&brn.length
+    ?(bal(bosm)>=min&&bal(brn)>=min?[make(bosm,'BOSM'),make(brn,'BRN')]:[make(bosm.concat(brn),'BOSM/BRN')])
+    :[make(bosm,'BOSM'),make(brn,'BRN')];
+  return[...std,make(long,'LONG')].filter(Boolean);
+}
 function packRakes(rows,reverseKm=Infinity,includeHTC=false){
   const by={};
   for(const r of rows){
@@ -1514,13 +1531,9 @@ function packRakes(rows,reverseKm=Infinity,includeHTC=false){
   }
   const res={};
   for(const[sid,{region,orders}]of Object.entries(by)){
-    // ── Separate LONG wagon orders from standard (BOSM/BRN + BRN) ──
-    // LONG wagons must NOT carry BOSM/BRN or BRN plates (freight loss)
-    const stdOrders =orders.filter(r=>r._WagonType!=='LONG');
-    const longOrders=orders.filter(r=>r._WagonType==='LONG');
-
-    // Pack standard and LONG separately, then combine
-    const finalRakes=[...packOrdersIntoRakes(stdOrders,'BOSM/BRN+BRN'),...packOrdersIntoRakes(longOrders,'LONG')];
+    // One rake per wagon type (no tonnage cut): BOSM, BRN, LONG. BOSM and BRN are clubbed as
+    // 'BOSM/BRN' unless both can fill a rake on their own. LONG is never mixed with the others.
+    const finalRakes=packByWagonType(orders);
 
     const allOrd=orders;
     res[sid]={siding:sid,region,rakes:finalRakes,
@@ -3685,7 +3698,7 @@ function RakeMapModal({rakePlan,rakeIdx,onClose}){
   const revExcl=cities.filter(c=>c.direction==='reverse'&&!c.included);
   const offMap=useMemo(()=>new Set(items.map(({ord})=>String(ord['Ship To Party City']||'').trim().toUpperCase())).size-mappedCities.length,[items,mappedCities.length]);
 
-  const title=rk?`Rake ${rakeIdx+1} · ${rakePlan.siding} · ${rk.items.length} orders`
+  const title=rk?`${rk.wagonType||`Rake ${rakeIdx+1}`} · ${rakePlan.siding} · ${rk.items.length} orders`
     :`All Rakes · ${rakePlan.siding} · ${items.length} orders`;
 
   // ── Live place search via OpenStreetMap's free Nominatim geocoder ──
@@ -5177,7 +5190,7 @@ function RakeDrillPanel({rakePlan,rakeIdx,onClose,mob}){
 
     {/* Header — matches DrillPanel exactly */}
     <div className="rake-drill-heading">
-      <span className="rake-drill-name">{rakePlan.siding} · Rake {rakeIdx+1}</span>
+      <span className="rake-drill-name">{rakePlan.siding} · {rk?.wagonType||`Rake ${rakeIdx+1}`}</span>
       <RBadge region={rakePlan.region}/>
       <span style={{fontFamily:F.b,fontSize:12,color:'var(--dim)'}}>{rows.length} orders</span>
 
@@ -5538,9 +5551,9 @@ function RakePredictor({rows,visible=true,plannedData}){
                       onChange={()=>toggleCombineSel(siding,realIdx,rk.wagonType)}/>
                   </label>
                   <button type="button" className="rake-entry-toggle" onClick={()=>{if(!openSidings.has(siding))toggleSiding(siding);else toggleRakeExpanded(siding,realIdx);}} aria-expanded={isExpanded} aria-controls={`rake-${siding}-${realIdx}-body`}>
-                    <span className="rake-name">Rake {realIdx+1}</span>
+                    <span className="rake-name">{rk.wagonType||`Rake ${realIdx+1}`}</span>
                     <span className="rake-peek-quantity">{fmt(rk.totalBal)} MT</span>
-                    <span className="rake-order-count">{rk.items.length} orders{rk.wagonType?' · '+rk.wagonType:''}</span>
+                    <span className="rake-order-count">{rk.items.length} orders</span>
                     <span className="rake-entry-caret" aria-hidden="true">▼</span>
                   </button>
                 </div>
@@ -7629,7 +7642,7 @@ function App(){
   const allS   =useMemo(()=>[...new Set(rows.map(r=>r._Siding).filter(Boolean))].sort(),[rows]);
   const allO   =useMemo(()=>[...new Set(rows.map(r=>r['Sales Office']).filter(Boolean))].sort(),[rows]);
   const allM   =useMemo(()=>[...new Set(rows.map(r=>r['MODE']).filter(Boolean))].sort(),[rows]);
-  const allWagon=useMemo(()=>['BOSM/BRN','BRN','LONG','ROAD-ODC'],[]);
+  const allWagon=useMemo(()=>['BOSM','BRN','LONG','ROAD-ODC'],[]);
   const allHTC  =useMemo(()=>['Q','FN','NON HTC','Q/T'],[]);
   const allRem =useMemo(()=>[...new Set(rows.map(r=>r['Remarks']).filter(Boolean))].sort(),[rows]);
   const allCust=useMemo(()=>[...new Set(rows.map(r=>r['Sold To Party Name']).filter(Boolean))].sort(),[rows]);
