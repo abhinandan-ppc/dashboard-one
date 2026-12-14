@@ -5301,12 +5301,13 @@ function RakePredictor({rows,visible=true,plannedData}){
   const predictorRef=useRef(null);
   React.useLayoutEffect(()=>{
     const root=predictorRef.current;
+    if(!root)return undefined; // nothing rendered (e.g. a search matches no orders)
     const cards=[...root.querySelectorAll('.rake-siding-grid>.rake-siding-card')];
     const measure=el=>{const span=Math.ceil(el.getBoundingClientRect().height)+12;const value=`span ${span}`;if(el.style.gridRowEnd!==value)el.style.gridRowEnd=value;};
     const observer=new ResizeObserver(entries=>entries.forEach(({target})=>measure(target)));
     cards.forEach(el=>{measure(el);observer.observe(el);});
     return()=>observer.disconnect();
-  },[rows,plannedData]);
+  },[rows,plannedData,visible]);
   const[open,setOpen]=useState(true);
   const[rkDrill,setRkDrill]=useState(null);
   const[rkMap,setRkMap]=useState(null);
