@@ -260,6 +260,14 @@ a { color: var(--primary); }
   .hd-actions .btn { padding: 8px 12px; font-size: 12.5px; }
 }
 
+.bulk-drop{display:grid;place-items:center;padding:22px 12px;text-align:center;cursor:pointer;border-radius:var(--radius-m);border:2px dashed var(--glass-border);background:var(--input-bg);font-size:13px;transition:border-color .15s,background .15s}
+.bulk-drop.over,.bulk-drop:hover{border-color:var(--primary);background:rgba(var(--primary-rgb),.1)}
+.bulk-scroll{max-height:300px;overflow:auto;border:1px solid var(--glass-border);border-radius:var(--radius-m);margin-top:8px}
+.bulk-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.bulk-table th{position:sticky;top:0;background:var(--glass-bg-solid);text-align:left;padding:8px 12px;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--tm)}
+.bulk-table td{padding:7px 12px;border-top:1px solid var(--br)}
+.bulk-table .ok{color:var(--good)}.bulk-table .bad{color:var(--bad)}.bulk-table .warn{color:var(--warn)}
+
 </style>
 </head>
 <body class="page-admin">
@@ -300,6 +308,24 @@ a { color: var(--primary); }
       <button type="submit" class="btn primary">Add &amp; approve</button>
     </form>
     <div class="sub" style="margin-top:8px">Grants access immediately, even before they ever sign in. Suggestions include people already in this registry, plus your Workspace directory if it's connected.</div>
+  </div>
+
+  <div class="panel" id="bulkPanel">
+    <h2>Bulk invite from Excel</h2>
+    <div class="sub" style="margin-bottom:10px">Upload an .xlsx with <b>Name</b> and <b>Email</b> columns. Names are placeholders until each person signs in with Google. <a href="#" id="bulkTemplate">Download template</a></div>
+    <label class="bulk-drop" id="bulkDrop">
+      <strong id="bulkDropText">Drop an Excel file here, or click to browse</strong>
+      <input type="file" id="bulkFile" accept=".xlsx,.xls" style="display:none">
+    </label>
+    <div id="bulkBody" style="display:none">
+      <div class="section-label" style="margin-top:14px">Pages to grant (applies to everyone in the file)</div>
+      <div class="pages-grid" id="bulkPages"></div>
+      <div class="add-page-row"><button type="button" class="mini-btn" id="bulkAllPages">Select all</button><button type="button" class="mini-btn" id="bulkNoPages">Clear</button></div>
+      <div class="section-label" style="margin-top:14px" id="bulkCount"></div>
+      <div class="bulk-scroll"><table class="bulk-table"><thead><tr><th>Name</th><th>Email</th><th>Status</th></tr></thead><tbody id="bulkRows"></tbody></table></div>
+      <label class="switch-chip" style="margin-top:12px"><input type="checkbox" id="bulkSend" checked> Send invitation emails</label>
+      <div class="save-row"><button type="button" class="btn primary" id="bulkSave">Save &amp; invite</button><button type="button" class="btn" id="bulkCancel">Cancel</button><span class="sub" id="bulkMsg"></span></div>
+    </div>
   </div>
 
   <div class="stat-row" id="statRow" style="display:none">
@@ -928,6 +954,104 @@ document.getElementById('searchInput').addEventListener('input', function(){
     render();
   }, 150);
 });
+
+// ─── Bulk invite from Excel ───
+(function(){
+  var rows = [], picked = new Set();
+  var $ = function(id){ return document.getElementById(id); };
+  function loadXlsx(){
+    if(window.XLSX) return Promise.resolve();
+    return new Promise(function(res, rej){
+      var sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      sc.onload = res; sc.onerror = function(){ rej(new Error('Could not load the Excel reader (offline?)')); };
+      document.head.appendChild(sc);
+    });
+  }
+  function isEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+  function parse(aoa){
+    var hi = aoa.findIndex(function(r){ return r.some(function(c){ return /^e-?mail/i.test(String(c).trim()); }); });
+    if(hi < 0) throw new Error('No "Email" column found');
+    var H = aoa[hi].map(function(c){ return String(c).trim().toLowerCase(); });
+    var ei = H.findIndex(function(h){ return /^e-?mail/.test(h); }), ni = H.findIndex(function(h){ return /^(name|full name|user)/.test(h); });
+    var seen = {}, out = [];
+    aoa.slice(hi + 1).forEach(function(r){
+      var email = String(r[ei] == null ? '' : r[ei]).trim().toLowerCase();
+      var name = ni >= 0 ? String(r[ni] == null ? '' : r[ni]).trim() : '';
+      if(!email && !name) return;
+      var st = 'ok';
+      if(!isEmail(email)) st = 'invalid email'; else if(seen[email]) st = 'duplicate'; else seen[email] = 1;
+      out.push({ name: name, email: email, st: st });
+    });
+    if(!out.length) throw new Error('No data rows found');
+    return out;
+  }
+  function draw(){
+    var good = rows.filter(function(r){ return r.st === 'ok'; }).length;
+    $('bulkCount').textContent = rows.length + ' rows · ' + good + ' valid · ' + (rows.length - good) + ' skipped';
+    $('bulkRows').innerHTML = rows.map(function(r){
+      return '<tr><td>' + esc(r.name || '—') + '</td><td>' + esc(r.email) + '</td><td class="' + (r.st === 'ok' ? 'ok' : 'bad') + '">' + esc(r.res || r.st) + '</td></tr>';
+    }).join('');
+    $('bulkPages').innerHTML = KNOWN_PAGES.map(function(pg){
+      return '<label class="page-chip' + (picked.has(pg) ? ' on' : '') + '" data-page="' + esc(pg) + '"><input type="checkbox" ' + (picked.has(pg) ? 'checked' : '') + '><span>' + esc(pg) + '</span></label>';
+    }).join('');
+  }
+  function reset(){ rows = []; $('bulkBody').style.display = 'none'; $('bulkDropText').textContent = 'Drop an Excel file here, or click to browse'; $('bulkMsg').textContent = ''; }
+  async function pick(f){
+    if(!f) return;
+    try {
+      await loadXlsx();
+      var wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+      rows = parse(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }));
+      $('bulkDropText').textContent = f.name + ' — click or drop to replace';
+      $('bulkBody').style.display = ''; $('bulkMsg').textContent = ''; draw();
+    } catch(e){ banner('Could not read file: ' + e.message, true); }
+  }
+  $('bulkFile').addEventListener('change', function(e){ pick(e.target.files[0]); e.target.value = ''; });
+  var drop = $('bulkDrop');
+  drop.addEventListener('dragover', function(e){ e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', function(){ drop.classList.remove('over'); });
+  drop.addEventListener('drop', function(e){ e.preventDefault(); drop.classList.remove('over'); pick(e.dataTransfer.files[0]); });
+  $('bulkPages').addEventListener('click', function(e){
+    var chip = e.target.closest('.page-chip'); if(!chip) return;
+    e.preventDefault();
+    var pg = chip.getAttribute('data-page');
+    if(picked.has(pg)) picked.delete(pg); else picked.add(pg);
+    draw();
+  });
+  $('bulkAllPages').addEventListener('click', function(){ KNOWN_PAGES.forEach(function(p){ picked.add(p); }); draw(); });
+  $('bulkNoPages').addEventListener('click', function(){ picked.clear(); draw(); });
+  $('bulkCancel').addEventListener('click', reset);
+  $('bulkTemplate').addEventListener('click', async function(e){
+    e.preventDefault();
+    try { await loadXlsx(); var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Name','Email'],['Asha Verma','asha.verma@jindalsteel.in']]), 'Users'); XLSX.writeFile(wb, 'Invite template.xlsx'); }
+    catch(err){ banner(err.message, true); }
+  });
+  $('bulkSave').addEventListener('click', async function(){
+    var good = rows.filter(function(r){ return r.st === 'ok'; });
+    if(!good.length) return banner('No valid rows to save.', true);
+    if(!picked.size) return banner('Select at least one page to grant.', true);
+    var send = $('bulkSend').checked;
+    if(!confirm('Grant ' + picked.size + ' page(s) to ' + good.length + ' user(s)' + (send ? ' and email them an invitation?' : '?'))) return;
+    var btn = $('bulkSave'); btn.disabled = true; $('bulkMsg').textContent = 'Saving…';
+    try {
+      var res = await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ action: 'bulkInvite', users: good.map(function(r){ return { name: r.name, email: r.email }; }), pages: Array.from(picked), sendEmail: send }) });
+      var by = {}; (res.results || []).forEach(function(r){ by[r.email] = r; });
+      var failed = 0;
+      rows.forEach(function(r){
+        var x = by[r.email]; if(!x || r.st !== 'ok') return;
+        r.res = x.status + (send ? (x.mail === 'sent' ? ' · email sent' : ' · email FAILED: ' + (x.mailError || '')) : '');
+        if(x.mail === 'failed') failed++;
+      });
+      draw(); clearBanner();
+      $('bulkMsg').textContent = failed ? failed + ' email(s) failed — access was saved; check the status column.' : 'Done.';
+      var fresh = await api('/api/admin/users'); registry = fresh; render();
+    } catch(e){ $('bulkMsg').textContent = ''; banner('Bulk invite failed: ' + e.message, true); }
+    btn.disabled = false;
+  });
+  // KNOWN_PAGES is filled by render(); redraw the chips once it is known.
+  window.__bulkRedraw = function(){ if(rows.length) draw(); };
+})();
 
 refresh();
 </script>

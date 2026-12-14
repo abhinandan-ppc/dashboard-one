@@ -1,4 +1,5 @@
 import { readCookie, verifySession } from '../_session.js';
+import { sendInvite } from '../_mail.js';
 import { isPrimaryAdmin, resolveAccess, updateRegistry, getRegistry, KNOWN_PAGES, ADMIN_EMAILS } from '../_acl.js';
 
 export const config = { runtime: 'edge' };
@@ -95,6 +96,59 @@ export default async function handler(req) {
     if (!sameOrigin(req)) return json({ error: 'origin check failed' }, 403);
     let body;
     try { body = await req.json(); } catch { return json({ error: 'invalid JSON body' }, 400); }
+
+    if (body && body.action === 'bulkInvite') {
+      // Bulk add from an Excel upload: one registry write, then one email per person.
+      const raw = Array.isArray(body.users) ? body.users.slice(0, 200) : null;
+      const pages = Array.isArray(body.pages) ? sanitizePages(body.pages).filter(p => KNOWN_PAGES.includes(p)) : [];
+      if (!raw || !raw.length) return json({ error: 'users must be a non-empty list' }, 400);
+      if (!pages.length) return json({ error: 'select at least one page' }, 400);
+      const seen = new Set();
+      const rows = raw.map(u => {
+        const email = String(u && u.email || '').trim().toLowerCase();
+        const name = String(u && u.name || '').trim().slice(0, 120);
+        const row = { email, name, status: 'invalid' };
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) row.error = 'not a valid email address';
+        else if (isPrimaryAdmin(email)) row.error = 'primary admin — already has full access';
+        else if (seen.has(email)) row.error = 'duplicate in file';
+        else { seen.add(email); row.status = 'pending'; }
+        return row;
+      });
+      const valid = rows.filter(r => r.status === 'pending');
+      try {
+        await updateRegistry(registry => {
+          for (const r of valid) {
+            const ex = registry.users[r.email];
+            if (ex) {
+              ex.pages = sanitizePages([...(ex.pages || []), ...pages]);
+              if (ex.status === 'pending') ex.status = 'approved';
+              r.status = 'updated';
+            } else {
+              registry.users[r.email] = {
+                name: r.name || r.email, picture: '', domain: r.email.split('@')[1] || '', status: 'approved',
+                pages: pages.slice(), allPages: false, devAccess: false, firstLogin: null, lastLogin: null, addedManually: true,
+              };
+              r.status = 'added';
+            }
+          }
+        });
+      } catch (e) {
+        return json({ error: 'Unable to update the user registry' }, 500);
+      }
+      const base = (process.env.APP_BASE_URL || new URL(req.url).origin).trim();
+      if (body.sendEmail !== false) {
+        let i = 0;
+        const worker = async () => {
+          while (i < valid.length) {
+            const r = valid[i++];
+            try { await sendInvite({ to: r.email, name: r.name, pages, baseUrl: base }); r.mail = 'sent'; }
+            catch (e) { r.mail = 'failed'; r.mailError = String(e.message || e).slice(0, 240); }
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(4, valid.length) }, worker));
+      }
+      return json({ ok: true, results: rows });
+    }
 
     const { action } = body;
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
