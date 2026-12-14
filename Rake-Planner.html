@@ -1307,7 +1307,12 @@ function buildPivot(rows,selR,excHold){
 function actualSidingOf(modeC){
   return RakePlanningRules.actualSiding(modeC);
 }
-function actualSidingForOrder(r){return actualSidingOf(r._ModeC)?(r._ODC?'ROAD-ODC':r._ExportGroup==='Export Road'?'Export Road':actualSidingOf(r._ModeC)):null;}
+function actualSidingForOrder(r){
+  if(actualSidingOf(r._ModeC))return r._ODC?'ROAD-ODC':r._ExportGroup==='Export Road'?'Export Road':actualSidingOf(r._ModeC);
+  // Not in the Plan UID sheet: open road-routed orders (Road / Export Road / ODC) still show in the Actual Plan's road cards.
+  if(String(r._ModeC||'').trim()||/^HOLD/i.test(String(r._ModeEbtp||r.MODE||'').trim())||n2(parseFloat(r['Bal to PGI']))<=0)return null;
+  return r._ODC?'ROAD-ODC':r._ExportGroup==='Export Road'?'Export Road':(/^ROAD/i.test(r._Siding||'')||r._Region==='Road')?'ROAD':null;
+}
 function buildActualPlan(rows){
   const m={};
   for(const r of rows){
