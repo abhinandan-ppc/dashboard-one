@@ -40,6 +40,9 @@
 .rake-probable .backup-column-filter-clear:disabled{opacity:.55;cursor:default}
 .merge-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.merge-table th,.merge-table td{padding:8px 14px;text-align:left;border-bottom:1px solid var(--bdr);white-space:nowrap}.merge-table th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:700}.merge-table .num{text-align:right}.merge-table tbody tr:first-child td{background:var(--s2)}
 .rake-probable tr[data-unreleased="true"] td,.rake-probable tr[data-unreleased="true"] td *{color:#f87171 !important}
+.side-tools{display:grid;gap:5px;margin:6px 0}
+.side-tool-btn{display:block;width:100%;margin:0;padding:5px 10px;font-size:11.5px;line-height:1.25;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit}
+.side-tool-btn:disabled{opacity:.5;cursor:default}
 .merge-pick{display:inline-flex;align-items:center;gap:7px;background:var(--s2);border:1px solid var(--bdrHi);border-radius:6px;color:var(--dim);font-family:var(--font-heading,var(--font-body));font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:4px 9px 4px 6px;cursor:pointer;white-space:nowrap;transition:all .15s}
 .merge-pick:hover{border-color:var(--primary);color:var(--text)}
 .merge-pick:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
@@ -4250,7 +4253,7 @@ function SidingActiveManager(){
   };
   const toggle=c=>setDraft(p=>{const n=new Set(p);n.has(c)?n.delete(c):n.add(c);return n;});
   return<>
-    <button type="button" onClick={()=>setOpen(true)} style={{margin:'4px 0',fontSize:12,cursor:'pointer'}}>Active / dormant sidings{DORMANT_SIDINGS.size?` (${DORMANT_SIDINGS.size} dormant)`:''}</button>
+    <button type="button" className="side-tool-btn" onClick={()=>setOpen(true)}>Active / dormant sidings{DORMANT_SIDINGS.size?` (${DORMANT_SIDINGS.size} dormant)`:''}</button>
     {open&&ReactDOM.createPortal(<div className="rake-probable-backdrop" onClick={()=>setOpen(false)}><section className="rake-probable" role="dialog" aria-label="Active and dormant sidings" onClick={e=>e.stopPropagation()}>
       <header><div><h3>Active / dormant sidings</h3><small>Dormant sidings get no orders — they route to the nearest active siding.{!admin&&' View only: admin access required to change.'}</small></div><button onClick={()=>setOpen(false)}>Close</button></header>
       <div style={{overflow:'auto',padding:12,display:'grid',gap:12}}>
@@ -4319,7 +4322,7 @@ function FreightRatesManager(){
   const step=(n,label,on)=><span style={{display:'inline-flex',alignItems:'center',gap:6,fontSize:11,fontWeight:700,letterSpacing:'.07em',textTransform:'uppercase',color:on?'var(--primary)':'var(--mute)'}}>
     <span style={{width:20,height:20,borderRadius:'50%',border:'1.5px solid currentColor',display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:11}}>{n}</span>{label}</span>;
   return<>
-    <button type="button" onClick={()=>{setOpen(true);load();}} style={{margin:'4px 0',fontSize:12,cursor:'pointer'}}>Freight rates{info.active?` (${info.active})`:' (built-in)'}</button>
+    <button type="button" className="side-tool-btn" onClick={()=>{setOpen(true);load();}}>Freight rates{info.active?` (${info.active})`:' (built-in)'}</button>
     {open&&ReactDOM.createPortal(<div className="rake-probable-backdrop" onClick={()=>setOpen(false)}><section className="rake-probable" role="dialog" aria-label="Freight rates" onClick={e=>e.stopPropagation()} style={{width:'min(920px,96vw)'}}>
       <header><div><h3>Monthly freight rates</h3><small>Active table: <b>{info.active||'built-in (1 Jun 2026)'}</b>{!info.admin&&' · view only — admin access required to upload'}</small></div><button onClick={()=>setOpen(false)}>Close</button></header>
       <div style={{overflow:'auto',padding:14,display:'grid',gap:14,fontSize:12}}>
@@ -4401,11 +4404,11 @@ function ClearClosedOrders({planModes,rows,live}){
     }catch(e){setMsg('Failed: '+e.message);}
     setBusy(false);
   };
-  return<div style={{margin:'4px 0'}}>
-    <button type="button" onClick={run} disabled={busy||!stale.length} style={{fontSize:12,cursor:stale.length?'pointer':'default'}}
+  return<>
+    <button type="button" className="side-tool-btn" onClick={run} disabled={busy||!stale.length}
       title={live?'Delete Plan UID sheet rows whose orders are no longer in EBTP':'Available only when the live EBTP sheet is loaded'}>Clear closed orders{stale.length?` (${stale.length})`:''}</button>
-    {msg&&<div role="status" style={{fontSize:11,color:'var(--dim)',marginTop:2}}>{msg}</div>}
-  </div>;
+    {msg&&<div role="status" style={{fontSize:11,color:'var(--dim)',gridColumn:'1/-1'}}>{msg}</div>}
+  </>;
 }
 /* Upserts UID → MODE pairs into the shared Plan UID sheet (existing UIDs updated, new ones appended). */
 function SavePlanButton({getAssignments,label='Save plan to sheet',disabled=false,stop=false}){
@@ -6126,9 +6129,11 @@ function FilterPanel({planModes,allRows,live,allR,allS,allO,allM,allWagon,allHTC
     padding:'0 4px 12px',WebkitOverflowScrolling:'touch'}}>
     <ReverseLimitSlider main className="reverse-limit reverse-limit-main"/>
     <IncludeHtcToggle/>
-    <SidingActiveManager/>
-    <FreightRatesManager/>
-    <ClearClosedOrders planModes={planModes} rows={allRows} live={live}/>
+    <div className="side-tools">
+      <SidingActiveManager/>
+      <FreightRatesManager/>
+      <ClearClosedOrders planModes={planModes} rows={allRows} live={live}/>
+    </div>
     {/* header */}
     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexShrink:0,paddingTop:mob?2:0}}>
       <span style={{fontFamily:F.h,fontSize:12,fontWeight:700,color:'var(--mute)',letterSpacing:'.14em',textTransform:'uppercase'}}>Filters</span>
