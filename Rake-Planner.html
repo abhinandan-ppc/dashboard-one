@@ -1538,6 +1538,17 @@ function isRakeable(r,reverseKm,includeHTC){
   if(beyondReverseLimit(r,r._Siding,reverseKm))return false;
   return n2(parseFloat(r['Bal to PGI']))>0;
 }
+/* Predictor display: a '(Long)' siding is shown on its base siding's card, as a separate LONG wagon-type rake. */
+function groupLongSidings(data){
+  const out={};
+  for(const[sid,d]of Object.entries(data||{})){
+    const base=sid.replace(/\s*\(Long\)$/i,'');
+    const t=out[base]||(out[base]={...d,siding:base,rakes:[],totalBal:0,totalQty:0,n:0});
+    t.rakes=[...t.rakes,...d.rakes];t.totalBal+=d.totalBal;t.totalQty+=d.totalQty;t.n+=d.n;
+  }
+  for(const d of Object.values(out))d.rakes.sort((a,b)=>(a.wagonType==='LONG')-(b.wagonType==='LONG'));
+  return out;
+}
 function packRakes(rows,reverseKm=Infinity,includeHTC=false){
   const by={};
   for(const r of rows){
@@ -5402,7 +5413,7 @@ function RakePredictor({rows,visible=true,plannedData,releaseByRegion={},release
   const{mob}=useBreakpoint();
   const{km:predictorReverseKm}=useReverseLimit();
   const{htc:includeHTC}=useReverseLimit();
-  const data=useMemo(()=>plannedData||packRakes(rows,predictorReverseKm,includeHTC),[rows,plannedData,predictorReverseKm,includeHTC]);
+  const data=useMemo(()=>groupLongSidings(plannedData||packRakes(rows,predictorReverseKm,includeHTC)),[rows,plannedData,predictorReverseKm,includeHTC]);
   const remarkGroups=useMemo(()=>({Released:Object.fromEntries(releaseValues.Released.map(v=>[v,1])),Unreleased:Object.fromEntries(releaseValues.Unreleased.map(v=>[v,1]))}),[releaseValues]);
   const toggleCombineSel=(sid,idx,wagonType)=>{
     setCombineSel(sel=>{
@@ -5471,7 +5482,7 @@ function RakePredictor({rows,visible=true,plannedData,releaseByRegion={},release
         </div>
       </div>
       <div className="rake-predictor-actions" onClick={e=>e.stopPropagation()}>
-        <SavePlanButton stop getAssignments={()=>sids.flatMap(sd=>sd.rakes.flatMap(rk=>rk.items.map(({ord})=>({uid:ord.UID,mode:planModeFor(sd.siding)}))))}/>
+        <SavePlanButton stop getAssignments={()=>sids.flatMap(sd=>sd.rakes.flatMap(rk=>rk.items.map(({ord})=>({uid:ord.UID,mode:planModeFor(ord._Siding||sd.siding)}))))}/>
         <button type="button" className="rake-action-btn" onClick={()=>exportRakeXLSX({siding:'All-Sidings',region:'All',rakes:sids.flatMap(s=>s.rakes)})}>↓ All Sidings</button>
       </div>
       <span style={{fontFamily:F.m,fontSize:12,color:'var(--mute)',transform:`rotate(${open?'0':'180deg'})`,transition:'transform .2s'}}>▲</span>
@@ -7484,7 +7495,8 @@ function App(){
   const[selM,setSelM]         =useState(new Set());
   const[selWagon,setSelWagon]  =useState(new Set()); // wagon type slicer
   const{supply:selHTC,setSupply:setSelHTC}=useReverseLimit();  // supply-condition master slicer (shared with Simulator & Backup orders)
-  const[selRem,setSelRem]     =useState(new Set()); // set properly on file load
+  // Default: every remark except Captive, POR, Short Close (+Pending). Also applied when a cached session is restored.
+  const[selRem,setSelRem]     =useState(()=>defaultRemarkSelection([...new Set((initialSessionState?.rows||[]).map(r=>r['Remarks']).filter(Boolean))]));
   const[excHold,setExcHold]   =useState(true);
   const[excDummy,setExcDummy] =useState(true);
   const{customer:selCust,setCustomer:setSelCust}=useReverseLimit(); // shared with Backup orders & Map table
@@ -7563,6 +7575,7 @@ function App(){
     readPlannerStateFromIndexedDb().then(state=>{
       if(!alive||!state||!Array.isArray(state.rows)||!state.rows.length) return;
       setRows(state.rows.map(r=>({...r,...computeRow(r)})));
+      setSelRem(defaultRemarkSelection([...new Set(state.rows.map(r=>r['Remarks']).filter(Boolean))]));
       setFileName(typeof state.fileName==='string'?state.fileName:'');
       setFileDate(state.fileDate?new Date(state.fileDate):null);
     }).finally(()=>{
