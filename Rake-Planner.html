@@ -7583,7 +7583,7 @@ function App(){
           headers.forEach((h,i)=>{if(h!=='')obj[h]=row[i]!=null?row[i]:'';});
           // Column E (index 4) = SO Line Item — by position, not by header name
           obj['_LineItem']=String(row[4]!=null?row[4]:'');
-          obj['_ModeC']   =(m2i>=0&&String(row[m2i]??'').trim())||String(row[2]!=null?row[2]:''); // MODE_2 (exact siding) when present, else Column C
+          obj['_ModeC']   =(m2i>=0&&/^(RAKE|HOLD)/i.test(String(row[m2i]??'').trim())&&String(row[m2i]).trim())||String(row[2]!=null?row[2]:''); // MODE_2 only when it names a RAKE-/HOLD plan (road sub-categories like LTL/CT/CAPTIVE must not replace 'Road')
           obj['_MODE1_HI']=String(row[216]!=null?row[216]:''); // HI col
           return obj;
           });
@@ -7756,7 +7756,7 @@ function App(){
           const obj={};
           headers.slice(0,HL+1).forEach((h,i)=>{if(h)obj[h]=cols[i]??'';});
           obj['_LineItem']=String(cols[4]??'');
-          obj['_ModeC']   =(m2i>=0&&String(cols[m2i]??'').trim())||String(cols[2]??''); // MODE_2 (exact siding) when present, else Column C
+          obj['_ModeC']   =(m2i>=0&&/^(RAKE|HOLD)/i.test(String(cols[m2i]??'').trim())&&String(cols[m2i]).trim())||String(cols[2]??''); // MODE_2 only when it names a RAKE-/HOLD plan
           obj['_MODE1_HI']=String(cols[216]??'');
           return obj;
           }).filter(r=>Object.values(r).some(v=>v!==''));
