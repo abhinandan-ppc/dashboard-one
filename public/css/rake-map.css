@@ -421,22 +421,23 @@ html body .rake-simulator .rake-simulator-city-button>span:last-child{text-align
 .rake-unplanned-picker button:focus-visible,.rake-unplanned-picker input:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
 .rake-unplanned-picker-count{flex:0 0 auto;padding:8px 18px;color:var(--dim);font-size:11px}
 .rake-unplanned-lines{min-height:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain}
-.rake-unplanned-lines table{width:100%;min-width:720px;border-collapse:collapse}
+.rake-unplanned-lines table{width:100%;min-width:1240px;border-collapse:collapse}
 .rake-unplanned-lines th,.rake-unplanned-lines td{padding:8px 10px;border-bottom:1px solid var(--bdr);text-align:left;vertical-align:middle}
 .rake-unplanned-lines th{position:sticky;top:0;z-index:1;background:var(--s1);color:var(--dim);font-size:10px;font-weight:650;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
 .rake-unplanned-lines td{font-size:11px;line-height:1.35}
 .rake-unplanned-lines td[rowspan]{vertical-align:top}
 .rake-unplanned-lines tbody tr:hover{background:var(--s2)}
 .rake-unplanned-lines tbody tr[data-selected=true] .rake-unplanned-so-cell,
+.rake-unplanned-lines tbody tr[data-selected=true] .rake-unplanned-stock,
 .rake-unplanned-lines tbody tr[data-selected=true] .rake-unplanned-balance{background:var(--primary-bg);font-weight:700}
 .rake-unplanned-so-cell{min-width:150px;white-space:nowrap}
+.rake-unplanned-stock,.rake-unplanned-balance{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rake-unplanned-lines td label.rake-unplanned-customer-check{display:flex!important;flex-direction:row;align-items:flex-start;gap:12px;cursor:pointer;white-space:normal;width:auto;margin:0;padding:0}
 .rake-unplanned-lines td label.rake-unplanned-customer-check input[type=checkbox]{flex:0 0 16px;margin:1px 0 0!important;position:static!important}
 .rake-unplanned-lines td label.rake-unplanned-customer-check span{flex:1 1 auto;min-width:0;margin:0;padding:0}
 .rake-unplanned-so-cell label{display:flex;align-items:center;gap:8px;cursor:pointer}
 .rake-unplanned-lines input[type=checkbox]{width:16px;height:16px;accent-color:var(--sky);cursor:pointer}
 .rake-unplanned-lines input[type=checkbox]:disabled{cursor:not-allowed;opacity:.45}
-.rake-unplanned-balance{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rake-unplanned-empty{padding:22px!important;color:var(--dim);text-align:center!important}
 .rake-unplanned-picker>footer{justify-content:flex-end;border-top:1px solid var(--bdr)}
 .rake-unplanned-picker>footer>span{margin-right:auto;color:var(--dim);font-size:11px}
@@ -453,6 +454,15 @@ html body .rake-simulator .rake-simulator-city-button>span:last-child{text-align
 }
 .rake-simulator-filters{position:relative;z-index:1;display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:14px;border:1px solid var(--bdr);border-radius:var(--radius-md);background:var(--s1)}
 .rake-simulator-filters h3{margin-bottom:2px}
+.rake-unplanned-picker .rake-simulator-unplanned-picker-filters{flex:0 0 auto;gap:7px;padding:8px 18px 10px;border:0;border-bottom:1px solid var(--bdr);border-radius:0;background:transparent}
+.rake-unplanned-picker .rake-simulator-unplanned-picker-filters h3{font-size:11px}
+.rake-unplanned-picker .rake-simulator-unplanned-picker-filters>.rake-simulator-filter-row{display:grid;grid-template-columns:repeat(5,minmax(95px,1fr)) minmax(150px,1.2fr) max-content;align-items:start;gap:8px;width:100%}
+.rake-unplanned-picker .rake-simulator-unplanned-picker-filters .rake-simulator-clear-filters{align-self:stretch;min-height:38px;white-space:nowrap}
+.rake-unplanned-picker .rake-simulator-unplanned-picker-filters .rake-unplanned-remarks-filter{width:auto;min-width:0}
+.rake-unplanned-picker .rake-simulator-unplanned-picker-filters .rake-simulator-yellow-toggle{width:100%;min-width:0;min-height:38px;justify-content:center;padding:4px 7px;font-size:10px;white-space:nowrap}
+.rake-unplanned-picker .rake-simulator-selected-filter>button{display:inline-grid;place-items:center;flex:0 0 20px;width:20px;min-height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--dim);font:600 16px/1 var(--font-body,system-ui)}
+@media(max-width:700px){.rake-unplanned-picker .rake-simulator-unplanned-picker-filters>.rake-simulator-filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.rake-unplanned-picker .rake-simulator-unplanned-picker-filters>.rake-simulator-filter-row{grid-template-columns:minmax(0,1fr)}}
 .rake-simulator-filter{display:grid;gap:5px;color:var(--dim);font-size:11px;font-weight:600}
 .rake-simulator-filter select{width:100%;min-height:38px;padding:7px 10px;border:1px solid var(--bdr);border-radius:var(--radius-sm);background:var(--s2);color:var(--text);font:12px var(--font-body,system-ui)}
 .rake-simulator-filter select:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
