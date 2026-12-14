@@ -5513,6 +5513,9 @@ function DrillPanel({rows,info,onClose,mob}){
   const[srt,setSrt]=useState({k:'Bal to PGI',d:-1});
   const[pg,setPg]=useState(0);
   const PAGE=50;
+  const[delSel,setDelSel]=useState(()=>new Set()); // UIDs ticked for deletion
+  const[delMsg,setDelMsg]=useState('');
+  const uidOf=r=>String(r.UID??'').trim();
 
   const filt=useMemo(()=>{
     let src=rows;
@@ -5544,6 +5547,24 @@ function DrillPanel({rows,info,onClose,mob}){
   }),{qty:0,bal:0,fg:0,plk:0,wip:0,slk:0,tsl:0,iss:0,btr:0,btc:0,btp:0}),[filt]);
 
   const togSort=k=>{setSrt(p=>p.k===k?{...p,d:-p.d}:{k,d:-1});setPg(0);};
+  const pageUids=paged.map(uidOf).filter(Boolean);
+  const allPageSel=pageUids.length>0&&pageUids.every(u=>delSel.has(u));
+  const toggleUid=u=>setDelSel(p=>{const n=new Set(p);n.has(u)?n.delete(u):n.add(u);return n;});
+  const togglePage=()=>setDelSel(p=>{const n=new Set(p);pageUids.forEach(u=>allPageSel?n.delete(u):n.add(u));return n;});
+  const deleteSelected=async()=>{
+    const uids=[...delSel];
+    if(!uids.length)return;
+    if(!window.confirm(`Delete ${uids.length} order line${uids.length>1?'s':''} from the Plan UID sheet?\n\nThe whole sheet rows are removed (no gaps) and the orders leave the Actual Plan. This cannot be undone from here.`))return;
+    setDelMsg('Deleting…');
+    try{
+      const r=await fetch(dashboardApiUrl('/api/plan-uid'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({delete:uids})});
+      const j=await r.json();
+      if(!r.ok)throw new Error(j.error||r.status);
+      window.dispatchEvent(new CustomEvent('rake-plan-deleted',{detail:{uids}}));
+      setDelSel(new Set());
+      setDelMsg(`Deleted ${j.deletedRows} sheet row${j.deletedRows===1?'':'s'}${j.notInSheet?.length?` · ${j.notInSheet.length} not in sheet`:''}`);
+    }catch(err){setDelMsg('Delete failed: '+err.message);}
+  };
   const SI=({k})=>srt.k===k
     ?<span style={{color:C.amber,marginLeft:3}}>{srt.d===-1?'↓':'↑'}</span>
     :<span style={{opacity:.2,marginLeft:2}}>↕</span>;
@@ -5681,6 +5702,11 @@ function DrillPanel({rows,info,onClose,mob}){
         </span>;
       })()}
 
+      {/* Delete selected plan rows */}
+      {delMsg&&<span role="status" style={{fontSize:11,color:'var(--dim)'}}>{delMsg}</span>}
+      <button className="rake-action-btn" disabled={!delSel.size} onClick={deleteSelected}
+        title="Delete the ticked orders' rows from the Plan UID sheet"
+        style={delSel.size?{borderColor:C.rose,color:C.rose}:undefined}>Delete{delSel.size?` (${delSel.size})`:''}</button>
       {/* Export Excel */}
       <button onClick={()=>exportXLSX(filt,info)} style={{
         background:`${C._green}18`,border:`1px solid ${C._green}70`,borderRadius:'var(--radius-xs)',
@@ -5704,6 +5730,9 @@ function DrillPanel({rows,info,onClose,mob}){
       <table style={{borderCollapse:'collapse',width:'max-content',minWidth:'100%'}}>
         <thead style={{position:'sticky',top:0,zIndex:2}}>
           <tr>
+            <th style={{...th0,width:34,minWidth:34,background:'var(--glass-hi)'}}>
+              <input type="checkbox" aria-label="Select all orders on this page" checked={allPageSel} disabled={!pageUids.length} onChange={togglePage}/>
+            </th>
             {DD.map(c=>(
               <th key={c.k} onClick={()=>togSort(c.k)} style={{
                 ...th0,width:c.w,minWidth:c.w,cursor:'pointer',
@@ -5722,6 +5751,9 @@ function DrillPanel({rows,info,onClose,mob}){
               style={{background:i%2===0?'transparent':`var(--s2-50)`,transition:'background .1s'}}
               onMouseEnter={e=>e.currentTarget.style.background=C.s3}
               onMouseLeave={e=>e.currentTarget.style.background=i%2===0?'transparent':`var(--s2-50)`}>
+              <td style={{...td0,width:34,textAlign:'center'}}>
+                <input type="checkbox" aria-label={`Select order ${r['SO No.']} / ${r._LineItem}`} disabled={!uidOf(r)} checked={delSel.has(uidOf(r))} onChange={()=>toggleUid(uidOf(r))}/>
+              </td>
               {DD.map(c=>{
                 const v=getCellVal(c,r);
                 const clr=cellClr(c.k,v);
@@ -5780,6 +5812,7 @@ function DrillPanel({rows,info,onClose,mob}){
             position:'sticky',bottom:0,zIndex:2,
             borderTop:'2px solid var(--bdrHi)',
             boxShadow:'0 -4px 20px rgba(0,0,0,.4)'}}>
+            <td style={{...td0,borderBottom:'none'}}/>
             {DD.map((c,i)=>{
               const isTot=c.k in NUM_TOT;
               return<td key={c.k} style={{
@@ -7206,20 +7239,37 @@ function App(){
     window.addEventListener('rake-plan-refresh',load);
     return()=>{alive=false;clearInterval(t);window.removeEventListener('rake-plan-refresh',load);};
   },[]);
+  // Orders whose Plan UID rows were just deleted: hidden from the Actual Plan until EBTP itself reports a new mode.
+  const[hiddenPlan,setHiddenPlan]=useState(()=>new Map()); // uid -> EBTP mode at deletion time
   useEffect(()=>{
-    if(!planModes)return;
+    const on=e=>{
+      const uids=e.detail?.uids||[];
+      setRows(prev=>{
+        const m=new Map();for(const r of prev){const u=String(r.UID??'').trim();if(uids.includes(u))m.set(u,r._ModeEbtp??r._ModeC);}
+        setHiddenPlan(h=>{const n=new Map(h);m.forEach((v,k)=>n.set(k,v));return n;});
+        return prev;
+      });
+    };
+    window.addEventListener('rake-plan-deleted',on);
+    return()=>window.removeEventListener('rake-plan-deleted',on);
+  },[]);
+  useEffect(()=>{
+    if(!planModes&&!hiddenPlan.size)return;
     setRows(prev=>{
       let changed=false;
       const next=prev.map(r=>{
-        const uid=String(r.UID??'').trim(),live=uid?planModes[uid]:undefined;
-        const base=r._ModeEbtp??r._ModeC;
-        if(live&&live!==r._ModeC){changed=true;return{...r,_ModeEbtp:base,_ModeC:live,_PlanSheetMode:live};}
-        if(!live&&r._ModeEbtp!==undefined&&r._ModeEbtp!==r._ModeC){changed=true;const{_PlanSheetMode,...rest}=r;return{...rest,_ModeC:r._ModeEbtp};}
-        return r;
+        const uid=String(r.UID??'').trim(),base=r._ModeEbtp??r._ModeC;
+        const live=planModes&&uid?planModes[uid]:undefined;
+        let want=live||base,sheet=live;
+        if(uid&&hiddenPlan.has(uid)&&hiddenPlan.get(uid)===base){want='';sheet=undefined;}
+        if(want===r._ModeC)return r;
+        changed=true;
+        const{_PlanSheetMode,...rest}=r;
+        return{...rest,_ModeEbtp:base,_ModeC:want,...(sheet?{_PlanSheetMode:sheet}:{})};
       });
       return changed?next:prev;
     });
-  },[planModes,rows.length]);
+  },[planModes,hiddenPlan,rows.length]);
   useEffect(()=>{
     const redo=()=>setRows(prev=>prev.length?prev.map(r=>({...r,...computeRow(r)})):prev);
     window.addEventListener('rake-dormant-changed',redo);

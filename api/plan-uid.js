@@ -6,6 +6,7 @@ export const config = { runtime: 'edge' };
 // "Plan UID Bot" sheet (Sheet1: A = UID, B = MODE), shared with the service account.
 //   GET  → { modes: { <UID>: <MODE> } }          read the live plan, matched to EBTP's UID column
 //   POST → { assignments: [{ uid, mode }] }      upsert planner assignments back into the sheet
+//   POST → { delete: [uid, ...] }                delete those UIDs' whole rows (no gaps left)
 const SPREADSHEET_ID = '1opi_f7IHAX3NPBT6C7vUxW7JMnGQIVaYTk81047j0lo';
 const TAB = 'Sheet1';
 const READ = 'https://www.googleapis.com/auth/spreadsheets.readonly';
@@ -44,6 +45,28 @@ export default async function handler(req) {
     }
     if (!sameOrigin(req)) return reply({ error: 'Same-origin request required' }, 403);
     const input = await req.json();
+    if (Array.isArray(input.delete)) {
+      const uids = new Set(input.delete.map((u) => String(u ?? '').trim()));
+      if (!uids.size || uids.size > MAX_WRITE || [...uids].some((u) => !/^\d{6,20}$/.test(u))) {
+        return reply({ error: `delete must be 1-${MAX_WRITE} numeric UIDs` }, 400);
+      }
+      const meta = await fetchWithSheetsAuth(WRITE, `${base}?fields=sheets.properties(sheetId,title)`, { cache: 'no-store' });
+      if (!meta.ok) return reply({ error: `Sheet metadata failed (${meta.status})` }, 502);
+      const sheetId = (await meta.json()).sheets?.find((x) => x.properties.title === TAB)?.properties.sheetId;
+      if (sheetId == null) return reply({ error: `Tab ${TAB} not found` }, 502);
+      // Read fresh, then delete bottom-up in one batch so earlier deletions never shift later indices.
+      const fresh = await readRows(WRITE);
+      const found = new Set(), idx = [];
+      fresh.forEach((r, i) => { const u = String(r[0] ?? '').trim(); if (i > 0 && uids.has(u)) { idx.push(i); found.add(u); } });
+      if (idx.length) {
+        const requests = idx.sort((a, b) => b - a).map((i) => ({ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: i, endIndex: i + 1 } } }));
+        const r = await fetchWithSheetsAuth(WRITE, `${base}:batchUpdate`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ requests }),
+        });
+        if (!r.ok) return reply({ error: `Row delete failed (${r.status}) — the service account needs Editor access` }, 502);
+      }
+      return reply({ deletedRows: idx.length, deletedUids: [...found], notInSheet: [...uids].filter((u) => !found.has(u)) });
+    }
     const list = Array.isArray(input.assignments) ? input.assignments : null;
     if (!list || !list.length || list.length > MAX_WRITE) return reply({ error: `assignments must be 1-${MAX_WRITE} items` }, 400);
     const clean = new Map();
