@@ -38,6 +38,7 @@
 .rake-probable .probable-table-scroll .backup-filter-empty-row{padding:24px 12px;color:var(--dim);text-align:center}
 .rake-probable .backup-column-filter-clear{align-self:flex-end;min-height:30px;padding:4px 8px;border:1px solid var(--bdr);border-radius:6px;background:var(--s2);color:var(--text);font-size:11px}
 .rake-probable .backup-column-filter-clear:disabled{opacity:.55;cursor:default}
+.merge-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.merge-table th,.merge-table td{padding:8px 14px;text-align:left;border-bottom:1px solid var(--bdr);white-space:nowrap}.merge-table th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:700}.merge-table .num{text-align:right}.merge-table tbody tr:first-child td{background:var(--s2)}
 .rake-action-btn{display:inline-flex;align-items:center;gap:6px;background:var(--s2);border:1px solid var(--bdrHi);border-radius:6px;color:var(--text);font-family:var(--font-heading,var(--font-body));font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:6px 12px;cursor:pointer;flex-shrink:0;white-space:nowrap;transition:all .15s}.rake-action-btn:hover:not(:disabled){background:var(--s3);color:var(--primary)}.rake-action-btn[data-on=true],.rake-action-btn[aria-pressed=true]{border-color:var(--sky);color:var(--sky)}.rake-action-btn:disabled{opacity:.5;cursor:default}.rake-predictor-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .rake-probable .backup-main .probable-table-scroll th,.rake-probable .backup-main .probable-table-scroll td{padding:3px 6px;font-size:11px;line-height:1.25;white-space:nowrap}.rake-probable .backup-main .probable-table-scroll td:nth-child(3){max-width:170px;overflow:hidden;text-overflow:ellipsis}.rake-probable .backup-main .probable-table-scroll .backup-qty{text-align:right;font-variant-numeric:tabular-nums}.rake-probable .probable-table-scroll{min-height:140px}.rake-probable .probable-table-scroll table{min-width:760px}.rake-probable header,.rake-probable footer,.probable-mapping,.rake-probable p{flex-shrink:0}
 .probable-mapping>div{position:static!important;max-width:none!important}.rake-probable button{padding:8px 12px;cursor:pointer}
@@ -4622,8 +4623,8 @@ function SidingMergeModal({data,sel,onClose}){
         <div role="group" aria-label="Rank by" style={{display:'flex',gap:6}}>
           {[['cost','Lowest cost'],['distance','Lowest distance']].map(([k,l])=><button key={k} className="rake-action-btn" aria-pressed={by===k} data-on={by===k} onClick={()=>setBy(k)}>{l}</button>)}
         </div>
-        <table><thead><tr><th>#</th><th>Target siding</th><th>Region</th><th>Total cost ₹</th><th>Saving ₹</th><th>Avg dest km</th><th>Rakes</th><th>Util %</th></tr></thead>
-        <tbody>{rows.map((c,i)=><tr key={c.siding} style={i===0?{fontWeight:700}:undefined}><td>{i+1}</td><td>{c.siding}{c.originalLabel?` (selected: ${c.originalLabel})`:''}</td><td>{c.region}</td><td>{fmt(c.totalCost)}</td><td style={{color:c.savings>0?'var(--green,#4ade80)':undefined}}>{fmt(c.savings)}</td><td>{c.avgKm??'—'}</td><td>{c.rakesNeeded}</td><td>{c.utilizationPct}</td></tr>)}</tbody></table>
+        <div style={{overflowX:'auto'}}><table className="merge-table"><thead><tr><th>#</th><th>Target siding</th><th>Region</th><th className="num">Total cost ₹</th><th className="num">Saving ₹</th><th className="num">Avg dest km</th><th className="num">Rakes</th><th className="num">Util %</th></tr></thead>
+        <tbody>{rows.map((c,i)=><tr key={c.siding} style={i===0?{fontWeight:700}:undefined}><td>{i+1}</td><td>{c.siding}{c.originalLabel?<small> (selected)</small>:''}</td><td>{c.region}</td><td className="num">{fmt(c.totalCost)}</td><td className="num" style={{color:c.savings>0?'var(--green,#4ade80)':c.savings<0?'var(--rose,#fb7185)':undefined}}>{fmt(c.savings)}</td><td className="num">{c.avgKm??'—'}</td><td className="num">{c.rakesNeeded}</td><td className="num">{c.utilizationPct}</td></tr>)}</tbody></table></div>
       </>:<small>No orders in the selected sidings.</small>}
     </div>
   </section></div>,document.body);
@@ -5231,8 +5232,6 @@ function RakePredictor({rows,visible=true,plannedData}){
         </div>
       </div>
       <div className="rake-predictor-actions" onClick={e=>e.stopPropagation()}>
-        <button type="button" className="rake-action-btn" disabled={mergeSel.size<2} onClick={()=>setMergeOpen(true)} title="Select two or more sidings with the checkboxes, then analyse a merge">Merge sidings{mergeSel.size?` (${mergeSel.size})`:''}</button>
-        {mergeSel.size>0&&<button type="button" className="rake-action-btn" onClick={()=>setMergeSel(new Set())}>Clear</button>}
         <SavePlanButton stop getAssignments={()=>sids.flatMap(sd=>sd.rakes.flatMap(rk=>rk.items.map(({ord})=>({uid:ord.UID,mode:planModeFor(sd.siding)}))))}/>
         <button type="button" className="rake-action-btn" onClick={()=>exportRakeXLSX({siding:'All-Sidings',region:'All',rakes:sids.flatMap(s=>s.rakes)})}>↓ All Sidings</button>
       </div>
@@ -5496,6 +5495,31 @@ function RakePredictor({rows,visible=true,plannedData}){
       </div>,document.body
     )}
 
+    {visible&&mergeSel.size>0&&ReactDOM.createPortal(
+      <div data-overlay-surface style={{position:'fixed',left:'50%',bottom:combineSel.length>0?96:24,transform:'translateX(-50%)',zIndex:250,
+        background:'var(--s1)',border:`1px solid ${C.sky}70`,borderRadius:'var(--radius-lg)',
+        boxShadow:`var(--shadow-xl),0 0 24px ${C._sky}30`,
+        backdropFilter:'blur(14px) saturate(1.4)',WebkitBackdropFilter:'blur(14px) saturate(1.4)',
+        padding:'10px 14px',display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',maxWidth:'94vw'}}>
+        <span style={{fontSize:11,color:C.sky,fontFamily:F.h,fontWeight:700,letterSpacing:'.05em',textTransform:'uppercase'}}>
+          {mergeSel.size} siding{mergeSel.size!==1?'s':''} selected
+        </span>
+        {[...mergeSel].map(id=><span key={id} style={{fontSize:11,color:'var(--dim)',fontFamily:F.b,
+          background:'var(--s2)',border:'1px solid var(--bdr)',borderRadius:'var(--radius-pill)',padding:'3px 10px'}}>
+          {id} · {data[id]?fmt(data[id].totalBal):'—'} MT
+        </span>)}
+        <button onClick={()=>setMergeSel(new Set())} style={{background:'transparent',border:'1px solid var(--bdr)',
+          borderRadius:6,color:'var(--dim)',padding:'6px 10px',cursor:'pointer',fontSize:11}}>✕ Clear</button>
+        <button onClick={()=>setMergeOpen(true)} disabled={mergeSel.size<2} style={{
+          background:mergeSel.size>=2?`${C._sky}22`:'transparent',
+          border:`1px solid ${mergeSel.size>=2?C.sky:'var(--bdr)'}`,
+          borderRadius:6,color:mergeSel.size>=2?C.sky:'var(--mute)',
+          fontFamily:F.h,fontSize:11,fontWeight:700,letterSpacing:'.05em',
+          padding:'7px 14px',cursor:mergeSel.size>=2?'pointer':'default',transition:'all .15s'}}>
+          Merge → {mergeSel.size>=2?'':`(${mergeSel.size}/2+)`}
+        </button>
+      </div>,document.body
+    )}
     {mergeOpen&&mergeSel.size>=2&&<SidingMergeModal data={data} sel={[...mergeSel].filter(id=>data[id])} onClose={()=>setMergeOpen(false)}/>}
     {rkCombine&&combineRakeA&&combineRakeB&&ReactDOM.createPortal(
       <CombineRakesModal
