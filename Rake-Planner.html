@@ -1553,9 +1553,13 @@ function pullIntoLong(d){
   const min=RakePlanningRules.shortfall(0).minimum,cap=RAKE_CAP*(1+RAKE_TOL);
   const stdBal=std.reduce((t,r)=>t+r.totalBal,0);
   if(stdBal>=min||stdBal+longRk.totalBal<min)return;
-  const pool=std.flatMap(r=>r.items).sort((a,b)=>((a.ord._WagonType==='BRN')?0:1)-((b.ord._WagonType==='BRN')?0:1)||rkPriority(a.ord)-rkPriority(b.ord)||b.q-a.q);
+  // Whole SOs only: all lines of a Sales Order are pulled together or not at all.
+  const soG=new Map();
+  for(const it of std.flatMap(r=>r.items)){const k=String(it.ord['SO No.']??'').trim()||String(it.ord.UID);if(!soG.has(k))soG.set(k,[]);soG.get(k).push(it);}
+  const pool=[...soG.values()].map(g=>({g,q:g.reduce((t,i)=>t+i.q,0),brn:g.some(i=>i.ord._WagonType==='BRN')?0:1,p:Math.min(...g.map(i=>rkPriority(i.ord)))}))
+    .sort((a,b)=>a.brn-b.brn||a.p-b.p||b.q-a.q);
   const pulled=new Set();let total=longRk.totalBal;
-  for(const it of pool){if(total+it.q>cap)continue;pulled.add(it);total+=it.q;}
+  for(const o of pool){if(total+o.q>cap)continue;o.g.forEach(it=>pulled.add(it));total+=o.q;}
   if(!pulled.size)return;
   for(const it of pulled)addOrd(longRk,{...it.ord,_PulledFrom:it.ord._WagonType},it.q);
   const rebuilt=[];
@@ -1581,10 +1585,36 @@ function groupLongSidings(data){
   }
   return out;
 }
+/* Whole-SO rule: every open line of a Sales Order travels together, in one wagon type, as long as the SO fits a rake.
+   Sibling lines are taken even if they would fail the HTC / reverse-distance / wagon-size rules on their own.
+   Mixed wagon types -> the whole SO moves to the wagon type holding most of its quantity (tagged _SOMovedFrom).
+   An SO bigger than a rake is not forced together: its lines are planned individually as before. */
+function wholeSoLines(rows,reverseKm,includeHTC){
+  const baseOf=r=>String(r._Siding||'').replace(/\s*\(Long\)$/i,'');
+  const soOf=r=>String(r['SO No.']??'').trim();
+  const bal=r=>n2(parseFloat(r['Bal to PGI']));
+  const seeds=rows.filter(r=>isRakeable(r,reverseKm,includeHTC));
+  const key=r=>soOf(r)+'|'+baseOf(r);
+  const want=new Set(seeds.filter(soOf).map(key));
+  const groups=new Map();
+  for(const r of rows){if(!soOf(r)||bal(r)<=0||!r._Siding)continue;const k=key(r);if(want.has(k)){if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}}
+  const out=new Set(seeds),swap=new Map(),cap=RAKE_CAP*(1+RAKE_TOL),TYPES=['BOSM','BRN','LONG'];
+  for(const lines of groups.values()){
+    if(lines.reduce((t,r)=>t+bal(r),0)>cap)continue;
+    const by={};for(const r of lines)if(TYPES.includes(r._WagonType))(by[r._WagonType]=by[r._WagonType]||[]).push(r);
+    const kinds=Object.keys(by);if(!kinds.length)continue;
+    const dom=kinds.sort((a,b)=>by[b].reduce((t,r)=>t+bal(r),0)-by[a].reduce((t,r)=>t+bal(r),0))[0];
+    const sid=by[dom].slice().sort((a,b)=>bal(b)-bal(a))[0]._Siding;
+    for(const r of lines){
+      out.add(r);
+      if(r._WagonType!==dom||r._Siding!==sid)swap.set(r,{...r,_WagonType:dom,_Siding:sid,...(r._WagonType!==dom?{_SOMovedFrom:r._WagonType||'ODC'}:{})});
+    }
+  }
+  return[...out].map(r=>swap.get(r)||r);
+}
 function packRakes(rows,reverseKm=Infinity,includeHTC=false){
   const by={};
-  for(const r of rows){
-    if(!isRakeable(r,reverseKm,includeHTC))continue;
+  for(const r of wholeSoLines(rows,reverseKm,includeHTC)){
     const q=n2(parseFloat(r['Bal to PGI']));
     if(!by[r._Siding])by[r._Siding]={region:r._Region,orders:[]};
     by[r._Siding].orders.push(r);
@@ -1642,6 +1672,7 @@ const DD=[
   {k:'Edge Condition',     lbl:'Edge',         t:'s',w:88},
   {k:'_WagonType',          lbl:'Wagon',        t:'s',w:100},
   {k:'_PulledFrom',         lbl:'Pulled from',  t:'s',w:90},
+  {k:'_SOMovedFrom',        lbl:'SO moved from',t:'s',w:100},
   {k:'_ODC',lbl:'ODC',t:'s',w:105},
   {k:'_OriginalMode',lbl:'EBTP Assignment',t:'s',w:150},
   {k:'_RoutingConflict',lbl:'Routing Conflict',t:'s',w:230},
@@ -5220,7 +5251,7 @@ function RakeDrillPanel({rakePlan,rakeIdx,onClose,mob}){
     if(k==='Payment Status')return ps==='ok'?C.green:ps==='none'?C.rose:C.amber;
     if(k==='FI Rel Sta'&&String(v||'').toLowerCase().includes('released'))return C.green;
     if(k==='MODE'&&String(v||'').toUpperCase().startsWith('HOLD'))return'#fbbf24';
-    if(k==='_PulledFrom'&&v)return C.amber;
+    if((k==='_PulledFrom'||k==='_SOMovedFrom')&&v)return C.amber;
     if(k==='Remarks'&&/POR|CAPTIVE/i.test(String(v||'')))return C.rose;
     return undefined;
   };
@@ -5915,7 +5946,7 @@ function DrillPanel({rows,info,onClose,mob}){
 
   const cellClr=(k,v)=>{
     if(k==='MODE'&&String(v||'').toUpperCase().startsWith('HOLD'))return'#fbbf24';
-    if(k==='_PulledFrom'&&v)return C.amber;
+    if((k==='_PulledFrom'||k==='_SOMovedFrom')&&v)return C.amber;
     if(k==='Remarks'&&/POR|CAPTIVE/i.test(String(v||'')))return C.rose;
     if(k==='Payment Status'&&v==='Not Avl')return C.rose;
     if(k==='Payment Status'&&v==='Available')return C.green;
