@@ -5762,12 +5762,12 @@ function DrillPanel({rows,info,onClose,mob}){
   };
   const[mvOpen,setMvOpen]=useState(false);
   const[mvTo,setMvTo]=useState('');
-  const sidingChoices=useMemo(()=>[...new Set([...Object.keys(FREIGHT_RATES),...EXPORT_RAKE_SIDINGS])].filter(c=>!isDormantSiding(c)).sort(),[]);
+  const sidingChoices=useMemo(()=>['ROAD','HOLD',...[...new Set([...Object.keys(FREIGHT_RATES),...EXPORT_RAKE_SIDINGS])].filter(c=>!isDormantSiding(c)).sort().map(planModeFor)],[]);
   const changeSiding=async()=>{
     const uids=[...delSel];
-    if(!uids.length||!mvTo)return;
-    const mode=planModeFor(mvTo);
-    if(!window.confirm(`Move ${uids.length} order line${uids.length>1?'s':''} to ${mode} in the Plan UID sheet?`))return;
+    const mode=mvTo.trim().slice(0,60);
+    if(!uids.length||!mode)return;
+    if(!window.confirm(`Set ${uids.length} order line${uids.length>1?'s':''} to "${mode}" in the Plan UID sheet?`))return;
     setDelMsg('Updating…');
     try{
       const r=await fetch(dashboardApiUrl('/api/plan-uid'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({assignments:uids.map(uid=>({uid,mode}))})});
@@ -5775,7 +5775,7 @@ function DrillPanel({rows,info,onClose,mob}){
       if(!r.ok)throw new Error(j.error||r.status);
       window.dispatchEvent(new Event('rake-plan-refresh'));
       setDelSel(new Set());setMvOpen(false);setMvTo('');
-      setDelMsg(`Moved ${uids.length} order line${uids.length>1?'s':''} to ${mode}`);
+      setDelMsg(`Set ${uids.length} order line${uids.length>1?'s':''} to ${mode}`);
     }catch(err){setDelMsg('Change failed: '+err.message);}
   };
   const SI=({k})=>srt.k===k
@@ -5920,9 +5920,10 @@ function DrillPanel({rows,info,onClose,mob}){
       <button className="rake-action-btn" disabled={!delSel.size} onClick={deleteSelected}
         title="Delete the ticked orders' rows from the Plan UID sheet"
         style={delSel.size?{borderColor:C.rose,color:C.rose}:undefined}>Delete{delSel.size?` (${delSel.size})`:''}</button>
-      {mvOpen&&<select aria-label="New siding" value={mvTo} onChange={e=>setMvTo(e.target.value)} style={{fontSize:11,padding:'5px 6px',borderRadius:6,background:'var(--s2)',color:'var(--text)',border:'1px solid var(--bdrHi)'}}>
-        <option value="">Select siding…</option>{sidingChoices.map(c=><option key={c} value={c}>{c}</option>)}</select>}
-      {mvOpen&&<button className="rake-action-btn" disabled={!mvTo||!delSel.size} onClick={changeSiding}>Apply</button>}
+      {mvOpen&&<><input list="rake-mode-choices" aria-label="New plan mode" placeholder="Type any mode, e.g. RAKE-GFCJ or ROAD" value={mvTo} onChange={e=>setMvTo(e.target.value)} maxLength={60}
+        onKeyDown={e=>{if(e.key==='Enter')changeSiding();}} style={{fontSize:11,padding:'5px 8px',minWidth:230,borderRadius:6,background:'var(--s2)',color:'var(--text)',border:'1px solid var(--bdrHi)'}}/>
+        <datalist id="rake-mode-choices">{sidingChoices.map(c=><option key={c} value={c}/>)}</datalist></>}
+      {mvOpen&&<button className="rake-action-btn" disabled={!mvTo.trim()||!delSel.size} onClick={changeSiding}>Apply</button>}
       <button className="rake-action-btn" disabled={!delSel.size} onClick={()=>setMvOpen(o=>!o)}
         title="Change the siding of the ticked orders in the Plan UID sheet">Change siding{delSel.size?` (${delSel.size})`:''}</button>
       {/* Export Excel */}
