@@ -43,6 +43,8 @@
 .side-tools{display:grid;gap:5px;margin:6px 0}
 .side-tool-btn{display:block;width:100%;margin:0;padding:5px 10px;font-size:11.5px;line-height:1.25;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit}
 .side-tool-btn:disabled{opacity:.5;cursor:default}
+.side-tool-btn.danger{border-color:var(--rose,#fb7185)!important;color:var(--rose,#fb7185)!important;background:color-mix(in srgb,var(--rose,#fb7185) 12%,transparent)!important}
+.side-tool-btn.danger:hover:not(:disabled){background:color-mix(in srgb,var(--rose,#fb7185) 22%,transparent)!important}
 .rake-release-chip{display:inline-flex;align-items:baseline;gap:6px;padding:4px 10px;border-radius:6px;border:1px solid var(--bdrHi);background:var(--s2);color:var(--dim);font-size:11px;cursor:pointer;white-space:nowrap;transition:all .15s}
 .rake-release-chip strong{font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
 .rake-release-chip:hover{border-color:var(--primary)}
@@ -4529,7 +4531,7 @@ function ClearClosedOrders({planModes,rows,live}){
     setBusy(false);
   };
   return<>
-    <button type="button" className="side-tool-btn" onClick={run} disabled={busy||!stale.length}
+    <button type="button" className="side-tool-btn danger" onClick={run} disabled={busy||!stale.length}
       title={live?'Delete Plan UID sheet rows whose orders are no longer in EBTP':'Available only when the live EBTP sheet is loaded'}>Clear closed orders{stale.length?` (${stale.length})`:''}</button>
     {msg&&<div role="status" style={{fontSize:11,color:'var(--dim)',gridColumn:'1/-1'}}>{msg}</div>}
   </>;
@@ -7708,7 +7710,8 @@ function App(){
       const next=prev.map(r=>{
         const uid=String(r.UID??'').trim(),base=r._ModeEbtp??r._ModeC;
         const live=planModes&&uid?planModes[uid]:undefined;
-        let want=live||base,sheet=live;
+        // Plan UID sheet is the only source of the Actual Plan once loaded: no EBTP fallback.
+        let want=planModes?(live||''):base,sheet=live;
         if(uid&&hiddenPlan.has(uid)&&hiddenPlan.get(uid)===base){want='';sheet=undefined;}
         if(want===r._ModeC)return r;
         changed=true;
