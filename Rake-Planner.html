@@ -38,6 +38,7 @@
 .rake-probable .probable-table-scroll .backup-filter-empty-row{padding:24px 12px;color:var(--dim);text-align:center}
 .rake-probable .backup-column-filter-clear{align-self:flex-end;min-height:30px;padding:4px 8px;border:1px solid var(--bdr);border-radius:6px;background:var(--s2);color:var(--text);font-size:11px}
 .rake-probable .backup-column-filter-clear:disabled{opacity:.55;cursor:default}
+.rake-action-btn{display:inline-flex;align-items:center;gap:6px;background:var(--s2);border:1px solid var(--bdrHi);border-radius:6px;color:var(--text);font-family:var(--font-heading,var(--font-body));font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:6px 12px;cursor:pointer;flex-shrink:0;white-space:nowrap;transition:all .15s}.rake-action-btn:hover:not(:disabled){background:var(--s3);color:var(--primary)}.rake-action-btn[data-on=true],.rake-action-btn[aria-pressed=true]{border-color:var(--sky);color:var(--sky)}.rake-action-btn:disabled{opacity:.5;cursor:default}.rake-predictor-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .rake-probable .backup-main .probable-table-scroll th,.rake-probable .backup-main .probable-table-scroll td{padding:3px 6px;font-size:11px;line-height:1.25;white-space:nowrap}.rake-probable .backup-main .probable-table-scroll td:nth-child(3){max-width:170px;overflow:hidden;text-overflow:ellipsis}.rake-probable .backup-main .probable-table-scroll .backup-qty{text-align:right;font-variant-numeric:tabular-nums}.rake-probable .probable-table-scroll{min-height:140px}.rake-probable .probable-table-scroll table{min-width:760px}.rake-probable header,.rake-probable footer,.probable-mapping,.rake-probable p{flex-shrink:0}
 .probable-mapping>div{position:static!important;max-width:none!important}.rake-probable button{padding:8px 12px;cursor:pointer}
 .actual-completion{min-width:70px;margin-top:5px}.actual-completion small{display:block;font-size:9px;color:var(--dim);white-space:nowrap}
@@ -2676,7 +2677,7 @@ function ProbableOrders({plan,predictedData,onClose}){
     </dl>
     <BackupDestinationMap hub={planHub} sidingName={plan.siding} listed={listedOrds} picked={pickedOrds} onToggleCity={toggleCity}/>
     </aside></div>
-    <footer><div className="backup-selection"><strong>{picked.length} orders selected · {fmt(added)} MT</strong><span>Remaining shortfall: {fmt(remaining)} MT{plan.bal+added>limit.maximum?' · Above target tolerance — review draft':''}</span></div><button className="backup-save" disabled={!picked.length} onClick={save}>Save draft</button><button disabled={!picked.length} onClick={download}>Download draft</button>{notice&&<span className="backup-notice" role="status">{notice}</span>}</footer>
+    <footer><div className="backup-selection"><strong>{picked.length} orders selected · {fmt(added)} MT</strong><span>Remaining shortfall: {fmt(remaining)} MT{plan.bal+added>limit.maximum?' · Above target tolerance — review draft':''}</span></div><button className="backup-save" disabled={!picked.length} onClick={save}>Save draft</button><button disabled={!picked.length} onClick={download}>Download draft</button><SavePlanButton disabled={!picked.length} getAssignments={()=>picked.map(({ord})=>({uid:ord.UID,mode:planModeFor(plan.siding)}))}/>{notice&&<span className="backup-notice" role="status">{notice}</span>}</footer>
   </section></div>,document.body);
 }
 function TransportStockSummary({rows}){
@@ -4201,6 +4202,31 @@ function SidingActiveManager(){
     </section></div>,document.body)}
   </>;
 }
+/* Upserts UID → MODE pairs into the shared Plan UID sheet (existing UIDs updated, new ones appended). */
+function SavePlanButton({getAssignments,label='Save plan to sheet',disabled=false,stop=false}){
+  const[state,setState]=useState({busy:false,msg:''});
+  const run=async e=>{
+    if(stop)e.stopPropagation();
+    const seen=new Map();
+    for(const a of getAssignments()){const uid=String(a.uid||'').trim();if(uid)seen.set(uid,a.mode);}
+    const assignments=[...seen].map(([uid,mode])=>({uid,mode}));
+    if(!assignments.length){setState({busy:false,msg:'Nothing to save'});return;}
+    if(!window.confirm(`Add ${assignments.length} UIDs with their sidings to the Plan UID sheet? UIDs already in the sheet get their mode updated.`))return;
+    setState({busy:true,msg:'Saving…'});
+    try{
+      const r=await fetch(dashboardApiUrl('/api/plan-uid'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({assignments})});
+      const j=await r.json();
+      if(!r.ok)throw new Error(j.error||r.status);
+      setState({busy:false,msg:`Saved: ${j.appended} added, ${j.updated} updated`});
+      window.dispatchEvent(new Event('rake-plan-refresh'));
+    }catch(err){setState({busy:false,msg:'Failed: '+err.message});}
+  };
+  return<>
+    <button type="button" className="rake-action-btn" disabled={disabled||state.busy} onClick={run} title="Append the UIDs and their sidings to the Plan UID sheet">{label}</button>
+    {state.msg&&<span role="status" style={{fontSize:11,color:'var(--dim)'}}>{state.msg}</span>}
+  </>;
+}
+const planModeFor=siding=>'RAKE-'+String(siding||'').replace(/\(LONG\)$/i,'(Long)');
 function IncludeHtcToggle(){
   const{htc,setHtc}=useReverseLimit();
   return<label className="reverse-limit-title" style={{display:'flex',alignItems:'center',gap:6,cursor:'pointer',margin:'8px 0'}} title="Rake planning uses NON HTC orders only unless this is on">
@@ -4559,50 +4585,46 @@ function avgDestKm(items,sid){
   for(const{ord,q}of items){const c=orderCoords(ord);if(!c)continue;const m=n2(q)||1;t+=m*haversine(hub.lat,hub.lng,c[0],c[1]);w+=m;}
   return w?Math.round(t/w):null;
 }
-function evaluateSidingMerge(data,a,b){
-  const items=[...mergedItemsOf(data[a]),...mergedItemsOf(data[b])];
-  if(!items.length)return null;
-  const res=evaluateCombineCandidates(items,mergeWagonOf(items),[a,b]);
-  const candidates=res.candidates.map(c=>({...c,avgKm:avgDestKm(items,c.siding)}));
-  return{...res,items,candidates};
-}
-function SidingMergeModal({data,onClose}){
+function SidingMergeModal({data,sel,onClose}){
   const dialogRef=usePlanningDialog(onClose);
-  const ids=useMemo(()=>Object.keys(data).filter(k=>(data[k].rakes||[]).length).sort(),[data]);
-  const[a,setA]=useState(''),[b,setB]=useState(''),[by,setBy]=useState('cost');
-  const suggestions=useMemo(()=>{
-    const out=[];
-    for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){
-      if(data[ids[i]].region!==data[ids[j]].region)continue;
-      const r=evaluateSidingMerge(data,ids[i],ids[j]);if(!r)continue;
-      const best=r.candidates[0];
-      if(best&&best.savings>0)out.push({a:ids[i],b:ids[j],best,savings:best.savings});
-    }
-    return out.sort((x,y)=>y.savings-x.savings).slice(0,12);
-  },[data,ids]);
-  const result=useMemo(()=>a&&b&&a!==b?evaluateSidingMerge(data,a,b):null,[data,a,b]);
+  const[by,setBy]=useState('cost');
+  const result=useMemo(()=>{
+    const items=sel.flatMap(id=>mergedItemsOf(data[id]));
+    if(!items.length)return null;
+    const wagon=mergeWagonOf(items);
+    const res=evaluateCombineCandidates(items,wagon,sel);
+    const mixed=items.some(({ord})=>ord._WagonType==='LONG')&&items.some(({ord})=>ord._WagonType!=='LONG');
+    const repacked=packOrdersIntoRakes(items.map(({ord})=>ord),wagon);
+    const cap=RAKE_CAP*(1+RAKE_TOL);
+    const before=sel.reduce((n,id)=>n+(data[id]?.rakes||[]).length,0);
+    return{...res,items,wagon,mixed,before,after:repacked.length,
+      afterUtil:repacked.length?Math.round(repacked.reduce((a,rk)=>a+rk.totalBal,0)/(repacked.length*cap)*100):0,
+      candidates:res.candidates.map(c=>({...c,avgKm:avgDestKm(items,c.siding)}))};
+  },[data,sel]);
   const rows=useMemo(()=>{
     if(!result)return[];
     const c=[...result.candidates];
-    c.sort(by==='cost'?(x,y)=>x.totalCost-y.totalCost:(x,y)=>(x.avgKm??Infinity)-(y.avgKm??Infinity));
+    c.sort(by==='cost'?(x,y)=>x.totalCost-y.totalCost:(x,y)=>(x.avgKm??Infinity)-(y.avgKm??Infinity)||x.totalCost-y.totalCost);
     return c.slice(0,10);
   },[result,by]);
+  const best=rows[0];
   return ReactDOM.createPortal(<div className="rake-probable-backdrop" onClick={onClose}><section ref={dialogRef} className="rake-probable" role="dialog" aria-label="Merge sidings" onClick={e=>e.stopPropagation()}>
-    <header><div><h3>Merge sidings</h3><small>Combine two whole sidings and find the best siding for the merged load.</small></div><button onClick={onClose}>Close</button></header>
+    <header><div><h3>Merge sidings · {sel.join(' + ')}</h3><small>Best siding for the combined load of the {sel.length} selected sidings.</small></div><button onClick={onClose}>Close</button></header>
     <div style={{padding:12,display:'grid',gap:12,overflow:'auto'}}>
-      <div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}}>
-        <select value={a} onChange={e=>setA(e.target.value)} aria-label="First siding"><option value="">Siding A…</option>{ids.map(i=><option key={i}>{i}</option>)}</select>
-        <select value={b} onChange={e=>setB(e.target.value)} aria-label="Second siding"><option value="">Siding B…</option>{ids.map(i=><option key={i}>{i}</option>)}</select>
-        <span role="group" aria-label="Rank by">Rank by
-          {['cost','distance'].map(k=><button key={k} aria-pressed={by===k} onClick={()=>setBy(k)} style={{marginLeft:6,fontWeight:by===k?700:400}}>{k==='cost'?'Lowest cost':'Lowest distance'}</button>)}</span>
-      </div>
       {result?<>
-        <small>{a} + {b}: {fmt(result.totalBal)} MT · current cost ₹{fmt(result.baselineCost)}</small>
-        <table><thead><tr><th>Target siding</th><th>Region</th><th>Total cost ₹</th><th>Saving ₹</th><th>Avg dest km</th><th>Rakes</th><th>Util %</th></tr></thead>
-        <tbody>{rows.map(c=><tr key={c.siding}><td>{c.siding}{c.originalLabel?` (current: ${c.originalLabel})`:''}</td><td>{c.region}</td><td>{fmt(c.totalCost)}</td><td style={{color:c.savings>0?'var(--green,#4ade80)':undefined}}>{fmt(c.savings)}</td><td>{c.avgKm??'—'}</td><td>{c.rakesNeeded}</td><td>{c.utilizationPct}</td></tr>)}</tbody></table>
-      </>:<small>Pick two different sidings, or choose a suggestion below.</small>}
-      <div><strong>Suggested merges (same region, by saving)</strong>
-        {suggestions.length?<ul style={{margin:'6px 0',paddingLeft:18}}>{suggestions.map(s=><li key={s.a+s.b}><button onClick={()=>{setA(s.a);setB(s.b);}}>{s.a} + {s.b}</button> → {s.best.siding}, saves ₹{fmt(s.savings)}</li>)}</ul>:<div><small>No cost-saving merges found.</small></div>}</div>
+        <div style={{display:'flex',gap:16,flexWrap:'wrap',fontSize:13}}>
+          <span><b>{fmt(result.totalBal)}</b> MT combined</span>
+          <span>Current cost <b>₹{fmt(result.baselineCost)}</b></span>
+          <span>Rakes <b>{result.before}</b> → <b>{result.after}</b> ({result.afterUtil}% util)</span>
+          {best&&<span>Best by {by}: <b>{best.siding}</b>{best.savings>0?` (saves ₹${fmt(best.savings)})`:''}</span>}
+        </div>
+        {result.mixed&&<small>Selection mixes LONG and standard wagons — evaluated as LONG.</small>}
+        <div role="group" aria-label="Rank by" style={{display:'flex',gap:6}}>
+          {[['cost','Lowest cost'],['distance','Lowest distance']].map(([k,l])=><button key={k} className="rake-action-btn" aria-pressed={by===k} data-on={by===k} onClick={()=>setBy(k)}>{l}</button>)}
+        </div>
+        <table><thead><tr><th>#</th><th>Target siding</th><th>Region</th><th>Total cost ₹</th><th>Saving ₹</th><th>Avg dest km</th><th>Rakes</th><th>Util %</th></tr></thead>
+        <tbody>{rows.map((c,i)=><tr key={c.siding} style={i===0?{fontWeight:700}:undefined}><td>{i+1}</td><td>{c.siding}{c.originalLabel?` (selected: ${c.originalLabel})`:''}</td><td>{c.region}</td><td>{fmt(c.totalCost)}</td><td style={{color:c.savings>0?'var(--green,#4ade80)':undefined}}>{fmt(c.savings)}</td><td>{c.avgKm??'—'}</td><td>{c.rakesNeeded}</td><td>{c.utilizationPct}</td></tr>)}</tbody></table>
+      </>:<small>No orders in the selected sidings.</small>}
     </div>
   </section></div>,document.body);
 }
@@ -5136,6 +5158,7 @@ function RakePredictor({rows,visible=true,plannedData}){
   const[regionOpen,setRegionOpen]=useState({});
   const[combineSel,setCombineSel]=useState([]); // up to 2 {sid,idx} refs
   const[mergeOpen,setMergeOpen]=useState(false);
+  const[mergeSel,setMergeSel]=useState(()=>new Set());
   const[rkCombine,setRkCombine]=useState(null); // {selA,selB} once "Combine →" clicked
   const{mob}=useBreakpoint();
   const{km:predictorReverseKm}=useReverseLimit();
@@ -5207,26 +5230,12 @@ function RakePredictor({rows,visible=true,plannedData}){
           <span style={{color:'var(--mute)'}}>1 rake ≈ {RAKE_CAP} MT</span>
         </div>
       </div>
-      <button onClick={e=>{e.stopPropagation();setMergeOpen(true);}} title="Merge two whole sidings">Merge sidings</button>
-      <button onClick={async e=>{
-        e.stopPropagation();
-        const assignments=sids.flatMap(sd=>sd.rakes.flatMap(rk=>rk.items.map(({ord})=>({uid:String(ord.UID||'').trim(),mode:'RAKE-'+sd.siding})))).filter(a=>a.uid);
-        if(!assignments.length||!window.confirm(`Write ${assignments.length} predicted rake assignments to the shared Plan UID sheet? Existing modes for these UIDs will be overwritten.`))return;
-        try{
-          const r=await fetch(dashboardApiUrl('/api/plan-uid'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({assignments})});
-          const j=await r.json();
-          window.alert(r.ok?`Plan UID sheet updated: ${j.updated} changed, ${j.appended} added.`:'Failed: '+j.error);
-          if(r.ok)window.dispatchEvent(new Event('rake-plan-refresh'));
-        }catch(err){window.alert('Failed: '+err.message);}
-      }} title="Write predicted assignments to the Plan UID sheet">Save plan to sheet</button>
-      <button onClick={e=>{e.stopPropagation();exportRakeXLSX({siding:'All-Sidings',region:'All',rakes:sids.flatMap(s=>s.rakes)});}}
-        style={{background:`${C._green}18`,border:`1px solid ${C._green}70`,borderRadius:6,
-          color:C.green,fontFamily:F.h,fontSize:11,fontWeight:700,letterSpacing:'.07em',
-          textTransform:'uppercase',padding:'6px 12px',cursor:'pointer',flexShrink:0,transition:'all .15s'}}
-        onMouseEnter={e=>e.currentTarget.style.background=`${C._green}30`}
-        onMouseLeave={e=>e.currentTarget.style.background=`${C._green}18`}>
-        ↓ All Sidings
-      </button>
+      <div className="rake-predictor-actions" onClick={e=>e.stopPropagation()}>
+        <button type="button" className="rake-action-btn" disabled={mergeSel.size<2} onClick={()=>setMergeOpen(true)} title="Select two or more sidings with the checkboxes, then analyse a merge">Merge sidings{mergeSel.size?` (${mergeSel.size})`:''}</button>
+        {mergeSel.size>0&&<button type="button" className="rake-action-btn" onClick={()=>setMergeSel(new Set())}>Clear</button>}
+        <SavePlanButton stop getAssignments={()=>sids.flatMap(sd=>sd.rakes.flatMap(rk=>rk.items.map(({ord})=>({uid:ord.UID,mode:planModeFor(sd.siding)}))))}/>
+        <button type="button" className="rake-action-btn" onClick={()=>exportRakeXLSX({siding:'All-Sidings',region:'All',rakes:sids.flatMap(s=>s.rakes)})}>↓ All Sidings</button>
+      </div>
       <span style={{fontFamily:F.m,fontSize:12,color:'var(--mute)',transform:`rotate(${open?'0':'180deg'})`,transition:'transform .2s'}}>▲</span>
     </div>
 
@@ -5265,6 +5274,10 @@ function RakePredictor({rows,visible=true,plannedData}){
           <div role="button" tabIndex={0} className="rake-folder-cover" aria-expanded={openSidings.has(siding)} onClick={()=>toggleSiding(siding)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleSiding(siding);}}} aria-label={`Expand or collapse ${siding} rakes`}>
             <div style={{flex:1,minWidth:0}}>
               <div style={{display:'flex',alignItems:'center',gap:7,flexWrap:'wrap',marginBottom:6}}>
+                <label className="merge-select" style={{display:'inline-flex',alignItems:'center',cursor:'pointer'}} title="Select for merge analysis" onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
+                  <input type="checkbox" checked={mergeSel.has(siding)} aria-label={`Select ${siding} for merge`}
+                    onChange={()=>setMergeSel(prev=>{const n=new Set(prev);n.has(siding)?n.delete(siding):n.add(siding);return n;})}/>
+                </label>
                 <h3 className="rake-siding-name">{siding}</h3><RBadge region={region}/>
               </div>
               <div style={{fontSize:12,color:'var(--dim)',display:'flex',gap:'4px 8px',flexWrap:'wrap',marginTop:6}}>
@@ -5483,7 +5496,7 @@ function RakePredictor({rows,visible=true,plannedData}){
       </div>,document.body
     )}
 
-    {mergeOpen&&<SidingMergeModal data={data} onClose={()=>setMergeOpen(false)}/>}
+    {mergeOpen&&mergeSel.size>=2&&<SidingMergeModal data={data} sel={[...mergeSel].filter(id=>data[id])} onClose={()=>setMergeOpen(false)}/>}
     {rkCombine&&combineRakeA&&combineRakeB&&ReactDOM.createPortal(
       <CombineRakesModal
         rakeA={combineRakeA} rakeB={combineRakeB}
@@ -6972,6 +6985,7 @@ function RakeSimulator({rows,active}){
           <h3>{selectedCustomers.size?'Selected customer orders':'Available SO + line items'}</h3>
           <span>{selectedRows.length.toLocaleString()} of {visibleRows.length.toLocaleString()} filtered</span>
           {selectedCustomers.size>0&&<button type="button" onClick={()=>setSelectedCustomers(new Set())}>Clear customer selection</button>}
+          <SavePlanButton disabled={!selectedMode||!selectedRows.length} getAssignments={()=>selectedRows.map(row=>({uid:row.UID,mode:planModeFor(selectedMode.id)}))}/>
         </div>
         <div className="rake-simulator-table-wrap">
           <div className="rake-simulator-table-scroll" ref={tableScrollRef}>
