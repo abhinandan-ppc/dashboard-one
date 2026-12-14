@@ -51,6 +51,7 @@ html body .rake-predictor .rake-entry .rake-download-btn,html body .rake-predict
 .rake-download-btn{flex:0 0 48px;display:flex;align-items:center;justify-content:center;min-height:44px;padding:0;background:rgba(0,0,0,.2);border:0;border-top:1px solid var(--bdr);border-left:1px solid var(--bdr);color:var(--dim);cursor:pointer;transition:background .15s,color .15s}
 .rake-download-btn svg.ui-icon{width:18px;height:18px;min-width:18px}
 html body .rake-predictor .rake-download-btn:hover{background:rgba(255,255,255,.08)!important;color:var(--text)}
+.rake-download-inline{flex:0 0 auto!important;min-height:0!important;width:auto!important;padding:6px 12px!important;gap:6px;border:1px solid var(--bdrHi)!important;border-radius:6px!important;font-size:12px;font-weight:600}
 .rake-download-btn:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
 .merge-pick{display:inline-flex;align-items:center;gap:7px;background:var(--s2);border:1px solid var(--bdrHi);border-radius:6px;color:var(--dim);font-family:var(--font-heading,var(--font-body));font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:4px 9px 4px 6px;cursor:pointer;white-space:nowrap;transition:all .15s}
 .merge-pick:hover{border-color:var(--primary);color:var(--text)}
@@ -4899,10 +4900,7 @@ function avgDestKm(items,sid){
   for(const{ord,q}of items){const c=orderCoords(ord);if(!c)continue;const m=n2(q)||1;t+=m*haversine(hub.lat,hub.lng,c[0],c[1]);w+=m;}
   return w?Math.round(t/w):null;
 }
-function SidingMergeModal({data,sel,onClose}){
-  const dialogRef=usePlanningDialog(onClose);
-  const[by,setBy]=useState('cost');
-  const result=useMemo(()=>{
+function computeMerge(data,sel){
     const items=sel.flatMap(id=>mergedItemsOf(data[id]));
     if(!items.length)return null;
     const wagon=mergeWagonOf(items);
@@ -4914,7 +4912,35 @@ function SidingMergeModal({data,sel,onClose}){
     return{...res,items,wagon,mixed,before,after:repacked.length,
       afterUtil:repacked.length?Math.round(repacked.reduce((a,rk)=>a+rk.totalBal,0)/(repacked.length*cap)*100):0,
       candidates:res.candidates.map(c=>({...c,avgKm:avgDestKm(items,c.siding)}))};
-  },[data,sel]);
+}
+function exportMergeXLSX(data,sel){
+  const res=computeMerge(data,sel);if(!res)return;
+  const wb=XLSX.utils.book_new(),date=new Date().toLocaleString();
+  const rank=[...res.candidates].sort((x,y)=>x.totalCost-y.totalCost).slice(0,10);
+  const sum=[['JINDAL STEEL LIMITED — Angul PlateMill'],['Rake merge · '+sel.join(' + ')+'  |  Generated: '+date],[],
+    ['Combined MT',Math.round(res.totalBal)],['Current cost ₹',Math.round(res.baselineCost)],['Rakes before → after',res.before+' → '+res.after+' ('+res.afterUtil+'% util)'],['Wagon',res.wagon],[],
+    ['Selected siding','Rakes','Orders','Bal PGI MT'],
+    ...sel.map(id=>[id,(data[id]?.rakes||[]).length,mergedItemsOf(data[id]).length,Math.round(data[id]?.totalBal||0)]),[],
+    ['#','Target siding','Region','Total cost ₹','Saving ₹','Avg dest km','Rakes','Util %'],
+    ...rank.map((c,i)=>[i+1,c.siding+(c.originalLabel?' (selected)':''),c.region,Math.round(c.totalCost),Math.round(c.savings),c.avgKm??'',c.rakesNeeded??'',c.utilizationPct??''])];
+  const sws=XLSX.utils.aoa_to_sheet(sum);sws['!cols']=[{wch:22},{wch:26},{wch:14},{wch:14},{wch:12},{wch:12},{wch:8},{wch:8}];
+  XLSX.utils.book_append_sheet(wb,sws,'Merge');
+  const used=new Set(['Merge']);
+  const sheet=(name,rows,title)=>{
+    let nm=name.replace(/[\\/?*\[\]:]/g,' ').slice(0,31),i=2;while(used.has(nm))nm=nm.slice(0,28)+' '+(i++);used.add(nm);
+    const ws=XLSX.utils.aoa_to_sheet([[title],[],DD.map(c=>c.lbl),...rows.map(ord=>DD.map(c=>getDDVal(c,ord)))]);
+    ws['!cols']=DD.map(c=>({wch:Math.max(c.lbl.length+4,c.t==='n'?13:20)}));ws['!freeze']={xSplit:0,ySplit:3};
+    ws['!autofilter']={ref:'A3:'+XLSX.utils.encode_col(DD.length-1)+'3'};
+    XLSX.utils.book_append_sheet(wb,ws,nm);
+  };
+  sheet('All merged orders',res.items.map(({ord})=>ord),'All orders of '+sel.join(' + ')+' · '+res.items.length+' orders');
+  for(const id of sel)(data[id]?.rakes||[]).forEach((rk,i)=>sheet(id+' '+(rk.wagonType||'Rake '+(i+1)),rk.items.map(({ord})=>ord),id+' · '+(rk.wagonType||'Rake '+(i+1))+' · '+rk.items.length+' orders · '+fmt(rk.totalBal)+' MT'));
+  XLSX.writeFile(wb,'JSP_RakeMerge_'+sel.join('+').slice(0,60)+'_'+new Date().toISOString().slice(0,10)+'.xlsx',{compression:true});
+}
+function SidingMergeModal({data,sel,onClose}){
+  const dialogRef=usePlanningDialog(onClose);
+  const[by,setBy]=useState('cost');
+  const result=useMemo(()=>computeMerge(data,sel),[data,sel]);
   const rows=useMemo(()=>{
     if(!result)return[];
     const c=[...result.candidates];
@@ -4923,7 +4949,7 @@ function SidingMergeModal({data,sel,onClose}){
   },[result,by]);
   const best=rows[0];
   return ReactDOM.createPortal(<div className="rake-probable-backdrop" onClick={onClose}><section ref={dialogRef} className="rake-probable" role="dialog" aria-label="Merge sidings" onClick={e=>e.stopPropagation()}>
-    <header><div><h3>Merge sidings · {sel.join(' + ')}</h3><small>Best siding for the combined load of the {sel.length} selected sidings.</small></div><button onClick={onClose}>Close</button></header>
+    <header><div><h3>Merge sidings · {sel.join(' + ')}</h3><small>Best siding for the combined load of the {sel.length} selected sidings.</small></div><div style={{display:'flex',gap:8}}><button type="button" className="rake-download-btn rake-download-inline" title="Download merge sheet with separate rake sheets" aria-label="Download merge sheet with separate rake sheets" onClick={()=>exportMergeXLSX(data,sel)}><svg className="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#download"/></svg> Excel</button><button onClick={onClose}>Close</button></div></header>
     <div style={{padding:12,display:'grid',gap:12,overflow:'auto'}}>
       {result?<>
         <div style={{display:'flex',gap:16,flexWrap:'wrap',fontSize:13}}>
@@ -5851,6 +5877,8 @@ function RakePredictor({rows,visible=true,plannedData,releaseByRegion={},release
           padding:'7px 14px',cursor:mergeSel.size>=2?'pointer':'default',transition:'all .15s'}}>
           Merge → {mergeSel.size>=2?'':`(${mergeSel.size}/2+)`}
         </button>
+        <button type="button" className="rake-action-btn" disabled={mergeSel.size<2} title="Download merge sheet with separate rake sheets" aria-label="Download merge sheet with separate rake sheets"
+          onClick={()=>exportMergeXLSX(data,[...mergeSel].filter(id=>data[id]))}><svg className="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#download"/></svg> Excel</button>
       </div>,document.body
     )}
     {mergeOpen&&mergeSel.size>=2&&<SidingMergeModal data={data} sel={[...mergeSel].filter(id=>data[id])} onClose={()=>setMergeOpen(false)}/>}
