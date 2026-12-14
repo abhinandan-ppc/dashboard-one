@@ -7592,7 +7592,7 @@ function App(){
     let alive=true;
     const load=()=>fetch(dashboardApiUrl('/api/plan-uid'),{cache:'no-store',credentials:'same-origin'})
       .then(r=>r.ok?r.json():null).then(j=>{if(alive&&j?.modes)setPlanModes(j.modes);}).catch(()=>{});
-    load();const t=setInterval(()=>{if(document.visibilityState==='visible')load();},15000);
+    load();const t=setInterval(()=>{if(document.visibilityState==='visible')load();},5000);
     const vis=()=>{if(document.visibilityState==='visible')load();};
     window.addEventListener('rake-plan-refresh',load);document.addEventListener('visibilitychange',vis);window.addEventListener('focus',load);
     return()=>{alive=false;clearInterval(t);window.removeEventListener('rake-plan-refresh',load);document.removeEventListener('visibilitychange',vis);window.removeEventListener('focus',load);};
