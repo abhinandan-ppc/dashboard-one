@@ -1529,7 +1529,7 @@ function releaseGroupOf(remark){
   if(/^(fireleased\(1\)|fi\(1\)released|waitingforfirel\.?|waitingforfi(release)?)$/.test(k))return'Unreleased';
   return null;
 }
-const isDefaultExcludedRemark=v=>/^(captive|por|shortclose|shortclosepending)$/.test(remarkKey(v));
+const isDefaultExcludedRemark=v=>/^(captive|por|shortclose|shortclosepending|marketinghold)$/.test(remarkKey(v));
 const defaultRemarkSelection=list=>new Set(list.filter(r=>!isDefaultExcludedRemark(r)));
 function isRakeable(r,reverseKm,includeHTC){
   if(/ROAD|^CT-/i.test(r._Siding)||r._Region==='Road'||(r._Region==='Export'&&!EXPORT_RAKE_SIDINGS.has(r._Siding))||!r._Siding)return false;
@@ -7557,7 +7557,7 @@ function App(){
   const[selM,setSelM]         =useState(new Set());
   const[selWagon,setSelWagon]  =useState(new Set()); // wagon type slicer
   const{supply:selHTC,setSupply:setSelHTC}=useReverseLimit();  // supply-condition master slicer (shared with Simulator & Backup orders)
-  // Default: every remark except Captive, POR, Short Close (+Pending). Also applied when a cached session is restored.
+  // Default: every remark except Captive, POR, Short Close (+Pending), Marketing Hold. Also applied when a cached session is restored.
   const[selRem,setSelRem]     =useState(()=>defaultRemarkSelection([...new Set((initialSessionState?.rows||[]).map(r=>r['Remarks']).filter(Boolean))]));
   const[excHold,setExcHold]   =useState(true);
   const[excDummy,setExcDummy] =useState(true);
@@ -7712,7 +7712,7 @@ function App(){
         // Apply default filters on load — match actual Remarks values in data
         // Uses regex so "FI Released(2)", "FI Released (2)", "FI Released(2)" all match
         const allRemarks=[...new Set(processed.map(r=>r['Remarks']).filter(Boolean))];
-        const defaultRemarks=defaultRemarkSelection(allRemarks); // everything except Captive, POR, Short Close (+ Pending)
+        const defaultRemarks=defaultRemarkSelection(allRemarks); // everything except Captive, POR, Short Close (+ Pending), Marketing Hold
         setSelRem(defaultRemarks);
         setExcHold(true);setExcDummy(true);
         // Pre-select all offices and customers so they appear checked by default
