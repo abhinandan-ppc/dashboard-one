@@ -82,7 +82,7 @@ globalThis.RakePlanningRules=(()=>{
   };
   const city=v=>clean(v).replace(/[.,]+$/,'').trim();
   const mapCategory=r=>r._ODC||odc(r)?'odc':isExport(r)?'export':/ROAD/i.test(r._Siding||'')||/^ROAD/i.test(r._ModeC||'')?'road':'rail';
-  function shortfall(balance,capacity=2850,tolerance=.03){
+  function shortfall(balance,capacity=3200,tolerance=.03){
     const b=qty(balance),target=Math.max(1,Math.ceil(b/(capacity*(1+tolerance))))*capacity;
     return{target,minimum:target*(1-tolerance),maximum:target*(1+tolerance),missing:Math.max(0,target*(1-tolerance)-b)};
   }
