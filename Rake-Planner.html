@@ -6517,7 +6517,7 @@ const GEO_REGION_ORDER=['North','South','East','West','Central','North-Eastern',
 const isYellowGoodsRow=row=>[row._GradeSegment,row._CustomerSegment].some(value=>/yellow\s*goods?/i.test(String(value||'')));
 const simulatorCustomerKey=row=>`${orderPlaceKey(row)}|${RakePlanningRules.key(row['Sold To Party Name']||'UNKNOWN CUSTOMER')}`;
 
-function UnplannedOrderPicker({orderLines,selectedCustomers,onClose,onApply,includeYellow,onToggleYellow}){
+function UnplannedOrderPicker({orderLines,selectedCustomers,onClose,onApply,includeYellow,onToggleYellow,renderFilters}){
   const dialogRef=usePlanningDialog(onClose);
   const NO_REMARKS='(No remarks)';
   const lineRemark=line=>RakePlanningRules.clean(line.row.Remarks)||NO_REMARKS;
@@ -6545,11 +6545,20 @@ function UnplannedOrderPicker({orderLines,selectedCustomers,onClose,onApply,incl
       const soKey=soNo==='—'?line.id:RakePlanningRules.key(soNo);
       let order=customerGroup.orders.get(soKey);
       if(!order){
-        order={id:JSON.stringify([stateKey,cityKey,customerNameKey,soKey]),soNo,customerKeys:new Set(),balance:0,selectable:true,yellow:false};
+        order={id:JSON.stringify([stateKey,cityKey,customerNameKey,soKey]),soNo,customerKeys:new Set(),balance:0,
+          stock:{fg:0,wip:0,btr:0,slab:0,btc:0,issued:0,btp:0},selectable:true,yellow:false};
         customerGroup.orders.set(soKey,order);
       }
       order.customerKeys.add(line.customerKey);
       order.balance+=Math.max(0,Number(row['Bal to PGI'])||0);
+      const[fg,wip,slab,issued]=RakePlanningRules.completion(row).stages;
+      order.stock.fg+=fg.raw;
+      order.stock.wip+=wip.raw;
+      order.stock.btr+=n2(parseFloat(row.BTR));
+      order.stock.slab+=slab.raw;
+      order.stock.btc+=n2(parseFloat(row.BTC));
+      order.stock.issued+=issued.raw;
+      order.stock.btp+=n2(parseFloat(row.BTP));
       order.selectable=order.selectable&&line.selectable;
       order.yellow=order.yellow||line.yellow;
     }
@@ -6581,6 +6590,18 @@ function UnplannedOrderPicker({orderLines,selectedCustomers,onClose,onApply,incl
   const selectedCustomerKeys=new Set(selectedOrders.filter(order=>order.selectable).flatMap(order=>[...order.customerKeys]));
   const selectedBalance=selectedOrders.reduce((total,order)=>total+order.balance,0);
   const apply=()=>{onApply(selectedCustomerKeys);onClose();};
+  const filterExtras=<>
+    <div className="rake-unplanned-remarks-filter">
+      <SimulatorMultiFilter label={remarkSel.size?`Remarks (${remarkSel.size})`:'Remarks'} noun="remarks" options={remarkOptions} selected={remarkSel} searchable
+        onChange={(value,checked)=>setRemarkSel(previous=>{const next=new Set(previous);if(checked)next.add(value);else next.delete(value);return next;})}
+        onSelectAll={(values,checked)=>setRemarkSel(previous=>{const next=new Set(previous);values.forEach(value=>checked?next.add(value):next.delete(value));return next;})}/>
+    </div>
+    <button type="button" className="rake-simulator-yellow-toggle" role="switch" aria-checked={includeYellow}
+      title="Yellow goods cannot normally go by rake. Off = excluded from unplanned orders."
+      onClick={onToggleYellow}>
+      <span className="rake-simulator-yellow-track"><span/></span>Yellow goods: {includeYellow?'Included':'Not included'}
+    </button>
+  </>;
   return ReactDOM.createPortal(<div className="rake-unplanned-backdrop">
     <section ref={dialogRef} className="rake-unplanned-picker" role="dialog" aria-modal="true"
       aria-labelledby="rake-unplanned-picker-title">
@@ -6590,24 +6611,19 @@ function UnplannedOrderPicker({orderLines,selectedCustomers,onClose,onApply,incl
         </div>
         <button type="button" onClick={onClose}>Close</button>
       </header>
-      <div className="rake-unplanned-yellow-filter">
-        <div className="rake-unplanned-remarks-filter">
-          <SimulatorMultiFilter label={remarkSel.size?`Remarks (${remarkSel.size})`:'Remarks'} noun="remarks" options={remarkOptions} selected={remarkSel} searchable
-            onChange={(value,checked)=>setRemarkSel(previous=>{const next=new Set(previous);if(checked)next.add(value);else next.delete(value);return next;})}
-            onSelectAll={(values,checked)=>setRemarkSel(previous=>{const next=new Set(previous);values.forEach(value=>checked?next.add(value):next.delete(value));return next;})}/>
-        </div>
-        <button type="button" className="rake-simulator-yellow-toggle" role="switch" aria-checked={includeYellow}
-          title="Yellow goods cannot normally go by rake. Off = excluded from unplanned orders."
-          onClick={onToggleYellow}>
-          <span className="rake-simulator-yellow-track"><span/></span>Yellow goods: {includeYellow?'Included':'Not included'}
-        </button>
-      </div>
+      {renderFilters(filterExtras)}
       <div className="rake-unplanned-picker-count">{orders.length.toLocaleString()} sales orders available</div>
       <div className="rake-unplanned-lines" tabIndex={0} aria-label="Unplanned sales orders">
         <table>
           <thead><tr>
-            <th scope="col">STO</th><th scope="col">Party City</th>
-            <th scope="col">Sold To Party Name</th><th scope="col">SO No</th><th scope="col">Bal to PGI</th>
+            <th scope="col" rowSpan={2}>STO</th><th scope="col" rowSpan={2}>Party City</th>
+            <th scope="col" rowSpan={2}>Sold To Party Name</th><th scope="col" rowSpan={2}>SO No</th>
+            <th scope="colgroup" colSpan={2}>Plate stock (MT)</th>
+            {['BTR (MT)','Slab stock (MT)','BTC (MT)','Issued (MT)','BTP (MT)','Bal to PGI (MT)'].map(label=><th key={label} scope="col" rowSpan={2}>{label}</th>)}
+          </tr>
+          <tr>
+            <th scope="col" title="FG UR Stock from EBTP">FG</th>
+            <th scope="col" title="Plate stock minus FG UR stock">WIP</th>
           </tr></thead>
           <tbody>
             {orderGroups.map(stateGroup=><React.Fragment key={stateGroup.key}>
@@ -6640,12 +6656,19 @@ function UnplannedOrderPicker({orderLines,selectedCustomers,onClose,onApply,incl
                           return next;
                         })}/><span>{order.soNo}</span>{order.yellow&&<small className="rake-unplanned-yellow-tag">(Yellow goods)</small>}</label>
                     </td>
+                    <td className="rake-unplanned-stock">{fmt(order.stock.fg)}</td>
+                    <td className="rake-unplanned-stock">{fmt(order.stock.wip)}</td>
+                    <td className="rake-unplanned-stock">{fmt(order.stock.btr)}</td>
+                    <td className="rake-unplanned-stock">{fmt(order.stock.slab)}</td>
+                    <td className="rake-unplanned-stock">{fmt(order.stock.btc)}</td>
+                    <td className="rake-unplanned-stock">{fmt(order.stock.issued)}</td>
+                    <td className="rake-unplanned-stock">{order.stock.btp.toLocaleString('en-IN',{minimumFractionDigits:3,maximumFractionDigits:3})}</td>
                     <td className="rake-unplanned-balance">{fmt(order.balance,2)}</td>
                   </tr>)}
                 </React.Fragment>)}
               </React.Fragment>)}
             </React.Fragment>)}
-            {!orders.length&&<tr><td colSpan={5} className="rake-unplanned-empty">No unplanned sales orders match the current filters.</td></tr>}
+            {!orders.length&&<tr><td colSpan={12} className="rake-unplanned-empty">No unplanned sales orders match the current filters.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -6721,7 +6744,7 @@ function PlannedOrderSummary({plannedRows,onClose}){
   </div>,document.body);
 }
 
-function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=false,onToggleYellow=()=>{},hub,selectedCustomers,onToggleCustomer,onApplyCustomerSelection,onClearSelection,isDark,plannedBalance=0}){
+function SimulatorIndiaMap({leftPanel,unplannedFilters,rows,dialogRows,plannedRows,includeYellow=false,onToggleYellow=()=>{},hub,selectedCustomers,onToggleCustomer,onApplyCustomerSelection,onClearSelection,isDark,plannedBalance=0}){
   const mapRef=useRef(null);
   const mapInst=useRef(null);
   const markersRef=useRef(new Map());
@@ -7092,7 +7115,7 @@ function SimulatorIndiaMap({leftPanel,rows,dialogRows,plannedRows,includeYellow=
         </div>
     </aside>
     {plannedSummaryOpen&&<PlannedOrderSummary plannedRows={plannedRows} onClose={()=>setPlannedSummaryOpen(false)}/>}
-    {orderPickerOpen&&<UnplannedOrderPicker orderLines={orderLines} selectedCustomers={selectedCustomers} includeYellow={includeYellow} onToggleYellow={onToggleYellow}
+    {orderPickerOpen&&<UnplannedOrderPicker orderLines={orderLines} selectedCustomers={selectedCustomers} includeYellow={includeYellow} onToggleYellow={onToggleYellow} renderFilters={unplannedFilters}
       onClose={()=>setOrderPickerOpen(false)} onApply={onApplyCustomerSelection}/>}
   </div>;
 }
@@ -7241,12 +7264,36 @@ function RakeSimulator({rows,active}){
     setSelectedCustomers(new Set());
   };
   const clearLocations=()=>{setRegions(new Set());setStates(new Set());setCities(new Set());setSelectedCustomers(new Set());};
+  const clearFilters=()=>{clearLocations();setSupplyConditions(new Set());};
   const selectedFilters=[
     ...Array.from(regions,value=>({id:`region:${value}`,label:`Region: ${value}`,remove:()=>toggleRegion(value,false)})),
     ...Array.from(states,value=>({id:`state:${value}`,label:`State (STO): ${value}`,remove:()=>toggleState(value,false)})),
     ...Array.from(cities,value=>({id:`city:${value}`,label:`Ship to city: ${value}`,remove:()=>{toggleValue(setCities,value,false);setSelectedCustomers(new Set());}})),
     ...Array.from(supplyConditions,value=>({id:`supply:${value}`,label:`Supply conditions: ${value}`,remove:()=>{toggleValue(setSupplyConditions,value,false);setSelectedCustomers(new Set());}})),
   ];
+  const renderFilters=(title,modifierClass='',inlineClear=false,extraControls=null)=><div className={`rake-simulator-filters ${modifierClass}`}>
+    <h3>{title}</h3>
+    <div className="rake-simulator-filter-row">
+      <SimulatorMultiFilter label="Region" noun="regions" options={regionOptions} selected={regions} onChange={toggleRegion} onSelectAll={toggleAllRegions}/>
+      <SimulatorMultiFilter label="State (STO)" noun="states" options={stateOptions} selected={states} onChange={toggleState} onSelectAll={toggleAllStates}/>
+      <SimulatorMultiFilter label="Ship to city" noun="cities" options={cityOptions} selected={cities}
+        onChange={(value,checked)=>{toggleValue(setCities,value,checked);setSelectedCustomers(new Set());}}
+        onSelectAll={toggleAllCities} searchable/>
+      <SimulatorMultiFilter label="Supply conditions" noun="supply conditions" options={htcOptions}
+        selected={supplyConditions} onChange={(value,checked)=>{toggleValue(setSupplyConditions,value,checked);setSelectedCustomers(new Set());}}
+        onSelectAll={toggleAllSupplyConditions}/>
+      {extraControls}
+      {inlineClear&&<button className="rake-simulator-clear-filters" type="button" onClick={clearFilters}>Clear filters</button>}
+    </div>
+    {!!selectedFilters.length&&<div className="rake-simulator-selected-filters" role="group" aria-label="Selected filters">
+      <strong>Selected:</strong>
+      {selectedFilters.map(filter=><span className="rake-simulator-selected-filter" key={filter.id}>
+        <span>{filter.label}</span>
+        <button type="button" aria-label={`Remove ${filter.label} filter`} onClick={filter.remove}>×</button>
+      </span>)}
+    </div>}
+    {!inlineClear&&<button className="rake-simulator-clear-filters" type="button" onClick={clearFilters}>Clear filters</button>}
+  </div>;
   const selectScope=nextScope=>{
     setScope(nextScope);
     clearLocations();setSupplyConditions(new Set());
@@ -7279,28 +7326,8 @@ function RakeSimulator({rows,active}){
             onClick={()=>selectScope(mode.id)}>{mode.label}</button>)}
         </div>
       </div>
-      <div className="rake-simulator-filters">
-          <h3>Filter available orders</h3>
-          <div className="rake-simulator-filter-row">
-            <SimulatorMultiFilter label="Region" noun="regions" options={regionOptions} selected={regions} onChange={toggleRegion} onSelectAll={toggleAllRegions}/>
-            <SimulatorMultiFilter label="State (STO)" noun="states" options={stateOptions} selected={states} onChange={toggleState} onSelectAll={toggleAllStates}/>
-            <SimulatorMultiFilter label="Ship to city" noun="cities" options={cityOptions} selected={cities}
-              onChange={(value,checked)=>{toggleValue(setCities,value,checked);setSelectedCustomers(new Set());}}
-              onSelectAll={toggleAllCities} searchable/>
-            <SimulatorMultiFilter label="Supply conditions" noun="supply conditions" options={htcOptions}
-              selected={supplyConditions} onChange={(value,checked)=>{toggleValue(setSupplyConditions,value,checked);setSelectedCustomers(new Set());}}
-              onSelectAll={toggleAllSupplyConditions}/>
-          </div>
-          {!!selectedFilters.length&&<div className="rake-simulator-selected-filters" role="group" aria-label="Selected filters">
-            <strong>Selected:</strong>
-            {selectedFilters.map(filter=><span className="rake-simulator-selected-filter" key={filter.id}>
-              <span>{filter.label}</span>
-              <button type="button" aria-label={`Remove ${filter.label} filter`} onClick={filter.remove}>×</button>
-            </span>)}
-          </div>}
-          <button className="rake-simulator-clear-filters" type="button" onClick={()=>{clearLocations();setSupplyConditions(new Set());}}>Clear filters</button>
-      </div>
-      </>} rows={visibleRows} dialogRows={filteredRows} plannedRows={plannedRows} includeYellow={includeYellow} onToggleYellow={()=>setIncludeYellow(value=>!value)} hub={sidingHub} isDark={C.isDark} selectedCustomers={selectedCustomers} plannedBalance={plannedBalance}
+        {renderFilters('Filter available orders')}
+      </>} unplannedFilters={extraControls=>renderFilters('Filter unplanned orders','rake-simulator-unplanned-picker-filters',true,extraControls)} rows={visibleRows} dialogRows={filteredRows} plannedRows={plannedRows} includeYellow={includeYellow} onToggleYellow={()=>setIncludeYellow(value=>!value)} hub={sidingHub} isDark={C.isDark} selectedCustomers={selectedCustomers} plannedBalance={plannedBalance}
         onToggleCustomer={toggleCustomer} onApplyCustomerSelection={setSelectedCustomers} onClearSelection={()=>setSelectedCustomers(new Set())}/>
       <div className="rake-simulator-results">
         <div className="rake-simulator-results-heading">
