@@ -39,6 +39,11 @@
 .rake-probable .backup-column-filter-clear{align-self:flex-end;min-height:30px;padding:4px 8px;border:1px solid var(--bdr);border-radius:6px;background:var(--s2);color:var(--text);font-size:11px}
 .rake-probable .backup-column-filter-clear:disabled{opacity:.55;cursor:default}
 .merge-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.merge-table th,.merge-table td{padding:8px 14px;text-align:left;border-bottom:1px solid var(--bdr);white-space:nowrap}.merge-table th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:700}.merge-table .num{text-align:right}.merge-table tbody tr:first-child td{background:var(--s2)}
+.merge-pick{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border-radius:999px;border:1px solid var(--border,#3a3f4b);background:transparent;color:var(--dim);font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.merge-pick:hover{border-color:#f59e0b;color:var(--text,#e5e7eb)}
+.merge-pick[data-on="true"]{background:rgba(245,158,11,.16);border-color:#f59e0b;color:#fbbf24}
+.merge-pick-box{width:20px;height:20px;border-radius:6px;border:2px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1}
+.merge-pick[data-on="true"] .merge-pick-box{background:#f59e0b;border-color:#f59e0b;color:#1a1a1a}
 .rake-action-btn{display:inline-flex;align-items:center;gap:6px;background:var(--s2);border:1px solid var(--bdrHi);border-radius:6px;color:var(--text);font-family:var(--font-heading,var(--font-body));font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:6px 12px;cursor:pointer;flex-shrink:0;white-space:nowrap;transition:all .15s}.rake-action-btn:hover:not(:disabled){background:var(--s3);color:var(--primary)}.rake-action-btn[data-on=true],.rake-action-btn[aria-pressed=true]{border-color:var(--sky);color:var(--sky)}.rake-action-btn:disabled{opacity:.5;cursor:default}.rake-predictor-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .rake-probable .backup-main .probable-table-scroll th,.rake-probable .backup-main .probable-table-scroll td{padding:3px 6px;font-size:11px;line-height:1.25;white-space:nowrap}.rake-probable .backup-main .probable-table-scroll td:nth-child(3){max-width:170px;overflow:hidden;text-overflow:ellipsis}.rake-probable .backup-main .probable-table-scroll .backup-qty{text-align:right;font-variant-numeric:tabular-nums}.rake-probable .probable-table-scroll{min-height:140px}.rake-probable .probable-table-scroll table{min-width:760px}.rake-probable header,.rake-probable footer,.probable-mapping,.rake-probable p{flex-shrink:0}
 .probable-mapping>div{position:static!important;max-width:none!important}.rake-probable button{padding:8px 12px;cursor:pointer}
@@ -1807,6 +1812,40 @@ const FREIGHT_RATES={
   "SUW":{name:"SUW(Sukhisewaniyan),Bhopal,MP",region:"Center",state:"Madhya Pradesh",rateN:2416.9,handN:206.76,destN:{"BHOPAL":356.66,"CHINDWARA":1705.74,"DEWAS":1028.61,"DHAR":1240.54,"INDORE":1028.61,"NEEMUCH":1617.87,"PITHAMPUR":1111.32,"RAISEN":356.66,"SEHORE":925.24,"UJJAIN":1100.98}},
   "TPGY":{name:"TPGY (TIRUCHIRAPALLI GOODS) Tiruchirapalli, Tamil Nadu",region:"South",state:"Tamil Nadu",rateN:3648.78,handN:247.45,rateO:3648.78,handO:247.45,destN:{"BANGALORE":1567.19,"BELLARY":2165.2,"HOSUR":1495.02,"KANCHIPURAM":1226.94,"KATTUPALLI":1391.91,"PUDUKKOTTAI":458.82,"SANOORAPATTI":458.82,"SENGIPATTI":494.9,"SRICITY":1391.91,"SRIPERUMBUDUR":1237.25,"THANJAVUR":701.11,"TIRUCHIRAPPALLI":519.65,"TIRUVALLUR":1271.28,"TRICHY":519.65,"TUTICORIN":1340.36,"VELLORE":1309.43},destO:{"SENGIPATTI":618.63}},
 };
+/* Parse the monthly "Rail Freight" sheet (flat rows: siding × destination × cargo type) into the FREIGHT_RATES shape.
+   Uses the Total Plate column only. Returns {rates, warnings}. */
+function parseFreightRows(aoa){
+  const norm=s=>String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();
+  const hi=aoa.findIndex(r=>r.some(c=>/^from railway siding/.test(norm(c)))&&r.some(c=>/^total plate/.test(norm(c))));
+  if(hi<0)throw new Error('Header row not found (need "From Railway Siding" and "Total Plate" columns)');
+  const H=aoa[hi].map(norm),col=re=>H.findIndex(h=>re.test(h));
+  const C={reg:col(/^region/),sid:col(/^from railway siding/),nm:col(/^siding name/),sst:col(/^siding state/),dst:col(/^to destination/),
+    cg:col(/^cargo type/),rate:col(/^total plate/),hand:col(/^handling/),sec:col(/^secondary/)};
+  const miss=Object.entries(C).filter(([k,v])=>v<0&&k!=='nm'&&k!=='sst'&&k!=='reg').map(([k])=>k);
+  if(miss.length)throw new Error('Missing column(s): '+miss.join(', '));
+  const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0;};
+  const rates={},warnings=[];let n=0;
+  for(const r of aoa.slice(hi+1)){
+    const code=String(r[C.sid]??'').trim().toUpperCase();
+    if(!code)continue;
+    n++;
+    const odc=/odc/i.test(String(r[C.cg]??'')),k=odc?'O':'N';
+    const f=rates[code]||(rates[code]={name:String(r[C.nm]??'').trim()||code,region:String(r[C.reg]??'').trim(),state:String(r[C.sst]??'').trim(),destN:{}});
+    if(f['rate'+k]==null){f['rate'+k]=num(r[C.rate]);f['hand'+k]=num(r[C.hand]);}
+    const d=String(r[C.dst]??'').replace(/\s+/g,' ').trim().toUpperCase()||'*';
+    f['dest'+k]=f['dest'+k]||{};
+    f['dest'+k][d]=num(r[C.sec]);
+  }
+  if(!n)throw new Error('No data rows found');
+  return{rates,warnings,rows:n};
+}
+
+function applyFreightRates(rates){
+  for(const k of Object.keys(FREIGHT_RATES))delete FREIGHT_RATES[k];
+  Object.assign(FREIGHT_RATES,rates);
+  window.dispatchEvent(new Event('rake-dormant-changed')); // recompute rows with the new rates
+}
+
 // Siding aliases: codes in CITY_MAP that differ from FREIGHT_RATES keys
 const SIDING_ALIASES={
   'TRICHY':'TPGY',          // Tiruchirapalli = TPGY
@@ -4203,6 +4242,72 @@ function SidingActiveManager(){
     </section></div>,document.body)}
   </>;
 }
+/* Monthly freight table: admin uploads "Rail Freight.xlsx"; every month is kept and one is active for all users. */
+function FreightRatesManager(){
+  const[open,setOpen]=useState(false);
+  const[info,setInfo]=useState({admin:false,active:null,versions:[]});
+  const[pending,setPending]=useState(null);
+  const[eff,setEff]=useState('');
+  const[msg,setMsg]=useState('');
+  const load=async()=>{
+    try{
+      const r=await fetch(dashboardApiUrl('/api/freight-rates'),{cache:'no-store',credentials:'same-origin'});
+      if(!r.ok)return;const j=await r.json();
+      setInfo({admin:j.admin,active:j.active,versions:j.versions||[]});
+      if(j.rates&&j.active!==window._freightActive){window._freightActive=j.active;applyFreightRates(j.rates);}
+    }catch{}
+  };
+  useEffect(()=>{load();},[]);
+  const post=async body=>{
+    setMsg('Saving…');
+    try{
+      const r=await fetch(dashboardApiUrl('/api/freight-rates'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);
+      setInfo({admin:j.admin,active:j.active,versions:j.versions||[]});
+      if(j.rates){window._freightActive=j.active;applyFreightRates(j.rates);}
+      setPending(null);setMsg('Saved — '+j.active+' is active');
+    }catch(e){setMsg('Failed: '+e.message);}
+  };
+  const pick=async f=>{
+    if(!f)return;setMsg('Reading…');setPending(null);
+    try{
+      const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+      const aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+      const{rates,rows}=parseFreightRows(aoa);
+      const codes=Object.keys(rates);
+      const known=c=>SIDING_COORDS[c]||SIDING_COORDS[SIDING_ALIASES[c]];
+      setPending({rates,rows,added:codes.filter(c=>!FREIGHT_RATES[c]),removed:Object.keys(FREIGHT_RATES).filter(c=>!rates[c]),noCoords:codes.filter(c=>!known(c))});
+      const m=/(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3})[A-Za-z]*[\s-]+(\d{2,4})/.exec(f.name);
+      setMsg('');if(m){const mo='janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m[2].toLowerCase())/3+1;const y=+m[3]<100?2000+ +m[3]:+m[3];if(mo%1===0)setEff(`${y}-${String(mo).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`);}
+    }catch(e){setMsg('Could not read file: '+e.message);}
+  };
+  const list=a=>a.length?a.join(', '):'none';
+  return<>
+    <button type="button" onClick={()=>{setOpen(true);load();}} style={{margin:'4px 0',fontSize:12,cursor:'pointer'}}>Freight rates{info.active?` (${info.active})`:' (built-in)'}</button>
+    {open&&ReactDOM.createPortal(<div className="rake-probable-backdrop" onClick={()=>setOpen(false)}><section className="rake-probable" role="dialog" aria-label="Freight rates" onClick={e=>e.stopPropagation()}>
+      <header><div><h3>Monthly freight rates</h3><small>Active: {info.active||'built-in table (1 Jun 2026)'}.{!info.admin&&' View only: admin access required to upload.'}</small></div><button onClick={()=>setOpen(false)}>Close</button></header>
+      <div style={{overflow:'auto',padding:12,display:'grid',gap:12,fontSize:12}}>
+        {info.admin&&<div style={{display:'grid',gap:8}}>
+          <label>Rail Freight file (.xlsx) <input type="file" accept=".xlsx,.xls" onChange={e=>pick(e.target.files[0])}/></label>
+          {pending&&<>
+            <label>Effective from <input type="date" value={eff} onChange={e=>setEff(e.target.value)}/></label>
+            <div>{Object.keys(pending.rates).length} sidings from {pending.rows} rows (Total Plate column).</div>
+            <div>New sidings: {list(pending.added)}</div>
+            <div>Sidings missing from this file (will have no rates): {list(pending.removed)}</div>
+            {pending.noCoords.length>0&&<div style={{color:'#f59e0b'}}>No map coordinates for: {list(pending.noCoords)} — merge/dormant distance won't work for these.</div>}
+            <div><button disabled={!/^\d{4}-\d{2}-\d{2}$/.test(eff)} onClick={()=>window.confirm(`Make ${eff} the active freight table for all users?`)&&post({effective:eff,rates:pending.rates,rows:pending.rows})}>Upload &amp; activate</button></div>
+          </>}
+        </div>}
+        <table className="merge-table"><thead><tr><th>Effective</th><th className="num">Sidings</th><th>Uploaded by</th><th>On</th><th/></tr></thead><tbody>
+          {info.versions.map(v=><tr key={v.effective}><td>{v.effective}{v.effective===info.active?' ✓':''}</td><td className="num">{v.sidings}</td><td>{v.uploadedBy}</td><td>{String(v.uploadedAt).slice(0,10)}</td>
+            <td>{info.admin&&v.effective!==info.active&&<button onClick={()=>post({activate:v.effective})}>Activate</button>}</td></tr>)}
+          {!info.versions.length&&<tr><td colSpan={5}>No uploads yet — using the built-in table.</td></tr>}
+        </tbody></table>
+        <span role="status">{msg}</span>
+      </div>
+    </section></div>,document.body)}
+  </>;
+}
 /* Upserts UID → MODE pairs into the shared Plan UID sheet (existing UIDs updated, new ones appended). */
 function SavePlanButton({getAssignments,label='Save plan to sheet',disabled=false,stop=false}){
   const[state,setState]=useState({busy:false,msg:''});
@@ -5272,11 +5377,13 @@ function RakePredictor({rows,visible=true,plannedData}){
           {/* Card header */}
           <div role="button" tabIndex={0} className="rake-folder-cover" aria-expanded={openSidings.has(siding)} onClick={()=>toggleSiding(siding)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleSiding(siding);}}} aria-label={`Expand or collapse ${siding} rakes`}>
             <div style={{flex:1,minWidth:0}}>
+              <div style={{marginBottom:8}}>
+                <button type="button" className="merge-pick" data-on={mergeSel.has(siding)} aria-pressed={mergeSel.has(siding)} aria-label={`Select ${siding} for merge`} title="Select for merge analysis"
+                  onClick={e=>{e.stopPropagation();setMergeSel(prev=>{const n=new Set(prev);n.has(siding)?n.delete(siding):n.add(siding);return n;});}} onKeyDown={e=>e.stopPropagation()}>
+                  <span className="merge-pick-box">{mergeSel.has(siding)?'✓':''}</span>{mergeSel.has(siding)?'Selected':'Select to merge'}
+                </button>
+              </div>
               <div style={{display:'flex',alignItems:'center',gap:7,flexWrap:'wrap',marginBottom:6}}>
-                <label className="merge-select" style={{display:'inline-flex',alignItems:'center',cursor:'pointer'}} title="Select for merge analysis" onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
-                  <input type="checkbox" checked={mergeSel.has(siding)} aria-label={`Select ${siding} for merge`}
-                    onChange={()=>setMergeSel(prev=>{const n=new Set(prev);n.has(siding)?n.delete(siding):n.add(siding);return n;})}/>
-                </label>
                 <h3 className="rake-siding-name">{siding}</h3><RBadge region={region}/>
               </div>
               <div style={{fontSize:12,color:'var(--dim)',display:'flex',gap:'4px 8px',flexWrap:'wrap',marginTop:6}}>
@@ -5896,6 +6003,7 @@ function FilterPanel({allR,allS,allO,allM,allWagon,allHTC,allRem,allCust,
     <ReverseLimitSlider main className="reverse-limit reverse-limit-main"/>
     <IncludeHtcToggle/>
     <SidingActiveManager/>
+    <FreightRatesManager/>
     {/* header */}
     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexShrink:0,paddingTop:mob?2:0}}>
       <span style={{fontFamily:F.h,fontSize:12,fontWeight:700,color:'var(--mute)',letterSpacing:'.14em',textTransform:'uppercase'}}>Filters</span>
