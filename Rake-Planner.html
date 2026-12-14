@@ -1610,6 +1610,7 @@ const DD=[
   // ── Identity ──
   {k:'SO No.',             lbl:'SO No.',       t:'s',w:120},
   {k:'_LineItem',          lbl:'Item',         t:'s',w:72},
+  {k:'UID',                lbl:'UID',          t:'s',w:120},
   {k:'Sold To Party Name', lbl:'Customer',     t:'s',w:200},
   {k:'Ship To Party City', lbl:'City',         t:'s',w:130},
   {k:'Ext Grade',          lbl:'Grade',        t:'s',w:140},
@@ -2754,7 +2755,7 @@ function ProbableOrders({plan,predictedData,onClose}){
     const next={...previous};delete next[key];return next;
   });
   };
-  const download=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(picked.map(({ord,release})=>({Siding:plan.siding,SO:ord['SO No.'],Item:ord._LineItem||ord.SOItm,Customer:ord['Sold To Party Name'],City:ord['Ship To Party City'],State:ord._State,Grade:ord['Ext Grade'],'Length (m)':ord['Length Plan'],'Width (mm)':ord.Width,'Line':backupOrderLine(ord),'Supply condition':backupOrderSupplyCategory(ord),...Object.fromEntries(BACKUP_QTY_COLUMNS.map(q=>[q.label+' MT',q.value(ord)])),'Wagon type':ord._WagonType||'—','Planned mode':ord._ModeC||ord.MODE,Release:release,'Balance MT':ord['Bal to PGI'],Status:'DRAFT'}))),'Draft');XLSX.writeFile(wb,`Rake Draft ${plan.siding}.xlsx`);};
+  const download=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(picked.map(({ord,release})=>({Siding:plan.siding,UID:ord.UID,SO:ord['SO No.'],Item:ord._LineItem||ord.SOItm,Customer:ord['Sold To Party Name'],City:ord['Ship To Party City'],State:ord._State,Grade:ord['Ext Grade'],'Length (m)':ord['Length Plan'],'Width (mm)':ord.Width,'Line':backupOrderLine(ord),'Supply condition':backupOrderSupplyCategory(ord),...Object.fromEntries(BACKUP_QTY_COLUMNS.map(q=>[q.label+' MT',q.value(ord)])),'Wagon type':ord._WagonType||'—','Planned mode':ord._ModeC||ord.MODE,Release:release,'Balance MT':ord['Bal to PGI'],Status:'DRAFT'}))),'Draft');XLSX.writeFile(wb,`Rake Draft ${plan.siding}.xlsx`);};
   return ReactDOM.createPortal(<div className="rake-probable-backdrop"><section ref={dialogRef} className="rake-probable backup-dialog" role="dialog" aria-modal="true" aria-label={`Backup orders for ${plan.siding}`}>
     <header><div><h3>{plan.siding} · Backup orders</h3></div><button onClick={onClose}>Close</button></header>
     <div className="backup-body"><div className="backup-main">
@@ -3173,7 +3174,7 @@ function TotalEbtpMap({rows,onClose}){
   },[groups]);
   const filterValues=useMemo(()=>Object.fromEntries(MAP_ORDER_COLUMNS.map(c=>[c.key,[...new Set(source.map(c.value))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))])),[source]);
   const tableRows=useMemo(()=>{
-    const filtered=source.filter(r=>(!city||orderPlaceKey(r)===city)&&(!siding||mapOrderSidingKey(r)===siding)&&(!search||[r['SO No.'],r._LineItem,r['Sold To Party Name'],r['Ship To Party City'],r._State,r._Siding,r._ODC].join(' ').toLowerCase().includes(search.toLowerCase()))&&MAP_ORDER_COLUMNS.every(c=>!columnFilters[c.key]||columnFilters[c.key].has(c.value(r))));
+    const filtered=source.filter(r=>(!city||orderPlaceKey(r)===city)&&(!siding||mapOrderSidingKey(r)===siding)&&(!search||[r.UID,r['SO No.'],r._LineItem,r['Sold To Party Name'],r['Ship To Party City'],r._State,r._Siding,r._ODC].join(' ').toLowerCase().includes(search.toLowerCase()))&&MAP_ORDER_COLUMNS.every(c=>!columnFilters[c.key]||columnFilters[c.key].has(c.value(r))));
     const column=MAP_ORDER_COLUMNS.find(c=>c.key===sort.key);
     return column?filtered.sort((a,b)=>(sort.direction==='asc'?1:-1)*(column.key==='balance'?Number(column.value(a))-Number(column.value(b)):column.value(a).localeCompare(column.value(b),undefined,{numeric:true,sensitivity:'base'}))):filtered;
   },[source,city,siding,search,columnFilters,sort]);
@@ -4583,21 +4584,21 @@ function TransportPlan({sidingData,onClose}){
       [`Siding: ${sid}  |  Unloading: ${sidCoords?.name||sid}  |  Generated: ${new Date().toLocaleString()}`],
       [`Forward orders: ${fwdCnt}  |  Reverse (≤${reverseLimit}km): ${revIncl}  |  Excluded: ${revExcl}`],
       [],
-      ['Direction','Dist (km)','Rake','SO No.','Item','Customer','City','Grade','Bal PGI MT','FG UR MT','WIP MT','FI Status','Payment','Mode'],
+      ['Direction','Dist (km)','Rake','UID','SO No.','Item','Customer','City','Grade','Bal PGI MT','FG UR MT','WIP MT','FI Status','Payment','Mode'],
       ...visible.map(o=>[
         o.direction==='forward'?'→ Forward':o.direction==='unknown'?'→ Road':'← Reverse',
         o.distFromUnload??'—',
         `Rake ${o.rake}`,
-        o.ord['SO No.']||'',o.ord._LineItem||'',o.ord['Sold To Party Name']||'',
+        o.ord.UID||'',o.ord['SO No.']||'',o.ord._LineItem||'',o.ord['Sold To Party Name']||'',
         o.ord['Ship To Party City']||'',o.ord['Ext Grade']||'',
         o.q,parseFloat(o.ord['FG UR Stock'])||0,o.ord._WIP||0,
         o.ord._FIStatus||'',o.ord['Payment Status']||'',o.ord['MODE']||'',
       ]),
     ];
     const ws=XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols']=[12,10,8,12,8,26,18,16,12,12,10,14,12,14].map(w=>({wch:w}));
+    ws['!cols']=[12,10,8,14,12,8,26,18,16,12,12,10,14,12,14].map(w=>({wch:w}));
     ws['!freeze']={xSplit:0,ySplit:5};
-    ws['!autofilter']={ref:`A5:N5`};
+    ws['!autofilter']={ref:`A5:O5`};
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,ws,'Transport Plan');
     XLSX.writeFile(wb,`JSP_TransportPlan_${sid}_${new Date().toISOString().slice(0,10)}.xlsx`);
@@ -5194,7 +5195,7 @@ function RakeDrillPanel({rakePlan,rakeIdx,onClose,mob}){
   });
 
   const s2=srch.toLowerCase();
-  const rows=srch?sorted.filter(({ord})=>[ord['SO No.'],ord['Sold To Party Name'],ord['Ship To Party City'],ord['Ext Grade']].join(' ').toLowerCase().includes(s2)):sorted;
+  const rows=srch?sorted.filter(({ord})=>[ord.UID,ord['SO No.'],ord['Sold To Party Name'],ord['Ship To Party City'],ord['Ext Grade']].join(' ').toLowerCase().includes(s2)):sorted;
 
   const togSort=k=>setSrt(p=>p.k===k?{...p,d:-p.d}:{k,d:-1});
   const SI=({k})=>srt.k===k?<span style={{color:C.amber,marginLeft:3}}>{srt.d===-1?'↓':'↑'}</span>:<span style={{opacity:.2,marginLeft:2}}>↕</span>;
@@ -5844,7 +5845,7 @@ function DrillPanel({rows,info,onClose,mob}){
 
   const filt=useMemo(()=>{
     let src=rows;
-    if(srch){const s=srch.toLowerCase();src=src.filter(r=>[r['SO No.'],r['Sold To Party Name'],r['Ship To Party City'],r['Ext Grade'],r['Current Order Status']].join(' ').toLowerCase().includes(s));}
+    if(srch){const s=srch.toLowerCase();src=src.filter(r=>[r.UID,r['SO No.'],r['Sold To Party Name'],r['Ship To Party City'],r['Ext Grade'],r['Current Order Status']].join(' ').toLowerCase().includes(s));}
     const col=DD.find(c=>c.k===srt.k);
     return[...src].sort((a,b)=>{
       if(col?.t==='s')return String(a[srt.k]||'').localeCompare(String(b[srt.k]||''))*srt.d;
@@ -7763,7 +7764,7 @@ function App(){
       if(excDummy&&isDummy(r['Sold To Party Name']))return false;
       if(selCust.size>0&&!selCust.has(r['Sold To Party Name']))return false;
       if(s){
-        const h=[r['SO No.'],r['Sold To Party Name'],r._Siding,r['Ship To Party City'],r['Ext Grade']].join(' ').toLowerCase();
+        const h=[r.UID,r['SO No.'],r['Sold To Party Name'],r._Siding,r['Ship To Party City'],r['Ext Grade']].join(' ').toLowerCase();
         if(!h.includes(s))return false;
       }
       return true;
@@ -8219,7 +8220,7 @@ function App(){
           color:'var(--mute)',fontSize:16,pointerEvents:'none'}}>⌕</span>
         <input style={{...inp,paddingLeft:34,paddingRight:srch?34:12,fontSize:13,
           background:'var(--s2)',borderRadius:'var(--radius-sm)'}}
-          placeholder="Search SO, customer, siding, city, grade…"
+          placeholder="Search UID, SO, customer, siding, city, grade…"
           value={srch} onChange={e=>setSrch(e.target.value)}/>
         {srch&&<button onClick={()=>setSrch('')} style={{
           position:'absolute',right:10,top:'50%',transform:'translateY(-50%)',
@@ -8272,7 +8273,7 @@ function App(){
         <span style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',
           color:'var(--mute)',fontSize:15,pointerEvents:'none'}}>⌕</span>
         <input style={{...inp,paddingLeft:30,paddingRight:srch?28:12,fontSize:13}}
-          placeholder="Search SO, customer, siding, city, grade…"
+          placeholder="Search UID, SO, customer, siding, city, grade…"
           value={srch} onChange={e=>setSrch(e.target.value)}/>
         {srch&&<button onClick={()=>setSrch('')} style={{
           position:'absolute',right:8,top:'50%',transform:'translateY(-50%)',
