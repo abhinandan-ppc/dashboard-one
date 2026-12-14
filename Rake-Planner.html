@@ -2167,6 +2167,15 @@ function segmentFor(name){
   const hit=SEGMENT_MAP.get(k);if(hit)return hit;
   return SEGMENT_RULES.find(r=>r.re.test(k))?.seg||'';
 }
+/* Default customer slicer: every customer ticked except Defence / Yellow Goods segments (excluded from rake logic),
+   so one customer can be un-ticked without 'select all' first. */
+const EXCLUDED_CUST_SEGMENT=/yellow\s*goods?|defen[cs]e/i;
+function defaultCustomerSelection(rows){
+  const all=new Set(),skip=new Set();
+  for(const r of rows){const n=r['Sold To Party Name'];if(!n)continue;all.add(n);if(EXCLUDED_CUST_SEGMENT.test(String(r._CustomerSegment||segmentFor(n)||'')))skip.add(n);}
+  const ok=[...all].filter(n=>!skip.has(n));
+  return new Set(ok.length?ok:all);
+}
 function isYellowGoodsCust(name){
   return segmentFor(name)==='YELLOW GOODS';
 }
@@ -7629,6 +7638,9 @@ function App(){
   const[excHold,setExcHold]   =useState(true);
   const[excDummy,setExcDummy] =useState(true);
   const{customer:selCust,setCustomer:setSelCust}=useReverseLimit(); // shared with Backup orders & Map table
+  const custDefault=useMemo(()=>defaultCustomerSelection(rows),[rows]);
+  const custInit=useRef(false);
+  useEffect(()=>{if(rows.length&&!custInit.current){custInit.current=true;if(!selCust.size)setSelCust(custDefault);}},[rows]); // restored session
   const[extraSelection,setExtraSelection]=useState({});
   const extraLabels={_State:'State / STO',_City:'City',_CustomerSegment:'Customer Segment',_GradeSegment:'Grade Segment',_ExportGroup:'Destination Group'};
   const extraOptions=useMemo(()=>Object.fromEntries(Object.keys(extraLabels).map(k=>[k,[...new Set(rows.map(r=>r[k]).filter(Boolean))].sort()])),[rows]);
@@ -7792,8 +7804,7 @@ function App(){
           return !mu.startsWith('HOLD')&&!mu.includes('PT');
         });
         setSelM(new Set(defaultModes));
-        const _allC2=[...new Set(processed.map(r=>r['Sold To Party Name']).filter(Boolean))];
-        setSelCust(new Set(_allC2)); // all customers selected by default — Yellow Goods route to Road, not hidden
+        setSelCust(defaultCustomerSelection(processed)); // all customers ticked except Defence / Yellow Goods
       }catch(err){alert('Parse error: '+err.message);}
       setLoading(false);
     };
@@ -7906,7 +7917,7 @@ function App(){
     setExtraSelection({});
     setSrch('');setSelR(new Set());setSelS(new Set());
     setCustT('All');setSelRem(defaultRemarkSelection(allRem));setExcHold(false);setExcDummy(false);
-    setSelO(new Set(allO));setSelM(new Set(allM));setSelCust(new Set());
+    setSelO(new Set(allO));setSelM(new Set(allM));setSelCust(defaultCustomerSelection(rows));
   };
   // Count only truly-narrowed filters (deselecting from a full set counts as active)
   const actCnt=selR.size+selS.size+Object.values(extraSelection).filter(s=>s.size).length
@@ -7918,7 +7929,7 @@ function App(){
     +(srch?1:0)
     +(selRem.size>0?1:0)
     +(excHold?1:0)+(excDummy?1:0)
-    +(selCust.size>0?1:0);
+    +(selCust.size>0&&!(selCust.size===custDefault.size&&[...selCust].every(c=>custDefault.has(c)))?1:0);
 
   const filterProps={planModes,allRows:rows,live:fileName==='Live Google Sheet',allR,allS,allO,allM,allWagon,allHTC,allRem,allCust,
     extraFilters:{labels:extraLabels,options:extraOptions,selected:extraSelection,set:(k,v)=>setExtraSelection(p=>({...p,[k]:v}))},
@@ -7972,8 +7983,7 @@ function App(){
         setSelO(new Set([...new Set(processed.map(r=>r['Sales Office']).filter(Boolean))]));
         const allModes=[...new Set(processed.map(r=>r['MODE']).filter(Boolean))];
         setSelM(new Set(allModes.filter(m=>{const mu=String(m).toUpperCase();return !mu.startsWith('HOLD')&&!mu.includes('PT');})));
-        const _allC2=[...new Set(processed.map(r=>r['Sold To Party Name']).filter(Boolean))];
-        setSelCust(new Set(_allC2)); // all customers selected by default — Yellow Goods route to Road, not hidden
+        setSelCust(defaultCustomerSelection(processed)); // all customers ticked except Defence / Yellow Goods
       }catch(e){console.error('CSV parse:',e);}
       setLoading(false);
       },50);
