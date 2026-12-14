@@ -2622,7 +2622,11 @@ function ProbableOrders({plan,predictedData,onClose}){
   const dialogRef=usePlanningDialog(onClose);
   const [selected,setSelected]=useState(()=>{try{const drafts=JSON.parse(localStorage.getItem('rake-plan-drafts-v1')||'[]');return new Set(drafts.filter(d=>d.siding===plan.siding).at(-1)?.orders||[]);}catch{return new Set();}});
   const [notice,setNotice]=useState('');
-  const[columnFilters,setColumnFilters]=useState({});
+  const[localFilters,setColumnFilters]=useState({});
+  const{supply,setSupply}=useReverseLimit();
+  const supplyLabel=raw=>RakePlanningRules.htcLabel(raw);
+  // Supply condition is the shared slicer: its selection lives in context (raw HTC codes), shown here as labels.
+  const columnFilters=useMemo(()=>supply.size?{...localFilters,supply:new Set([...supply].map(supplyLabel))}:localFilters,[localFilters,supply]);
   const[includeUnreleased,setIncludeUnreleased]=useState(false);
   const{km:reverseKm}=useReverseLimit();
   const options=useMemo(()=>RakePlanningRules.predictedOrdersMissingFromActual(predictedData,plan)
@@ -2659,10 +2663,17 @@ function ProbableOrders({plan,predictedData,onClose}){
     const record={siding:plan.siding,createdAt:new Date().toISOString(),orders:picked.map(({ord})=>RakePlanningRules.orderKey(ord)),addedMT:added};
     try{const drafts=JSON.parse(localStorage.getItem('rake-plan-drafts-v1')||'[]');localStorage.setItem('rake-plan-drafts-v1',JSON.stringify([...drafts.slice(-49),record]));setNotice('Draft saved on this device. EBTP assignments are unchanged.');}catch{setNotice('Local draft storage is unavailable. Use Download draft.');}
   };
-  const updateColumnFilter=(key,values)=>setColumnFilters(previous=>{
+  const updateColumnFilter=(key,values)=>{
+    if(key==='supply'){
+      const raw=['Q','FN','NON HTC','Q/T'];
+      setSupply(values===null?new Set():new Set([...values].map(l=>raw.find(r=>supplyLabel(r)===l)||l)));
+      return;
+    }
+    setColumnFilters(previous=>{
     if(values!==null)return{...previous,[key]:values};
     const next={...previous};delete next[key];return next;
   });
+  };
   const download=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(picked.map(({ord,release})=>({Siding:plan.siding,SO:ord['SO No.'],Item:ord._LineItem||ord.SOItm,Customer:ord['Sold To Party Name'],City:ord['Ship To Party City'],State:ord._State,Grade:ord['Ext Grade'],'Length (m)':ord['Length Plan'],'Width (mm)':ord.Width,'Line':backupOrderLine(ord),'Supply condition':backupOrderSupplyCategory(ord),...Object.fromEntries(BACKUP_QTY_COLUMNS.map(q=>[q.label+' MT',q.value(ord)])),'Wagon type':ord._WagonType||'—','Planned mode':ord._ModeC||ord.MODE,Release:release,'Balance MT':ord['Bal to PGI'],Status:'DRAFT'}))),'Draft');XLSX.writeFile(wb,`Rake Draft ${plan.siding}.xlsx`);};
   return ReactDOM.createPortal(<div className="rake-probable-backdrop"><section ref={dialogRef} className="rake-probable backup-dialog" role="dialog" aria-modal="true" aria-label={`Backup orders for ${plan.siding}`}>
     <header><div><h3>{plan.siding} · Backup orders</h3></div><button onClick={onClose}>Close</button></header>
@@ -2672,7 +2683,7 @@ function ProbableOrders({plan,predictedData,onClose}){
       {BACKUP_QUICK_FILTERS.map(key=>{const column=BACKUP_ORDER_FILTER_COLUMNS.find(c=>c.key===key);
         return<BackupOrderColumnFilter pill key={key} column={column} values={filterValues[key]} selected={columnFilters[key]}
           onChange={values=>updateColumnFilter(key,values)}/>;})}
-      {Object.keys(columnFilters).length>0&&<button type="button" className="backup-filter-clear-all" onClick={()=>setColumnFilters({})}>Clear filters</button>}
+      {Object.keys(columnFilters).length>0&&<button type="button" className="backup-filter-clear-all" onClick={()=>{setColumnFilters({});setSupply(new Set());}}>Clear filters</button>}
       <label className="backup-switch" title="Also list FI(1) released and waiting-for-FI orders">
         <input type="checkbox" role="switch" checked={includeUnreleased} onChange={e=>setIncludeUnreleased(e.target.checked)}/>
         <span className="backup-switch-track" aria-hidden="true"/>Include unreleased
@@ -4183,12 +4194,13 @@ function RakeAIAnalysis({sidingData,onClose}){
 /* Haversine distance in km */
 /* One reverse limit (km, default 100) shared by every map, plan and the backup list.
    The sidebar slider is the main control; the other sliders edit the same value. */
-const ReverseLimitContext=React.createContext({km:100,set:()=>{},htc:false,setHtc:()=>{}});
+const ReverseLimitContext=React.createContext({km:100,set:()=>{},htc:false,setHtc:()=>{},supply:new Set(),setSupply:()=>{}});
 const useReverseLimit=()=>React.useContext(ReverseLimitContext);
 function ReverseLimitProvider({children}){
   const[km,setKm]=useState(100);
   const[htc,setHtc]=useState(false); // include HTC orders in rake planning (default off)
-  const value=useMemo(()=>({km,set:v=>setKm(Math.min(800,Math.max(0,Number(v)||0))),htc,setHtc}),[km,htc]);
+  const[supply,setSupply]=useState(()=>new Set()); // shared supply-condition slicer (sidebar = master; Simulator & Backup orders follow it)
+  const value=useMemo(()=>({km,set:v=>setKm(Math.min(800,Math.max(0,Number(v)||0))),htc,setHtc,supply,setSupply}),[km,htc,supply]);
   return<ReverseLimitContext.Provider value={value}>{children}</ReverseLimitContext.Provider>;
 }
 function ReverseLimitSlider({className='reverse-limit',main=false}){
@@ -6057,32 +6069,7 @@ function FilterPanel({allR,allS,allO,allM,allWagon,allHTC,allRem,allCust,
 
     <div>
       <SL label="Supply Cond (HTC)"/>
-      <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
-        {allHTC.map(ht=>{
-          const active=selHTC.size>0&&selHTC.has(ht);
-          const hc=ht==='Q'?'#f43f5e':ht==='FN'?C.sky:ht==='NON HTC'?C.green:'#a78bfa';
-          return<button key={ht} onClick={()=>{
-            setSelHTC(p=>{
-              const n=new Set(p);
-              n.has(ht)?n.delete(ht):n.add(ht);
-              return n;
-            });
-          }} style={{
-            padding:'5px 12px',borderRadius:'var(--radius-pill)',cursor:'pointer',
-            fontSize:11,fontFamily:F.h,fontWeight:700,letterSpacing:'.05em',
-            border:`1.5px solid ${active?hc:'var(--bdr)'}`,
-            background:active?`${hc}22`:'transparent',
-            color:active?hc:'var(--dim)',transition:'all .15s'}}>
-            {ht}
-          </button>;
-        })}
-        {selHTC.size>0&&<button onClick={()=>setSelHTC(new Set())} style={{
-          padding:'5px 10px',borderRadius:'var(--radius-pill)',cursor:'pointer',
-          fontSize:11,fontFamily:F.b,border:'1px solid var(--bdr)',
-          background:'transparent',color:'var(--mute)',transition:'all .15s'}}>
-          ✕ Clear
-        </button>}
-      </div>
+      <MultiSel all={allHTC} sel={selHTC} onChange={setSelHTC} placeholder="All Supply Conditions" accent='#a78bfa'/>
     </div>
 
     <div>
@@ -6981,7 +6968,7 @@ function RakeSimulator({rows,active}){
   const[regions,setRegions]=useState(new Set());
   const[states,setStates]=useState(new Set());
   const[cities,setCities]=useState(new Set());
-  const[supplyConditions,setSupplyConditions]=useState(new Set());
+  const{supply:supplyConditions,setSupply:setSupplyConditions}=useReverseLimit(); // linked to the sidebar slicer
   const[includeYellow,setIncludeYellow]=useState(false);
   const[selectedCustomers,setSelectedCustomers]=useState(new Set());
   const tableScrollRef=useRef(null),tableRef=useRef(null),totalScrollRef=useRef(null),totalTableRef=useRef(null);
@@ -7338,7 +7325,7 @@ function App(){
   const[custT,setCustT]       =useState('All');
   const[selM,setSelM]         =useState(new Set());
   const[selWagon,setSelWagon]  =useState(new Set()); // wagon type slicer
-  const[selHTC,setSelHTC]      =useState(new Set());  // HTC slicer
+  const{supply:selHTC,setSupply:setSelHTC}=useReverseLimit();  // supply-condition master slicer (shared with Simulator & Backup orders)
   const[selRem,setSelRem]     =useState(new Set()); // set properly on file load
   const[excHold,setExcHold]   =useState(true);
   const[excDummy,setExcDummy] =useState(true);
