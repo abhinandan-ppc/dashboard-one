@@ -3287,6 +3287,7 @@ function TotalEbtpMap({rows,onClose}){
   },[source,city,siding,search,columnFilters,sort]);
   useEffect(()=>{setPage(0);ordersScroll.current?.scrollTo({top:0});},[columnFilters,sort]);
   useEffect(()=>{setPage(p=>Math.min(p,Math.max(0,Math.ceil(tableRows.length/100)-1)));},[tableRows.length]);
+  const drillOpen=useRef(false);drillOpen.current=!!drillKey;
   const placeIndex=useMemo(()=>{
     const out=[{label:'Jindal Steel Angul Plant',kind:'Plant',lat:ANGUL.lat,lng:ANGUL.lng}];
     for(const[code,h]of Object.entries(SIDING_COORDS))out.push({label:`${h.name} (${code})`,kind:'Siding',lat:h.lat,lng:h.lng});
@@ -3364,7 +3365,7 @@ function TotalEbtpMap({rows,onClose}){
     groups.forEach(g=>{
       if(!g.coords||g.coords.some(v=>!Number.isFinite(v)))return;
       const marker=L.circleMarker(g.coords,{radius:3.5+5*Math.sqrt(g.bal/maxBal),weight:2,color:'#fff',fillColor:'#0284c7',fillOpacity:.85}).addTo(layer);
-      const choose=()=>{const off=city===g.key;setCity(off?null:g.key);setDetailsCity(off?null:g.key);setSiding(null);setSearch('');setColumnFilters({});setPage(0);setSelected(null);ordersScroll.current?.scrollTo({top:0});};
+      const choose=()=>{if(drillOpen.current&&g.rows.length){setCity(g.key);setDetailsCity(g.key);setSiding(null);setSearch('');setColumnFilters({});setPage(0);setDrillKey(RakePlanningRules.orderKey(g.rows[0]));setSelected(RakePlanningRules.orderKey(g.rows[0]));return;}const off=city===g.key;setCity(off?null:g.key);setDetailsCity(off?null:g.key);setSiding(null);setSearch('');setColumnFilters({});setPage(0);setSelected(null);ordersScroll.current?.scrollTo({top:0});};
       const label=document.createElement('div');label.className='total-map-label';label.textContent=`${g.name} · ${fmt(g.bal)} MT · ${g.rows.length} orders`;marker.bindTooltip(label,{permanent:false,sticky:true,direction:'top',offset:[0,-6],className:'total-map-label',opacity:0.95});
       marker.on('click',choose);
       const el=marker.getElement();el?.setAttribute('tabindex','0');el?.setAttribute('role','button');el?.setAttribute('aria-label',`Show ${g.name} orders, ${fmt(g.bal)} MT`);
@@ -3375,7 +3376,7 @@ function TotalEbtpMap({rows,onClose}){
       const marker=L.circleMarker([hub.lat,hub.lng],{radius:9,weight:3,color:'#fff',fillColor:'#c026d3',fillOpacity:1}).addTo(layer);
       const label=document.createElement('div');label.className='total-map-label';label.textContent=[...hub.names].join(' / ');label.title=hub.name||'';
       marker.bindTooltip(label,{permanent:true,direction:'top',offset:[0,-8],className:'total-map-label total-map-label-sm',opacity:0.95});
-      const chooseSiding=()=>{setSiding(current=>current===hub.key?null:hub.key);setCity(null);setSelected(null);setSearch('');setColumnFilters({});setPage(0);ordersScroll.current?.scrollTo({top:0});};
+      const chooseSiding=()=>{if(drillOpen.current){const first=source.find(r=>mapOrderSidingKey(r)===hub.key);if(first){setSiding(hub.key);setCity(null);setSearch('');setColumnFilters({});setPage(0);setDrillKey(RakePlanningRules.orderKey(first));setSelected(RakePlanningRules.orderKey(first));return;}}setSiding(current=>current===hub.key?null:hub.key);setCity(null);setSelected(null);setSearch('');setColumnFilters({});setPage(0);ordersScroll.current?.scrollTo({top:0});};
       marker.on('click',chooseSiding);marker.getTooltip().on('click',chooseSiding);
       const element=marker.getElement();element?.setAttribute('tabindex','0');element?.setAttribute('role','button');element?.setAttribute('aria-label','Filter orders for siding '+[...hub.names].join(' / '));
       element?.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();chooseSiding();}});
