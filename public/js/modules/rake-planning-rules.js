@@ -22,7 +22,7 @@ globalThis.RakePlanningRules=(()=>{
       if(!selected||key(row._WagonType)==='ROAD-ODC')continue;
       {
         // Individual / Long rakes: unplanned = plain road orders only (not other rakes' orders).
-        if(key(row._ModeC)!=='ROAD'||key(row._Country)!=='INDIA')continue;
+        if(key(row._ModeC||row._ModeEbtp||row.MODE)!=='ROAD'||key(row._Country)!=='INDIA')continue;
         // Long modes only pair with LONG wagon type; non-long modes exclude LONG wagon type.
         // Long rakes carry only long plates; standard rakes never carry long plates.
         const isLongScope=selected.endsWith('(LONG)');

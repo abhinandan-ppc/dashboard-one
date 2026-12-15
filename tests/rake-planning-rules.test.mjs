@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import '../rake-planning-rules.js';
+import '../public/js/modules/rake-planning-rules.js';
 
 const rules=globalThis.RakePlanningRules;
 
@@ -63,4 +63,13 @@ test('simulatorCandidates counts only mode = Road (any case) as road',()=>{
     {'SO No.':'5','_LineItem':'1','_ModeC':'RAKE-KAV','Bal to PGI':'5',_Country:'India'},
   ];
   assert.deepEqual(rules.simulatorCandidates(rows,'BNHT').map(row=>row['SO No.']),['1','2']);
+});
+
+test('simulatorCandidates includes road orders unassigned by the Plan UID sheet',()=>{
+  const rows=[
+    {'SO No.':'1','_LineItem':'1','_ModeC':'','_ModeEbtp':'ROAD','Bal to PGI':'5',_Country:'India'},
+    {'SO No.':'2','_LineItem':'1','_ModeC':'RAKE-BNHT','_ModeEbtp':'ROAD','Bal to PGI':'5',_Country:'India'},
+    {'SO No.':'3','_LineItem':'1','_ModeC':'','_ModeEbtp':'RAKE-BNHT','Bal to PGI':'5',_Country:'India'},
+  ];
+  assert.deepEqual(rules.simulatorCandidates(rows,'BNHT').map(row=>row['SO No.']),['1']);
 });
