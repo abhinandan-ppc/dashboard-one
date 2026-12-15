@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="public/css/theme.css"/>
-<link rel="stylesheet" href="public/css/rake-map.css?v=53"/>
+<link rel="stylesheet" href="public/css/rake-map.css?v=54"/>
 <script src="jspl-local-api.js"></script>
 <style>
 .rake-probable-backdrop{position:fixed;inset:0;z-index:700;background:#0009;display:grid;place-items:center;padding:16px}
@@ -3409,6 +3409,18 @@ function TotalEbtpMap({rows,onClose}){
       const facts=[['Order qty',num('Order Qty_Live'),'qty'],['Balance to PGI',bal,'bal'],['FG UR',num('FG UR Stock'),'fg'],['WIP',num('_WIP'),'wip'],['Plate stock',num('Plate Stock'),'0'],['BTR',num('BTR'),'btr'],['Slab stock',num('Slab Stock'),'1'],['BTC',num('BTC'),'btc'],['Issued',num('ISSUED'),'2'],['BTP',num('BTP'),'btp']];
       const info=[['Customer',o['Sold To Party Name']],['Ship to',[o['Ship To Party City'],o._State].filter(Boolean).join(' / ')],['Grade',o['Ext Grade']],['Plan',[actualSidingForOrder(o)||o._Siding,o._ODC||o._WagonType].filter(Boolean).join(' / ')],['Size (T×W×L)',[o.Thick,o.Width,o['Length Plan']].filter(v=>v!==''&&v!=null).join(' × ')],['Order status',o['Current Order Status']],['FI remarks',o.Remarks],['Payment',o['Payment Status']]].filter(([,v])=>v);
       const idx=tableRows.findIndex(r=>RakePlanningRules.orderKey(r)===drillKey);
+      const balOf=r=>Math.max(0,n2(parseFloat(r['Bal to PGI']))),covOf=r=>Math.min(balOf(r),n2(parseFloat(r['Plate Stock']))+n2(parseFloat(r['Slab Stock']))+n2(parseFloat(r.ISSUED)));
+      const pctOf=list=>{const b=list.reduce((t,r)=>t+balOf(r),0);return b?Math.round(list.reduce((t,r)=>t+covOf(r),0)/b*100):0;};
+      const soLines=rows.filter(r=>String(r['SO No.'])===String(o['SO No.'])).sort((a,b)=>String(a._LineItem).localeCompare(String(b._LineItem),undefined,{numeric:true}));
+      const soBal=soLines.reduce((t,r)=>t+balOf(r),0);
+      const placeKey=orderPlaceKey(o),dest=source.filter(r=>orderPlaceKey(r)===placeKey);
+      const destBal=dest.reduce((t,r)=>t+balOf(r),0);
+      const ready=list=>[list.filter(r=>balOf(r)>0&&covOf(r)>=balOf(r)).length,list.filter(r=>/released/i.test(r._FIStatus||'')).length,list.filter(r=>payStatus(r)==='ok').length];
+      const[dStock,dFi,dPay]=ready(dest);
+      const sid=actualSidingForOrder(o)||o._Siding,isRail=RakePlanningRules.mapCategory(o)==='rail';
+      const sidRows=isRail?source.filter(r=>RakePlanningRules.mapCategory(r)==='rail'&&(actualSidingForOrder(r)||r._Siding)===sid):[];
+      const sidBal=sidRows.reduce((t,r)=>t+balOf(r),0),rakeCount=Math.max(1,Math.ceil(sidBal/RAKE_CAP)),sidFill=Math.round(sidBal/(rakeCount*RAKE_CAP)*100);
+      const[sStock,sFi,sPay]=ready(sidRows);
       const go=r=>{if(!r)return;setDrillKey(RakePlanningRules.orderKey(r));focus(r);};
       return <div className="total-map-drill" role="dialog" aria-label="Order drilldown" onKeyDown={e=>{if(e.key==='ArrowRight')go(tableRows[idx+1]);else if(e.key==='ArrowLeft')go(tableRows[idx-1]);else if(e.key==='Escape')setDrillKey(null);}}>
         <div className="total-map-drill-head"><button type="button" onClick={()=>setDrillKey(null)}>← Back</button><div><strong>{o['SO No.']} / {o._LineItem}</strong><span>{o['Sold To Party Name']}</span></div>
@@ -3420,6 +3432,21 @@ function TotalEbtpMap({rows,onClose}){
             <div className="drill-hero-status" data-state={left<=0?'ok':'short'}>{left<=0?'Fully covered':'Shortfall '+fmt(left,1)+' MT'}<small>{pct}% covered</small></div>
             <div className="total-map-drill-bar" role="progressbar" aria-label="Stock coverage of balance" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>{segs.map((g,i)=><span key={g.l} data-stage={i} style={{width:g.pct+'%'}} title={g.l+': '+fmt(g.used,1)+' MT'}/>)}</div>
             <ul className="drill-legend">{segs.map((g,i)=><li key={g.l}><i data-stage={i} aria-hidden="true"/>{g.l}<b>{fmt(g.used,1)}</b></li>)}</ul>
+          </section>
+          <section><h4>SO {o['SO No.']} · all lines</h4>
+            <div className="drill-so-wrap"><table className="drill-so"><thead><tr><th>Item</th><th>Ship to</th><th>Bal MT</th><th>Cover</th><th>Status</th></tr></thead>
+              <tbody>{soLines.map(r=>{const k=RakePlanningRules.orderKey(r),inView=source.some(x=>RakePlanningRules.orderKey(x)===k);return <tr key={k} data-current={k===drillKey} data-link={inView} onClick={()=>inView&&go(r)}><td>{r._LineItem}</td><td>{r['Ship To Party City']}</td><td>{fmt(balOf(r),1)}</td><td>{pctOf([r])}%</td><td>{r['Current Order Status']||'—'}</td></tr>;})}</tbody>
+              <tfoot><tr><td colSpan={2}>SO total · {soLines.length} line{soLines.length===1?'':'s'}</td><td>{fmt(soBal,1)}</td><td>{pctOf(soLines)}%</td><td/></tr></tfoot></table></div>
+          </section>
+          <section><h4>Rake status</h4>
+            <div className="drill-rake">
+              <div className="drill-rake-card"><span className="drill-kicker">Destination · {o['Ship To Party City']}</span>
+                <dl><div><dt>Orders</dt><dd>{dest.length}</dd></div><div><dt>Balance MT</dt><dd>{fmt(destBal,1)}</dd></div><div><dt>Stock covered</dt><dd>{pctOf(dest)}%</dd></div><div><dt>Stock-ready</dt><dd>{dStock}/{dest.length}</dd></div><div><dt>FI released</dt><dd>{dFi}/{dest.length}</dd></div><div><dt>Payment ok</dt><dd>{dPay}/{dest.length}</dd></div></dl></div>
+              <div className="drill-rake-card"><span className="drill-kicker">Siding plan · {sid||'—'}</span>
+                {isRail&&sidRows.length?<><dl><div><dt>Orders</dt><dd>{sidRows.length}</dd></div><div><dt>Planned MT</dt><dd>{fmt(sidBal,1)}</dd></div><div><dt>Rakes</dt><dd>{rakeCount}</dd></div><div><dt>Rake fill</dt><dd>{sidFill}%</dd></div><div><dt>Stock-ready</dt><dd>{sStock}/{sidRows.length}</dd></div><div><dt>FI / payment</dt><dd>{sFi} / {sPay}</dd></div></dl>
+                  <div className="drill-fill" role="progressbar" aria-label="Rake fill" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,sidFill)}><span style={{width:Math.min(100,sidFill)+'%'}}/></div></>
+                :<p className="drill-muted">Not on a rake plan (road, ODC or export).</p>}</div>
+            </div>
           </section>
           <section><h4>Quantities and stock (MT)</h4>
             <dl className="drill-ledger">{[['Order qty',num('Order Qty_Live')],['BTP',num('BTP')],['FG UR',num('FG UR Stock')],['WIP',num('_WIP')],['Plate stock',num('Plate Stock')],['BTR',num('BTR')],['Slab stock',num('Slab Stock')],['BTC',num('BTC')],['Issued',num('ISSUED')]].map(([l,v])=><div key={l} data-zero={v===0}><dt>{l}</dt><dd>{fmt(v,1)}</dd></div>)}</dl>
