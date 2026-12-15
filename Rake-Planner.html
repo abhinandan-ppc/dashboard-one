@@ -1885,7 +1885,7 @@ function exportEBTPWithMapping(rows,filenameSuffix=''){
   const dataRows=rows.map(r=>{
     const fc=freightCost(r);
     return[
-      ...allKeys.map(k=>k==='MODE'?(String(r['_ModeRaw']??r['_ModeC']??r[k]??'').trim()||'Road'):r[k]??''),
+      ...allKeys.map(k=>k==='MODE'?(m=>/^(RAKE|HOLD)-/i.test(m)?m:'Road')(String(r['_ModeRaw']??r['_ModeC']??r[k]??'').trim()):r[k]??''),
       r._State||'',r._Region||'',r._Siding||'',
       r._WagonType||'',r._HTC||getHTC(r['Ext Grade'],r['Supply Condition']),
       fc?fc.rakeRate:0, fc?fc.truckRate:0, fc?fc.totalRate:0,
