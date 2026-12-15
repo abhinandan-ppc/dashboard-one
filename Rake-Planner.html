@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="public/css/theme.css"/>
-<link rel="stylesheet" href="public/css/rake-map.css?v=43"/>
+<link rel="stylesheet" href="public/css/rake-map.css?v=44"/>
 <script src="jspl-local-api.js"></script>
 <style>
 .rake-probable-backdrop{position:fixed;inset:0;z-index:700;background:#0009;display:grid;place-items:center;padding:16px}
@@ -3396,31 +3396,6 @@ function TotalEbtpMap({rows,onClose}){
       <div className="total-map-orders">
         <div className="total-map-tools"><div className="total-map-selection"><strong aria-live="polite">{activeSiding?'Siding · '+[...activeSiding.names].join(' / '):activePlace?.name||'All locations'}</strong><span>{tableRows.length.toLocaleString()} orders</span><button onClick={()=>{setCity(null);setSiding(null);setSelected(null);setDetailsCity(null);setSearch('');setColumnFilters({});setSharedCust(new Set());setPage(0);ordersScroll.current?.scrollTo({top:0});fitLocations();}}>All locations</button></div><div className="map-stock-legend" aria-label="Stock progress legend"><span data-stage="0">Plate stock</span><span data-stage="1">Slab stock</span><span data-stage="2">Issued</span></div><input aria-label="Search mapped orders" placeholder="Search SO, customer, city or state…" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></div>
         <div ref={ordersScroll} className="probable-table-scroll" tabIndex={0} aria-label="Mapped orders table"><table className="map-orders-table"><thead><tr>{MAP_ORDER_COLUMNS.map(column=><th key={column.key} scope="col" aria-sort={sort.key===column.key?(sort.direction==='asc'?'ascending':'descending'):'none'}><div className="map-column-heading"><button type="button" className="map-column-sort" aria-label={`Sort by ${column.label}`} onClick={()=>setSort(current=>({key:column.key,direction:current.key===column.key&&current.direction==='asc'?'desc':'asc'}))}>{column.label}<span aria-hidden="true">{sort.key===column.key?(sort.direction==='asc'?'↑':'↓'):'↕'}</span></button><BackupOrderColumnFilter column={column} values={filterValues[column.key]} selected={columnFilters[column.key]} onChange={values=>{if(column.key==='customer'){setSharedCust(values===null?new Set():new Set(values));return;}setColumnFilters(current=>{const next={...current};if(values===null)delete next[column.key];else next[column.key]=values;return next;});}}/></div></th>)}</tr></thead><tbody>{tableRows.slice(page*100,page*100+100).map(r=><tr key={RakePlanningRules.orderKey(r)} onClick={()=>focus(r)} data-destination-selected={city===orderPlaceKey(r)} data-selected={selected===RakePlanningRules.orderKey(r)}><td><div className="map-order-identity"><button className="map-order-link" onClick={e=>{e.stopPropagation();focus(r);}}>{r['SO No.']} / {r._LineItem}</button><MapLocationIcon order={r}/></div></td><td>{r['Sold To Party Name']}</td><td><strong>{r['Ship To Party City']}</strong><small>{r._State}</small></td><td>{actualSidingForOrder(r)||r._Siding}<small>{r._ODC||r._WagonType}{r._RoutingConflict&&' · Assignment conflict'}</small></td><td className="map-quantity"><MapBalanceProgress order={r}/></td></tr>)}{!tableRows.length&&<tr><td colSpan={5} className="map-empty">No orders match this view. Change the search or map filters.</td></tr>}</tbody></table></div>
-        {detailsCity && detailsGroup && (
-          <div className="total-map-customer-details">
-            <div className="total-map-details-header"><h3>Customer Details · {detailsGroup.name}</h3><button onClick={()=>setDetailsCity(null)}>Close</button></div>
-            <table className="map-customer-details-table">
-              <thead><tr><th>SO / Item</th><th>Customer</th><th>City / State</th><th>Balance MT</th><th>Mode</th><th>Wagon</th><th className="details-select-col">Select</th></tr></thead>
-              <tbody>
-                {detailsGroup.rows.map(r=>{
-                  const id=RakePlanningRules.orderKey(r);
-                  const planned=!!actualSidingForOrder(r);
-                  return (
-                    <tr key={id}>
-                      <td>{r['SO No.']} / {r._LineItem}</td>
-                      <td>{r['Sold To Party Name']}</td>
-                      <td>{[r['Ship To Party City'],r._State].filter(Boolean).join(' / ')||'—'}</td>
-                      <td>{fmt(n2(parseFloat(r['Bal to PGI'])))}</td>
-                      <td>{r._ModeC||r.MODE||'—'}</td>
-                      <td>{r._WagonType||'—'}</td>
-                      <td className="details-select-col">{!planned && <input type="checkbox" checked={true} readOnly aria-label={`Select ${id}`}/>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
         <footer><span>Page {page+1} / {Math.max(1,Math.ceil(tableRows.length/100))}</span><button disabled={!page} onClick={()=>setPage(p=>p-1)}>Previous</button><button disabled={(page+1)*100>=tableRows.length} onClick={()=>setPage(p=>p+1)}>Next</button></footer>
         <details className="total-map-mapping"><summary>Live destination mapping <span role="status">{live.status}</span></summary>{live.control}</details>
       </div>

@@ -858,3 +858,6 @@ html body .map-customer-details-table{width:100%;border-collapse:collapse;font-s
 html body .map-customer-details-table th{text-align:left;padding:6px 8px;font-size:10px;text-transform:uppercase;letter-spacing:.03em;color:var(--dim);white-space:nowrap}
 html body .map-customer-details-table td{padding:6px 8px;border-top:1px solid var(--bdr)}
 html body .total-map-orders>.probable-table-scroll{min-height:140px}
+
+/* Desktop: the orders panel overlays the right side, so the From/To finder sits on the left, beside the zoom buttons */
+@media(min-width:851px){html body .total-map-route{left:60px;right:auto;top:56px;width:min(290px,40%)}}
