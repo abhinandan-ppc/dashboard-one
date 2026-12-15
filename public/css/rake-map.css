@@ -1025,3 +1025,12 @@ html body .drill-rake-card dd{margin:0;font-size:14px;font-weight:600;font-varia
 html body .drill-fill{height:6px;margin-top:10px;border-radius:3px;background:color-mix(in srgb,var(--text) 10%,transparent);overflow:hidden}
 html body .drill-fill span{display:block;height:100%;background:var(--sky,#38bdf8)}
 html body .drill-muted{margin:8px 0 0;font-size:12px;color:var(--dim)}
+
+html body .drill-vs-list{margin-top:12px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--bdr) 70%,transparent);display:grid;gap:7px}
+html body .drill-vs-list .drill-kicker{margin:0}
+html body .drill-vs{display:grid;grid-template-columns:44px 1fr;align-items:baseline;gap:2px 8px;font-size:11px}
+html body .drill-vs span{color:var(--dim)}
+html body .drill-vs b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+html body .drill-vs small{font-weight:400;color:var(--dim);font-size:10px}
+html body .drill-vs i{grid-column:1/-1;height:4px;border-radius:2px;background:color-mix(in srgb,var(--text) 10%,transparent);overflow:hidden}
+html body .drill-vs u{display:block;height:100%;background:var(--sky,#38bdf8)}
