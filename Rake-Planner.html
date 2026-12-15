@@ -2767,7 +2767,7 @@ function BackupDestinationMap({hub,sidingName,listed,picked,onToggleCity}){
     if(!ref.current||!window.L)return undefined;
     const map=window.L.map(ref.current,{center:[22.8,80],zoom:4,scrollWheelZoom:true,wheelPxPerZoomLevel:80,wheelDebounceTime:20,zoomSnap:0,zoomDelta:1,fadeAnimation:false,zoomControl:false,attributionControl:false,preferCanvas:true,markerZoomAnimation:false});
     mapRef.current=map;layerRef.current=window.L.layerGroup().addTo(map);
-    window.L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${C.isDark?'Dark':'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{maxZoom:16,keepBuffer:3,updateWhenZooming:false,updateWhenIdle:true}).addTo(map);
+    window.L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${C.isDark?'Dark':'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{maxZoom:16,keepBuffer:8,updateWhenZooming:true,updateWhenIdle:false,updateInterval:100}).addTo(map);
     const timer=setTimeout(()=>map.invalidateSize({animate:false}),120);
     const resize=window.ResizeObserver?new ResizeObserver(()=>map.invalidateSize({animate:false})):null;
     resize?.observe(ref.current);
@@ -3350,7 +3350,7 @@ function TotalEbtpMap({rows,onClose}){
   const mappedGroups=groups.filter(g=>g.coords),activePlace=groups.find(g=>g.key===city),activeSiding=sidings.find(h=>h.key===siding);
   const fitLocations=()=>{const points=[[ANGUL.lat,ANGUL.lng],...sidings.map(h=>[h.lat,h.lng]),...groups.filter(g=>g.coords).map(g=>g.coords)];map.current?.stop().fitBounds(points,{padding:[40,40],maxZoom:8,animate:false});};
   useEffect(()=>{setCity(null);setSiding(null);setPage(0);setSelected(null);setDetailsCity(null);},[actualOnly,road,odc,exports]);
-  useEffect(()=>{const m=L.map(mapRef.current,{center:[22,80],zoom:5,zoomControl:false,zoomAnimation:false,preferCanvas:true,scrollWheelZoom:true,touchZoom:true,wheelPxPerZoomLevel:80,wheelDebounceTime:20,zoomSnap:0,zoomDelta:1,fadeAnimation:false,markerZoomAnimation:false});map.current=m;L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${C.isDark?'Dark':'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{attribution:'Tiles © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the GIS user community · Powered by <a href="https://www.geoapify.com/">Geoapify</a>',maxZoom:16,keepBuffer:3,updateWhenZooming:false,updateWhenIdle:true}).addTo(m);const resize=new ResizeObserver(()=>m.invalidateSize({animate:false}));resize.observe(mapRef.current);return()=>{resize.disconnect();m.remove();map.current=null;};},[]);
+  useEffect(()=>{const m=L.map(mapRef.current,{center:[22,80],zoom:5,zoomControl:false,zoomAnimation:false,preferCanvas:true,scrollWheelZoom:true,touchZoom:true,wheelPxPerZoomLevel:80,wheelDebounceTime:20,zoomSnap:0,zoomDelta:1,fadeAnimation:false,markerZoomAnimation:false});map.current=m;L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${C.isDark?'Dark':'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{attribution:'Tiles © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the GIS user community · Powered by <a href="https://www.geoapify.com/">Geoapify</a>',maxZoom:16,keepBuffer:8,updateWhenZooming:true,updateWhenIdle:false,updateInterval:100}).addTo(m);const resize=new ResizeObserver(()=>m.invalidateSize({animate:false}));resize.observe(mapRef.current);return()=>{resize.disconnect();m.remove();map.current=null;};},[]);
   useEffect(()=>{
     if(!map.current)return;
     const layer=L.layerGroup().addTo(map.current);markers.current.clear();sidingMarkers.current.clear();routes.current=[];
@@ -3551,7 +3551,7 @@ function OverviewMapModal({rows,onClose}){
     baseLayerRef.current=window.L.tileLayer(
       `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${style}/MapServer/tile/{z}/{y}/{x}`,{
         attribution:'Tiles © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the GIS user community · Powered by <a href="https://www.geoapify.com/">Geoapify</a>',
-        maxZoom:16,keepBuffer:3,updateWhenZooming:false,updateWhenIdle:true
+        maxZoom:16,keepBuffer:8,updateWhenZooming:true,updateWhenIdle:false,updateInterval:100
       }).addTo(map);
     return()=>{
       if(baseLayerRef.current){baseLayerRef.current.remove();baseLayerRef.current=null;}
@@ -4044,7 +4044,7 @@ function RakeMapModal({rakePlan,rakeIdx,onClose}){
     baseLayerRef.current=window.L.tileLayer(
       `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${style}/MapServer/tile/{z}/{y}/{x}`,{
         attribution:'Tiles © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the GIS user community · Powered by <a href="https://www.geoapify.com/">Geoapify</a>',
-        maxZoom:16,keepBuffer:3,updateWhenZooming:false,updateWhenIdle:true
+        maxZoom:16,keepBuffer:8,updateWhenZooming:true,updateWhenIdle:false,updateInterval:100
       }).addTo(map);
     return()=>{
       if(baseLayerRef.current){baseLayerRef.current.remove();baseLayerRef.current=null;}
@@ -7248,7 +7248,7 @@ function SimulatorIndiaMap({leftPanel,unplannedFilters,rows,dialogRows,plannedRo
     const style=isDark?'World_Dark_Gray_Base':'World_Light_Gray_Base';
     const baseLayer=window.L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${style}/MapServer/tile/{z}/{y}/{x}`,{
       attribution:'Tiles © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the GIS user community · Powered by <a href="https://www.geoapify.com/">Geoapify</a>',
-      maxZoom:16,keepBuffer:3,updateWhenZooming:false,updateWhenIdle:true,
+      maxZoom:16,keepBuffer:8,updateWhenZooming:true,updateWhenIdle:false,updateInterval:100,
     }).addTo(map);
     return()=>baseLayer.remove();
   },[isDark]);
