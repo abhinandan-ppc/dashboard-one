@@ -2094,7 +2094,7 @@ function App(){
     </div>;
 
   if(!rows&&!loading){
-    return<div style={{minHeight:'100dvh',background:'var(--bg)'}}>
+    return<div style={{minHeight:'100dvh',background:'var(--bg)',padding:'0 var(--page-gutter) 60px',width:'100%',maxWidth:'none',boxSizing:'border-box'}}>
       {placeholderHeaderBar}
       <div style={{minHeight:'calc(100dvh - 100px)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',
         gap:20,padding:'24px 20px 48px'}}>

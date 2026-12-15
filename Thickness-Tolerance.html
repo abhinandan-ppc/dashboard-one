@@ -49,7 +49,7 @@
     .standard-select { display: flex; align-items: center; gap: 10px; flex: 0 1 340px; }
     .standard-select label { flex: none; white-space: nowrap; }
     .standard-select select { flex: 1 1 auto; min-width: 0; }
-    .location-inline { display: flex; flex: none; align-items: center; gap: 6px 16px; white-space: nowrap; }
+    .location-inline { display: flex; flex: none; align-items: center; gap: 6px 16px; white-space: nowrap; min-width: 0; }
     .standard-actions { display: flex; gap: 8px; margin-left: auto; }
     .standard-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--bdr); }
     .facts { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0; min-width: 0; }
@@ -125,6 +125,11 @@
       .sheet-actions .btn { flex: 1 1 auto; }
       .copy-group { margin-left: 0; }
       .copy-group .include-header { flex: 1 1 100%; }
+    }
+    @media (max-width: 520px) {
+      .location-inline { flex: 1 1 100%; flex-wrap: wrap; white-space: normal; }
+      .standard-actions { flex: 1 1 100%; margin-left: 0; }
+      .standard-actions .btn { flex: 1 1 auto; }
     }
     @media (max-width: 480px) {
       .tol-brand-copy h1 { font-size: 16px; }

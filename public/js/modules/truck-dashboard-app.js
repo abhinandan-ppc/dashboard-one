@@ -379,7 +379,34 @@ function renderDbStrip() {
       + '<button type="button" class="btn primary" id="dbRefresh" ' + (state.busy ? 'disabled' : '') + '>' + (state.busy ? 'Refreshing…' : '↻ Refresh data') + '</button></div></div></div>'
       + (state.db.error ? '<div class="status-line error">' + esc(state.db.error) + '</div>' : '')
       + '<div class="table-scroll"><table class="db-table"><colgroup><col style="width:14%"><col style="width:7%"><col style="width:27%"><col style="width:15%"><col style="width:11%"><col style="width:26%"></colgroup><thead><tr><th>Data</th><th>Tag</th><th>File used</th><th>Modified</th><th>Status</th><th>Manual upload</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    labelTableCells(box);
     $('#dbRefresh')?.addEventListener('click', refreshDatabase);    renderUploads();
+  }
+
+  // Tag each body/footer cell with its column heading so the mobile card layout
+  // can show a label above every value without duplicating labels in each table
+  // renderer. The value wrapper lets CSS put the label and value side by side
+  // even when a cell contains multiple inline/block children.
+  function labelTableCells(root) {
+    if (!root) return;
+    root.querySelectorAll('table').forEach(table => {
+      const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+      if (!headers.length) return;
+      table.querySelectorAll('tbody tr, tfoot tr').forEach(tr => {
+        let col = 0;
+        Array.from(tr.children).forEach(cell => {
+          if (cell.tagName !== 'TD' && cell.tagName !== 'TH') return;
+          const span = Math.max(1, parseInt(cell.getAttribute('colspan') || '1', 10) || 1);
+          cell.setAttribute('data-label', span === 1 ? (headers[col] || '') : '');
+          col += span;
+          if (cell.querySelector(':scope > .td-value')) return;
+          const value = document.createElement('div');
+          value.className = 'td-value';
+          while (cell.firstChild) value.appendChild(cell.firstChild);
+          cell.appendChild(value);
+        });
+      });
+    });
   }
 
   // Manual-upload cell shown beside each Drive row's status (no cell for the delay file).
@@ -777,6 +804,7 @@ function renderDbStrip() {
     const html=renderKpis(state.result)+(state.view==='club'?renderPlanPills(state.result):'')+renderTabsAndContent();
     const doc=new DOMParser().parseFromString('<!doctype html><body>'+html+'</body>','text/html');
     root.replaceChildren(...Array.from(doc.body.childNodes));
+    labelTableCells(root);
     if(focusSel){const n=root.querySelector(focusSel);if(n){n.focus();try{caret&&n.setSelectionRange&&n.setSelectionRange(caret.start,caret.end);}catch{}}}
     $$('[data-filter]').forEach(b=>{
       b.addEventListener('click',()=>{state.planFilter=b.dataset.filter;render();});

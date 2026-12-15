@@ -56,6 +56,7 @@ button { font: inherit; cursor: pointer; border: none; outline: none; }
 .view-tabs button.on { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
 
 .hdr-r { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.sms-header-controls { display: contents; }
 #hubFrameHeaderSlot { display: flex; align-items: center; justify-content: center; gap: 8px; }
 /* Normalize the hub-injected Home/Refresh/Theme/User icon buttons to a
    uniform 40x40 circle — without this the user-avatar icon in particular
@@ -88,6 +89,12 @@ button { font: inherit; cursor: pointer; border: none; outline: none; }
 
 @media (max-width: 768px) {
   .top-wrapper { padding: 8px var(--page-gutter); }
+  html body.page-sms-shell .top-bar > .sms-header-controls {
+    display: flex !important; grid-column: 1 / -1; grid-row: 2; align-self: center;
+    justify-self: center; justify-content: center; align-items: center;
+    width: 100%; gap: 8px; padding-top: 10px; margin-top: 2px; border-top: 1px solid var(--bdr);
+  }
+  html body.page-sms-shell .top-bar .sms-header-controls .view-tabs { position: static; transform: none; }
   .top-bar { align-items: center; padding: 12px; gap: 10px; }
   .top-l { flex: 1 1 auto; justify-content: flex-start; min-width: 0; }
   .top-l > div:last-child { flex: 1; min-width: 0; text-align: left; }
@@ -138,12 +145,14 @@ button { font: inherit; cursor: pointer; border: none; outline: none; }
         <h1>SMS Heat Planner</h1>
       </div>
     </div>
-    <nav class="view-tabs mobile-header-controls" id="viewTabs">
-      <button data-view="daily" title="Daily planner" aria-label="Daily planner" class="on" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#calendar"/></svg> Daily Planner</button>
-      <button data-view="monthly" title="Monthly planner" aria-label="Monthly planner" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#calendarDays"/></svg> Monthly Planner</button>
-    </nav>
-    <div class="hdr-r">
-      <button class="reset-btn" id="resetAllBtn" title="Reset planners" aria-label="Reset planners" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#refresh"/></svg> Reset</button>
+    <div class="sms-header-controls">
+      <nav class="view-tabs mobile-header-controls" id="viewTabs">
+        <button data-view="daily" title="Daily planner" aria-label="Daily planner" class="on" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#calendar"/></svg> Daily Planner</button>
+        <button data-view="monthly" title="Monthly planner" aria-label="Monthly planner" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#calendarDays"/></svg> Monthly Planner</button>
+      </nav>
+      <div class="hdr-r">
+        <button class="reset-btn" id="resetAllBtn" title="Reset planners" aria-label="Reset planners" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#refresh"/></svg> Reset</button>
+      </div>
     </div>
     <div id="hubFrameHeaderSlot"></div>
   </div>

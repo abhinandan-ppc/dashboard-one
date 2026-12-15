@@ -37,7 +37,7 @@ body.auto-btp{margin:0;background:var(--bg);color:var(--text);font-size:14px}
 @media(prefers-reduced-motion:reduce){.auto-btp *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 /* Shared header remains pinned while content participates in edge elasticity. */
 .auto-btp{line-height:1.5;color-scheme:light dark}
-.auto-btp main{max-width:1536px;padding:16px 28px 40px}
+.auto-btp main{max-width:1536px;padding:16px var(--page-gutter) 40px}
 .auto-btp .automation-header{position:sticky;top:12px;z-index:320;margin-bottom:24px}
 .auto-btp .app-header h1{margin:4px 0 0}
 .auto-btp .app-header .h-actions{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
@@ -80,8 +80,8 @@ body.auto-btp{margin:0;background:var(--bg);color:var(--text);font-size:14px}
 .auto-btp .step{line-height:1.5}.auto-btp .step.active{border-radius:var(--radius-sm)}
 .auto-btp progress{display:block;margin-top:14px}
 :root[data-theme-style="neomorph"] .auto-btp .year-field summary{background:var(--neo-bg);box-shadow:var(--shadow-inset)}
-@media(max-width:900px){.auto-btp main{padding:12px 16px 32px}.auto-btp .automation-header{top:8px}.auto-btp .steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:600px){.auto-btp .automation-header{position:relative;top:0}.auto-btp .app-header .h-actions{gap:8px}.auto-btp .steps{grid-template-columns:1fr}.auto-btp section{padding:16px}.auto-btp .controls>button{flex:1 1 140px}.auto-btp .controls>label,.auto-btp .year-field{flex-basis:100%}.auto-btp #runtime{font-size:12px}.auto-btp .year-options{width:100%;max-width:100%}}
+@media(max-width:900px){.auto-btp main{padding:12px var(--page-gutter) 32px}.auto-btp .automation-header{top:8px}.auto-btp .steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.auto-btp .automation-header{position:relative;top:0}.auto-btp .app-header .h-actions{flex:1 1 100%!important;width:100%!important;flex-wrap:wrap!important;justify-content:center!important;gap:8px;border-top:1px solid var(--bdr);padding-top:10px;margin-top:2px}.auto-btp .steps{grid-template-columns:1fr}.auto-btp section{padding:16px}.auto-btp .controls>button{flex:1 1 140px}.auto-btp .controls>label,.auto-btp .year-field{flex-basis:100%}.auto-btp #runtime{font-size:12px}.auto-btp .year-options{width:100%;max-width:100%}}
 
 /* Shared operations-page brand lockup and spacing. */
 .auto-btp .header-brand,.auto-btp .jspl-badge{display:flex;align-items:center;gap:16px}
@@ -315,3 +315,13 @@ html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-period but
 html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-editor{background:var(--neo-bg);border-color:transparent;box-shadow:var(--shadow-sm)}
 html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-pc-row,html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-empty{background:var(--neo-bg)}
 @media(max-width:520px){.auto-btp #scheduleDialog{padding:20px}.auto-btp #scheduleDialog .schedule-editor{padding:16px}.auto-btp #scheduleDialog .schedule-add-pc{flex-wrap:wrap}.auto-btp #scheduleDialog .schedule-add-pc select{flex-basis:100%}.auto-btp #scheduleDialog .schedule-dialog-actions button{flex:1 1 140px}}
+
+/* Shared mobile-header roles, using a wrap layout so the connection status and
+   hub navigation stay centered below the identity on phones and tablets. */
+@media(max-width:768px){
+ html body.auto-btp .app-header.mobile-header{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:10px 12px!important;padding:12px!important}
+ html body.auto-btp .mobile-header .mobile-header-identity{flex:1 1 auto;width:auto!important;min-width:0}
+ html body.auto-btp .mobile-header .jspl-badge{min-height:44px;min-width:44px;justify-content:center}
+ html body.auto-btp .mobile-header .mobile-header-controls{flex:1 1 100%!important;width:100%!important;justify-content:center!important;flex-wrap:wrap!important;gap:8px!important;border:0!important;border-top:1px solid var(--bdr)!important;padding:10px 0 0!important;margin:2px 0 0!important}
+ html body.auto-btp .mobile-header #hubFrameHeaderSlot:not(:empty){width:auto!important;flex:0 0 auto!important;border:0!important;padding:0!important;margin:0!important}
+}
