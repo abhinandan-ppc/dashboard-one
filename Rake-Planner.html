@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="public/css/theme.css"/>
-<link rel="stylesheet" href="public/css/rake-map.css?v=55"/>
+<link rel="stylesheet" href="public/css/rake-map.css?v=56"/>
 <script src="jspl-local-api.js"></script>
 <style>
 .rake-probable-backdrop{position:fixed;inset:0;z-index:700;background:#0009;display:grid;place-items:center;padding:16px}
@@ -3412,6 +3412,7 @@ function TotalEbtpMap({rows,onClose}){
       const balOf=r=>Math.max(0,n2(parseFloat(r['Bal to PGI']))),covOf=r=>Math.min(balOf(r),n2(parseFloat(r['Plate Stock']))+n2(parseFloat(r['Slab Stock']))+n2(parseFloat(r.ISSUED)));
       const pctOf=list=>{const b=list.reduce((t,r)=>t+balOf(r),0);return b?Math.round(list.reduce((t,r)=>t+covOf(r),0)/b*100):0;};
       const soLines=rows.filter(r=>String(r['SO No.'])===String(o['SO No.'])).sort((a,b)=>String(a._LineItem).localeCompare(String(b._LineItem),undefined,{numeric:true}));
+      const multiCity=new Set(soLines.map(r=>r['Ship To Party City'])).size>1;
       const soBal=soLines.reduce((t,r)=>t+balOf(r),0);
       const placeKey=orderPlaceKey(o),dest=source.filter(r=>orderPlaceKey(r)===placeKey);
       const destBal=dest.reduce((t,r)=>t+balOf(r),0);
@@ -3435,9 +3436,9 @@ function TotalEbtpMap({rows,onClose}){
             <ul className="drill-legend">{segs.map((g,i)=><li key={g.l}><i data-stage={i} aria-hidden="true"/>{g.l}<b>{fmt(g.used,1)}</b></li>)}</ul>
           </section>
           <section><h4>SO {o['SO No.']} · all lines</h4>
-            <div className="drill-so-wrap"><table className="drill-so"><thead><tr><th>Item</th><th>Ship to</th><th>Bal MT</th><th>Cover</th><th>Status</th></tr></thead>
-              <tbody>{soLines.map(r=>{const k=RakePlanningRules.orderKey(r),inView=source.some(x=>RakePlanningRules.orderKey(x)===k);return <tr key={k} data-current={k===drillKey} data-link={inView} onClick={()=>inView&&go(r)}><td>{r._LineItem}</td><td>{r['Ship To Party City']}</td><td>{fmt(balOf(r),1)}</td><td>{pctOf([r])}%</td><td>{r['Current Order Status']||'—'}</td></tr>;})}</tbody>
-              <tfoot><tr><td colSpan={2}>SO total · {soLines.length} line{soLines.length===1?'':'s'}</td><td>{fmt(soBal,1)}</td><td>{pctOf(soLines)}%</td><td/></tr></tfoot></table></div>
+            <div className="drill-so-wrap"><table className="drill-so"><thead><tr><th>Item</th><th>Bal MT</th><th>FG UR</th><th>WIP</th><th>Plate</th><th>Slab</th><th>Issued</th><th>Cover</th></tr></thead>
+              <tbody>{soLines.map(r=>{const k=RakePlanningRules.orderKey(r),inView=source.some(x=>RakePlanningRules.orderKey(x)===k);return <tr key={k} data-current={k===drillKey} data-link={inView} onClick={()=>inView&&go(r)}><td>{r._LineItem}{multiCity&&<small>{r['Ship To Party City']}</small>}</td><td>{fmt(balOf(r),1)}</td><td>{fmt(n2(parseFloat(r['FG UR Stock'])),1)}</td><td>{fmt(n2(parseFloat(r._WIP)),1)}</td><td>{fmt(n2(parseFloat(r['Plate Stock'])),1)}</td><td>{fmt(n2(parseFloat(r._TotalSlab)),1)}</td><td>{fmt(n2(parseFloat(r.ISSUED)),1)}</td><td>{pctOf([r])}%</td></tr>;})}</tbody>
+              <tfoot><tr><td>Total · {soLines.length}</td><td>{fmt(soBal,1)}</td><td>{fmt(soLines.reduce((t,r)=>t+n2(parseFloat(r['FG UR Stock'])),0),1)}</td><td>{fmt(soLines.reduce((t,r)=>t+n2(parseFloat(r._WIP)),0),1)}</td><td>{fmt(soLines.reduce((t,r)=>t+n2(parseFloat(r['Plate Stock'])),0),1)}</td><td>{fmt(soLines.reduce((t,r)=>t+n2(parseFloat(r._TotalSlab)),0),1)}</td><td>{fmt(soLines.reduce((t,r)=>t+n2(parseFloat(r.ISSUED)),0),1)}</td><td>{pctOf(soLines)}%</td></tr></tfoot></table></div>
           </section>
           <section><h4>Rake status</h4>
             <div className="drill-rake">

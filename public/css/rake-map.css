@@ -1034,3 +1034,8 @@ html body .drill-vs b{font-weight:600;font-variant-numeric:tabular-nums;text-ali
 html body .drill-vs small{font-weight:400;color:var(--dim);font-size:10px}
 html body .drill-vs i{grid-column:1/-1;height:4px;border-radius:2px;background:color-mix(in srgb,var(--text) 10%,transparent);overflow:hidden}
 html body .drill-vs u{display:block;height:100%;background:var(--sky,#38bdf8)}
+
+html body .drill-so th,html body .drill-so td{text-align:right;padding:6px 6px}
+html body .drill-so th:first-child,html body .drill-so td:first-child{text-align:left;padding-left:8px}
+html body .drill-so td small{display:block;font-size:9.5px;font-weight:400;color:var(--dim)}
+html body .drill-so{font-size:11px}
