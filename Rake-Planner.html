@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="public/css/theme.css"/>
-<link rel="stylesheet" href="public/css/rake-map.css?v=42"/>
+<link rel="stylesheet" href="public/css/rake-map.css?v=43"/>
 <script src="jspl-local-api.js"></script>
 <style>
 .rake-probable-backdrop{position:fixed;inset:0;z-index:700;background:#0009;display:grid;place-items:center;padding:16px}
@@ -3290,17 +3290,29 @@ function TotalEbtpMap({rows,onClose}){
   const placeIndex=useMemo(()=>{
     const out=[{label:'Jindal Steel Angul Plant',kind:'Plant',lat:ANGUL.lat,lng:ANGUL.lng}];
     for(const[code,h]of Object.entries(SIDING_COORDS))out.push({label:`${h.name} (${code})`,kind:'Siding',lat:h.lat,lng:h.lng});
-    const seen=new Set();
-    for(const g of groups)if(g.coords&&!seen.has(g.name.toLowerCase())){seen.add(g.name.toLowerCase());out.push({label:g.name,kind:'Destination',lat:g.coords[0],lng:g.coords[1]});}
-    for(const[name,c]of Object.entries(CITY_COORDS)){if(!Array.isArray(c)||seen.has(name.toLowerCase()))continue;seen.add(name.toLowerCase());out.push({label:name.replace(/\b\w/g,x=>x.toUpperCase()),kind:'City',lat:c[0],lng:c[1]});}
     return out;
-  },[groups]);
+  },[]);
   const suggestPlaces=(q,sidingsFirst)=>{
+    if(!sidingsFirst)return[];
     const t=q.trim().toLowerCase();if(!t)return[];
-    const hits=placeIndex.filter(p=>p.label.toLowerCase().includes(t));
-    const rank=p=>(p.label.toLowerCase().startsWith(t)?0:2)+(sidingsFirst&&(p.kind==='Siding'||p.kind==='Plant')?0:1);
-    return hits.sort((a,b)=>rank(a)-rank(b)).slice(0,8);
+    return placeIndex.filter(p=>p.label.toLowerCase().includes(t)).sort((a,b)=>(b.label.toLowerCase().startsWith(t)?1:0)-(a.label.toLowerCase().startsWith(t)?1:0)).slice(0,6);
   };
+  const[onlineHits,setOnlineHits]=useState({from:[],to:[]});
+  useEffect(()=>{
+    const timers=[['from',qFrom,fromPt],['to',qTo,toPt]].map(([id,q,pt])=>{
+      q=q.trim();
+      if(q.length<3||pt){setOnlineHits(h=>h[id].length?{...h,[id]:[]}:h);return 0;}
+      return setTimeout(async()=>{
+        try{
+          const res=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&q='+encodeURIComponent(q),{headers:{Accept:'application/json'}});
+          if(!res.ok)return;
+          const hits=(await res.json()).map(h=>({label:String(h.display_name).split(',').slice(0,3).join(','),kind:'Online',lat:parseFloat(h.lat),lng:parseFloat(h.lon)})).filter(h=>Number.isFinite(h.lat)&&Number.isFinite(h.lng));
+          setOnlineHits(prev=>({...prev,[id]:hits}));
+        }catch(e){}
+      },450);
+    });
+    return()=>timers.forEach(t=>t&&clearTimeout(t));
+  },[qFrom,qTo,fromPt,toPt]);
   const geocodePlace=async(q,setPt)=>{
     q=q.trim();if(!q||geoBusy)return;
     setGeoBusy(true);setGeoErr('');
@@ -3314,7 +3326,7 @@ function TotalEbtpMap({rows,onClose}){
     finally{setGeoBusy(false);}
   };
   const routeBox=(id,label,placeholder,q,setQ,pt,setPt,sidingsFirst)=>{
-    const list=boxOpen===id&&!pt?suggestPlaces(q,sidingsFirst):[];
+    const list=boxOpen===id&&!pt?[...suggestPlaces(q,sidingsFirst),...(onlineHits[id]||[])]:[];
     const pick=p=>{setPt({label:p.label,lat:p.lat,lng:p.lng});setQ(p.label);setBoxOpen(null);setGeoErr('');};
     return <div className="total-map-route-box"><label>{label}</label>
       <div className="total-map-route-input"><input value={q} placeholder={placeholder} onFocus={()=>setBoxOpen(id)} onBlur={()=>setTimeout(()=>setBoxOpen(o=>o===id?null:o),150)} onChange={e=>{setQ(e.target.value);setPt(null);setBoxOpen(id);setGeoErr('');}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(list[0])pick(list[0]);else geocodePlace(q,p=>{setPt(p);setQ(p.label);});}}}/>
@@ -3361,16 +3373,16 @@ function TotalEbtpMap({rows,onClose}){
     });
     for(const hub of sidings){
       const marker=L.circleMarker([hub.lat,hub.lng],{radius:9,weight:3,color:'#fff',fillColor:'#c026d3',fillOpacity:1}).addTo(layer);
-      const label=document.createElement('div');label.className='total-map-label';label.textContent=`Siding · ${[...hub.names].join(' / ')} · ${hub.name||''}`;
-      marker.bindTooltip(label,{permanent:true,direction:'top',offset:[0,11],className:'total-map-label',interactive:true,opacity:0.95});
+      const label=document.createElement('div');label.className='total-map-label';label.textContent=[...hub.names].join(' / ');label.title=hub.name||'';
+      marker.bindTooltip(label,{permanent:true,direction:'top',offset:[0,-8],className:'total-map-label total-map-label-sm',opacity:0.95});
       const chooseSiding=()=>{setSiding(current=>current===hub.key?null:hub.key);setCity(null);setSelected(null);setSearch('');setColumnFilters({});setPage(0);ordersScroll.current?.scrollTo({top:0});};
       marker.on('click',chooseSiding);marker.getTooltip().on('click',chooseSiding);
       const element=marker.getElement();element?.setAttribute('tabindex','0');element?.setAttribute('role','button');element?.setAttribute('aria-label','Filter orders for siding '+[...hub.names].join(' / '));
       element?.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();chooseSiding();}});
       sidingMarkers.current.set(hub.key,marker);
     }
-    const plantLabel=document.createElement('div');plantLabel.className='total-map-label';plantLabel.textContent='Jindal Steel Angul Plant';
-    L.marker([ANGUL.lat,ANGUL.lng],{icon:plantPinIcon(L,'#7c3aed'),zIndexOffset:200}).addTo(layer).bindTooltip(plantLabel,{permanent:true,direction:'top',offset:[0,11],className:'total-map-label',opacity:0.95});
+    const plantLabel=document.createElement('div');plantLabel.className='total-map-label';plantLabel.textContent='Angul Plant';
+    L.marker([ANGUL.lat,ANGUL.lng],{icon:plantPinIcon(L,'#7c3aed'),zIndexOffset:200}).addTo(layer).bindTooltip(plantLabel,{permanent:true,direction:'top',offset:[0,-34],className:'total-map-label total-map-label-sm',opacity:0.95});
     if(markers.current.size&&fittedSource.current!==source){fitLocations();fittedSource.current=source;}
     return()=>layer.remove();
   },[groups,sidings]);
@@ -3380,7 +3392,7 @@ function TotalEbtpMap({rows,onClose}){
     <header><div><h3>Total EBTP map</h3><p>{source.length.toLocaleString()} orders · {fmt(source.reduce((sum,r)=>sum+n2(parseFloat(r['Bal to PGI'])),0))} MT balance</p></div><button onClick={onClose}>Close</button></header>
     <div className="total-map-filters" aria-label="Map categories"><label><input type="checkbox" checked={actualOnly} onChange={e=>setActualOnly(e.target.checked)}/> Actual rail plan only</label>{[['Road',road,setRoad],['ROAD-ODC',odc,setOdc],['Exports',exports,setExports]].map(([label,v,set])=><label key={label}><input type="checkbox" checked={v} onChange={e=>set(e.target.checked)}/>{label}</label>)}<span>Marker size shows quantity</span><div className="total-map-legend" aria-label="Route legend"><span data-route="trunk">Angul → siding</span><span data-route="delivery">Siding → destination</span><span data-route="siding">Siding</span></div></div>
     <div className="total-map-body">
-      <div className="total-map-canvas"><div ref={mapRef} style={{height:'100%'}}/><button className="total-map-fit" onClick={fitLocations} disabled={!mappedGroups.length}>Fit locations</button><div className="total-map-route" aria-label="Distance between two locations">{routeBox('from','From','Siding (or any place)…',qFrom,setQFrom,fromPt,setFromPt,true)}{routeBox('to','To / search location','Search any location…',qTo,setQTo,toPt,setToPt,false)}{toPt&&Number.isFinite(routeKm)&&<div className="total-map-route-result"><strong>{fmt(routeKm)} km</strong> straight-line{fromPt?'':' from Angul Plant'}<small>Road distance may vary</small></div>}{geoErr&&<div className="total-map-route-err">{geoErr}</div>}</div><div className="total-map-caption">{mappedGroups.length} mapped destinations · {groups.length-mappedGroups.length} unmapped{!mappedGroups.length&&<small>No mapped locations in this view</small>}</div></div>
+      <div className="total-map-canvas"><div ref={mapRef} style={{height:'100%'}}/><button className="total-map-fit" onClick={fitLocations} disabled={!mappedGroups.length}>Fit locations</button><div className="total-map-route" aria-label="Distance between two locations">{routeBox('from','From','Siding (or any place)…',qFrom,setQFrom,fromPt,setFromPt,true)}{routeBox('to','To / search location','Search any place online…',qTo,setQTo,toPt,setToPt,false)}{toPt&&Number.isFinite(routeKm)&&<div className="total-map-route-result"><strong>{fmt(routeKm)} km</strong> straight-line{fromPt?'':' from Angul Plant'}<small>Road distance may vary</small></div>}{geoErr&&<div className="total-map-route-err">{geoErr}</div>}</div><div className="total-map-caption">{mappedGroups.length} mapped destinations · {groups.length-mappedGroups.length} unmapped{!mappedGroups.length&&<small>No mapped locations in this view</small>}</div></div>
       <div className="total-map-orders">
         <div className="total-map-tools"><div className="total-map-selection"><strong aria-live="polite">{activeSiding?'Siding · '+[...activeSiding.names].join(' / '):activePlace?.name||'All locations'}</strong><span>{tableRows.length.toLocaleString()} orders</span><button onClick={()=>{setCity(null);setSiding(null);setSelected(null);setDetailsCity(null);setSearch('');setColumnFilters({});setSharedCust(new Set());setPage(0);ordersScroll.current?.scrollTo({top:0});fitLocations();}}>All locations</button></div><div className="map-stock-legend" aria-label="Stock progress legend"><span data-stage="0">Plate stock</span><span data-stage="1">Slab stock</span><span data-stage="2">Issued</span></div><input aria-label="Search mapped orders" placeholder="Search SO, customer, city or state…" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></div>
         <div ref={ordersScroll} className="probable-table-scroll" tabIndex={0} aria-label="Mapped orders table"><table className="map-orders-table"><thead><tr>{MAP_ORDER_COLUMNS.map(column=><th key={column.key} scope="col" aria-sort={sort.key===column.key?(sort.direction==='asc'?'ascending':'descending'):'none'}><div className="map-column-heading"><button type="button" className="map-column-sort" aria-label={`Sort by ${column.label}`} onClick={()=>setSort(current=>({key:column.key,direction:current.key===column.key&&current.direction==='asc'?'desc':'asc'}))}>{column.label}<span aria-hidden="true">{sort.key===column.key?(sort.direction==='asc'?'↑':'↓'):'↕'}</span></button><BackupOrderColumnFilter column={column} values={filterValues[column.key]} selected={columnFilters[column.key]} onChange={values=>{if(column.key==='customer'){setSharedCust(values===null?new Set():new Set(values));return;}setColumnFilters(current=>{const next={...current};if(values===null)delete next[column.key];else next[column.key]=values;return next;});}}/></div></th>)}</tr></thead><tbody>{tableRows.slice(page*100,page*100+100).map(r=><tr key={RakePlanningRules.orderKey(r)} onClick={()=>focus(r)} data-destination-selected={city===orderPlaceKey(r)} data-selected={selected===RakePlanningRules.orderKey(r)}><td><div className="map-order-identity"><button className="map-order-link" onClick={e=>{e.stopPropagation();focus(r);}}>{r['SO No.']} / {r._LineItem}</button><MapLocationIcon order={r}/></div></td><td>{r['Sold To Party Name']}</td><td><strong>{r['Ship To Party City']}</strong><small>{r._State}</small></td><td>{actualSidingForOrder(r)||r._Siding}<small>{r._ODC||r._WagonType}{r._RoutingConflict&&' · Assignment conflict'}</small></td><td className="map-quantity"><MapBalanceProgress order={r}/></td></tr>)}{!tableRows.length&&<tr><td colSpan={5} className="map-empty">No orders match this view. Change the search or map filters.</td></tr>}</tbody></table></div>
