@@ -921,3 +921,6 @@ html body .total-map-drill-grid>div[data-tone="2"]::before{background:#38bdf8}
 html body .total-map-drill-grid>div[data-tone="bal"]::before{background:#f59e0b}
 html body .total-map-drill-grid>div[data-tone="bal"]{background:color-mix(in srgb,#f59e0b 14%,transparent)}
 html body .total-map-drill-grid dd{font-size:18px}
+
+html body .total-map-zoom .total-map-fitbtn{border:1px solid var(--bdr);background:color-mix(in srgb,var(--s2) 55%,transparent);color:var(--text);box-shadow:none;cursor:pointer}
+html body .total-map-zoom .total-map-fitbtn:disabled{opacity:.5;cursor:default}
