@@ -323,7 +323,7 @@ window.addEventListener('error',function(e){
 <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" crossorigin="anonymous" onload="window._loadOk['react-do']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: react-dom/umd/react-';document.getElementById('load-spinner').style.display='none'"></script>
 <script src="https://unpkg.com/@babel/standalone@7.23.10/babel.min.js" crossorigin="anonymous" onload="window._loadOk['babel.mi']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: babel.min.js';document.getElementById('load-spinner').style.display='none'"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous" onload="window._loadOk['leaflet.']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: leaflet.js';document.getElementById('load-spinner').style.display='none'"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" crossorigin="anonymous" onload="window._loadOk['xlsx.ful']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: xlsx.full.min.js';document.getElementById('load-spinner').style.display='none'"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" crossorigin="anonymous" onload="window._loadOk['xlsx.ful']=1" onerror="document.getElementById('load-msg').textContent='CDN failed: xlsx.full.min.js';document.getElementById('load-spinner').style.display='none'"></script>
 <script type="text/babel" data-presets="react" data-type="text/javascript">
 const{useState,useCallback,useMemo,useEffect,useRef,createContext,useContext}=React;
 
@@ -1694,6 +1694,56 @@ const DD=[
 ];
 const NUM_KEYS=new Set(DD.filter(c=>c.t==='n').map(c=>c.k));
 
+/* ═══════════════════ EXCEL DECORATION (xlsx-js-style) ═══════════════════
+   saveWB() styles every sheet generically: title band, header rows, zebra data rows,
+   thin borders, bold TOTAL rows, 2-dp decimals, auto column widths. */
+function decorateWS(ws){
+  if(!ws||!ws['!ref'])return;
+  const R=XLSX.utils.decode_range(ws['!ref']),A=XLSX.utils.encode_cell;
+  const NAVY='1F3A5F',thin={style:'thin',color:{rgb:'C9D1DC'}},bd={top:thin,bottom:thin,left:thin,right:thin};
+  const rowCells=r=>{const o=[];if(r<R.s.r)return o;for(let c=R.s.c;c<=R.e.c;c++){const x=ws[A({r,c})];if(x&&x.v!==''&&x.v!=null)o.push(x);}return o;};
+  const afr=ws['!autofilter']?XLSX.utils.decode_range(ws['!autofilter'].ref).s.r:-1;
+  const kind=[];let titleDone=false,seenData=false;
+  for(let r=R.s.r;r<=R.e.r;r++){
+    const cs=rowCells(r),first=ws[A({r,c:R.s.c})];let k='data';
+    if(!cs.length)k='blank';
+    else if(r===afr||(cs.length>=3&&cs.every(x=>x.t==='s')&&(r===R.s.r||rowCells(r-1).length<=1)))k='header';
+    else if(first&&typeof first.v==='string'&&/^TOTAL/i.test(first.v))k='total';
+    else if(cs.length===1&&cs[0].t==='s'&&!seenData)k=titleDone?'sub':'title';
+    if(k==='title')titleDone=true;
+    if(k==='data')seenData=true;
+    if(k==='blank'||k==='header')seenData=k==='blank'?seenData:false;
+    kind[r]=k;
+  }
+  const widths=[];let z=0;
+  for(let r=R.s.r;r<=R.e.r;r++){
+    const k=kind[r];if(k==='blank')continue;
+    if(k==='data')z++;else z=0;
+    for(let c=R.s.c;c<=R.e.c;c++){
+      const a=A({r,c});let x=ws[a];
+      if((k==='title'||k==='sub'||k==='header')&&!x)x=ws[a]={t:'s',v:''};
+      if(!x)continue;
+      let st={font:{name:'Calibri',sz:10,color:{rgb:'222222'}},alignment:{vertical:'center'}};
+      if(k==='title')st={font:{name:'Calibri',sz:14,bold:true,color:{rgb:'FFFFFF'}},fill:{patternType:'solid',fgColor:{rgb:NAVY}},alignment:{vertical:'center'}};
+      else if(k==='sub')st={font:{name:'Calibri',sz:10,italic:true,color:{rgb:'44546A'}},fill:{patternType:'solid',fgColor:{rgb:'EAF0F8'}},alignment:{vertical:'center'}};
+      else if(k==='header')st={font:{name:'Calibri',sz:10,bold:true,color:{rgb:'FFFFFF'}},fill:{patternType:'solid',fgColor:{rgb:'2E5C8A'}},border:bd,alignment:{horizontal:'center',vertical:'center',wrapText:true}};
+      else if(k==='total')st={font:{name:'Calibri',sz:10,bold:true},fill:{patternType:'solid',fgColor:{rgb:'FFE9A8'}},border:{top:{style:'medium',color:{rgb:NAVY}},bottom:thin,left:thin,right:thin},alignment:{vertical:'center'}};
+      else{st.border=bd;if(z%2===0)st.fill={patternType:'solid',fgColor:{rgb:'F3F6FA'}};}
+      if(x.t==='n'){st.alignment={horizontal:'right',vertical:'center'};if(!Number.isInteger(x.v))x.z='#,##0.00';}
+      x.s=st;
+      if(k!=='title'&&k!=='sub')widths[c]=Math.max(widths[c]||0,Math.min(String(x.v==null?'':x.v).length,45));
+    }
+  }
+  if(!ws['!cols'])ws['!cols']=Array.from(widths,w=>({wch:Math.max(10,(w||8)+3)}));
+  const rows=ws['!rows']||[];
+  for(let r=R.s.r;r<=R.e.r;r++){const h=kind[r]==='title'?24:kind[r]==='header'?32:0;if(h)rows[r]={...(rows[r]||{}),hpt:h};}
+  ws['!rows']=rows;
+}
+function saveWB(wb,name,opts){
+  wb.SheetNames.forEach(n=>{try{decorateWS(wb.Sheets[n]);}catch(e){console.warn('decorate failed',n,e);}});
+  XLSX.writeFile(wb,name,opts);
+}
+
 function exportXLSX(rows,info){
   const label=info.remarksLabel||'All';
   const tot=DD.map(c=>{
@@ -1733,7 +1783,7 @@ function exportXLSX(rows,info){
   ws['!rows']=[{hpt:18},{hpt:16},{hpt:14},{hpt:14},{hpt:6},{hpt:18}];
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,`${info.siding} Orders`);
-  XLSX.writeFile(wb,`JSP_PlateMill_RakePlan_${info.siding}_${new Date().toISOString().slice(0,10)}.xlsx`);
+  saveWB(wb,`JSP_PlateMill_RakePlan_${info.siding}_${new Date().toISOString().slice(0,10)}.xlsx`);
 }
 
 /* ═══════════════════ REGION EXPORT ═══════════════════ */
@@ -1818,7 +1868,7 @@ function exportRegionXLSX(region,regionRows,allRows){
     XLSX.utils.book_append_sheet(wb,sWs,sheetName);
   });
 
-  XLSX.writeFile(wb,'JSP_'+region+'_'+new Date().toISOString().slice(0,10)+'.xlsx',
+  saveWB(wb,'JSP_'+region+'_'+new Date().toISOString().slice(0,10)+'.xlsx',
     {compression:true,bookType:'xlsx'});
 }
 
@@ -1835,7 +1885,7 @@ function exportEBTPWithMapping(rows){
   const dataRows=rows.map(r=>{
     const fc=freightCost(r);
     return[
-      ...allKeys.map(k=>k==='MODE'?(r['_ModeC']??r[k]??''):r[k]??''),
+      ...allKeys.map(k=>k==='MODE'?(r['_ModeRaw']??r['_ModeC']??r[k]??''):r[k]??''),
       r._State||'',r._Region||'',r._Siding||'',
       r._WagonType||'',r._HTC||getHTC(r['Ext Grade'],r['Supply Condition']),
       fc?fc.rakeRate:0, fc?fc.truckRate:0, fc?fc.totalRate:0,
@@ -1846,7 +1896,7 @@ function exportEBTPWithMapping(rows){
   const ws=XLSX.utils.aoa_to_sheet([header,...dataRows]);
   ws['!freeze']={xSplit:0,ySplit:1};
   XLSX.utils.book_append_sheet(wb,ws,'EBTP');
-  XLSX.writeFile(wb,'JSP_EBTP_WithMapping_'+new Date().toISOString().slice(0,10)+'.xlsx',
+  saveWB(wb,'JSP_EBTP_WithMapping_'+new Date().toISOString().slice(0,10)+'.xlsx',
     {compression:true,bookType:'xlsx'});
 }
 
@@ -2811,7 +2861,7 @@ function ProbableOrders({plan,predictedData,onClose}){
     const next={...previous};delete next[key];return next;
   });
   };
-  const download=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(picked.map(({ord,release})=>({Siding:plan.siding,UID:ord.UID,SO:ord['SO No.'],Item:ord._LineItem||ord.SOItm,Customer:ord['Sold To Party Name'],City:ord['Ship To Party City'],State:ord._State,Grade:ord['Ext Grade'],'Length (m)':ord['Length Plan'],'Width (mm)':ord.Width,'Line':backupOrderLine(ord),'Supply condition':backupOrderSupplyCategory(ord),...Object.fromEntries(BACKUP_QTY_COLUMNS.map(q=>[q.label+' MT',q.value(ord)])),'Wagon type':ord._WagonType||'—','Planned mode':ord._ModeC||ord.MODE,Release:release,'Balance MT':ord['Bal to PGI'],Status:'DRAFT'}))),'Draft');XLSX.writeFile(wb,`Rake Draft ${plan.siding}.xlsx`);};
+  const download=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(picked.map(({ord,release})=>({Siding:plan.siding,UID:ord.UID,SO:ord['SO No.'],Item:ord._LineItem||ord.SOItm,Customer:ord['Sold To Party Name'],City:ord['Ship To Party City'],State:ord._State,Grade:ord['Ext Grade'],'Length (m)':ord['Length Plan'],'Width (mm)':ord.Width,'Line':backupOrderLine(ord),'Supply condition':backupOrderSupplyCategory(ord),...Object.fromEntries(BACKUP_QTY_COLUMNS.map(q=>[q.label+' MT',q.value(ord)])),'Wagon type':ord._WagonType||'—','Planned mode':ord._ModeC||ord.MODE,Release:release,'Balance MT':ord['Bal to PGI'],Status:'DRAFT'}))),'Draft');saveWB(wb,`Rake Draft ${plan.siding}.xlsx`);};
   return ReactDOM.createPortal(<div className="rake-probable-backdrop"><section ref={dialogRef} className="rake-probable backup-dialog" role="dialog" aria-modal="true" aria-label={`Backup orders for ${plan.siding}`}>
     <header><div><h3>{plan.siding} · Backup orders</h3></div><button onClick={onClose}>Close</button></header>
     <div className="backup-body"><div className="backup-main">
@@ -4657,7 +4707,7 @@ function TransportPlan({sidingData,onClose}){
     ws['!autofilter']={ref:`A5:O5`};
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,ws,'Transport Plan');
-    XLSX.writeFile(wb,`JSP_TransportPlan_${sid}_${new Date().toISOString().slice(0,10)}.xlsx`);
+    saveWB(wb,`JSP_TransportPlan_${sid}_${new Date().toISOString().slice(0,10)}.xlsx`);
   };
 
   return<div data-overlay-backdrop style={{position:'fixed',inset:0,zIndex:400,background:'rgba(2,5,18,.85)',
@@ -4904,7 +4954,7 @@ function exportRakeXLSX(rakePlan){
   sumWs['!autofilter']={ref:`A4:${lastColSum}4`};
   XLSX.utils.book_append_sheet(wb,sumWs,'All Orders');
 
-  XLSX.writeFile(wb,`JSP_RakePlan_${siding}_${new Date().toISOString().slice(0,10)}.xlsx`);
+  saveWB(wb,`JSP_RakePlan_${siding}_${new Date().toISOString().slice(0,10)}.xlsx`);
 }
 
 /* ═══════════════════ COMBINE RAKES — OPTIMAL SIDING SUGGESTION ═══════════════════
@@ -4961,7 +5011,7 @@ function exportMergeXLSX(data,sel){
   };
   sheet('All merged orders',res.items.map(({ord})=>ord),'All orders of '+sel.join(' + ')+' · '+res.items.length+' orders');
   for(const id of sel)(data[id]?.rakes||[]).forEach((rk,i)=>sheet(id+' '+(rk.wagonType||'Rake '+(i+1)),rk.items.map(({ord})=>ord),id+' · '+(rk.wagonType||'Rake '+(i+1))+' · '+rk.items.length+' orders · '+fmt(rk.totalBal)+' MT'));
-  XLSX.writeFile(wb,'JSP_RakeMerge_'+sel.join('+').slice(0,60)+'_'+new Date().toISOString().slice(0,10)+'.xlsx',{compression:true});
+  saveWB(wb,'JSP_RakeMerge_'+sel.join('+').slice(0,60)+'_'+new Date().toISOString().slice(0,10)+'.xlsx',{compression:true});
 }
 function SidingMergeModal({data,sel,onClose}){
   const dialogRef=usePlanningDialog(onClose);
@@ -7803,6 +7853,7 @@ function App(){
           headers.forEach((h,i)=>{if(h!=='')obj[h]=row[i]!=null?row[i]:'';});
           // Column E (index 4) = SO Line Item — by position, not by header name
           obj['_LineItem']=String(row[4]!=null?row[4]:'');
+          obj['_ModeRaw'] =String(row[2]!=null?row[2]:'');
           obj['_ModeC']   =(m2i>=0&&/^(RAKE|HOLD)/i.test(String(row[m2i]??'').trim())&&String(row[m2i]).trim())||String(row[2]!=null?row[2]:''); // MODE_2 only when it names a RAKE-/HOLD plan (road sub-categories like LTL/CT/CAPTIVE must not replace 'Road')
           obj['_MODE1_HI']=String(row[216]!=null?row[216]:''); // HI col
           return obj;
@@ -7988,6 +8039,7 @@ function App(){
           const obj={};
           headers.slice(0,HL+1).forEach((h,i)=>{if(h)obj[h]=cols[i]??'';});
           obj['_LineItem']=String(cols[4]??'');
+          obj['_ModeRaw'] =String(cols[2]??'');
           obj['_ModeC']   =(m2i>=0&&/^(RAKE|HOLD)/i.test(String(cols[m2i]??'').trim())&&String(cols[m2i]).trim())||String(cols[2]??''); // MODE_2 only when it names a RAKE-/HOLD plan
           obj['_MODE1_HI']=String(cols[216]??'');
           return obj;
