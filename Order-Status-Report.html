@@ -1547,8 +1547,8 @@ function Dashboard({rawRows,rawArr,headers,fileName}){
 
   const ebtpDateLabel=useMemo(()=>{
     const m=String(fileName||'').match(/(\d{1,2})[.\-_](\d{1,2})[.\-_](\d{4})/);
-    if(m)return`${m[1].padStart(2,'0')}.${m[2].padStart(2,'0')}.${m[3]}`;
-    return latestDate||'—';
+    if(m)return`${m[1].padStart(2,'0')}/${m[2].padStart(2,'0')}/${m[3]}`;
+    return latestDate?latestDate.split('-').reverse().join('/'):'—';
   },[fileName,latestDate]);
 
   const headerMobile=window.innerWidth<=768;

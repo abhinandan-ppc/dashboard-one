@@ -582,7 +582,7 @@ function mkDate(y,mo,d){ if(mo<1||mo>12||d<1||d>31) return null;
 
 function fmtBadgeDate(iso){
   const d=new Date(iso+'T00:00:00');
-  return isNaN(d) ? iso : d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+  return isNaN(d) ? iso : d.toLocaleDateString('en-GB');
 }
 
 function setUploading(on){
@@ -845,7 +845,7 @@ const card=(l,v)=>'<div class="card"><div class="cv">'+v+'</div><div class="cl">
 // ── shared value formatting for both filtering and display ──
 function dispVal(r,c){
   const v=r[c];
-  if(v instanceof Date) return v.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+  if(v instanceof Date) return v.toLocaleDateString('en-GB');
   if(typeof v==='number') return Number.isInteger(v)?String(v):v.toFixed(3);
   return v==null?'':String(v);
 }
@@ -1213,7 +1213,7 @@ async function buildWorkbook(rows){
     const row=ws.addRow(OUT_COLS.map(c=>{ const v=r[c]; return v==null?'':v; }));
     row.eachCell((cell,Ci)=>{
       const c=OUT_COLS[Ci-1];
-      if(c==='SO Pr Date'||c==='FI Rel Dt(2)') cell.numFmt='dd-mmm-yyyy';
+      if(c==='SO Pr Date'||c==='FI Rel Dt(2)') cell.numFmt='dd/mm/yyyy';
       else if(c==='VDO in crs.') cell.numFmt='#,##0.00';
       else if(['Bal to PGI','FG UR Stock','Difference','BTR','Slab Stock','NO PLAN','WIP & TPIP'].includes(c)) cell.numFmt='#,##0.000';
       cell.border=thinBox;

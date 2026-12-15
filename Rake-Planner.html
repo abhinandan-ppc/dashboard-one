@@ -1757,7 +1757,7 @@ function exportXLSX(rows,info){
   const data=[
     [`JINDAL STEEL LIMITED — Angul PlateMill`],
     [`Rake Plan Export · ${info.siding} (${info.region})`],
-    [`Remarks: ${label}  |  Generated: ${new Date().toLocaleString()}`],
+    [`Remarks: ${label}  |  Generated: ${new Date().toLocaleString('en-GB',{hour12:false})}`],
     [`Orders: ${rows.length}  |  Bal PGI: ${fmt(rows.reduce((s,r)=>s+n2(parseFloat(r['Bal to PGI'])),0))} MT`],
     [],
     DD.map(c=>c.lbl),
@@ -1788,7 +1788,7 @@ function exportXLSX(rows,info){
 
 /* ═══════════════════ REGION EXPORT ═══════════════════ */
 function exportRegionXLSX(region,regionRows,allRows){
-  const date=new Date().toLocaleString();
+  const date=new Date().toLocaleString('en-GB',{hour12:false});
   const fn=(c,r)=>getDDVal(c,r);
   const colW=DD.map(c=>({wch:Math.max(c.lbl.length+4,c.t==='n'?13:20)}));
   const wb=XLSX.utils.book_new();
@@ -1885,7 +1885,7 @@ function exportEBTPWithMapping(rows,filenameSuffix=''){
   const dataRows=rows.map(r=>{
     const fc=freightCost(r);
     return[
-      ...allKeys.map(k=>k==='MODE'?(r['_ModeRaw']??r['_ModeC']??r[k]??''):r[k]??''),
+      ...allKeys.map(k=>k==='MODE'?(String(r['_ModeRaw']??r['_ModeC']??r[k]??'').trim()||'Road'):r[k]??''),
       r._State||'',r._Region||'',r._Siding||'',
       r._WagonType||'',r._HTC||getHTC(r['Ext Grade'],r['Supply Condition']),
       fc?fc.rakeRate:0, fc?fc.truckRate:0, fc?fc.totalRate:0,
@@ -4334,7 +4334,7 @@ function generateAnalysis(sidingData){
   if(allNoStockOrds>0)lines.push(`  ${allNoStockOrds} order${allNoStockOrds!==1?'s':''} have no/partial plate stock. Follow up with Production.`);
 
   lines.push('');
-  lines.push(`  Generated: ${new Date().toLocaleString()}`);
+  lines.push(`  Generated: ${new Date().toLocaleString('en-GB',{hour12:false})}`);
   return lines.join('\n');
 }
 
@@ -4688,7 +4688,7 @@ function TransportPlan({sidingData,onClose}){
   const exportPlan=()=>{
     const rows=[
       ['JINDAL STEEL — Transportation & Delivery Plan'],
-      [`Siding: ${sid}  |  Unloading: ${sidCoords?.name||sid}  |  Generated: ${new Date().toLocaleString()}`],
+      [`Siding: ${sid}  |  Unloading: ${sidCoords?.name||sid}  |  Generated: ${new Date().toLocaleString('en-GB',{hour12:false})}`],
       [`Forward orders: ${fwdCnt}  |  Reverse (≤${reverseLimit}km): ${revIncl}  |  Excluded: ${revExcl}`],
       [],
       ['Direction','Dist (km)','Rake','UID','SO No.','Item','Customer','City','Grade','Bal PGI MT','FG UR MT','WIP MT','FI Status','Payment','Mode'],
@@ -4895,7 +4895,7 @@ function getDDVal(c,ord){
 
 function exportRakeXLSX(rakePlan){
   const{siding,region,rakes}=rakePlan;
-  const date=new Date().toLocaleString();
+  const date=new Date().toLocaleString('en-GB',{hour12:false});
   const wb=XLSX.utils.book_new();
   const colW=DD.map(c=>({wch:Math.max(c.lbl.length+3,c.t==='n'?12:18)}));
 
@@ -4990,7 +4990,7 @@ function computeMerge(data,sel){
 }
 function exportMergeXLSX(data,sel){
   const res=computeMerge(data,sel);if(!res)return;
-  const wb=XLSX.utils.book_new(),date=new Date().toLocaleString();
+  const wb=XLSX.utils.book_new(),date=new Date().toLocaleString('en-GB',{hour12:false});
   const byCost=[...res.candidates].sort((x,y)=>x.totalCost-y.totalCost).slice(0,10);
   const byDist=[...res.candidates].sort((x,y)=>(x.avgKm??Infinity)-(y.avgKm??Infinity)||x.totalCost-y.totalCost).slice(0,10);
   const tbl=(title,list)=>[[title],['#','Target siding','Region','Total cost ₹','Saving ₹','Avg dest km','Rakes','Util %'],
@@ -8396,7 +8396,7 @@ function App(){
         textAlign:'right',lineHeight:1.6,flexShrink:0}}>
         <div style={{color:'var(--dim)',maxWidth:200,overflow:'hidden',
           textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{fileName}</div>
-        <div>{fileDate.toLocaleDateString()}</div>
+        <div>{fileDate.toLocaleDateString('en-GB')}</div>
       </div>}
 
       <div className="app-header-actions mobile-header-navigation" style={{display:'flex',gap:headerMobile?12:10,flexWrap:'wrap',justifyContent:headerMobile?'center':'flex-start',

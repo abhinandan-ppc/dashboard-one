@@ -400,7 +400,7 @@ var KNOWN_PAGES = [];
 var DEV_HOSTS_NOTE = 'Users granted "dev preview" can open the pmppc-dev.vercel.app deployment (or whatever host is set via DEV_HOSTS).';
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
-function fmtDate(ts){ if(!ts) return '—'; try{ return new Date(ts).toLocaleString(); }catch(e){ return '—'; } }
+function fmtDate(ts){ if(!ts) return '—'; try{ return new Date(ts).toLocaleString('en-GB',{hour12:false}); }catch(e){ return '—'; } }
 
 function banner(msg, isError){
   var host = document.getElementById('bannerHost');
