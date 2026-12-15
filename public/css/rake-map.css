@@ -832,3 +832,19 @@ html body .rake-simulator-left-overlay .rake-simulator-filters,
 html body .rake-simulator-left-overlay .rake-simulator-map-controls,
 html body .rake-simulator-delivery-cities .rake-simulator-planned-card,
 html body .rake-simulator-delivery-cities .rake-simulator-unplanned-card{border:0}
+
+/* Total map: From/To distance finder */
+html body .total-map-route{position:absolute;right:12px;top:52px;z-index:500;width:min(290px,calc(100% - 24px));display:grid;gap:6px;padding:10px;border-radius:var(--radius-sm,8px);background:var(--s1);color:var(--text);box-shadow:var(--shadow-sm)}
+html body .total-map-route-box{position:relative;display:grid;gap:2px}
+html body .total-map-route-box>label{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
+html body .total-map-route-input{display:flex;gap:4px}
+html body .total-map-route-input input{flex:1;min-width:0;padding:6px 8px;font-size:12px;border:1px solid var(--bdr);border-radius:6px;background:var(--s2);color:var(--text)}
+html body .total-map-route-input button{border:0;background:transparent;color:var(--dim);font-size:16px;cursor:pointer}
+html body .total-map-route-suggest{position:absolute;left:0;right:0;top:100%;z-index:10;margin:2px 0 0;padding:2px 0;list-style:none;max-height:220px;overflow:auto;border:1px solid var(--bdr);border-radius:6px;background:var(--s1);box-shadow:var(--shadow-sm)}
+html body .total-map-route-suggest li{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;font-size:12px;cursor:pointer}
+html body .total-map-route-suggest li:hover{background:var(--s2)}
+html body .total-map-route-suggest small{color:var(--dim);font-size:10px;white-space:nowrap}
+html body .total-map-route-online{border-top:1px solid var(--bdr)}
+html body .total-map-route-result{font-size:13px;padding:6px 8px;border-radius:6px;background:var(--s2)}
+html body .total-map-route-result small{display:block;color:var(--dim);font-size:10px}
+html body .total-map-route-err{font-size:11px;color:#dc2626}

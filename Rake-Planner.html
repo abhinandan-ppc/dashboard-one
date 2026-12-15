@@ -3254,6 +3254,7 @@ function TotalEbtpMap({rows,onClose}){
   const{customer:sharedCust,setCustomer:setSharedCust}=useReverseLimit();
   const[localMapFilters,setColumnFilters]=useState({}),[sort,setSort]=useState({key:null,direction:'asc'}),[siding,setSiding]=useState(null);
   const columnFilters=useMemo(()=>sharedCust.size?{...localMapFilters,customer:sharedCust}:localMapFilters,[localMapFilters,sharedCust]);
+  const[fromPt,setFromPt]=useState(null),[toPt,setToPt]=useState(null),[qFrom,setQFrom]=useState(''),[qTo,setQTo]=useState(''),[boxOpen,setBoxOpen]=useState(null),[geoBusy,setGeoBusy]=useState(false),[geoErr,setGeoErr]=useState('');
   const mapRef=useRef(null),map=useRef(null),markers=useRef(new Map()),routes=useRef([]),sidingMarkers=useRef(new Map()),fittedSource=useRef(null),ordersScroll=useRef(null);
   const source=useMemo(()=>rows.filter(r=>{
     const category=RakePlanningRules.mapCategory(r);
@@ -3286,10 +3287,55 @@ function TotalEbtpMap({rows,onClose}){
   },[source,city,siding,search,columnFilters,sort]);
   useEffect(()=>{setPage(0);ordersScroll.current?.scrollTo({top:0});},[columnFilters,sort]);
   useEffect(()=>{setPage(p=>Math.min(p,Math.max(0,Math.ceil(tableRows.length/100)-1)));},[tableRows.length]);
+  const placeIndex=useMemo(()=>{
+    const out=[{label:'Jindal Steel Angul Plant',kind:'Plant',lat:ANGUL.lat,lng:ANGUL.lng}];
+    for(const[code,h]of Object.entries(SIDING_COORDS))out.push({label:`${h.name} (${code})`,kind:'Siding',lat:h.lat,lng:h.lng});
+    const seen=new Set();
+    for(const g of groups)if(g.coords&&!seen.has(g.name.toLowerCase())){seen.add(g.name.toLowerCase());out.push({label:g.name,kind:'Destination',lat:g.coords[0],lng:g.coords[1]});}
+    for(const[name,c]of Object.entries(CITY_COORDS)){if(!Array.isArray(c)||seen.has(name.toLowerCase()))continue;seen.add(name.toLowerCase());out.push({label:name.replace(/\b\w/g,x=>x.toUpperCase()),kind:'City',lat:c[0],lng:c[1]});}
+    return out;
+  },[groups]);
+  const suggestPlaces=(q,sidingsFirst)=>{
+    const t=q.trim().toLowerCase();if(!t)return[];
+    const hits=placeIndex.filter(p=>p.label.toLowerCase().includes(t));
+    const rank=p=>(p.label.toLowerCase().startsWith(t)?0:2)+(sidingsFirst&&(p.kind==='Siding'||p.kind==='Plant')?0:1);
+    return hits.sort((a,b)=>rank(a)-rank(b)).slice(0,8);
+  };
+  const geocodePlace=async(q,setPt)=>{
+    q=q.trim();if(!q||geoBusy)return;
+    setGeoBusy(true);setGeoErr('');
+    try{
+      const res=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q),{headers:{Accept:'application/json'}});
+      if(!res.ok)throw new Error('failed');
+      const hit=(await res.json())[0];
+      if(!hit){setGeoErr(`No location found for "${q}"`);return;}
+      setPt({label:String(hit.display_name||q).split(',').slice(0,3).join(','),lat:parseFloat(hit.lat),lng:parseFloat(hit.lon)});
+    }catch(e){setGeoErr('Search failed — check your connection');}
+    finally{setGeoBusy(false);}
+  };
+  const routeBox=(id,label,placeholder,q,setQ,pt,setPt,sidingsFirst)=>{
+    const list=boxOpen===id&&!pt?suggestPlaces(q,sidingsFirst):[];
+    const pick=p=>{setPt({label:p.label,lat:p.lat,lng:p.lng});setQ(p.label);setBoxOpen(null);setGeoErr('');};
+    return <div className="total-map-route-box"><label>{label}</label>
+      <div className="total-map-route-input"><input value={q} placeholder={placeholder} onFocus={()=>setBoxOpen(id)} onBlur={()=>setTimeout(()=>setBoxOpen(o=>o===id?null:o),150)} onChange={e=>{setQ(e.target.value);setPt(null);setBoxOpen(id);setGeoErr('');}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(list[0])pick(list[0]);else geocodePlace(q,p=>{setPt(p);setQ(p.label);});}}}/>
+        {(q||pt)&&<button type="button" aria-label={`Clear ${label}`} onClick={()=>{setQ('');setPt(null);}}>×</button>}</div>
+      {boxOpen===id&&!pt&&q.trim()&&<ul className="total-map-route-suggest" role="listbox">{list.map(p=><li key={p.kind+p.label} role="option" onMouseDown={e=>{e.preventDefault();pick(p);}}><span>{p.label}</span><small>{p.kind}</small></li>)}
+        <li role="option" className="total-map-route-online" onMouseDown={e=>{e.preventDefault();geocodePlace(q,p=>{setPt(p);setQ(p.label);setBoxOpen(null);});}}><span>Search online for “{q.trim()}”</span><small>{geoBusy?'…':'Any place'}</small></li></ul>}
+    </div>;
+  };
+  const routeKm=toPt?Math.round(haversine((fromPt||{lat:ANGUL.lat}).lat,(fromPt||{lng:ANGUL.lng}).lng,toPt.lat,toPt.lng)):null;
+  useEffect(()=>{
+    const m=map.current;if(!m)return;
+    const lg=L.layerGroup().addTo(m),pts=[];
+    [[fromPt,'#16a34a','From'],[toPt,'#dc2626','To']].forEach(([pt,color,tag])=>{if(!pt||!Number.isFinite(pt.lat)||!Number.isFinite(pt.lng))return;pts.push([pt.lat,pt.lng]);L.circleMarker([pt.lat,pt.lng],{radius:8,weight:3,color:'#fff',fillColor:color,fillOpacity:1}).addTo(lg).bindTooltip(`${tag}: ${pt.label}`,{permanent:true,direction:'top',offset:[0,-8],className:'total-map-label',opacity:0.97});});
+    if(pts.length===2)L.polyline(pts,{color:'#f59e0b',weight:3,dashArray:'6 7',interactive:false}).addTo(lg);
+    if(pts.length===2)m.fitBounds(pts,{padding:[70,70],maxZoom:9,animate:false});else if(pts.length===1)m.setView(pts[0],Math.max(m.getZoom(),7),{animate:false});
+    return()=>lg.remove();
+  },[fromPt,toPt]);
   const mappedGroups=groups.filter(g=>g.coords),activePlace=groups.find(g=>g.key===city),activeSiding=sidings.find(h=>h.key===siding);
   const fitLocations=()=>{const points=[[ANGUL.lat,ANGUL.lng],...sidings.map(h=>[h.lat,h.lng]),...groups.filter(g=>g.coords).map(g=>g.coords)];map.current?.stop().fitBounds(points,{padding:[40,40],maxZoom:8,animate:false});};
   useEffect(()=>{setCity(null);setSiding(null);setPage(0);setSelected(null);setDetailsCity(null);},[actualOnly,road,odc,exports]);
-  useEffect(()=>{const m=L.map(mapRef.current,{center:[22,80],zoom:5,preferCanvas:true,scrollWheelZoom:true,touchZoom:true,wheelPxPerZoomLevel:100,wheelDebounceTime:30,markerZoomAnimation:false});map.current=m;L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Powered by <a href="https://www.geoapify.com/">Geoapify</a>',maxZoom:19,keepBuffer:3,updateWhenZooming:false,updateWhenIdle:true}).addTo(m);const resize=new ResizeObserver(()=>m.invalidateSize({animate:false}));resize.observe(mapRef.current);return()=>{resize.disconnect();m.remove();map.current=null;};},[]);
+  useEffect(()=>{const m=L.map(mapRef.current,{center:[22,80],zoom:5,preferCanvas:true,scrollWheelZoom:true,touchZoom:true,wheelPxPerZoomLevel:100,wheelDebounceTime:30,markerZoomAnimation:false});map.current=m;L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${C.isDark?'Dark':'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{attribution:'Tiles © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the GIS user community · Powered by <a href="https://www.geoapify.com/">Geoapify</a>',maxZoom:16,keepBuffer:3,updateWhenZooming:false,updateWhenIdle:true}).addTo(m);const resize=new ResizeObserver(()=>m.invalidateSize({animate:false}));resize.observe(mapRef.current);return()=>{resize.disconnect();m.remove();map.current=null;};},[]);
   useEffect(()=>{
     if(!map.current)return;
     const layer=L.layerGroup().addTo(map.current);markers.current.clear();sidingMarkers.current.clear();routes.current=[];
@@ -3305,10 +3351,10 @@ function TotalEbtpMap({rows,onClose}){
     const maxBal=Math.max(1,...groups.map(g=>g.bal));
     groups.forEach(g=>{
       if(!g.coords||g.coords.some(v=>!Number.isFinite(v)))return;
-      const marker=L.circleMarker(g.coords,{radius:6+10*Math.sqrt(g.bal/maxBal),weight:2,color:'#fff',fillColor:'#0284c7',fillOpacity:.85}).addTo(layer);
+      const marker=L.circleMarker(g.coords,{radius:3.5+5*Math.sqrt(g.bal/maxBal),weight:2,color:'#fff',fillColor:'#0284c7',fillOpacity:.85}).addTo(layer);
       const choose=()=>{const off=city===g.key;setCity(off?null:g.key);setDetailsCity(off?null:g.key);setSiding(null);setSearch('');setColumnFilters({});setPage(0);setSelected(null);ordersScroll.current?.scrollTo({top:0});};
-      const label=document.createElement('div');label.className='total-map-label';label.textContent=`${g.name} · ${fmt(g.bal)} MT · ${g.rows.length} orders`;marker.bindTooltip(label,{permanent:true,direction:'top',offset:[0,11],className:'total-map-label',interactive:true,opacity:0.9});
-      marker.on('click',choose);marker.getTooltip().on('click',choose);
+      const label=document.createElement('div');label.className='total-map-label';label.textContent=`${g.name} · ${fmt(g.bal)} MT · ${g.rows.length} orders`;marker.bindTooltip(label,{permanent:false,sticky:true,direction:'top',offset:[0,-6],className:'total-map-label',opacity:0.95});
+      marker.on('click',choose);
       const el=marker.getElement();el?.setAttribute('tabindex','0');el?.setAttribute('role','button');el?.setAttribute('aria-label',`Show ${g.name} orders, ${fmt(g.bal)} MT`);
       el?.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}});
       markers.current.set(g.key,marker);
@@ -3334,7 +3380,7 @@ function TotalEbtpMap({rows,onClose}){
     <header><div><h3>Total EBTP map</h3><p>{source.length.toLocaleString()} orders · {fmt(source.reduce((sum,r)=>sum+n2(parseFloat(r['Bal to PGI'])),0))} MT balance</p></div><button onClick={onClose}>Close</button></header>
     <div className="total-map-filters" aria-label="Map categories"><label><input type="checkbox" checked={actualOnly} onChange={e=>setActualOnly(e.target.checked)}/> Actual rail plan only</label>{[['Road',road,setRoad],['ROAD-ODC',odc,setOdc],['Exports',exports,setExports]].map(([label,v,set])=><label key={label}><input type="checkbox" checked={v} onChange={e=>set(e.target.checked)}/>{label}</label>)}<span>Marker size shows quantity</span><div className="total-map-legend" aria-label="Route legend"><span data-route="trunk">Angul → siding</span><span data-route="delivery">Siding → destination</span><span data-route="siding">Siding</span></div></div>
     <div className="total-map-body">
-      <div className="total-map-canvas"><div ref={mapRef} style={{height:'100%'}}/><button className="total-map-fit" onClick={fitLocations} disabled={!mappedGroups.length}>Fit locations</button><div className="total-map-caption">{mappedGroups.length} mapped destinations · {groups.length-mappedGroups.length} unmapped{!mappedGroups.length&&<small>No mapped locations in this view</small>}</div></div>
+      <div className="total-map-canvas"><div ref={mapRef} style={{height:'100%'}}/><button className="total-map-fit" onClick={fitLocations} disabled={!mappedGroups.length}>Fit locations</button><div className="total-map-route" aria-label="Distance between two locations">{routeBox('from','From','Siding (or any place)…',qFrom,setQFrom,fromPt,setFromPt,true)}{routeBox('to','To / search location','Search any location…',qTo,setQTo,toPt,setToPt,false)}{toPt&&Number.isFinite(routeKm)&&<div className="total-map-route-result"><strong>{fmt(routeKm)} km</strong> straight-line{fromPt?'':' from Angul Plant'}<small>Road distance may vary</small></div>}{geoErr&&<div className="total-map-route-err">{geoErr}</div>}</div><div className="total-map-caption">{mappedGroups.length} mapped destinations · {groups.length-mappedGroups.length} unmapped{!mappedGroups.length&&<small>No mapped locations in this view</small>}</div></div>
       <div className="total-map-orders">
         <div className="total-map-tools"><div className="total-map-selection"><strong aria-live="polite">{activeSiding?'Siding · '+[...activeSiding.names].join(' / '):activePlace?.name||'All locations'}</strong><span>{tableRows.length.toLocaleString()} orders</span><button onClick={()=>{setCity(null);setSiding(null);setSelected(null);setDetailsCity(null);setSearch('');setColumnFilters({});setSharedCust(new Set());setPage(0);ordersScroll.current?.scrollTo({top:0});fitLocations();}}>All locations</button></div><div className="map-stock-legend" aria-label="Stock progress legend"><span data-stage="0">Plate stock</span><span data-stage="1">Slab stock</span><span data-stage="2">Issued</span></div><input aria-label="Search mapped orders" placeholder="Search SO, customer, city or state…" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></div>
         <div ref={ordersScroll} className="probable-table-scroll" tabIndex={0} aria-label="Mapped orders table"><table className="map-orders-table"><thead><tr>{MAP_ORDER_COLUMNS.map(column=><th key={column.key} scope="col" aria-sort={sort.key===column.key?(sort.direction==='asc'?'ascending':'descending'):'none'}><div className="map-column-heading"><button type="button" className="map-column-sort" aria-label={`Sort by ${column.label}`} onClick={()=>setSort(current=>({key:column.key,direction:current.key===column.key&&current.direction==='asc'?'desc':'asc'}))}>{column.label}<span aria-hidden="true">{sort.key===column.key?(sort.direction==='asc'?'↑':'↓'):'↕'}</span></button><BackupOrderColumnFilter column={column} values={filterValues[column.key]} selected={columnFilters[column.key]} onChange={values=>{if(column.key==='customer'){setSharedCust(values===null?new Set():new Set(values));return;}setColumnFilters(current=>{const next={...current};if(values===null)delete next[column.key];else next[column.key]=values;return next;});}}/></div></th>)}</tr></thead><tbody>{tableRows.slice(page*100,page*100+100).map(r=><tr key={RakePlanningRules.orderKey(r)} onClick={()=>focus(r)} data-destination-selected={city===orderPlaceKey(r)} data-selected={selected===RakePlanningRules.orderKey(r)}><td><div className="map-order-identity"><button className="map-order-link" onClick={e=>{e.stopPropagation();focus(r);}}>{r['SO No.']} / {r._LineItem}</button><MapLocationIcon order={r}/></div></td><td>{r['Sold To Party Name']}</td><td><strong>{r['Ship To Party City']}</strong><small>{r._State}</small></td><td>{actualSidingForOrder(r)||r._Siding}<small>{r._ODC||r._WagonType}{r._RoutingConflict&&' · Assignment conflict'}</small></td><td className="map-quantity"><MapBalanceProgress order={r}/></td></tr>)}{!tableRows.length&&<tr><td colSpan={5} className="map-empty">No orders match this view. Change the search or map filters.</td></tr>}</tbody></table></div>
