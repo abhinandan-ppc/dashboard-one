@@ -417,8 +417,10 @@ html body .rake-simulator .rake-simulator-city-button>span:last-child{text-align
 .rake-unplanned-picker-actions{display:flex;flex:0 0 auto;align-items:center;gap:8px}
 .rake-unplanned-picker .rake-unplanned-export{border-color:var(--sky);background:var(--primary-bg);color:var(--sky)}
 .rake-unplanned-picker .rake-unplanned-export:disabled{opacity:.5;cursor:not-allowed}
-.rake-unplanned-picker .rake-unplanned-reverse-limit{flex:0 0 auto;margin:8px 18px 0;padding:8px 12px;border:1px solid var(--bdr);border-radius:var(--radius-md);background:var(--s2)}
+.rake-unplanned-reverse-limit-row{display:flex;flex:0 0 auto;align-items:center;gap:8px;margin:8px 18px 0}
+.rake-unplanned-picker .rake-unplanned-reverse-limit{flex:1 1 auto;min-width:0;margin:0;padding:8px 12px;border:1px solid var(--bdr);border-radius:var(--radius-md);background:var(--s2)}
 .rake-unplanned-picker .rake-unplanned-reverse-limit input[type=range]{max-width:none}
+.rake-unplanned-picker .rake-unplanned-distance-reset{display:grid;flex:0 0 34px;place-items:center;width:34px;min-height:34px;padding:0;font-size:16px}
 .rake-unplanned-picker h3{margin:0;color:var(--text);font:600 17px var(--font-heading,var(--font-body,system-ui))}
 .rake-unplanned-picker header p{margin:4px 0 0;color:var(--dim);font-size:11px;line-height:1.45}
 .rake-unplanned-picker button{min-height:34px;padding:6px 12px;border:1px solid var(--bdr);border-radius:var(--radius-pill,999px);background:var(--s2);color:var(--text);font:600 12px var(--font-body,system-ui);cursor:pointer}
@@ -429,6 +431,18 @@ html body .rake-simulator .rake-simulator-city-button>span:last-child{text-align
 .rake-unplanned-lines table{width:100%;min-width:1240px;border-collapse:collapse}
 .rake-unplanned-lines th,.rake-unplanned-lines td{padding:8px 10px;border-bottom:1px solid var(--bdr);text-align:left;vertical-align:middle}
 .rake-unplanned-lines th{position:sticky;top:0;z-index:1;background:var(--s1);color:var(--dim);font-size:10px;font-weight:650;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+.rake-unplanned-picker .rake-unplanned-lines th .rake-table-sort-header,
+.rake-simulator-table-wrap th .rake-table-sort-header{display:inline-flex;align-items:center;gap:4px;min-height:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;box-shadow:none;font:inherit;letter-spacing:inherit;text-transform:inherit;white-space:nowrap}
+.rake-unplanned-picker .rake-unplanned-lines th .rake-table-sort-header:hover,
+.rake-simulator-table-wrap th .rake-table-sort-header:hover{background:transparent!important;color:inherit!important;box-shadow:none!important;transform:none!important}
+.rake-unplanned-picker .rake-unplanned-lines th .rake-table-sort-header.is-active,
+.rake-unplanned-picker .rake-unplanned-lines th .rake-table-sort-header.is-active:hover,
+.rake-simulator-table-wrap th .rake-table-sort-header.is-active,
+.rake-simulator-table-wrap th .rake-table-sort-header.is-active:hover{color:inherit!important}
+.rake-table-sort-arrow{color:var(--dim);font-size:12px;line-height:1;opacity:.3}
+.rake-table-sort-header.is-active .rake-table-sort-arrow{color:var(--rose);opacity:1}
+html body.page-rake .rake-table-sort-header>.glow-edge,
+html body.page-rake .rake-table-sort-header>.glow-sheen{display:none!important}
 .rake-unplanned-lines td{font-size:11px;line-height:1.35}
 .rake-unplanned-lines td[rowspan]{vertical-align:top}
 .rake-unplanned-lines tbody tr:hover{background:var(--s2)}
@@ -456,7 +470,9 @@ html body .rake-simulator .rake-simulator-city-button>span:last-child{text-align
   .rake-unplanned-picker>header,.rake-unplanned-picker>footer{padding:12px}
   .rake-unplanned-picker>header{flex-wrap:wrap}
   .rake-unplanned-picker-actions{margin-left:auto}
-  .rake-unplanned-picker .rake-unplanned-reverse-limit{flex-wrap:wrap;margin:8px 12px 0}
+  .rake-unplanned-reverse-limit-row{gap:6px;margin:8px 12px 0}
+  .rake-unplanned-sort-controls{gap:6px;padding:8px 12px 0}
+  .rake-unplanned-picker .rake-unplanned-reverse-limit{flex-wrap:wrap}
   .rake-unplanned-picker .rake-unplanned-reverse-limit input[type=range]{flex-basis:100%}
   .rake-unplanned-picker h3{font-size:15px}
   .rake-unplanned-picker header p{max-width:60vw}

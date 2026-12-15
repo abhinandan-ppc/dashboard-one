@@ -6786,12 +6786,35 @@ const simulatorGeoRegion=row=>GEO_REGION_LOOKUP.get(simulatorStateValue(row).toU
 const GEO_REGION_ORDER=['North','South','East','West','Central','North-Eastern','Unmapped'];
 const isYellowGoodsRow=row=>[row._GradeSegment,row._CustomerSegment].some(value=>/yellow\s*goods?/i.test(String(value||'')));
 const simulatorCustomerKey=row=>`${orderPlaceKey(row)}|${RakePlanningRules.key(row['Sold To Party Name']||'UNKNOWN CUSTOMER')}`;
+const UNPLANNED_SORT_FIELDS=[
+  {key:'balance',value:order=>order.balance},
+  {key:'fg',value:order=>order.stock.fg},
+  {key:'wip',value:order=>order.stock.wip},
+  {key:'btr',value:order=>order.stock.btr},
+  {key:'slab',value:order=>order.stock.slab},
+  {key:'btc',value:order=>order.stock.btc},
+  {key:'issued',value:order=>order.stock.issued},
+  {key:'btp',value:order=>order.stock.btp},
+];
+
+function RakeTableSortHeader({field,label,sortField,sortDirection,onSort}){
+  const active=sortField===field;
+  const direction=sortDirection==='desc'?'descending':'ascending';
+  return <button type="button" className={`rake-table-sort-header${active?' is-active':''}`}
+    aria-label={active?`${label}, sorted ${direction}; click to reverse`:`Sort by ${label} descending`}
+    title={active?`${label}, sorted ${direction}`:`Sort by ${label}`}
+    onClick={()=>onSort(field)}>
+    {label}<span className="rake-table-sort-arrow" aria-hidden="true">{active?(sortDirection==='desc'?'↓':'↑'):'↕'}</span>
+  </button>;
+}
 
 function UnplannedOrderPicker({orderLines,selectedCustomers,onClose,onApply,onClearSelection,includeYellow,onToggleYellow,renderFilters}){
   const dialogRef=usePlanningDialog(onClose);
   const NO_REMARKS='(No remarks)';
   const lineRemark=line=>RakePlanningRules.clean(line.row.Remarks)||NO_REMARKS;
   const[remarkSel,setRemarkSel]=useState(()=>new Set());
+  const[sortField,setSortField]=useState(null);
+  const[sortDirection,setSortDirection]=useState('desc');
   const remarkOptions=useMemo(()=>[...new Set(orderLines.map(lineRemark))].sort((a,b)=>a.localeCompare(b)),[orderLines]);
   const filteredLines=useMemo(()=>remarkSel.size?orderLines.filter(line=>remarkSel.has(lineRemark(line))):orderLines,[orderLines,remarkSel]);
   const orderGroups=useMemo(()=>{
@@ -6855,13 +6878,76 @@ function UnplannedOrderPicker({orderLines,selectedCustomers,onClose,onApply,onCl
   },[filteredLines]);
   const orders=orderGroups.flatMap(stateGroup=>stateGroup.cities.flatMap(cityGroup=>
     cityGroup.customers.flatMap(customerGroup=>customerGroup.orders)));
+  const displayGroups=useMemo(()=>{
+    if(!sortField)return orderGroups;
+    const sortDefinition=UNPLANNED_SORT_FIELDS.find(field=>field.key===sortField);
+    if(!sortDefinition)return orderGroups;
+    return orderGroups.map(stateGroup=>({...stateGroup,cities:stateGroup.cities.map(cityGroup=>{
+      const sortedOrders=cityGroup.customers.flatMap(customerGroup=>
+        customerGroup.orders.map(order=>({order,customerGroup})));
+      sortedOrders.sort((a,b)=>{
+        const difference=sortDefinition.value(a.order)-sortDefinition.value(b.order);
+        if(difference)return sortDirection==='asc'?difference:-difference;
+        return a.customerGroup.name.localeCompare(b.customerGroup.name)||
+          a.order.soNo.localeCompare(b.order.soNo,undefined,{numeric:true,sensitivity:'base'});
+      });
+      return{...cityGroup,sortedOrders};
+    })}));
+  },[orderGroups,sortField,sortDirection]);
   const[selectedOrderKeys,setSelectedOrderKeys]=useState(()=>new Set(orders
     .filter(order=>order.selectable&&[...order.customerKeys].some(key=>selectedCustomers.has(key))).map(order=>order.id)));
   const selectedOrders=orders.filter(order=>selectedOrderKeys.has(order.id));
   const selectedCustomerKeys=new Set(selectedOrders.filter(order=>order.selectable).flatMap(order=>[...order.customerKeys]));
   const selectedBalance=selectedOrders.reduce((total,order)=>total+order.balance,0);
   const selectedExportRows=selectedOrders.filter(order=>order.selectable).flatMap(order=>order.rows);
+  const sortBy=field=>{
+    if(sortField===field)setSortDirection(direction=>direction==='desc'?'asc':'desc');
+    else{setSortField(field);setSortDirection('desc');}
+  };
+  const restoreDistanceOrder=()=>{setSortField(null);setSortDirection('desc');};
+  const sortHeader=(field,label)=><RakeTableSortHeader field={field} label={label}
+    sortField={sortField} sortDirection={sortDirection} onSort={sortBy}/>;
   const apply=()=>{onApply(selectedCustomerKeys);onClose();};
+  const renderOrderRow=(stateGroup,cityGroup,cityIndex,customerGroup,customerIndex,order,orderIndex,sorted=false)=>{
+    const showState=sorted?cityIndex===0&&orderIndex===0:cityIndex===0&&customerIndex===0&&orderIndex===0;
+    const showCity=sorted?orderIndex===0:customerIndex===0&&orderIndex===0;
+    return <tr key={order.id} data-selected={selectedOrderKeys.has(order.id)}>
+      {showState&&<td rowSpan={stateGroup.rowSpan}>{stateGroup.name}</td>}
+      {showCity&&<td rowSpan={cityGroup.rowSpan}>{cityGroup.name}{cityGroup.distance!=null&&<small className="rake-unplanned-yellow-tag">({fmt(cityGroup.distance)} km)</small>}</td>}
+      {sorted?<td>{customerGroup.name}</td>:orderIndex===0&&(()=>{
+        const selectable=customerGroup.orders.filter(o=>o.selectable);
+        const picked=selectable.filter(o=>selectedOrderKeys.has(o.id)).length;
+        return<td rowSpan={customerGroup.orders.length}>
+          <label className="rake-unplanned-customer-check"><input type="checkbox" aria-label={`Select all SOs for ${customerGroup.name}`}
+            checked={selectable.length>0&&picked===selectable.length} disabled={!selectable.length}
+            ref={el=>{if(el)el.indeterminate=picked>0&&picked<selectable.length;}}
+            onChange={()=>setSelectedOrderKeys(previous=>{
+              const next=new Set(previous);
+              if(picked===selectable.length)selectable.forEach(o=>next.delete(o.id));
+              else selectable.forEach(o=>next.add(o.id));
+              return next;
+            })}/><span>{customerGroup.name}</span></label>
+        </td>;
+      })()}
+      <td className="rake-unplanned-so-cell">
+        <label><input type="checkbox" aria-label={`Select SO ${order.soNo}`}
+          checked={selectedOrderKeys.has(order.id)} disabled={!order.selectable}
+          onChange={()=>setSelectedOrderKeys(previous=>{
+            const next=new Set(previous);
+            if(next.has(order.id))next.delete(order.id);else next.add(order.id);
+            return next;
+          })}/><span>{order.soNo}</span>{order.yellow&&<small className="rake-unplanned-yellow-tag">(Yellow goods)</small>}</label>
+      </td>
+      <td className="rake-unplanned-stock">{fmt(order.stock.fg)}</td>
+      <td className="rake-unplanned-stock">{fmt(order.stock.wip)}</td>
+      <td className="rake-unplanned-stock">{fmt(order.stock.btr)}</td>
+      <td className="rake-unplanned-stock">{fmt(order.stock.slab)}</td>
+      <td className="rake-unplanned-stock">{fmt(order.stock.btc)}</td>
+      <td className="rake-unplanned-stock">{fmt(order.stock.issued)}</td>
+      <td className="rake-unplanned-stock">{order.stock.btp.toLocaleString('en-IN',{minimumFractionDigits:3,maximumFractionDigits:3})}</td>
+      <td className="rake-unplanned-balance">{fmt(order.balance,2)}</td>
+    </tr>;
+  };
   const filterExtras=<>
     <div className="rake-unplanned-remarks-filter">
       <SimulatorMultiFilter label={remarkSel.size?`Remarks (${remarkSel.size})`:'Remarks'} noun="remarks" options={remarkOptions} selected={remarkSel} searchable
@@ -6888,8 +6974,12 @@ function UnplannedOrderPicker({orderLines,selectedCustomers,onClose,onApply,onCl
           <button type="button" onClick={onClose}>Close</button>
         </div>
       </header>
-      <ReverseLimitSlider className="reverse-limit rake-unplanned-reverse-limit"
-        onValueChange={()=>{setSelectedOrderKeys(new Set());onClearSelection();}}/>
+      <div className="rake-unplanned-reverse-limit-row">
+        <ReverseLimitSlider className="reverse-limit rake-unplanned-reverse-limit"
+          onValueChange={()=>{setSelectedOrderKeys(new Set());onClearSelection();}}/>
+        <button type="button" className="rake-unplanned-distance-reset" title="Come back to original format"
+          aria-label="Come back to original format" onClick={restoreDistanceOrder}>↩</button>
+      </div>
       {renderFilters(filterExtras)}
       <div className="rake-unplanned-picker-count">{orders.length.toLocaleString()} sales orders available</div>
       <div className="rake-unplanned-lines" tabIndex={0} aria-label="Unplanned sales orders">
@@ -6897,54 +6987,23 @@ function UnplannedOrderPicker({orderLines,selectedCustomers,onClose,onApply,onCl
           <thead><tr>
             <th scope="col" rowSpan={2}>STO</th><th scope="col" rowSpan={2}>Party City</th>
             <th scope="col" rowSpan={2}>Sold To Party Name</th><th scope="col" rowSpan={2}>SO No</th>
-            <th scope="colgroup" colSpan={2}>Plate stock (MT)</th>
-            {['BTR (MT)','Slab stock (MT)','BTC (MT)','Issued (MT)','BTP (MT)','Bal to PGI (MT)'].map(label=><th key={label} scope="col" rowSpan={2}>{label}</th>)}
+            <th scope="colgroup" colSpan={2}>Plate stock</th>
+            {[['btr','BTR'],['slab','Slab stock'],['btc','BTC'],['issued','Issued'],['btp','BTP'],['balance','Bal to PGI']].map(([field,label])=>
+              <th key={field} scope="col" rowSpan={2} aria-sort={sortField===field?(sortDirection==='asc'?'ascending':'descending'):'none'}>{sortHeader(field,label)}</th>)}
           </tr>
           <tr>
-            <th scope="col" title="FG UR Stock from EBTP">FG</th>
-            <th scope="col" title="Plate stock minus FG UR stock">WIP</th>
+            <th scope="col" title="FG UR Stock from EBTP" aria-sort={sortField==='fg'?(sortDirection==='asc'?'ascending':'descending'):'none'}>{sortHeader('fg','FG')}</th>
+            <th scope="col" title="Plate stock minus FG UR stock" aria-sort={sortField==='wip'?(sortDirection==='asc'?'ascending':'descending'):'none'}>{sortHeader('wip','WIP')}</th>
           </tr></thead>
           <tbody>
-            {orderGroups.map(stateGroup=><React.Fragment key={stateGroup.key}>
+            {displayGroups.map(stateGroup=><React.Fragment key={stateGroup.key}>
               {stateGroup.cities.map((cityGroup,cityIndex)=><React.Fragment key={cityGroup.key}>
-                {cityGroup.customers.map((customerGroup,customerIndex)=><React.Fragment key={customerGroup.key}>
-                  {customerGroup.orders.map((order,orderIndex)=><tr key={order.id} data-selected={selectedOrderKeys.has(order.id)}>
-                    {cityIndex===0&&customerIndex===0&&orderIndex===0&&<td rowSpan={stateGroup.rowSpan}>{stateGroup.name}</td>}
-                    {customerIndex===0&&orderIndex===0&&<td rowSpan={cityGroup.rowSpan}>{cityGroup.name}{cityGroup.distance!=null&&<small className="rake-unplanned-yellow-tag">({fmt(cityGroup.distance)} km)</small>}</td>}
-                    {orderIndex===0&&(()=>{
-                      const selectable=customerGroup.orders.filter(o=>o.selectable);
-                      const picked=selectable.filter(o=>selectedOrderKeys.has(o.id)).length;
-                      return<td rowSpan={customerGroup.orders.length}>
-                        <label className="rake-unplanned-customer-check"><input type="checkbox" aria-label={`Select all SOs for ${customerGroup.name}`}
-                          checked={selectable.length>0&&picked===selectable.length} disabled={!selectable.length}
-                          ref={el=>{if(el)el.indeterminate=picked>0&&picked<selectable.length;}}
-                          onChange={()=>setSelectedOrderKeys(previous=>{
-                            const next=new Set(previous);
-                            if(picked===selectable.length)selectable.forEach(o=>next.delete(o.id));
-                            else selectable.forEach(o=>next.add(o.id));
-                            return next;
-                          })}/><span>{customerGroup.name}</span></label>
-                      </td>;
-                    })()}
-                    <td className="rake-unplanned-so-cell">
-                      <label><input type="checkbox" aria-label={`Select SO ${order.soNo}`}
-                        checked={selectedOrderKeys.has(order.id)} disabled={!order.selectable}
-                        onChange={()=>setSelectedOrderKeys(previous=>{
-                          const next=new Set(previous);
-                          if(next.has(order.id))next.delete(order.id);else next.add(order.id);
-                          return next;
-                        })}/><span>{order.soNo}</span>{order.yellow&&<small className="rake-unplanned-yellow-tag">(Yellow goods)</small>}</label>
-                    </td>
-                    <td className="rake-unplanned-stock">{fmt(order.stock.fg)}</td>
-                    <td className="rake-unplanned-stock">{fmt(order.stock.wip)}</td>
-                    <td className="rake-unplanned-stock">{fmt(order.stock.btr)}</td>
-                    <td className="rake-unplanned-stock">{fmt(order.stock.slab)}</td>
-                    <td className="rake-unplanned-stock">{fmt(order.stock.btc)}</td>
-                    <td className="rake-unplanned-stock">{fmt(order.stock.issued)}</td>
-                    <td className="rake-unplanned-stock">{order.stock.btp.toLocaleString('en-IN',{minimumFractionDigits:3,maximumFractionDigits:3})}</td>
-                    <td className="rake-unplanned-balance">{fmt(order.balance,2)}</td>
-                  </tr>)}
-                </React.Fragment>)}
+                {sortField
+                  ?cityGroup.sortedOrders.map(({customerGroup,order},orderIndex)=>
+                    renderOrderRow(stateGroup,cityGroup,cityIndex,customerGroup,0,order,orderIndex,true))
+                  :cityGroup.customers.map((customerGroup,customerIndex)=>
+                    customerGroup.orders.map((order,orderIndex)=>
+                      renderOrderRow(stateGroup,cityGroup,cityIndex,customerGroup,customerIndex,order,orderIndex)))}
               </React.Fragment>)}
             </React.Fragment>)}
             {!orders.length&&<tr><td colSpan={12} className="rake-unplanned-empty">No unplanned sales orders match the current filters.</td></tr>}
@@ -7442,6 +7501,8 @@ function RakeSimulator({rows,active}){
   const{supply:supplyConditions,setSupply:setSupplyConditions}=useReverseLimit(); // linked to the sidebar slicer
   const[includeYellow,setIncludeYellow]=useState(false);
   const[selectedCustomers,setSelectedCustomers]=useState(new Set());
+  const[tableSortField,setTableSortField]=useState(null);
+  const[tableSortDirection,setTableSortDirection]=useState('desc');
   const tableScrollRef=useRef(null),tableRef=useRef(null),totalScrollRef=useRef(null),totalTableRef=useRef(null);
   const rakeModes=useMemo(()=>simulatorRakeModes(rows),[rows]);
   const selectedMode=rakeModes.find(mode=>mode.id===scope);
@@ -7478,6 +7539,27 @@ function RakeSimulator({rows,active}){
   const selectedRows=useMemo(()=>selectedCustomers.size
     ?visibleRows.filter(row=>selectedCustomers.has(simulatorCustomerKey(row)))
     :visibleRows,[visibleRows,selectedCustomers]);
+  const simulatorTableRows=useMemo(()=>selectedRows.map((row,index)=>{
+    const[fg,wip,slab,issued]=RakePlanningRules.completion(row).stages;
+    return{row,index,values:{
+      balance:n2(parseFloat(row['Bal to PGI'])),
+      fg:fg.raw,wip:wip.raw,btr:n2(parseFloat(row.BTR)),slab:slab.raw,
+      btc:n2(parseFloat(row.BTC)),issued:issued.raw,btp:n2(parseFloat(row.BTP)),
+    }};
+  }),[selectedRows]);
+  const sortedSimulatorRows=useMemo(()=>{
+    if(!tableSortField)return simulatorTableRows;
+    return simulatorTableRows.slice().sort((a,b)=>{
+      const difference=a.values[tableSortField]-b.values[tableSortField];
+      return difference?(tableSortDirection==='asc'?difference:-difference):a.index-b.index;
+    });
+  },[simulatorTableRows,tableSortField,tableSortDirection]);
+  const sortSimulatorTable=field=>{
+    if(tableSortField===field)setTableSortDirection(direction=>direction==='desc'?'asc':'desc');
+    else{setTableSortField(field);setTableSortDirection('desc');}
+  };
+  const sortSimulatorHeader=(field,label)=><RakeTableSortHeader field={field} label={label}
+    sortField={tableSortField} sortDirection={tableSortDirection} onSort={sortSimulatorTable}/>;
   React.useLayoutEffect(()=>{
     if(!active)return undefined;
     const scroll=tableScrollRef.current,table=tableRef.current,totalScroll=totalScrollRef.current,totalTable=totalTableRef.current;
@@ -7499,7 +7581,7 @@ function RakeSimulator({rows,active}){
     scroll.addEventListener('scroll',syncScroll,{passive:true});
     window.addEventListener('resize',updateColumns);
     return()=>{observer?.disconnect();scroll.removeEventListener('scroll',syncScroll);window.removeEventListener('resize',updateColumns);};
-  },[active,selectedRows]);
+  },[active,selectedRows,sortedSimulatorRows]);
   const totals=useMemo(()=>selectedRows.reduce((sum,row)=>{
     const[fg,wip,slab,issued]=RakePlanningRules.completion(row).stages;
     sum.fg+=fg.raw;sum.wip+=wip.raw;sum.btr+=n2(parseFloat(row.BTR));
@@ -7583,9 +7665,6 @@ function RakeSimulator({rows,active}){
     return next;
   });
   const sidingHub=selectedMode?resolveHub(selectedMode.id):null;
-  const scopeDescription=selectedMode
-    ?`Planned: ${selectedMode.label} orders. Unplanned: road orders${selectedMode.id.endsWith("(LONG)")?" with LONG wagon type":" (no LONG wagon)"}; no ODC, no export.`
-    :'No rakes found in the loaded order data.';
   if(!active)return null;
   return <section className="rake-simulator rake-simulator-tab">
     <div className="rake-simulator-page-heading">
@@ -7596,8 +7675,7 @@ function RakeSimulator({rows,active}){
       <SimulatorIndiaMap leftPanel={<>
       <div className="rake-simulator-mode">
         <div>
-          <strong>Select a view or rake</strong>
-          <small>{scopeDescription}</small>
+          <strong>Select the rake to fill up the backup orders</strong>
         </div>
         <div className="rake-simulator-mode-options" role="group" aria-label="Order view and rake mode">
           {rakeModes.map(mode=><button key={mode.id} type="button"
@@ -7622,16 +7700,27 @@ function RakeSimulator({rows,active}){
               <tr>
                 {['SO / Item','Customer','City','State','Region','Supply condition'].map(label=><th key={label} scope="col" rowSpan={2}>{label}</th>)}
                 <th scope="colgroup" colSpan={2}>Plate stock (MT)</th>
-                {['BTR (MT)','Slab stock (MT)','BTC (MT)','Issued (MT)','BTP (MT)','Bal to PGI (MT)'].map(label=><th key={label} scope="col" rowSpan={2}>{label}</th>)}
+                {[
+                  ['btr','BTR (MT)'],['slab','Slab stock (MT)'],['btc','BTC (MT)'],
+                  ['issued','Issued (MT)'],['btp','BTP (MT)'],['balance','Bal to PGI (MT)'],
+                ].map(([field,label])=><th key={field} scope="col" rowSpan={2}
+                  aria-sort={tableSortField===field?(tableSortDirection==='asc'?'ascending':'descending'):'none'}>
+                  {sortSimulatorHeader(field,label)}
+                </th>)}
               </tr>
               <tr>
-                <th scope="col" title="FG UR Stock from EBTP">FG</th>
-                <th scope="col" title="Plate stock minus FG UR stock" style={{textAlign:'left'}}>WIP</th>
+                <th scope="col" title="FG UR Stock from EBTP"
+                  aria-sort={tableSortField==='fg'?(tableSortDirection==='asc'?'ascending':'descending'):'none'}>
+                  {sortSimulatorHeader('fg','FG')}
+                </th>
+                <th scope="col" title="Plate stock minus FG UR stock" style={{textAlign:'left'}}
+                  aria-sort={tableSortField==='wip'?(tableSortDirection==='asc'?'ascending':'descending'):'none'}>
+                  {sortSimulatorHeader('wip','WIP')}
+                </th>
               </tr>
             </thead>
             <tbody>
-              {selectedRows.slice(0,200).map(row=>{
-                const[fg,wip,slab,issued]=RakePlanningRules.completion(row).stages;
+              {sortedSimulatorRows.slice(0,200).map(({row,values})=>{
                 return<tr key={RakePlanningRules.orderKey(row)}>
                   <td>{row['SO No.']||'—'} / {row._LineItem||row.SOItm||'—'}</td>
                   <td>{row['Sold To Party Name']||'—'}</td>
@@ -7639,14 +7728,14 @@ function RakeSimulator({rows,active}){
                   <td>{row.STO||'—'}</td>
                   <td>{simulatorGeoRegion(row)}</td>
                   <td>{simulatorValue(row,'_HTC')||'—'}</td>
-                  <td>{fmt(fg.raw)}</td>
-                  <td>{fmt(wip.raw)}</td>
-                  <td>{fmt(row.BTR)}</td>
-                  <td>{fmt(slab.raw)}</td>
-                  <td>{fmt(row.BTC)}</td>
-                  <td>{fmt(issued.raw)}</td>
-                  <td>{n2(parseFloat(row.BTP)).toLocaleString('en-IN',{minimumFractionDigits:3,maximumFractionDigits:3})}</td>
-                  <td>{fmt(row['Bal to PGI'])}</td>
+                  <td>{fmt(values.fg)}</td>
+                  <td>{fmt(values.wip)}</td>
+                  <td>{fmt(values.btr)}</td>
+                  <td>{fmt(values.slab)}</td>
+                  <td>{fmt(values.btc)}</td>
+                  <td>{fmt(values.issued)}</td>
+                  <td>{values.btp.toLocaleString('en-IN',{minimumFractionDigits:3,maximumFractionDigits:3})}</td>
+                  <td>{fmt(values.balance)}</td>
                 </tr>;
               })}
               {!selectedRows.length&&<tr><td colSpan={14} className="rake-simulator-empty">
