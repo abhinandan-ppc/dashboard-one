@@ -3299,12 +3299,10 @@ function TotalEbtpMap({rows,onClose}){
     return placeIndex.filter(p=>p.label.toLowerCase().includes(t)).sort((a,b)=>(b.label.toLowerCase().startsWith(t)?1:0)-(a.label.toLowerCase().startsWith(t)?1:0)).slice(0,6);
   };
   const photonSearch=async(q,limit)=>{
-    // Photon (komoot): free, keyless, built for search-as-you-type, no hard request cap.
-    const res=await fetch('https://photon.komoot.io/api/?lang=en&limit='+limit+'&q='+encodeURIComponent(q));
+    // Via our own /api/place-search (Photon, Nominatim fallback) so locked-down networks still work.
+    const res=await fetch(dashboardApiUrl('/api/place-search?limit='+limit+'&q='+encodeURIComponent(q)),{credentials:'same-origin'});
     if(!res.ok)throw new Error('failed');
-    return((await res.json()).features||[]).map(f=>{const p=f.properties||{};
-      return{label:[...new Set([p.name,p.city||p.county,p.state,p.country].filter(Boolean))].slice(0,3).join(', '),lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0]};
-    }).filter(h=>h.label&&Number.isFinite(h.lat)&&Number.isFinite(h.lng));
+    return(await res.json()).results||[];
   };
   const[onlineHits,setOnlineHits]=useState({from:[],to:[]});
   useEffect(()=>{
