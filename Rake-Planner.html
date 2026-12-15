@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <link rel="stylesheet" href="public/css/theme.css"/>
-<link rel="stylesheet" href="public/css/rake-map.css?v=52"/>
+<link rel="stylesheet" href="public/css/rake-map.css?v=53"/>
 <script src="jspl-local-api.js"></script>
 <style>
 .rake-probable-backdrop{position:fixed;inset:0;z-index:700;background:#0009;display:grid;place-items:center;padding:16px}
@@ -3414,12 +3414,18 @@ function TotalEbtpMap({rows,onClose}){
           <div className="total-map-drill-nav" style={{display:'flex',flexDirection:'row',flexWrap:'nowrap',alignItems:'center',gap:4,whiteSpace:'nowrap',flexShrink:0}}><button type="button" aria-label="Previous order" disabled={idx<=0} onClick={()=>go(tableRows[idx-1])}>‹</button><small>{idx>=0?idx+1:'—'} / {tableRows.length}</small><button type="button" aria-label="Next order" disabled={idx<0||idx>=tableRows.length-1} onClick={()=>go(tableRows[idx+1])}>›</button></div></div>
         {tableRows.length>1&&<div className="total-map-drill-strip" role="tablist" aria-label="Orders in this view">{tableRows.slice(0,80).map(r=>{const k=RakePlanningRules.orderKey(r),on=k===drillKey;return <button type="button" role="tab" aria-selected={on} key={k} ref={el=>{if(on&&el)el.scrollIntoView({inline:'center',block:'nearest'});}} onClick={()=>go(r)}><b>{r['SO No.']}/{r._LineItem}</b><span>{fmt(n2(parseFloat(r['Bal to PGI'])),1)} MT</span></button>;})}</div>}
         <div className="total-map-drill-body">
-          <section><h4>Progress · {pct}% of balance covered</h4>
-            <div className="total-map-drill-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>{segs.map((g,i)=><span key={g.l} data-stage={i} style={{width:g.pct+'%'}} title={g.l+': '+fmt(g.used,1)+' MT'}/>)}</div>
-            <div className="total-map-drill-legend">{segs.map((g,i)=><span key={g.l} data-stage={i}>{g.l} <b>{fmt(g.used,1)}</b></span>)}<span data-stage="x">Uncovered <b>{fmt(left,1)}</b></span></div>
+          <section className="drill-hero" aria-label="Balance coverage">
+            <div className="drill-hero-main"><span className="drill-kicker">Balance to PGI</span><strong>{fmt(bal,1)}<small> MT</small></strong></div>
+            <div className="drill-hero-status" data-state={left<=0?'ok':'short'}>{left<=0?'Fully covered':'Shortfall '+fmt(left,1)+' MT'}<small>{pct}% covered</small></div>
+            <div className="total-map-drill-bar" role="progressbar" aria-label="Stock coverage of balance" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>{segs.map((g,i)=><span key={g.l} data-stage={i} style={{width:g.pct+'%'}} title={g.l+': '+fmt(g.used,1)+' MT'}/>)}</div>
+            <ul className="drill-legend">{segs.map((g,i)=><li key={g.l}><i data-stage={i} aria-hidden="true"/>{g.l}<b>{fmt(g.used,1)}</b></li>)}</ul>
           </section>
-          <section><h4>Stocks &amp; balances (MT)</h4><dl className="total-map-drill-grid">{facts.map(([l,v,t])=><div key={l} data-tone={t}><dt>{l}</dt><dd>{fmt(v,1)}</dd></div>)}</dl></section>
-          <section><h4>Order details</h4><dl className="total-map-drill-info">{info.map(([l,v])=><div key={l}><dt>{l}</dt><dd>{String(v)}</dd></div>)}</dl></section>
+          <section><h4>Quantities and stock (MT)</h4>
+            <dl className="drill-ledger">{[['Order qty',num('Order Qty_Live')],['BTP',num('BTP')],['FG UR',num('FG UR Stock')],['WIP',num('_WIP')],['Plate stock',num('Plate Stock')],['BTR',num('BTR')],['Slab stock',num('Slab Stock')],['BTC',num('BTC')],['Issued',num('ISSUED')]].map(([l,v])=><div key={l} data-zero={v===0}><dt>{l}</dt><dd>{fmt(v,1)}</dd></div>)}</dl>
+          </section>
+          <section><h4>Order details</h4>
+            <dl className="drill-details">{info.map(([l,v])=><div key={l}><dt>{l}</dt><dd>{String(v)}</dd></div>)}</dl>
+          </section>
         </div>
       </div>;
     })()}
