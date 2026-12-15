@@ -861,3 +861,32 @@ html body .total-map-orders>.probable-table-scroll{min-height:140px}
 
 /* Desktop: the orders panel overlays the right side, so the From/To finder sits on the left, beside the zoom buttons */
 @media(min-width:851px){html body .total-map-route{left:60px;right:auto;top:56px;width:min(290px,40%)}}
+
+/* Total map: From/To glass panel, horizontal zoom, order drilldown */
+html body .total-map-route{background:color-mix(in srgb,var(--s1) 62%,transparent)!important;-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);border:1px solid color-mix(in srgb,var(--bdr) 70%,transparent)}
+html body .total-map-route-input input{background:color-mix(in srgb,var(--s2) 55%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+html body .total-map-route-suggest{background:color-mix(in srgb,var(--s1) 78%,transparent)!important;-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
+html body .total-map-route-result{background:color-mix(in srgb,var(--s2) 55%,transparent)}
+html body .total-map-zoom{display:flex;gap:6px}
+html body .total-map-zoom button{flex:1;padding:4px 0;font-size:18px;line-height:1;border:1px solid var(--bdr);border-radius:6px;background:color-mix(in srgb,var(--s2) 55%,transparent);color:var(--text);cursor:pointer}
+html body .total-map-orders{position:relative}
+@media(min-width:851px){html body .total-map-orders{position:absolute}}
+html body .total-map-drill{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:var(--s1);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+html body .total-map-drill-head{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--bdr)}
+html body .total-map-drill-head div{display:grid;min-width:0}
+html body .total-map-drill-head span{font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body .total-map-drill-body{flex:1;overflow:auto;padding:12px 14px;display:grid;gap:16px;align-content:start}
+html body .total-map-drill h4{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
+html body .total-map-drill-bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--s2)}
+html body .total-map-drill-bar [data-stage="0"],html body .total-map-drill-legend [data-stage="0"]::before{background:#22c55e}
+html body .total-map-drill-bar [data-stage="1"],html body .total-map-drill-legend [data-stage="1"]::before{background:#a78bfa}
+html body .total-map-drill-bar [data-stage="2"],html body .total-map-drill-legend [data-stage="2"]::before{background:#38bdf8}
+html body .total-map-drill-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:11px}
+html body .total-map-drill-legend span::before{content:'';display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:var(--dim)}
+html body .total-map-drill-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:0}
+html body .total-map-drill-grid>div{padding:8px 10px;border-radius:8px;background:var(--s2)}
+html body .total-map-drill-grid dt{font-size:10px;color:var(--dim);text-transform:uppercase}
+html body .total-map-drill-grid dd{margin:2px 0 0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+html body .total-map-drill-info{margin:0;display:grid;gap:6px}
+html body .total-map-drill-info>div{display:flex;justify-content:space-between;gap:12px;font-size:12px;border-bottom:1px solid var(--bdr);padding-bottom:5px}
+html body .total-map-drill-info dt{color:var(--dim)}html body .total-map-drill-info dd{margin:0;text-align:right}
