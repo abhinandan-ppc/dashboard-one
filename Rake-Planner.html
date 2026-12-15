@@ -2765,7 +2765,7 @@ function BackupDestinationMap({hub,sidingName,listed,picked,onToggleCity}){
   toggleRef.current=onToggleCity;
   useEffect(()=>{
     if(!ref.current||!window.L)return undefined;
-    const map=window.L.map(ref.current,{center:[22.8,80],zoom:4,scrollWheelZoom:true,wheelPxPerZoomLevel:100,wheelDebounceTime:30,zoomControl:false,attributionControl:false,preferCanvas:true,markerZoomAnimation:false});
+    const map=window.L.map(ref.current,{center:[22.8,80],zoom:4,scrollWheelZoom:true,wheelPxPerZoomLevel:160,wheelDebounceTime:30,zoomSnap:0,zoomDelta:0.5,zoomControl:false,attributionControl:false,preferCanvas:true,markerZoomAnimation:false});
     mapRef.current=map;layerRef.current=window.L.layerGroup().addTo(map);
     window.L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${C.isDark?'Dark':'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{maxZoom:16,keepBuffer:3,updateWhenZooming:false,updateWhenIdle:true}).addTo(map);
     const timer=setTimeout(()=>map.invalidateSize({animate:false}),120);
@@ -3350,7 +3350,7 @@ function TotalEbtpMap({rows,onClose}){
   const mappedGroups=groups.filter(g=>g.coords),activePlace=groups.find(g=>g.key===city),activeSiding=sidings.find(h=>h.key===siding);
   const fitLocations=()=>{const points=[[ANGUL.lat,ANGUL.lng],...sidings.map(h=>[h.lat,h.lng]),...groups.filter(g=>g.coords).map(g=>g.coords)];map.current?.stop().fitBounds(points,{padding:[40,40],maxZoom:8,animate:false});};
   useEffect(()=>{setCity(null);setSiding(null);setPage(0);setSelected(null);setDetailsCity(null);},[actualOnly,road,odc,exports]);
-  useEffect(()=>{const m=L.map(mapRef.current,{center:[22,80],zoom:5,zoomControl:false,zoomAnimation:false,preferCanvas:true,scrollWheelZoom:true,touchZoom:true,wheelPxPerZoomLevel:100,wheelDebounceTime:30,markerZoomAnimation:false});map.current=m;L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${C.isDark?'Dark':'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{attribution:'Tiles © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the GIS user community · Powered by <a href="https://www.geoapify.com/">Geoapify</a>',maxZoom:16,keepBuffer:3,updateWhenZooming:false,updateWhenIdle:true}).addTo(m);const resize=new ResizeObserver(()=>m.invalidateSize({animate:false}));resize.observe(mapRef.current);return()=>{resize.disconnect();m.remove();map.current=null;};},[]);
+  useEffect(()=>{const m=L.map(mapRef.current,{center:[22,80],zoom:5,zoomControl:false,zoomAnimation:false,preferCanvas:true,scrollWheelZoom:true,touchZoom:true,wheelPxPerZoomLevel:160,wheelDebounceTime:30,zoomSnap:0,zoomDelta:0.5,markerZoomAnimation:false});map.current=m;L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${C.isDark?'Dark':'Light'}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{attribution:'Tiles © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the GIS user community · Powered by <a href="https://www.geoapify.com/">Geoapify</a>',maxZoom:16,keepBuffer:3,updateWhenZooming:false,updateWhenIdle:true}).addTo(m);const resize=new ResizeObserver(()=>m.invalidateSize({animate:false}));resize.observe(mapRef.current);return()=>{resize.disconnect();m.remove();map.current=null;};},[]);
   useEffect(()=>{
     if(!map.current)return;
     const layer=L.layerGroup().addTo(map.current);markers.current.clear();sidingMarkers.current.clear();routes.current=[];
@@ -3524,7 +3524,7 @@ function OverviewMapModal({rows,onClose}){
   React.useLayoutEffect(()=>{
     if(!mapRef.current||!window.L)return;
     const L=window.L;
-    const map=L.map(mapRef.current,{center:[22,80],zoom:5,zoomControl:true,preferCanvas:true,scrollWheelZoom:true,touchZoom:true,wheelPxPerZoomLevel:100,wheelDebounceTime:30,markerZoomAnimation:false});
+    const map=L.map(mapRef.current,{center:[22,80],zoom:5,zoomControl:true,preferCanvas:true,scrollWheelZoom:true,touchZoom:true,wheelPxPerZoomLevel:160,wheelDebounceTime:30,zoomSnap:0,zoomDelta:0.5,markerZoomAnimation:false});
     const resize=new ResizeObserver(()=>map.invalidateSize({animate:false}));resize.observe(mapRef.current);
     mapInst.current=map;
     flowRendererRef.current=L.svg({padding:.5}).addTo(map);
@@ -4016,7 +4016,7 @@ function RakeMapModal({rakePlan,rakeIdx,onClose}){
   React.useLayoutEffect(()=>{
     if(!mapRef.current||!window.L)return;
     const L=window.L;
-    const map=L.map(mapRef.current,{center:[22,80],zoom:5,zoomControl:true,attributionControl:true,preferCanvas:true,scrollWheelZoom:true,touchZoom:true,wheelPxPerZoomLevel:100,wheelDebounceTime:30,markerZoomAnimation:false});
+    const map=L.map(mapRef.current,{center:[22,80],zoom:5,zoomControl:true,attributionControl:true,preferCanvas:true,scrollWheelZoom:true,touchZoom:true,wheelPxPerZoomLevel:160,wheelDebounceTime:30,zoomSnap:0,zoomDelta:0.5,markerZoomAnimation:false});
     const resize=new ResizeObserver(()=>map.invalidateSize({animate:false}));resize.observe(mapRef.current);
     mapInst.current=map;
     flowRendererRef.current=L.svg({padding:.5}).addTo(map);
@@ -7230,7 +7230,7 @@ function SimulatorIndiaMap({leftPanel,unplannedFilters,rows,dialogRows,plannedRo
 
   useEffect(()=>{
     if(!mapRef.current||!window.L)return undefined;
-    const map=window.L.map(mapRef.current,{center:[22.8,80],zoom:4,scrollWheelZoom:true,wheelPxPerZoomLevel:100,wheelDebounceTime:30,zoomControl:false,preferCanvas:true,markerZoomAnimation:false});
+    const map=window.L.map(mapRef.current,{center:[22.8,80],zoom:4,scrollWheelZoom:true,wheelPxPerZoomLevel:160,wheelDebounceTime:30,zoomSnap:0,zoomDelta:0.5,zoomControl:false,preferCanvas:true,markerZoomAnimation:false});
     window.L.control.zoom({position:'bottomleft'}).addTo(map);
     mapInst.current=map;
     const resizeTimer=window.setTimeout(()=>map.invalidateSize({animate:false}),80);
