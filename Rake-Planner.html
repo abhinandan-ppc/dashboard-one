@@ -3298,6 +3298,14 @@ function TotalEbtpMap({rows,onClose}){
     const t=q.trim().toLowerCase();if(!t)return[];
     return placeIndex.filter(p=>p.label.toLowerCase().includes(t)).sort((a,b)=>(b.label.toLowerCase().startsWith(t)?1:0)-(a.label.toLowerCase().startsWith(t)?1:0)).slice(0,6);
   };
+  const photonSearch=async(q,limit)=>{
+    // Photon (komoot): free, keyless, built for search-as-you-type, no hard request cap.
+    const res=await fetch('https://photon.komoot.io/api/?lang=en&limit='+limit+'&q='+encodeURIComponent(q));
+    if(!res.ok)throw new Error('failed');
+    return((await res.json()).features||[]).map(f=>{const p=f.properties||{};
+      return{label:[...new Set([p.name,p.city||p.county,p.state,p.country].filter(Boolean))].slice(0,3).join(', '),lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0]};
+    }).filter(h=>h.label&&Number.isFinite(h.lat)&&Number.isFinite(h.lng));
+  };
   const[onlineHits,setOnlineHits]=useState({from:[],to:[]});
   useEffect(()=>{
     const timers=[['from',qFrom,fromPt],['to',qTo,toPt]].map(([id,q,pt])=>{
@@ -3305,9 +3313,7 @@ function TotalEbtpMap({rows,onClose}){
       if(q.length<3||pt){setOnlineHits(h=>h[id].length?{...h,[id]:[]}:h);return 0;}
       return setTimeout(async()=>{
         try{
-          const res=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&q='+encodeURIComponent(q),{headers:{Accept:'application/json'}});
-          if(!res.ok)return;
-          const hits=(await res.json()).map(h=>({label:String(h.display_name).split(',').slice(0,3).join(','),kind:'Online',lat:parseFloat(h.lat),lng:parseFloat(h.lon)})).filter(h=>Number.isFinite(h.lat)&&Number.isFinite(h.lng));
+          const hits=(await photonSearch(q,6)).map(h=>({...h,kind:'Online'}));
           setOnlineHits(prev=>({...prev,[id]:hits}));
         }catch(e){}
       },450);
@@ -3318,11 +3324,9 @@ function TotalEbtpMap({rows,onClose}){
     q=q.trim();if(!q||geoBusy)return;
     setGeoBusy(true);setGeoErr('');
     try{
-      const res=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q),{headers:{Accept:'application/json'}});
-      if(!res.ok)throw new Error('failed');
-      const hit=(await res.json())[0];
+      const hit=(await photonSearch(q,1))[0];
       if(!hit){setGeoErr(`No location found for "${q}"`);return;}
-      setPt({label:String(hit.display_name||q).split(',').slice(0,3).join(','),lat:parseFloat(hit.lat),lng:parseFloat(hit.lon)});
+      setPt(hit);
     }catch(e){setGeoErr('Search failed — check your connection');}
     finally{setGeoBusy(false);}
   };
@@ -8387,12 +8391,12 @@ function App(){
       flexDirection:headerMobile?'column':'row',flexWrap:headerMobile?'nowrap':'wrap',
       alignItems:headerMobile?'stretch':'center',gap:headerMobile?12:14,borderRadius:'var(--radius-lg)',boxShadow:'var(--shadow-md)',
       minHeight:headerMobile?'auto':64,boxSizing:'border-box'}}>
-      <div className="mobile-header-identity" style={{display:'flex',alignItems:'center',gap:14,justifyContent:headerMobile?'center':'flex-start',flexWrap:'wrap'}}>
+      <div className="mobile-header-identity" style={{display:'flex',alignItems:'center',gap:8,justifyContent:'flex-start',flexWrap:'wrap'}}>
         <JSPLBadge compact={headerMobile} onClick={()=>setShowIntro(true)}/>
         <div style={{width:1,height:28,background:'var(--bdr)',flexShrink:0,display:headerMobile?'none':'block'}}/>
         <div className="app-header-title" style={{flexShrink:0}}>
-          <div style={{fontFamily:F.h,fontSize:10,letterSpacing:'.14em',textTransform:'uppercase',color:'var(--mute)',fontWeight:700,textAlign:headerMobile?'center':'left'}}>Rake Planning</div>
-          <div style={{fontFamily:F.h,fontWeight:800,fontSize:17,letterSpacing:'-.01em',color:'var(--text)',whiteSpace:'nowrap',lineHeight:1.2,textAlign:headerMobile?'center':'left'}}>Rake Planner</div>
+          <div style={{fontFamily:F.h,fontSize:10,letterSpacing:'.14em',textTransform:'uppercase',color:'var(--mute)',fontWeight:700,textAlign:'left'}}>Rake Planning</div>
+          <div style={{fontFamily:F.h,fontWeight:800,fontSize:17,letterSpacing:'-.01em',color:'var(--text)',whiteSpace:'nowrap',lineHeight:1.2,textAlign:'left'}}>Rake Planner</div>
         </div>
       </div>
       {!headerMobile&&<div style={{flex:1}}/>}
