@@ -933,3 +933,35 @@ html body .total-map-drill-nav button:disabled{opacity:.3;cursor:default}
 html body .total-map-drill-nav button:focus-visible{outline:2px solid var(--sky,#38bdf8);outline-offset:1px}
 html body .total-map-drill-strip{padding:6px 12px}
 html body .total-map-drill-body{padding:10px 12px;gap:12px}
+
+/* Drilldown v3: one-view layout, coherent colours */
+html body .total-map-drill-strip{padding:5px 12px;gap:6px}
+html body .total-map-drill-strip button{padding:4px 10px;border-radius:10px;color:var(--text)}
+html body .total-map-drill-strip button b{font-size:10.5px}
+html body .total-map-drill-strip button span{font-size:9.5px;color:var(--dim)}
+html body .total-map-drill-strip button[aria-selected=true]{background:color-mix(in srgb,var(--sky,#38bdf8) 20%,transparent);border-color:var(--sky,#38bdf8);color:var(--text)}
+html body .total-map-drill-strip button[aria-selected=true] span{color:var(--text);opacity:.8}
+html body .total-map-drill-body{padding:8px 12px;gap:8px}
+html body .total-map-drill h4{margin:0 0 5px;font-size:10px}
+html body .total-map-drill-bar{height:10px;border-radius:5px}
+html body .total-map-drill-legend{margin-top:5px;gap:3px 12px;font-size:10.5px}
+html body .total-map-drill-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+html body .total-map-drill-grid>div{--tone:#94a3b8;padding:6px 8px 6px 10px;border-radius:9px;background:color-mix(in srgb,var(--tone) 10%,transparent);border:1px solid color-mix(in srgb,var(--tone) 35%,transparent)}
+html body .total-map-drill-grid>div::before{width:3px;background:var(--tone)}
+html body .total-map-drill-grid>div[data-tone="qty"]{--tone:#94a3b8}
+html body .total-map-drill-grid>div[data-tone="bal"]{--tone:#f59e0b}
+html body .total-map-drill-grid>div[data-tone="fg"]{--tone:#14b8a6}
+html body .total-map-drill-grid>div[data-tone="wip"]{--tone:#fb923c}
+html body .total-map-drill-grid>div[data-tone="0"]{--tone:#22c55e}
+html body .total-map-drill-grid>div[data-tone="btr"]{--tone:#4ade80}
+html body .total-map-drill-grid>div[data-tone="1"]{--tone:#a78bfa}
+html body .total-map-drill-grid>div[data-tone="btc"]{--tone:#c4b5fd}
+html body .total-map-drill-grid>div[data-tone="2"]{--tone:#38bdf8}
+html body .total-map-drill-grid>div[data-tone="btp"]{--tone:#7dd3fc}
+html body .total-map-drill-grid>div[data-tone="bal"]{background:color-mix(in srgb,var(--tone) 16%,transparent)}
+html body .total-map-drill-grid dt{font-size:9px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body .total-map-drill-grid dd{font-size:14px;color:var(--tone)}
+html body .total-map-drill-info{grid-template-columns:1fr 1fr;gap:4px 14px}
+html body .total-map-drill-info>div{display:grid;gap:0;font-size:11px;padding-bottom:3px}
+html body .total-map-drill-info dt{font-size:9px;text-transform:uppercase}
+html body .total-map-drill-info dd{text-align:left;overflow-wrap:anywhere}
