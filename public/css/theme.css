@@ -3627,14 +3627,14 @@ html body .year-options label:hover {background:var(--primary-bg)}
   html body .mobile-header :is(.app-header-title,.page-copy,.truck-brand-copy,.tol-brand-copy,.title-block,.brand-text,.hd,.top-l > div:last-child) {min-width:0!important}
   html body .mobile-header :is(.jspl-brand-text,.brand-text,.jspl-divider,.top-divider) {display:none!important}
   html body .mobile-header :is(.jspl-logo,.top-brand img) {
-    width:32px!important;height:22px!important;flex:0 0 32px!important;
+    width:38px!important;height:26px!important;flex:0 0 38px!important;
   }
   /* Compact identity: one title line; hide the eyebrow and secondary copy. */
   html body .mobile-header :is(.eyebrow,.subtitle,.page-copy .sub,.mobile-header-identity .sub),
   html body .mobile-header .app-header-title > div:first-child:not(:last-child),
   html body .mobile-header .title-block::after {display:none!important}
   html body .mobile-header :is(h1,h2,.app-header-title,.app-header-title > div:last-child,.brand-text h1) {
-    font-size:16px!important;line-height:1.2!important;
+    font-size:18px!important;line-height:1.2!important;
     white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
     overflow-wrap:normal!important;
   }
