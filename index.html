@@ -2816,10 +2816,10 @@ function expandCardToPage(card){
   var logoEndSx = 88 / Math.max(iconRect.width, 1);
   var logoEndSy = 88 / Math.max(iconRect.height, 1);
 
-  // Name sits below the logo's final bottom edge (logoCenterY + 44) plus 90px gap
-  var nameTop = logoCenterY + 44 + 90;
-  // Spinner sits below the name (~40px text height) plus 28px gap
-  var spinnerTop = nameTop + 40 + 28;
+  // Name sits below the logo's final bottom edge (logoCenterY + 44) plus 30px gap
+  var nameTop = logoCenterY + 44 + 30;
+  // Spinner sits below the name (~40px text height) plus 14px gap
+  var spinnerTop = nameTop + 40 + 14;
 
   overlay.innerHTML = '' +
     '<div class="splash-logo" style="position:absolute; left:' + iconRect.left + 'px; top:' + iconRect.top + 'px; width:' + iconRect.width + 'px; height:' + iconRect.height + 'px; border-radius:' + iconRadius + 'px; background:' + iconBg + '; color:' + iconColor + '; display:flex; align-items:center; justify-content:center; overflow:hidden; box-sizing:border-box; padding:16px; will-change:transform; transition:transform 0.18s cubic-bezier(0.4,0,0.2,1), opacity 0.18s cubic-bezier(0.4,0,0.2,1); transform:translate(0,0) scale(1); opacity:1;">' +
