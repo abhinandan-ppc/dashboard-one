@@ -46,7 +46,7 @@ html body .rake-map-destinations>button[aria-pressed=true]{background:var(--prim
 .rake-map-destinations small{display:block;font-size:11px;color:var(--dim);margin-top:5px}
 html body .rake-map-recenter{position:absolute;right:16px;top:112px;z-index:1000;width:42px;height:42px;border:0;border-radius:50%;background:var(--s1);color:var(--text);font-size:25px;box-shadow:0 2px 8px #0003;cursor:pointer}
 @media(max-width:700px){
-  html body .rake-map-workspace{width:100vw!important;height:100dvh!important;border:0!important;border-radius:0!important;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(180px,1fr) auto minmax(72px,18dvh)}
+  html body .rake-map-workspace{width:calc(100vw - 16px)!important;height:calc(100dvh - 16px)!important;border:1px solid var(--bdrHi,var(--bdr))!important;border-radius:var(--radius-lg,16px)!important;overflow:hidden!important;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(180px,1fr) auto minmax(72px,18dvh)}
   .rake-map-workspace>div:first-child{padding:10px 14px!important;flex-wrap:nowrap!important}
   .rake-map-workspace>div:first-child>div:nth-child(2){flex:1 1 auto;min-width:0;width:auto}
   .rake-map-workspace>div:first-child>div:nth-child(2)>div:first-child{font-size:14px!important}
@@ -103,6 +103,29 @@ html body .rake-map-recenter{position:absolute;right:16px;top:112px;z-index:1000
 .rake-probable p{line-height:1.6;color:var(--dim)}.rake-probable p:first-of-type{color:var(--text)}
 .probable-mapping .rake-live-control{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0;box-shadow:none;border-radius:0;background:transparent}.probable-mapping .rake-live-control button{margin:0}.probable-mapping .rake-map-attribution{margin:0;margin-left:auto}
 .rake-probable footer{padding-top:8px;border-top:1px solid var(--bdr)}.rake-probable footer>span:first-child{flex:1 1 300px}.rake-probable footer>[role=status]:empty{display:none}
+/* Unified popup & drilldown contract: consistent frame, header placement, and footer alignment */
+.rake-probable,.total-map,.rake-unplanned-picker,.rake-drill-panel{
+  border-radius:var(--radius-lg,16px);border:1px solid var(--bdrHi,var(--bdr));
+}
+.rake-probable>header,.total-map>header,.rake-unplanned-picker>header{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--bdr);flex-shrink:0;
+}
+.rake-probable>header>:first-child,.total-map>header>:first-child,.rake-unplanned-picker>header>:first-child{min-width:0;flex:1 1 auto;text-align:left}
+.rake-probable>header>button:last-child,.total-map>header>button:last-child,.rake-unplanned-picker>header>.rake-unplanned-picker-actions{margin-left:auto;flex-shrink:0}
+.rake-probable>footer,.total-map>footer,.rake-unplanned-picker>footer{
+  display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--bdr);flex-shrink:0;flex-wrap:wrap;
+}
+.rake-probable>footer>span:first-child,.total-map>footer>span:first-child,.rake-unplanned-picker>footer>span:first-child{margin-right:auto}
+@media(max-width:768px){
+  .rake-probable-backdrop,.total-map-backdrop,.rake-unplanned-backdrop{padding:8px!important}
+  html body .rake-probable,html body .total-map,html body .rake-unplanned-picker{
+    width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important;
+    border-radius:var(--radius-lg,16px)!important;border:1px solid var(--bdrHi,var(--bdr))!important;
+  }
+  .rake-probable>header,.total-map>header,.rake-unplanned-picker>header,.rake-drill-panel .rake-drill-heading{padding:12px 14px!important;gap:10px!important}
+  .rake-probable>footer,.total-map>footer,.rake-unplanned-picker>footer{padding:10px 14px!important;gap:8px!important}
+}
+
 html[data-theme-style=classic] .total-map,html[data-theme-style=classic] .rake-probable{border:1px solid var(--bdrHi)}
 html[data-theme-style=neomorph] .total-map button,html[data-theme-style=neomorph] .rake-probable button{border-color:transparent;box-shadow:var(--shadow-sm)}
 @media(max-width:850px){.total-map button,.rake-probable button{min-height:40px}.total-map header{gap:5px 12px}.total-map h3{font-size:16px}.rake-live-control{font-size:11px;padding:8px 10px}.rake-live-control>div{font-size:11px!important}.rake-probable{padding:14px;gap:10px}.probable-mapping .rake-map-attribution{margin-left:0}.total-map-tools{gap:8px;padding:10px}}
