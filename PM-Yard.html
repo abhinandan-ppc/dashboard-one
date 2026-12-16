@@ -179,7 +179,7 @@ html[data-theme-style="neomorph"] .dropdown-panel {
 /* ─── DROPDOWN MENUS ─── */
 .dropdown-wrapper { position: relative; }
 .dropdown-panel {
-  position: absolute; top: calc(100% + 12px); right: 0; width: 380px;
+  position: absolute; top: calc(100% + 12px); right: 0; width: 380px; max-width: calc(100vw - 24px);
   background: var(--glass-bg) !important;
   border: var(--glass-border-rule); border-radius: var(--radius-m);
   
@@ -295,7 +295,7 @@ input[type=range] { flex: 1; accent-color: var(--md-sys-color-secondary); height
   overflow: visible !important;
 }
 .panel-head { padding: 14px 18px; border-bottom: 1px solid var(--br); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--md-sys-color-secondary); display: flex; justify-content: space-between; align-items: center; }
-.panel-body { padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; max-height: calc(100vh - 140px);}
+.panel-body { padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; max-height: calc(100dvh - 140px);}
 
 aside { left: var(--pm-hud-inset); width: 300px; bottom: var(--pm-hud-inset); }
 
@@ -307,7 +307,7 @@ aside { left: var(--pm-hud-inset); width: 300px; bottom: var(--pm-hud-inset); }
    it, and matches the aside to every other .panel in the app. */
 aside.collapsed { transform: translateX(calc(-100% - 24px)); }
 
-.inspector { right: var(--pm-hud-inset); width: 440px; max-height: calc(100vh - 100px); display: none; }
+.inspector { right: var(--pm-hud-inset); width: 440px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 100px); display: none; }
 .inspector.show { display: flex; }
 .inspector.collapsed { transform: translateX(calc(100% + 24px)); }
 
@@ -444,7 +444,7 @@ aside.collapsed .left-toggle {
 .insp-close { background: none; border: none; color: var(--tm); cursor: pointer; font-size: 20px; transition: 0.2s; display:flex; align-items:center; justify-content:center;}
 .insp-close:hover { color: var(--tx); }
 
-.insp-body { padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; max-height: calc(100vh - 120px); }
+.insp-body { padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; max-height: calc(100dvh - 120px); }
 
 .kv { display: flex; justify-content: space-between; font-size: 11.5px; gap: 8px; margin-bottom: 4px; }
 .kv .k { color: var(--tm); flex-shrink: 0; }

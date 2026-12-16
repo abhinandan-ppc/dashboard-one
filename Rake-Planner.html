@@ -240,11 +240,13 @@ html[data-theme-style="neomorph"] .rake-drill-panel{background:var(--neo-bg)!imp
 .rake-drill-panel td{padding:12px 14px!important;font-size:13px!important;line-height:1.5}
 .rake-drill-panel th{padding:12px 14px!important;font-size:12px!important}
 @media(max-width:600px){
-  .rake-predictor-heading{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:12px!important;padding:20px 16px!important}
-  .rake-predictor-heading>span:first-child{display:none}
-  .rake-predictor-heading>div{grid-column:1;grid-row:1}
-  .rake-predictor-heading>span:last-child{grid-column:2;grid-row:1}
-  .rake-predictor-heading>button{grid-column:1/-1;justify-self:start;min-height:40px}
+  .rake-predictor-heading{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:12px!important;padding:16px!important}
+  .rake-predictor-heading>div:first-child{grid-column:1;grid-row:1}
+  .rake-predictor-heading>.rake-predictor-actions{grid-column:1/-1;grid-row:2;display:flex;flex-wrap:wrap;gap:8px;justify-self:start}
+  .rake-predictor-heading>span:last-child{grid-column:2;grid-row:1;align-self:start}
+  .rake-region-heading{grid-template-columns:auto minmax(0,1fr) auto!important;gap:8px 10px!important;padding:12px 14px!important}
+  .rake-region-heading>[role="group"]{grid-column:1/-1;grid-row:2;display:flex!important;flex-wrap:wrap;gap:6px}
+  .rake-region-heading>span:last-child{grid-column:3;grid-row:1}
   .rake-siding-grid{grid-template-columns:1fr;gap:16px}
   .rake-predictor .rake-siding-grid{grid-auto-rows:auto;grid-auto-flow:row;row-gap:16px}
   .rake-predictor .rake-siding-grid>.rake-siding-card{grid-row-end:auto!important}
@@ -1122,9 +1124,9 @@ function DestinationMappingButton(){
   return <div className="rake-mapping-action">
     <button className="rake-mapping-button" data-state={mapping.phase} data-review={mapping.review>0} type="button" aria-label="Map destinations" aria-describedby="destination-mapping-status" aria-busy={mapping.busy} disabled={mapping.busy} onClick={()=>destinationMapper.run({manual:true})} title={mapping.status}>
       <span className="rake-mapping-fill" aria-hidden="true" style={{transform:`scaleX(${mapping.busy?percent/100:0})`}}/>
-      <span className="rake-mapping-label">{mapping.busy?(mapping.phase==='cache'?'Checking cache…':`Mapping ${mapping.done} / ${mapping.total}`):'Map destinations'}{mapping.result&&<svg className="rake-mapping-result" data-result={mapping.result} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <span className="rake-mapping-label"><span className="rake-mapping-text">{mapping.busy?(mapping.phase==='cache'?'Checking cache…':`Mapping ${mapping.done} / ${mapping.total}`):'Map destinations'}</span>{mapping.result?<svg className="rake-mapping-result" data-result={mapping.result} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {mapping.result==='success'?<path d="m5 12 4 4L19 6"/>:mapping.result==='quota'?<><path d="M3 18a9 9 0 1 1 18 0M6 15H5m2-7 1 1m4-4v2m5 1-1 1m3 6h-1M12 15l5-5"/><circle cx="12" cy="15" r="1" fill="currentColor"/></>:<><path d="M12 5v9"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></>}
-      </svg>}</span>
+      </svg>:<svg className="rake-mapping-result rake-mapping-pin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/></svg>}</span>
     </button>
     {mapping.busy&&<span className="sr-only" role="progressbar" aria-label="Destination mapping progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={mapping.phase==='cache'?'Checking shared cache':`${mapping.done} of ${mapping.total} destinations checked`}/>}
     <span id="destination-mapping-status" className="sr-only" role="status">{mapping.result==='success'?'All destinations are mapped in cache. ':mapping.result==='quota'?'Mapping quota exhausted. ':''}{mapping.status}</span>
@@ -8522,7 +8524,7 @@ function App(){
 
       <div className="app-header-filter-actions mobile-header-controls" style={{display:'flex',alignItems:'center',gap:8}}>
       {/* Hamburger on narrow */}
-      {isNarrow&&planningView!=='simulator'&&<button onClick={()=>setSideOpen(o=>!o)} style={{
+      {isNarrow&&<button onClick={()=>setSideOpen(o=>!o)} aria-label="Filters" style={{
         background:'transparent',border:'1px solid var(--bdr)',borderRadius:'var(--radius-sm)',
         color:actCnt>0?C.amber:'var(--dim)',padding:'8px 10px',cursor:'pointer',
         display:'flex',flexDirection:'column',gap:4,alignItems:'center',justifyContent:'center',
@@ -8703,7 +8705,7 @@ function App(){
           Both layers must stack ABOVE the shared sticky header bar
           (.app-header-shell, z-index:320 !important in theme.css) — see the
           comment on the scrim below. */}
-      {planningView!=='simulator'&&isNarrow&&sideOpen&&<>
+      {isNarrow&&sideOpen&&<>
         {/* Scrim sits just above the header so the drawer is never overlapped
             by it. The shared theme pins .app-header-shell to z-index:320
             !important, and on mobile that shell is position:sticky, so it is

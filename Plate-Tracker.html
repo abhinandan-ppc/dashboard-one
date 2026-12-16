@@ -229,7 +229,7 @@ body.file-dragging .upload-summary{outline:2px solid var(--primary)}
 /* Fullscreen: the chart owns the whole screen, so it goes edge to edge and the
    pill stays reachable in the corner. */
 .tree-wrap:fullscreen,.tree-wrap:-webkit-full-screen{
-  height:100vh;width:100vw;max-height:none;border:none;border-radius:0;margin:0;background:var(--bg-color);
+  height:100dvh;width:100vw;max-height:none;border:none;border-radius:0;margin:0;background:var(--bg-color);
 }
 body.flow-fullscreen{overflow:hidden}
 
@@ -540,7 +540,7 @@ button.stage-marker{cursor:pointer}button.stage-marker:hover{border-color:curren
 .flow-stage-card h3{margin-top:24px;font-size:17px;line-height:1.15;letter-spacing:-.02em;text-wrap:balance}.flow-stage-id{margin-top:8px;font-family:var(--mono);font-size:11px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.flow-stage-meta{margin-top:8px;font-size:11px;line-height:1.45;color:var(--tm);font-weight:600;font-variant-numeric:tabular-nums}.flow-stock-note{display:inline-flex;margin-top:11px;padding:4px 7px;border-radius:5px;background:rgba(45,212,191,.1);color:#5eead4;font-size:11px;font-weight:800}
 .flow-link{height:2px;background:var(--bdrHi);position:relative}.flow-link::before{content:'';position:absolute;inset:-1px 50% -1px 0;background:var(--primary)}.flow-link::after{content:'›';position:absolute;right:-3px;top:-15px;color:var(--primary);font-size:25px;font-weight:600}
 .tree-legend .flow-ok{background:var(--success-bg);border-color:var(--success)}.tree-legend .flow-stock{background:rgba(45,212,191,.14);border-color:#2dd4bf}
-@media (max-width:700px){.tree-wrap{overflow:visible;padding:18px 14px}.process-flow{min-width:0;grid-template-columns:1fr;gap:0}.flow-link{width:2px;height:34px;justify-self:center}.flow-link::before{inset:0 -1px 50% -1px}.flow-link::after{content:'⌄';right:-10px;top:9px}.flow-stage-card{min-height:142px}.view-switch{width:100%;flex-wrap:wrap}.kpi-crossfilters{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-filter{min-height:76px;padding:11px}.kpi-filter-value{font-size:19px}}
+@media (max-width:700px){.tree-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding:18px 14px}.process-flow{min-width:0;grid-template-columns:1fr;gap:0}.flow-link{width:2px;height:34px;justify-self:center}.flow-link::before{inset:0 -1px 50% -1px}.flow-link::after{content:'⌄';right:-10px;top:9px}.flow-stage-card{min-height:142px}.view-switch{width:100%;flex-wrap:wrap}.kpi-crossfilters{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-filter{min-height:76px;padding:11px}.kpi-filter-value{font-size:19px}}
 
 /* Compact the repeated page rhythm without shrinking interactive targets. */
 .page-trace .trace-stack[hidden]{display:none!important}

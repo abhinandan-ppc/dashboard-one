@@ -64,7 +64,14 @@ html body .rake-map-recenter{position:absolute;right:16px;top:112px;z-index:1000
 .total-map{width:min(1600px,calc(100vw - 24px));height:92dvh;background:rgb(from var(--s1) r g b / 1);color:var(--text);display:flex;flex-direction:column;border-radius:16px;overflow:hidden}
 .total-map header,.total-map footer,.total-map-tools{display:flex;align-items:center;gap:12px;padding:12px;flex-wrap:wrap}.total-map header button{margin-left:auto}.total-map label{display:flex;gap:6px;align-items:center}
 .total-map-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,1fr);min-height:0;flex:1}.total-map-canvas{min-height:0;position:relative}.total-map-orders{min-width:0;min-height:0;display:flex;flex-direction:column}.total-map-orders>.probable-table-scroll{flex:1}.total-map button{padding:6px 10px;cursor:pointer}.total-map-tools input{min-width:180px;flex:1}
-@media(max-width:850px){.total-map-body{grid-template-columns:1fr;grid-template-rows:45% 55%}.total-map{height:97dvh}.total-map header{gap:6px;padding:8px}}
+@media(max-width:850px){
+  .total-map{height:97dvh}
+  .total-map header{gap:6px;padding:8px}
+  .total-map-body{grid-template-columns:1fr;grid-template-rows:minmax(320px,52%) minmax(0,1fr)}
+  .total-map-canvas{display:flex;flex-direction:column;min-height:0}
+  .total-map-canvas>div:first-child{order:2;flex:1 1 auto;min-height:180px;height:auto!important}
+  html body .total-map-route{position:static!important;order:1;width:100%!important;max-width:none!important;left:auto!important;right:auto!important;top:auto!important;border-radius:0!important;border-bottom:1px solid var(--bdr);padding:8px 12px!important;box-shadow:none!important}
+}
 .total-map .leaflet-container{background:#e7ece8!important}
 .total-map .leaflet-control-zoom{border:0!important;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px #0003}
 .total-map .leaflet-control-zoom a{width:38px;height:38px;line-height:38px}
@@ -301,7 +308,8 @@ html body .rake-probable .backup-save:not(:disabled){background:var(--primary-bg
   .backup-selection{flex-basis:100%;margin-bottom:4px}
   .rake-probable>footer button{flex:1;min-height:44px}
   .backup-select{min-height:40px}
-  html body.page-rake .app-header .rake-mapping-button{min-height:44px;min-width:150px;max-width:180px}
+  html body.page-rake .app-header .rake-mapping-button{min-height:44px;min-width:44px;width:44px!important;max-width:44px;padding:0!important}
+  html body.page-rake .app-header .rake-mapping-text{display:none}
 }
 
 .page-rake .transport-stock>summary{position:relative;display:flex;align-items:center;gap:12px;list-style:none;padding:14px 18px;min-height:64px}
@@ -596,9 +604,18 @@ html body .rake-simulator button.rake-simulator-unplanned-picker-button{width:28
 .rake-simulator-planned-location details,.rake-simulator-delivery-city details{font-size:11px}
 @media(max-width:1100px){.rake-simulator-map-panel{grid-template-columns:minmax(0,1fr) 300px}}
 @media(max-width:900px){
-  .rake-simulator-map-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:460px auto 460px}
-  .rake-simulator-map-controls{grid-column:1;grid-row:2}
-  .rake-simulator-delivery-cities{grid-column:1;grid-row:3;contain:none;height:460px}
+  .rake-simulator-map-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 360px auto}
+  .rake-simulator-left-overlay{grid-column:1;grid-row:1}
+  .rake-simulator-map-wrap{grid-column:1;grid-row:2;min-height:360px}
+  .rake-simulator-map-controls{grid-column:1;grid-row:auto}
+  .rake-simulator-delivery-cities{grid-column:1;grid-row:3;contain:none;height:auto;max-height:480px}
+}
+@media(max-width:700px){
+  .rake-simulator-page-heading{padding:14px 12px 8px}
+  .rake-simulator-content{padding:0 12px 16px}
+  .rake-simulator .rake-simulator-filters>.rake-simulator-filter-row{grid-template-columns:minmax(0,1fr)}
+  .rake-simulator-multi-filter:nth-of-type(n+3) .rake-simulator-filter-menu{left:0;right:auto}
+  .rake-simulator-results-heading{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 }
 @media(min-width:1100px){.rake-simulator-mode{grid-template-columns:minmax(0,1fr) auto;align-items:center}}
 

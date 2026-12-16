@@ -3711,3 +3711,17 @@ details[open]>:not(summary){animation:motionReveal var(--motion-base) var(--ease
 .rake-view-panel:not([hidden]){animation:motionReveal 240ms var(--ease-out) backwards}
 tbody tr{transition:background-color var(--motion-fast) ease}
 .probable-table-scroll,.table-wrap,.data-table-wrap,.tw{scroll-behavior:smooth}
+
+/* ── Shared mobile & responsive guardrails (<= 768px) ── */
+@media (max-width:768px){
+  html,body{overflow-x:clip;max-width:100%}
+  :is(.table-wrap,.data-table-wrap,.table-responsive,.table-scroll,.table-container,.tw,.probable-table-scroll,#preview,#pivotWrap){
+    max-width:100%!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain;
+  }
+  :is([role="dialog"],dialog[open],.modal,.modal-card,.drawer,.filterpop){
+    max-width:calc(100vw - 24px)!important;max-height:calc(100dvh - 24px)!important;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  }
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea){
+    max-width:100%;
+  }
+}
