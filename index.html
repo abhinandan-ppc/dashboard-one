@@ -591,7 +591,7 @@ html[data-theme-style="neomorph"] .user-btn:hover {
 .card .card-actions button:hover { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
 .card .card-actions svg { width: 14px; height: 14px; }
 
-/* ─── Card → page expanding transition (Android/iOS style) ─── */
+/* ─── Card → page expanding transition (Android 17 app opening style) ─── */
 .card-expand-overlay {
   position: fixed;
   z-index: 10000;
@@ -607,7 +607,13 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   box-shadow: var(--glass-shadow);
   padding: 20px;
   color: var(--tx);
-  transition: all 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+  /* Android 17: fast material reveal (~280ms), fast-out-slow-in easing */
+  transition:
+    transform 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    height 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    border-radius 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    background 0.28s cubic-bezier(0.4, 0, 0.2, 1);
   opacity: 1;
   will-change: transform, width, height, border-radius;
 }
@@ -615,14 +621,21 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   width: 46px; height: 46px; border-radius: var(--radius-m); flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
   background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
-  transition: all 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    height 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    border-radius 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    background 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
 }
 .card-expand-overlay .icon-wrap svg { width: 24px; height: 24px; }
 .card-expand-overlay .card-name {
-  font-size: 15px; font-weight: 800; line-height: 1.3;
-  transition: all 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+  font-size: 14px; font-weight: 800; line-height: 1.3;
+  transition:
+    opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    font-size 0.28s cubic-bezier(0.4, 0, 0.2, 1);
   text-align: center;
-  opacity: 1;
+  opacity: 0;
 }
 .card-expand-overlay.expanded {
   top: 0 !important; left: 0 !important;
@@ -631,75 +644,70 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   padding: 0 !important;
   border: none !important;
   box-shadow: none !important;
-  background: var(--bg-color) !important;
+  /* Android fills the screen with the app's primary color */
+  background: var(--md-sys-color-primary) !important;
   justify-content: center;
   align-items: center;
 }
 .card-expand-overlay.expanded .icon-wrap {
-  width: 132px !important; height: 132px !important; border-radius: 32px !important;
-  overflow: hidden; position: relative;
+  width: 112px !important; height: 112px !important; border-radius: 28px !important;
+  background: var(--md-sys-color-primary-container) !important;
 }
-.card-expand-overlay.expanded .icon-wrap svg { width: 56px !important; height: 56px !important; }
+.card-expand-overlay.expanded .icon-wrap svg {
+  width: 44px !important; height: 44px !important;
+}
 .card-expand-overlay.expanded .card-name {
-  font-size: 40px !important;
-  margin-top: 14px;
-  opacity: 1;
-}
-/* Sweeping shine over the logo in the expanded splash screen */
-.card-expand-overlay.expanded .icon-wrap::before {
-  content: "";
-  position: absolute; inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
-  transform: translateX(-140%);
-  animation: logoSweep 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-@keyframes logoSweep {
-  0% { transform: translateX(-140%); }
-  30%, 70% { transform: translateX(160%); }
-  100% { transform: translateX(160%); }
+  font-size: 34px !important;
+  margin-top: 16px;
+  opacity: 1 !important;
+  color: var(--md-sys-color-on-primary) !important;
 }
 /* Spinner inside the expanded splash overlay — theme-distinct */
 .card-expand-overlay .splash-spinner { display: none; }
 .card-expand-overlay.expanded .splash-spinner {
   display: block;
-  width: 48px; height: 48px;
-  margin-top: 18px;
+  width: 40px; height: 40px;
+  margin-top: 14px;
   flex-shrink: 0;
-  animation: spin 1.2s linear infinite;
+  animation: spin 0.85s linear infinite;
 }
 /* Classic: dual-tone border spinner */
 .card-expand-overlay.expanded .classic-spinner {
-  border: 5px solid var(--bdr);
+  border: 4px solid var(--bdr);
   border-top-color: var(--sky);
   border-bottom-color: var(--sky);
   border-radius: 50%;
 }
 /* Modern: single-color ring spinner that spins faster */
 .card-expand-overlay.expanded .modern-spinner {
-  width: 44px; height: 44px;
-  border: 4px solid transparent;
-  border-top: 4px solid var(--sky);
-  border-bottom: 4px solid var(--sky);
-  border-left: 4px solid var(--sky);
+  width: 38px; height: 38px;
+  border: 3px solid transparent;
+  border-top: 3px solid var(--sky);
+  border-bottom: 3px solid var(--sky);
+  border-left: 3px solid var(--sky);
   border-radius: 50%;
-  animation: spin 0.9s linear infinite;
+  animation: spin 0.75s linear infinite;
 }
 /* Neomorph: embossed inset spinner */
 .card-expand-overlay.expanded .neomorph-spinner {
-  width: 40px; height: 40px;
+  width: 36px; height: 36px;
   border: none; background: var(--s1);
   border-radius: 50%;
   box-shadow:
-    inset 4px 4px 8px rgba(0,0,0,0.14),
-    inset -4px -4px 8px rgba(255,255,255,0.08),
-    6px 6px 12px rgba(0,0,0,0.18);
-  animation: spin 1.3s linear infinite;
+    inset 3px 3px 6px rgba(0,0,0,0.14),
+    inset -3px -3px 6px rgba(255,255,255,0.08),
+    5px 5px 10px rgba(0,0,0,0.18);
+  animation: spin 1s linear infinite;
 }
 .card-expand-overlay.fade-out {
   opacity: 0;
+  transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 }
 @media (prefers-reduced-motion:reduce){
-  .card-expand-overlay.expanded .icon-wrap::before{ animation:none; display:none; }
+  .card-expand-overlay,.card-expand-overlay .icon-wrap,.card-expand-overlay .icon-wrap svg,.card-expand-overlay .card-name{
+    transition:none !important;
+    animation:none !important;
+  }
   .card-expand-overlay.expanded .splash-spinner{ animation:none; }
 }
 
