@@ -734,7 +734,7 @@ button:disabled,.btn:disabled{cursor:not-allowed;transform:none!important;filter
 .app-header h1,
 .app-header h2,
 .app-header .app-header-title{
-  margin:0!important;
+  margin: 10px 0 !important;
   color:var(--text)!important;
   font-family:var(--font-display)!important;
   font-size:17px!important;
