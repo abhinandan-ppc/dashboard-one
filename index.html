@@ -591,6 +591,40 @@ html[data-theme-style="neomorph"] .user-btn:hover {
 .card .card-actions button:hover { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
 .card .card-actions svg { width: 14px; height: 14px; }
 
+/* ─── Card morph animation ─── */
+.card-morph-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--glass-shadow);
+  padding: 20px;
+  color: var(--tx);
+  transition: all 0.5s cubic-bezier(.22,1,.36,1);
+  opacity: 1;
+}
+.card-morph-ghost .icon-wrap {
+  width: 46px; height: 46px; border-radius: var(--radius-m); flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
+}
+.card-morph-ghost .icon-wrap svg { width: 24px; height: 24px; }
+.card-morph-ghost .card-name { font-size: 15px; font-weight: 800; line-height: 1.3; }
+.card-morph-ghost .card-path {
+  font-size: 11.5px; color: var(--tm); font-family: 'Poppins', monospace;
+  background: var(--input-bg); border-radius: 6px; padding: 3px 8px; display: inline-block; width: fit-content;
+}
+.card-morph-ghost.fade-out {
+  opacity: 0;
+  transform: scale(0.92);
+  border-radius: 12px;
+}
+
 .empty-state {
   text-align: center; padding: 60px 20px; color: var(--tm);
 }
@@ -1457,11 +1491,6 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
     <div class="frame-loader" id="frameSkeleton">
       <div class="frame-loader-inner">
         <div class="frame-loader-spinner" aria-hidden="true"></div>
-        <div class="frame-loader-progress" aria-hidden="true">
-          <div class="frame-loader-track">
-            <div class="frame-loader-bar"></div>
-          </div>
-        </div>
         <div class="frame-loader-page-name" id="frameLoaderPageName"></div>
       </div>
     </div>
@@ -2505,6 +2534,9 @@ function handleFrameLoad(){
   requestAnimationFrame(updateFrameTop);
   var fs = document.getElementById('frameSkeleton');
   if(fs) fs.classList.add('hidden');
+  // Clean up any lingering morph ghost
+  var ghost = document.querySelector('.card-morph-ghost');
+  if(ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
 }
 
 pageFrame.addEventListener('load', handleFrameLoad);
@@ -2587,6 +2619,42 @@ window.addEventListener('storage', function(e){
     }
   }catch(err){}
 });
+
+function morphCardToLoader(card){
+  if(!card) return;
+  var rect = card.getBoundingClientRect();
+  var ghost = card.cloneNode(true);
+  ghost.className = 'card-morph-ghost';
+  // Remove action buttons from the ghost
+  var actions = ghost.querySelector('.card-actions');
+  if(actions) actions.remove();
+  ghost.style.left = rect.left + 'px';
+  ghost.style.top = rect.top + 'px';
+  ghost.style.width = rect.width + 'px';
+  ghost.style.height = rect.height + 'px';
+  ghost.style.position = 'fixed';
+  ghost.style.zIndex = '9999';
+  ghost.style.pointerEvents = 'none';
+  document.body.appendChild(ghost);
+  // Force reflow
+  ghost.offsetHeight;
+  var loader = document.getElementById('frameSkeleton');
+  if(loader){
+    var lr = loader.getBoundingClientRect();
+    var ghostStyle = ghost.style;
+    ghostStyle.transition = 'all 0.5s cubic-bezier(.22,1,.36,1)';
+    ghostStyle.left = (lr.left + lr.width/2 - rect.width/2) + 'px';
+    ghostStyle.top = (lr.top + lr.height/2 - rect.height/2) + 'px';
+    ghostStyle.width = lr.width + 'px';
+    ghostStyle.height = lr.height + 'px';
+    ghostStyle.opacity = '0';
+    ghostStyle.borderRadius = '12px';
+    ghostStyle.transform = 'scale(0.92)';
+  }
+  setTimeout(function(){
+    if(ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+  }, 520);
+}
 
 function openInFrame(path, title, updateUrl){
   if(!path) return;
@@ -2690,6 +2758,7 @@ grid.addEventListener("click", function(e){
     var item = items.find(function(i){return i.id===id;});
     var path = item && item.path;
     if(!path) return;
+    morphCardToLoader(card);
     openInFrame(path, item && item.name);
   }
 });
