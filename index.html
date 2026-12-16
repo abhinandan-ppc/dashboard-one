@@ -2639,6 +2639,11 @@ function handleFrameLoad(){
   var source = window.__cardExpandSource;
   if(overlay && overlay.parentNode){
     overlay.classList.add('fade-out');
+    // Fade the expanding card clone out too, so it doesn't snap away
+    if(clone && clone.parentNode){
+      clone.style.transition = 'opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1)';
+      clone.style.opacity = '0';
+    }
     setTimeout(function(){
       if(overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
       if(clone && clone.parentNode) clone.parentNode.removeChild(clone);
@@ -2770,7 +2775,8 @@ function expandCardToPage(card){
   // Hide the original card during the animation
   card.classList.add('source-card-hiding');
 
-  // Overlay behind the clone: full screen, transparent initially, circular reveal
+  // Splash overlay on top of the expanding card: full screen, transparent,
+  // circular reveal of spinner + page name from card centre
   var overlay = document.createElement('div');
   overlay.className = 'card-expand-overlay';
   overlay.style.left = '0px';
@@ -2782,7 +2788,7 @@ function expandCardToPage(card){
   overlay.style.boxShadow = 'none';
   overlay.style.padding = '0';
   overlay.style.background = 'transparent';
-  overlay.style.zIndex = '10000';
+  overlay.style.zIndex = '10002';
   overlay.style.pointerEvents = 'none';
   overlay.style.display = 'flex';
   overlay.style.flexDirection = 'column';
@@ -2811,10 +2817,10 @@ function expandCardToPage(card){
   clone.style.transform = 'translate(' + tx + 'px, ' + ty + 'px) scale(' + scale + ')';
   clone.style.borderRadius = '0';
 
-  // Animate overlay: circular reveal from card centre, fill with theme bg
-  overlay.style.transition = 'background 0.28s cubic-bezier(0.4, 0, 0.2, 1), clip-path 0.28s cubic-bezier(0.4, 0, 0.2, 1)';
+  // Animate overlay: circular reveal from card centre (overlay stays transparent;
+  // the expanded card clone below is the splash background)
+  overlay.style.transition = 'clip-path 0.28s cubic-bezier(0.4, 0, 0.2, 1)';
   overlay.style.clipPath = 'circle(0 at ' + cx + 'px ' + cy + 'px)';
-  overlay.style.background = 'var(--bg-color)';
   overlay.style.clipPath = 'circle(140% at ' + cx + 'px ' + cy + 'px)';
 
   // After the reveal starts, show spinner + page name
