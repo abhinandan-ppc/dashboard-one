@@ -481,8 +481,8 @@ html[data-theme-style="neomorph"] .user-btn:hover {
 
 /* frame-stage: container for in-hub iframe pages (fills viewport beneath header) */
 .frame-stage { position: fixed; left: 0; right: 0; bottom: 0; top: var(--frame-top, 88px); padding: 0; z-index: 200; display: none; }
-.frame-box { position: absolute; inset: 0; border-radius: 0; overflow: hidden; border: none; box-shadow: none; background: var(--bg-color); }
-.frame-box.on { display: block; }
+.frame-box { position: absolute; inset: 0; border-radius: 0; overflow: hidden; border: none; box-shadow: none; background: var(--bg-color); opacity: 0; transition: opacity 0.35s ease; }
+.frame-box.on { opacity: 1; }
 .frame-box iframe { width: 100%; height: 100%; border: none; display: block; background: var(--bg-color); }
 .frame-skeleton { position: absolute; inset: 0; z-index: 2; background: var(--bg-color); overflow: hidden; opacity: 1; transition: opacity .25s ease; }
 .frame-skeleton.hidden { opacity: 0; pointer-events: none; }
@@ -591,13 +591,15 @@ html[data-theme-style="neomorph"] .user-btn:hover {
 .card .card-actions button:hover { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
 .card .card-actions svg { width: 14px; height: 14px; }
 
-/* ─── Card morph animation ─── */
-.card-morph-ghost {
+/* ─── Card → page expanding transition (Android/iOS style) ─── */
+.card-expand-overlay {
   position: fixed;
-  z-index: 9999;
+  z-index: 10000;
   pointer-events: none;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 12px;
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
@@ -605,24 +607,41 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   box-shadow: var(--glass-shadow);
   padding: 20px;
   color: var(--tx);
-  transition: all 0.5s cubic-bezier(.22,1,.36,1);
+  transition: all 0.6s cubic-bezier(.22,1,.36,1);
   opacity: 1;
 }
-.card-morph-ghost .icon-wrap {
+.card-expand-overlay .icon-wrap {
   width: 46px; height: 46px; border-radius: var(--radius-m); flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
   background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
+  transition: all 0.6s cubic-bezier(.22,1,.36,1);
 }
-.card-morph-ghost .icon-wrap svg { width: 24px; height: 24px; }
-.card-morph-ghost .card-name { font-size: 15px; font-weight: 800; line-height: 1.3; }
-.card-morph-ghost .card-path {
-  font-size: 11.5px; color: var(--tm); font-family: 'Poppins', monospace;
-  background: var(--input-bg); border-radius: 6px; padding: 3px 8px; display: inline-block; width: fit-content;
+.card-expand-overlay .icon-wrap svg { width: 24px; height: 24px; }
+.card-expand-overlay .card-name {
+  font-size: 15px; font-weight: 800; line-height: 1.3;
+  transition: all 0.6s cubic-bezier(.22,1,.36,1);
+  text-align: center;
 }
-.card-morph-ghost.fade-out {
+.card-expand-overlay.expanded {
+  top: 0 !important; left: 0 !important;
+  width: 100vw !important; height: 100vh !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: var(--bg-color) !important;
+  justify-content: center;
+  align-items: center;
+}
+.card-expand-overlay.expanded .icon-wrap {
+  width: 120px !important; height: 120px !important; border-radius: 28px !important;
+}
+.card-expand-overlay.expanded .icon-wrap svg { width: 48px !important; height: 48px !important; }
+.card-expand-overlay.expanded .card-name {
+  font-size: 34px !important;
+}
+.card-expand-overlay.fade-out {
   opacity: 0;
-  transform: scale(0.92);
-  border-radius: 12px;
 }
 
 .empty-state {
@@ -2534,9 +2553,15 @@ function handleFrameLoad(){
   requestAnimationFrame(updateFrameTop);
   var fs = document.getElementById('frameSkeleton');
   if(fs) fs.classList.add('hidden');
-  // Clean up any lingering morph ghost
-  var ghost = document.querySelector('.card-morph-ghost');
-  if(ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+  // Fade out the card→page expanding overlay after the page loads
+  var overlay = window.__cardExpandOverlay;
+  if(overlay && overlay.parentNode){
+    overlay.classList.add('fade-out');
+    setTimeout(function(){
+      if(overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      window.__cardExpandOverlay = null;
+    }, 600);
+  }
 }
 
 pageFrame.addEventListener('load', handleFrameLoad);
@@ -2620,46 +2645,39 @@ window.addEventListener('storage', function(e){
   }catch(err){}
 });
 
-function morphCardToLoader(card){
+function expandCardToPage(card){
   if(!card) return;
   var rect = card.getBoundingClientRect();
-  var ghost = card.cloneNode(true);
-  ghost.className = 'card-morph-ghost';
-  // Remove action buttons from the ghost
-  var actions = ghost.querySelector('.card-actions');
-  if(actions) actions.remove();
-  ghost.style.left = rect.left + 'px';
-  ghost.style.top = rect.top + 'px';
-  ghost.style.width = rect.width + 'px';
-  ghost.style.height = rect.height + 'px';
-  ghost.style.position = 'fixed';
-  ghost.style.zIndex = '9999';
-  ghost.style.pointerEvents = 'none';
-  document.body.appendChild(ghost);
-  // Force reflow
-  ghost.offsetHeight;
-  var loader = document.getElementById('frameSkeleton');
-  if(loader){
-    var lr = loader.getBoundingClientRect();
-    var ghostStyle = ghost.style;
-    ghostStyle.transition = 'all 0.5s cubic-bezier(.22,1,.36,1)';
-    ghostStyle.left = (lr.left + lr.width/2 - rect.width/2) + 'px';
-    ghostStyle.top = (lr.top + lr.height/2 - rect.height/2) + 'px';
-    ghostStyle.width = lr.width + 'px';
-    ghostStyle.height = lr.height + 'px';
-    ghostStyle.opacity = '0';
-    ghostStyle.borderRadius = '12px';
-    ghostStyle.transform = 'scale(0.92)';
-  }
-  setTimeout(function(){
-    if(ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
-  }, 520);
+  var overlay = document.createElement('div');
+  overlay.className = 'card-expand-overlay';
+  var iconWrap = card.querySelector('.icon-wrap');
+  var cardName = card.querySelector('.card-name');
+  overlay.innerHTML = '<div class="icon-wrap">' + (iconWrap ? iconWrap.innerHTML : '') + '</div>' +
+    '<div class="card-name">' + (cardName ? cardName.textContent : '') + '</div>';
+  overlay.style.left = rect.left + 'px';
+  overlay.style.top = rect.top + 'px';
+  overlay.style.width = rect.width + 'px';
+  overlay.style.height = rect.height + 'px';
+  document.body.appendChild(overlay);
+  // Force reflow before expanding
+  overlay.offsetHeight;
+  overlay.classList.add('expanded');
+  // Show loader while page loads
+  var fs = document.getElementById('frameSkeleton');
+  if(fs) fs.classList.remove('hidden');
+  return overlay;
 }
 
 function openInFrame(path, title, updateUrl){
   if(!path) return;
   updateFrameTop();
+  var wasHidden = frameStage.style.display !== 'block';
   frameStage.style.display = 'block';
+  if(wasHidden){
+    // render the box at opacity 0 first, so the opacity transition runs
+    frameBox.classList.remove('on');
+    frameBox.offsetHeight; // force reflow
+  }
   frameBox.classList.add('on');
   var fs = document.getElementById('frameSkeleton');
   if(fs) fs.classList.remove('hidden');
@@ -2683,7 +2701,7 @@ function openInFrame(path, title, updateUrl){
 document.getElementById('homeBtn').addEventListener('click', function(){
   // hide frame and clear src
   frameBox.classList.remove('on');
-  frameStage.style.display = 'none';
+  setTimeout(function(){ frameStage.style.display = 'none'; }, 350);
   removeInjectedFrameControls();
   try{ pageFrame.src = ''; }catch(e){}
   // restore the main header
@@ -2703,7 +2721,7 @@ window.addEventListener('popstate', function(e){
   } else {
     // Navigated back to home
     frameBox.classList.remove('on');
-    frameStage.style.display = 'none';
+    setTimeout(function(){ frameStage.style.display = 'none'; }, 350);
     removeInjectedFrameControls();
     try{ pageFrame.src = ''; }catch(e){}
     var tw = document.querySelector('.top-wrapper');
@@ -2758,7 +2776,7 @@ grid.addEventListener("click", function(e){
     var item = items.find(function(i){return i.id===id;});
     var path = item && item.path;
     if(!path) return;
-    morphCardToLoader(card);
+    window.__cardExpandOverlay = expandCardToPage(card);
     openInFrame(path, item && item.name);
   }
 });
