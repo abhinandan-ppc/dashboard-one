@@ -72,10 +72,13 @@ html body .rake-map-recenter{position:absolute;right:16px;top:112px;z-index:1000
   .total-map-canvas{display:flex;flex-direction:column;flex:0 0 auto;min-height:0}
   .total-map-canvas>div:first-child{order:1;flex:0 0 auto;height:42dvh!important;min-height:260px;max-height:380px;width:100%}
   .total-map-caption{order:2;position:static!important;margin:0!important;padding:6px 12px!important;border-radius:0!important;font-size:11px;border-bottom:1px solid var(--bdr)}
-  html body .total-map-route{order:3;position:static!important;width:100%!important;max-width:none!important;left:auto!important;right:auto!important;top:auto!important;border-radius:0!important;border-bottom:1px solid var(--bdr);padding:8px 12px!important;box-shadow:none!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px!important}
+  html body .total-map-route{order:3;position:static!important;width:100%!important;max-width:none!important;left:auto!important;right:auto!important;top:auto!important;border-radius:0!important;border-bottom:1px solid var(--bdr);padding:8px 12px!important;box-shadow:none!important;display:grid!important;grid-template-columns:minmax(0,1fr);gap:6px!important}
+  html body .total-map-route-box{min-width:0;width:100%}
   html body .total-map-route .total-map-zoom{grid-column:1/-1}
   html body .total-map-route .total-map-zoom button{min-height:34px!important;height:34px!important}
   html body .total-map-route .total-map-route-result,html body .total-map-route .total-map-route-err{grid-column:1/-1}
+  .total-map-orders[data-drill="true"]{display:none!important}
+  html body .total-map-drill{position:static!important;inset:auto!important;flex:0 0 auto;z-index:auto!important;border-top:1px solid var(--bdr);min-height:320px}
 }
 .total-map .leaflet-container{background:#e7ece8!important}
 .total-map .leaflet-control-zoom{border:0!important;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px #0003}
