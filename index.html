@@ -639,9 +639,55 @@ html[data-theme-style="neomorph"] .user-btn:hover {
 .card-expand-overlay.expanded .icon-wrap svg { width: 48px !important; height: 48px !important; }
 .card-expand-overlay.expanded .card-name {
   font-size: 34px !important;
+  margin-top: 10px;
+}
+.card-expand-overlay.expanded .icon-wrap {
+  overflow: hidden;
+  position: relative;
+}
+/* Sweeping shine over the logo in the expanded splash screen */
+.card-expand-overlay.expanded .icon-wrap::before {
+  content: "";
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+  transform: translateX(-120%);
+  animation: logoSweep 2.2s cubic-bezier(.22,1,.36,1) infinite;
+}
+@keyframes logoSweep {
+  0% { transform: translateX(-120%); }
+  40%, 60% { transform: translateX(140%); }
+  100% { transform: translateX(140%); }
+}
+/* Spinner inside the expanded splash overlay */
+.card-expand-overlay .splash-spinner { display: none; }
+.card-expand-overlay.expanded .splash-spinner {
+  display: block;
+  width: 44px; height: 44px;
+  border: 4px solid var(--bdr);
+  border-top-color: var(--sky);
+  border-bottom-color: var(--sky);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-top: 16px;
+  flex-shrink: 0;
+}
+html[data-theme-style="modern"] .card-expand-overlay.expanded .splash-spinner{
+  animation: spin .7s linear infinite;
+}
+html[data-theme-style="neomorph"] .card-expand-overlay.expanded .splash-spinner{
+  width: 40px; height: 40px; border: none; background: var(--s1);
+  box-shadow:
+    inset 4px 4px 8px rgba(0,0,0,0.12),
+    inset -4px -4px 8px rgba(255,255,255,0.06),
+    8px 8px 16px rgba(0,0,0,0.16);
+  animation: spin 1.1s linear infinite;
 }
 .card-expand-overlay.fade-out {
   opacity: 0;
+}
+@media (prefers-reduced-motion:reduce){
+  .card-expand-overlay.expanded .icon-wrap::before{ animation:none; display:none; }
+  .card-expand-overlay.expanded .splash-spinner{ animation:none; }
 }
 
 .empty-state {
@@ -2653,6 +2699,7 @@ function expandCardToPage(card){
   var iconWrap = card.querySelector('.icon-wrap');
   var cardName = card.querySelector('.card-name');
   overlay.innerHTML = '<div class="icon-wrap">' + (iconWrap ? iconWrap.innerHTML : '') + '</div>' +
+    '<div class="splash-spinner" aria-hidden="true"></div>' +
     '<div class="card-name">' + (cardName ? cardName.textContent : '') + '</div>';
   overlay.style.left = rect.left + 'px';
   overlay.style.top = rect.top + 'px';
