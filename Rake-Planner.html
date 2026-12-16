@@ -245,7 +245,11 @@ html[data-theme-style="neomorph"] .rake-drill-panel{background:var(--neo-bg)!imp
   .rake-predictor-heading>.rake-predictor-actions{grid-column:1/-1;grid-row:2;display:flex;flex-wrap:wrap;gap:8px;justify-self:start}
   .rake-predictor-heading>span:last-child{grid-column:2;grid-row:1;align-self:start}
   .rake-region-heading{grid-template-columns:auto minmax(0,1fr) auto!important;gap:8px 10px!important;padding:12px 14px!important}
-  .rake-region-heading>[role="group"]{grid-column:1/-1;grid-row:2;display:flex!important;flex-wrap:wrap;gap:6px}
+  .rake-region-heading>[role="group"]{grid-column:1/-1;grid-row:2;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:0!important;border:1px solid var(--bdrHi);border-radius:999px;overflow:hidden;background:var(--s2)}
+  html body.page-rake .rake-region-heading .rake-release-chip{min-height:38px!important;height:auto!important;padding:5px 6px!important;border:0!important;border-radius:0!important;box-shadow:none!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:1px!important;text-align:center;min-width:0;line-height:1.2}
+  html body.page-rake .rake-region-heading .rake-release-chip+.rake-release-chip{border-left:1px solid var(--bdrHi)!important}
+  html body.page-rake .rake-region-heading .rake-release-chip>span{font-size:10px;opacity:.85}
+  html body.page-rake .rake-region-heading .rake-release-chip>strong{font-size:11px;white-space:nowrap}
   .rake-region-heading>span:last-child{grid-column:3;grid-row:1}
   .rake-siding-grid{grid-template-columns:1fr;gap:16px}
   .rake-predictor .rake-siding-grid{grid-auto-rows:auto;grid-auto-flow:row;row-gap:16px}
