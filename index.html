@@ -2847,26 +2847,25 @@ function expandCardToPage(card){
   overlay.style.clipPath = 'circle(0 at ' + cx + 'px ' + cy + 'px)';
   overlay.style.clipPath = 'circle(140% at ' + cx + 'px ' + cy + 'px)';
 
-  // After the reveal starts, move logo from card position to center-top above text,
-  // fade in name below logo, then show spinner below name
-  setTimeout(function(){
-    var logo = overlay.querySelector('.splash-logo');
-    if(logo){
-      logo.style.left = '50%';
-      logo.style.top = '42%';
-      logo.style.transform = 'translate(-50%, -50%)';
-      logo.style.width = '88px';
-      logo.style.height = '88px';
-      logo.style.borderRadius = '22px';
-    }
-    var name = overlay.querySelector('.card-name');
-    if(name){
-      name.style.opacity = '1';
-      name.style.color = 'var(--tx)';
-    }
-    var spinner = overlay.querySelector('.splash-spinner');
-    if(spinner) spinner.style.display = 'block';
-  }, 60);
+  // Move logo, fade in name, and show spinner at the same pace as the card
+  // clone/overlay animation (all start together, no delay)
+  var logo = overlay.querySelector('.splash-logo');
+  var name = overlay.querySelector('.card-name');
+  var spinner = overlay.querySelector('.splash-spinner');
+  if(logo) logo.offsetHeight; // lock in "from" state
+  if(logo){
+    logo.style.left = '50%';
+    logo.style.top = '42%';
+    logo.style.transform = 'translate(-50%, -50%)';
+    logo.style.width = '88px';
+    logo.style.height = '88px';
+    logo.style.borderRadius = '22px';
+  }
+  if(name){
+    name.style.opacity = '1';
+    name.style.color = 'var(--tx)';
+  }
+  if(spinner) spinner.style.display = 'block';
 
   // Show loader while page loads
   var fs = document.getElementById('frameSkeleton');
