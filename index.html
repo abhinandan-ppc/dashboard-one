@@ -677,7 +677,7 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   width: 100% !important; height: 100% !important; background: transparent !important;
 }
 .card-expand-overlay .splash-logo .splash-icon-wrap .icon-wrap svg {
-  width: 42px !important; height: 42px !important;
+  width: 100% !important; height: 100% !important;
 }
 /* Spinner inside the splash overlay — theme-distinct */
 .card-expand-overlay .splash-spinner {
@@ -2810,13 +2810,17 @@ function expandCardToPage(card){
   var cardNameEl = card.querySelector('.card-name');
   var cIconOrig = card.querySelector('.icon-wrap');
   var iconHtml = cIconOrig ? cIconOrig.outerHTML : '';
+  var iconRect = cIconOrig ? cIconOrig.getBoundingClientRect() : {left:0, top:0, width:40, height:40};
+  var iconBg = cIconOrig ? getComputedStyle(cIconOrig).background : 'transparent';
+  var iconColor = cIconOrig ? getComputedStyle(cIconOrig).color : 'var(--tx)';
+  var iconRadius = cIconOrig ? getComputedStyle(cIconOrig).borderRadius : '12px';
 
-  // Splash overlay content: logo above, page name in middle, spinner below
+  // Splash overlay content: logo starts at card icon position, name below, spinner below name
   overlay.innerHTML = '' +
-    '<div class="splash-logo" style="opacity:0; transform:scale(0.5); margin-bottom:90px; transition:opacity 0.28s cubic-bezier(0.4,0,0.2,1), transform 0.28s cubic-bezier(0.4,0,0.2,1);">' +
-      '<div class="splash-icon-wrap">' + iconHtml + '</div>' +
+    '<div class="splash-logo" style="position:absolute; left:' + iconRect.left + 'px; top:' + iconRect.top + 'px; width:' + iconRect.width + 'px; height:' + iconRect.height + 'px; border-radius:' + iconRadius + 'px; background:' + iconBg + '; color:' + iconColor + '; display:flex; align-items:center; justify-content:center; overflow:hidden; transition:left 0.28s cubic-bezier(0.4,0,0.2,1), top 0.28s cubic-bezier(0.4,0,0.2,1), width 0.28s cubic-bezier(0.4,0,0.2,1), height 0.28s cubic-bezier(0.4,0,0.2,1), border-radius 0.28s cubic-bezier(0.4,0,0.2,1); opacity:1;">' +
+      '<div class="splash-icon-wrap" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center;">' + iconHtml + '</div>' +
     '</div>' +
-    '<div class="card-name" style="opacity:0; font-size:26px; margin-bottom:90px;">' + (cardNameEl ? cardNameEl.textContent : '') + '</div>' +
+    '<div class="card-name" style="opacity:0; font-size:26px; margin-top:18px;">' + (cardNameEl ? cardNameEl.textContent : '') + '</div>' +
     '<div class="splash-spinner ' + themeSpinnerClass() + '" aria-hidden="true" style="display:none; margin-top:0;"></div>';
 
   document.body.appendChild(clone);
@@ -2843,12 +2847,17 @@ function expandCardToPage(card){
   overlay.style.clipPath = 'circle(0 at ' + cx + 'px ' + cy + 'px)';
   overlay.style.clipPath = 'circle(140% at ' + cx + 'px ' + cy + 'px)';
 
-  // After the reveal starts, show logo (zooms in above text), name, then spinner below text
+  // After the reveal starts, move logo from card position to center-top above text,
+  // fade in name below logo, then show spinner below name
   setTimeout(function(){
     var logo = overlay.querySelector('.splash-logo');
     if(logo){
-      logo.style.opacity = '1';
-      logo.style.transform = 'scale(1)';
+      logo.style.left = '50%';
+      logo.style.top = '42%';
+      logo.style.transform = 'translate(-50%, -50%)';
+      logo.style.width = '88px';
+      logo.style.height = '88px';
+      logo.style.borderRadius = '22px';
     }
     var name = overlay.querySelector('.card-name');
     if(name){
