@@ -88,13 +88,13 @@ input { font: inherit; color: inherit; }
 }
 .top-l { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .top-l .eyebrow { font-size: 11px; color: var(--tm); letter-spacing: 0.5px; text-transform: uppercase; font-weight: 700; }
-.top-l h1 { font-size: 17px; font-weight: 800; color: var(--tx); letter-spacing: -0.01em; margin: 0; white-space: nowrap; }
+.top-l h1 { font-size: 17px; font-weight: 800; color: var(--tx); letter-spacing: -0.01em; margin: 0; line-height: 1; white-space: nowrap; }
 
 .jspl-badge { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .jspl-logo { width: 46px; height: 21px; object-fit: contain; object-position: left center; flex-shrink: 0; }
 .jspl-brand-text { line-height: 1; }
 .jspl-brand-l1 { font-family: var(--font-product); font-weight: 900; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--tx); }
-.jspl-brand-l2 { font-size: 9px; color: var(--tm); letter-spacing: 0.05em; text-transform: uppercase; font-weight: 700; margin-top: 2px; }
+.jspl-brand-l2 { font-size: 9px; color: var(--tm); letter-spacing: 0.05em; text-transform: uppercase; font-weight: 700; line-height: 1; }
 .jspl-divider { width: 1px; height: 28px; background: var(--br); flex-shrink: 0; }
 
 .hdr-r { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
@@ -596,27 +596,20 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   position: fixed;
   z-index: 10000;
   pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--glass-shadow);
   padding: 20px;
   color: var(--tx);
-  /* Android app opening: fast circular reveal (~280ms), fast-out-slow-in */
+  /* Android app opening: fast circular reveal (~180ms), fast-out-slow-in.
+     clip-path is composite-only; left/top/width/height are set once via inline
+     styles and never animated, keeping the overlay GPU-composited and fluid. */
   transition:
-    left 0.28s cubic-bezier(0.4, 0, 0.2, 1),
-    top 0.28s cubic-bezier(0.4, 0, 0.2, 1),
-    width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
-    height 0.28s cubic-bezier(0.4, 0, 0.2, 1),
-    border-radius 0.28s cubic-bezier(0.4, 0, 0.2, 1),
-    clip-path 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    clip-path 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1);
   opacity: 1;
-  will-change: left, top, width, height, border-radius, clip-path;
+  will-change: clip-path, opacity;
 }
 .card-expand-overlay .icon-wrap {
   width: 46px; height: 46px; border-radius: var(--radius-m); flex-shrink: 0;
@@ -2803,10 +2796,6 @@ function expandCardToPage(card){
   overlay.style.background = 'transparent';
   overlay.style.zIndex = '10002';
   overlay.style.pointerEvents = 'none';
-  overlay.style.display = 'flex';
-  overlay.style.flexDirection = 'column';
-  overlay.style.alignItems = 'center';
-  overlay.style.justifyContent = 'center';
 
   var cardNameEl = card.querySelector('.card-name');
   var cIconOrig = card.querySelector('.icon-wrap');
@@ -2816,19 +2805,28 @@ function expandCardToPage(card){
   var iconColor = cIconOrig ? getComputedStyle(cIconOrig).color : 'var(--tx)';
   var iconRadius = cIconOrig ? getComputedStyle(cIconOrig).borderRadius : '12px';
 
-  // Splash overlay content: logo starts at card icon position, name below, spinner below name
-  // Logo animates via transform (translate+scale) only — composite properties, no layout thrashing
-  var logoEndTx = window.innerWidth * 0.5 - 44 - iconRect.left;
-  var logoEndTy = window.innerHeight * 0.42 - 44 - iconRect.top;
+  // Splash overlay content: logo starts at card icon position, name below, spinner below name.
+  // All three are absolutely positioned so they stay aligned; logo animates via transform only.
+  var centerX = window.innerWidth / 2;
+  var logoCenterY = window.innerHeight * 0.38;
+
+  // Logo end transform: move card icon to center-top, scale to 88x88
+  var logoEndTx = centerX - iconRect.left - iconRect.width / 2;
+  var logoEndTy = logoCenterY - iconRect.top - iconRect.height / 2;
   var logoEndSx = 88 / Math.max(iconRect.width, 1);
   var logoEndSy = 88 / Math.max(iconRect.height, 1);
+
+  // Name sits below the logo's final bottom edge (logoCenterY + 44) plus 90px gap
+  var nameTop = logoCenterY + 44 + 90;
+  // Spinner sits below the name (~40px text height) plus 28px gap
+  var spinnerTop = nameTop + 40 + 28;
 
   overlay.innerHTML = '' +
     '<div class="splash-logo" style="position:absolute; left:' + iconRect.left + 'px; top:' + iconRect.top + 'px; width:' + iconRect.width + 'px; height:' + iconRect.height + 'px; border-radius:' + iconRadius + 'px; background:' + iconBg + '; color:' + iconColor + '; display:flex; align-items:center; justify-content:center; overflow:hidden; box-sizing:border-box; padding:16px; will-change:transform; transition:transform 0.18s cubic-bezier(0.4,0,0.2,1), opacity 0.18s cubic-bezier(0.4,0,0.2,1); transform:translate(0,0) scale(1); opacity:1;">' +
       '<div class="splash-icon-wrap" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center;">' + iconHtml + '</div>' +
     '</div>' +
-    '<div class="card-name" style="opacity:0; font-size:26px; margin-top:90px;">' + (cardNameEl ? cardNameEl.textContent : '') + '</div>' +
-    '<div class="splash-spinner ' + themeSpinnerClass() + '" aria-hidden="true" style="display:none; margin-top:28px;"></div>';
+    '<div class="card-name" style="position:absolute; left:50%; transform:translateX(-50%); top:' + nameTop + 'px; opacity:0; font-size:26px; color:var(--tx); white-space:nowrap;">' + (cardNameEl ? cardNameEl.textContent : '') + '</div>' +
+    '<div class="splash-spinner ' + themeSpinnerClass() + '" aria-hidden="true" style="position:absolute; left:50%; transform:translateX(-50%); top:' + spinnerTop + 'px; display:none;"></div>';
 
   document.body.appendChild(clone);
   document.body.appendChild(overlay);
