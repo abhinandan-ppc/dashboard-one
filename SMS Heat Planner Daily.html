@@ -213,14 +213,15 @@ button, select { font: inherit; cursor: pointer; transition: all 0.2s; border: n
 
 /* Compact Inputs */
 .compact-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-section); }
-.compact-inputs .irow-col { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.compact-inputs .irow-col { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-width: 0; }
+.compact-inputs .irow-lbl { flex: 1 1 auto; min-width: 0; }
 .compact-inputs .irow-lbl strong { font-size: 10px; font-weight: 800; color: var(--tm); margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.5px; display: block; }
 .compact-inputs .irow-lbl span { font-size: 10px; color: var(--tm); font-weight: 500; }
 
 .inp { 
     width: 100%; padding: 8px 12px; border: none; border-bottom: 2px solid var(--tm); 
     border-radius: var(--radius-xs) var(--radius-xs) 0 0; font-size: 14px; font-weight: 700; color: var(--tx); 
-    background: var(--input-bg); transition: all 0.2s ease; font-family: inherit; flex-shrink: 0; outline: none; min-width: 0; box-sizing: border-box; text-align: right; max-width: 100px;
+    background: var(--input-bg); transition: all 0.2s ease; font-family: inherit; flex: 0 0 auto; outline: none; min-width: 0; box-sizing: border-box; text-align: right; max-width: 100px;
 }
 .inp:focus, .inp:hover { background: var(--input-hover); border-bottom: 2px solid var(--md-sys-color-primary); }
 .chk { accent-color: var(--md-sys-color-primary); width: 16px; height: 16px; cursor: pointer; flex-shrink: 0; }
