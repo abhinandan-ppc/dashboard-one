@@ -3645,12 +3645,12 @@ html body .year-options label:hover {background:var(--primary-bg)}
     margin:0!important;padding:0!important;border:0!important;
   }
   html body .mobile-header .mobile-header-controls > button {
-    width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
-    padding:0!important;display:inline-flex;align-items:center;justify-content:center;
-    font-size:12px!important;flex-shrink:0;
+    width:auto!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+    padding:0 10px!important;display:inline-flex;align-items:center;justify-content:center;
+    font-size:12px!important;white-space:nowrap;flex-shrink:0;
   }
   html body .mobile-header .mobile-header-controls.view-tabs {padding:2px!important}
-  html body .mobile-header .mobile-header-controls.view-tabs > button {font-size:0!important}
+  html body .mobile-header .mobile-header-controls.view-tabs > button {width:44px!important;padding:0!important;font-size:0!important}
   html body.page-vdo .mobile-header #uploadBtn > span:not(.spinner) {display:none}
   html body .mobile-header .app-header-title > div {text-align:left!important}
   html body .mobile-header :is(.mobile-header-group,.mobile-header-navigation) {
