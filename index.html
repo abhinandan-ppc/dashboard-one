@@ -609,16 +609,14 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   color: var(--tx);
   /* Android app opening: fast circular reveal (~280ms), fast-out-slow-in */
   transition:
-    transform 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    left 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    top 0.28s cubic-bezier(0.4, 0, 0.2, 1),
     width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
     height 0.28s cubic-bezier(0.4, 0, 0.2, 1),
     border-radius 0.28s cubic-bezier(0.4, 0, 0.2, 1),
-    background 0.28s cubic-bezier(0.4, 0, 0.2, 1),
-    border 0.28s cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 0.28s cubic-bezier(0.4, 0, 0.2, 1),
     clip-path 0.28s cubic-bezier(0.4, 0, 0.2, 1);
   opacity: 1;
-  will-change: transform, width, height, border-radius, clip-path;
+  will-change: left, top, width, height, border-radius, clip-path;
 }
 .card-expand-overlay .icon-wrap {
   width: 46px; height: 46px; border-radius: var(--radius-m); flex-shrink: 0;
@@ -642,14 +640,13 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   opacity: 0;
 }
 .card-expand-overlay.expanded {
-  top: 0 !important; left: 0 !important;
-  width: 100vw !important; height: 100vh !important;
+  /* left/top/width/height are animated via inline JS from the card's position */
   border-radius: 0 !important;
   padding: 0 !important;
   border: none !important;
   box-shadow: none !important;
-  /* Android fills the screen with the app's primary color */
-  background: var(--md-sys-color-primary) !important;
+  /* Theme background (dark or light per theme), not the accent colour */
+  background: var(--bg-color) !important;
   justify-content: center;
   align-items: center;
 }
@@ -2737,13 +2734,18 @@ function expandCardToPage(card){
   overlay.style.top = rect.top + 'px';
   overlay.style.width = rect.width + 'px';
   overlay.style.height = rect.height + 'px';
-  // Android circular reveal: fixed center pinned to the card position on screen
+  // Android circular reveal: centre pinned to the card's screen position
   var cx = rect.left + rect.width / 2;
   var cy = rect.top + rect.height / 2;
   overlay.style.clipPath = 'circle(0 at ' + cx + 'px ' + cy + 'px)';
   document.body.appendChild(overlay);
-  // Force reflow before expanding
+  // Force reflow to capture the "from" state
   overlay.offsetHeight;
+  // Animate to full screen while the reveal centre stays fixed on the card
+  overlay.style.left = '0px';
+  overlay.style.top = '0px';
+  overlay.style.width = '100vw';
+  overlay.style.height = '100vh';
   overlay.style.clipPath = 'circle(140% at ' + cx + 'px ' + cy + 'px)';
   overlay.classList.add('expanded');
   // Show loader while page loads
