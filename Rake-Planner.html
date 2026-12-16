@@ -8515,7 +8515,7 @@ function App(){
       <div className="app-header-brand-row mobile-header-identity" style={{display:'flex',alignItems:'center',gap:headerMobile?8:14,justifyContent:'flex-start',flexWrap:headerMobile?'nowrap':'wrap'}}>
         <JSPLBadge compact={headerMobile} onClick={()=>setShowIntro(true)}/>
         <div style={{width:1,height:28,background:'var(--bdr)',flexShrink:0,display:headerMobile?'none':'block'}}/>
-        <div className="app-header-title" style={{flexShrink:headerMobile?1:0,minWidth:0,flex:headerMobile?'1 1 auto':'0 0 auto'}}>
+        <div className="app-header-title" onClick={()=>setShowIntro(true)} style={{flexShrink:headerMobile?1:0,minWidth:0,flex:headerMobile?'1 1 auto':'0 0 auto',cursor:'pointer'}} title="About Rake Planner">
           <div style={{fontFamily:F.h,fontSize:10,letterSpacing:'.14em',textTransform:'uppercase',color:'var(--mute)',fontWeight:700,textAlign:'left'}}>Rake Planning</div>
           <div style={{fontFamily:F.h,fontWeight:800,fontSize:17,letterSpacing:'-.01em',color:'var(--text)',whiteSpace:'nowrap',lineHeight:1.2,textAlign:'left',overflow:headerMobile?'hidden':'visible',textOverflow:headerMobile?'ellipsis':'clip'}}>Rake Planner</div>
         </div>
