@@ -1454,16 +1454,15 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
 
 <div class="frame-stage" id="frameStage" style="display:none;">
   <div class="frame-box" id="frameBox">
-    <div class="frame-skeleton" id="frameSkeleton">
-      <div class="frame-skeleton-inner">
-        <div class="skeleton skeleton-title" style="width:220px"></div>
-        <div class="skeleton-row" style="margin:20px 0">
-          <div class="skeleton skeleton-card" style="height:90px"></div>
-          <div class="skeleton skeleton-card" style="height:90px"></div>
-          <div class="skeleton skeleton-card" style="height:90px"></div>
-          <div class="skeleton skeleton-card" style="height:90px"></div>
+    <div class="frame-loader" id="frameSkeleton">
+      <div class="frame-loader-inner">
+        <div class="frame-loader-spinner" aria-hidden="true"></div>
+        <div class="frame-loader-progress" aria-hidden="true">
+          <div class="frame-loader-track">
+            <div class="frame-loader-bar"></div>
+          </div>
         </div>
-        <div class="skeleton skeleton-block" style="height:340px"></div>
+        <div class="frame-loader-page-name" id="frameLoaderPageName"></div>
       </div>
     </div>
     <iframe id="pageFrame" src="" frameborder="0"></iframe>
@@ -2596,6 +2595,8 @@ function openInFrame(path, title, updateUrl){
   frameBox.classList.add('on');
   var fs = document.getElementById('frameSkeleton');
   if(fs) fs.classList.remove('hidden');
+  var pn = document.getElementById('frameLoaderPageName');
+  if(pn) pn.textContent = 'Opening ' + (title || 'page') + '…';
   removeInjectedFrameControls();
   // hide the main top header when a page is opened in-frame
   var tw = document.querySelector('.top-wrapper');
