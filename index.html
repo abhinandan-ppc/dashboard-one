@@ -663,9 +663,24 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   opacity: 1 !important;
   color: var(--tx) !important;
 }
-/* Spinner inside the expanded splash overlay — theme-distinct */
-.card-expand-overlay .splash-spinner { display: none; }
-.card-expand-overlay.expanded .splash-spinner {
+/* Splash logo — zooms in above the page name */
+.card-expand-overlay .splash-logo {
+  width: 88px; height: 88px; border-radius: 22px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
+  flex-shrink: 0;
+}
+.card-expand-overlay .splash-logo .splash-icon-wrap {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+}
+.card-expand-overlay .splash-logo .splash-icon-wrap .icon-wrap {
+  width: 100% !important; height: 100% !important; background: transparent !important;
+}
+.card-expand-overlay .splash-logo .splash-icon-wrap .icon-wrap svg {
+  width: 42px !important; height: 42px !important;
+}
+/* Spinner inside the splash overlay — theme-distinct */
+.card-expand-overlay .splash-spinner {
   display: block;
   width: 40px; height: 40px;
   margin-top: 14px;
@@ -673,14 +688,14 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   animation: spin 0.85s linear infinite;
 }
 /* Classic: dual-tone border spinner */
-.card-expand-overlay.expanded .classic-spinner {
+.card-expand-overlay .classic-spinner {
   border: 4px solid var(--bdr);
   border-top-color: var(--sky);
   border-bottom-color: var(--sky);
   border-radius: 50%;
 }
 /* Modern: single-color ring spinner that spins faster */
-.card-expand-overlay.expanded .modern-spinner {
+.card-expand-overlay .modern-spinner {
   width: 38px; height: 38px;
   border: 3px solid transparent;
   border-top: 3px solid var(--sky);
@@ -690,7 +705,7 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   animation: spin 0.75s linear infinite;
 }
 /* Neomorph: embossed inset spinner */
-.card-expand-overlay.expanded .neomorph-spinner {
+.card-expand-overlay .neomorph-spinner {
   width: 36px; height: 36px;
   border: none; background: var(--s1);
   border-radius: 50%;
@@ -717,11 +732,11 @@ html[data-theme-style="neomorph"] .user-btn:hover {
 /* Hide the original card while its clone is animating */
 .card.source-card-hiding { visibility: hidden !important; }
 @media (prefers-reduced-motion:reduce){
-  .card-expand-overlay,.card-expand-overlay .icon-wrap,.card-expand-overlay .icon-wrap svg,.card-expand-overlay .card-name{
+  .card-expand-overlay,.card-expand-overlay .icon-wrap,.card-expand-overlay .icon-wrap svg,.card-expand-overlay .card-name,.card-expand-overlay .splash-logo,.card-expand-overlay .splash-spinner{
     transition:none !important;
     animation:none !important;
   }
-  .card-expand-overlay.expanded .splash-spinner{ animation:none; }
+  .card-expand-overlay .splash-logo{ opacity:1 !important; transform:none !important; }
 }
 
 .empty-state {
@@ -2766,10 +2781,7 @@ function expandCardToPage(card){
   if(cActions) cActions.style.display = 'none';
   var cIcon = clone.querySelector('.icon-wrap');
   if(cIcon){
-    cIcon.style.display = 'flex';
-    cIcon.style.alignItems = 'center';
-    cIcon.style.justifyContent = 'center';
-    cIcon.style.transition = 'none';
+    cIcon.style.display = 'none';
   }
 
   // Hide the original card during the animation
@@ -2796,8 +2808,16 @@ function expandCardToPage(card){
   overlay.style.justifyContent = 'center';
 
   var cardNameEl = card.querySelector('.card-name');
-  overlay.innerHTML = '<div class="splash-spinner ' + themeSpinnerClass() + '" aria-hidden="true" style="display:none;"></div>' +
-    '<div class="card-name" style="opacity:0; margin-top:0; font-size:26px;">' + (cardNameEl ? cardNameEl.textContent : '') + '</div>';
+  var cIconOrig = card.querySelector('.icon-wrap');
+  var iconHtml = cIconOrig ? cIconOrig.outerHTML : '';
+
+  // Splash overlay content: logo above, page name in middle, spinner below
+  overlay.innerHTML = '' +
+    '<div class="splash-logo" style="opacity:0; transform:scale(0.5); margin-bottom:90px; transition:opacity 0.28s cubic-bezier(0.4,0,0.2,1), transform 0.28s cubic-bezier(0.4,0,0.2,1);">' +
+      '<div class="splash-icon-wrap">' + iconHtml + '</div>' +
+    '</div>' +
+    '<div class="card-name" style="opacity:0; font-size:26px; margin-bottom:90px;">' + (cardNameEl ? cardNameEl.textContent : '') + '</div>' +
+    '<div class="splash-spinner ' + themeSpinnerClass() + '" aria-hidden="true" style="display:none; margin-top:0;"></div>';
 
   document.body.appendChild(clone);
   document.body.appendChild(overlay);
@@ -2823,16 +2843,20 @@ function expandCardToPage(card){
   overlay.style.clipPath = 'circle(0 at ' + cx + 'px ' + cy + 'px)';
   overlay.style.clipPath = 'circle(140% at ' + cx + 'px ' + cy + 'px)';
 
-  // After the reveal starts, show spinner + page name
+  // After the reveal starts, show logo (zooms in above text), name, then spinner below text
   setTimeout(function(){
-    var spinner = overlay.querySelector('.splash-spinner');
+    var logo = overlay.querySelector('.splash-logo');
+    if(logo){
+      logo.style.opacity = '1';
+      logo.style.transform = 'scale(1)';
+    }
     var name = overlay.querySelector('.card-name');
-    if(spinner) spinner.style.display = 'block';
     if(name){
       name.style.opacity = '1';
-      name.style.marginTop = '18px';
       name.style.color = 'var(--tx)';
     }
+    var spinner = overlay.querySelector('.splash-spinner');
+    if(spinner) spinner.style.display = 'block';
   }, 100);
 
   // Show loader while page loads
