@@ -2771,6 +2771,7 @@ function expandCardToPage(card){
   clone.style.height = rect.height + 'px';
   clone.style.borderRadius = getComputedStyle(card).borderRadius || '12px';
   clone.style.transformOrigin = 'center center';
+  clone.style.willChange = 'transform';
   clone.style.transition = 'none';
   // In the clone, keep only the icon visible; hide name/path/actions
   var cName = clone.querySelector('.card-name');
@@ -2816,8 +2817,14 @@ function expandCardToPage(card){
   var iconRadius = cIconOrig ? getComputedStyle(cIconOrig).borderRadius : '12px';
 
   // Splash overlay content: logo starts at card icon position, name below, spinner below name
+  // Logo animates via transform (translate+scale) only — composite properties, no layout thrashing
+  var logoEndTx = window.innerWidth * 0.5 - 44 - iconRect.left;
+  var logoEndTy = window.innerHeight * 0.42 - 44 - iconRect.top;
+  var logoEndSx = 88 / Math.max(iconRect.width, 1);
+  var logoEndSy = 88 / Math.max(iconRect.height, 1);
+
   overlay.innerHTML = '' +
-    '<div class="splash-logo" style="position:absolute; left:' + iconRect.left + 'px; top:' + iconRect.top + 'px; width:' + iconRect.width + 'px; height:' + iconRect.height + 'px; border-radius:' + iconRadius + 'px; background:' + iconBg + '; color:' + iconColor + '; display:flex; align-items:center; justify-content:center; overflow:hidden; box-sizing:border-box; padding:16px; transition:left 0.18s cubic-bezier(0.4,0,0.2,1), top 0.18s cubic-bezier(0.4,0,0.2,1), width 0.18s cubic-bezier(0.4,0,0.2,1), height 0.18s cubic-bezier(0.4,0,0.2,1), border-radius 0.18s cubic-bezier(0.4,0,0.2,1); opacity:1;">' +
+    '<div class="splash-logo" style="position:absolute; left:' + iconRect.left + 'px; top:' + iconRect.top + 'px; width:' + iconRect.width + 'px; height:' + iconRect.height + 'px; border-radius:' + iconRadius + 'px; background:' + iconBg + '; color:' + iconColor + '; display:flex; align-items:center; justify-content:center; overflow:hidden; box-sizing:border-box; padding:16px; will-change:transform; transition:transform 0.18s cubic-bezier(0.4,0,0.2,1), opacity 0.18s cubic-bezier(0.4,0,0.2,1); transform:translate(0,0) scale(1); opacity:1;">' +
       '<div class="splash-icon-wrap" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center;">' + iconHtml + '</div>' +
     '</div>' +
     '<div class="card-name" style="opacity:0; font-size:26px; margin-top:90px;">' + (cardNameEl ? cardNameEl.textContent : '') + '</div>' +
@@ -2848,17 +2855,14 @@ function expandCardToPage(card){
   overlay.style.clipPath = 'circle(140% at ' + cx + 'px ' + cy + 'px)';
 
   // Move logo, fade in name, and show spinner at the same pace as the card
-  // clone/overlay animation (all start together, no delay)
+  // clone/overlay animation (all start together, no delay). Logo uses transform
+  // only for fluid 60fps motion.
   var logo = overlay.querySelector('.splash-logo');
   var name = overlay.querySelector('.card-name');
   var spinner = overlay.querySelector('.splash-spinner');
   if(logo) logo.offsetHeight; // lock in "from" state
   if(logo){
-    logo.style.left = '50%';
-    logo.style.top = '42%';
-    logo.style.transform = 'translate(-50%, -50%)';
-    logo.style.width = '88px';
-    logo.style.height = '88px';
+    logo.style.transform = 'translate(' + logoEndTx + 'px, ' + logoEndTy + 'px) scale(' + logoEndSx + ', ' + logoEndSy + ')';
     logo.style.borderRadius = '22px';
   }
   if(name){
