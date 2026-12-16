@@ -699,7 +699,7 @@ html[data-theme-style="neomorph"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
   /* Compact mobile text labels; the full accessible button names remain
      in the markup. Keep the same four actions without emoji-only controls. */
   #btn-analysis, #btn-export, #btn-upload-dd, #btn-ctrl {
-    font-size: 0; padding: 0; width: 44px; height: 44px; justify-content: center; align-items: center; gap: 0; position: relative;
+    font-size: 0 !important; padding: 0; width: 44px; height: 44px; justify-content: center; align-items: center; gap: 0; position: relative;
   }
   #btn-analysis::before, #btn-export::before, #btn-upload-dd::before, #btn-ctrl::before {
     display:none;
@@ -756,25 +756,28 @@ html[data-theme-style="neomorph"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
 }
 
 @media (max-width: 768px) {
-  /* Shared mobile-header roles are a two-column grid; the KPI strip and hub
-     slot belong on their own full-width rows beneath the identity/actions row. */
+  /* Shared mobile-header roles are a two-column grid; keep the action buttons
+     beside the logo on row 1 and the compact KPI strip on its own row. */
+  html body.page-pm header.mobile-header .h-actions {
+    grid-column: 2 !important; grid-row: 1 !important;
+    justify-self: end !important; width: auto !important;
+  }
   html body.page-pm header.mobile-header .kpi-dashboard {
-    grid-column: 1 / -1 !important; grid-row: 2;
+    grid-column: 1 / -1 !important; grid-row: 2 !important;
+    width: 100% !important; margin: 0 !important; padding: 0 !important;
+    gap: 4px !important;
   }
   html body.page-pm header.mobile-header #hubFrameHeaderSlot:not(:empty) {
-    grid-column: 1 / -1 !important; grid-row: 3;
+    grid-column: 1 / -1 !important; grid-row: 3 !important;
   }
-}
-
-@media (max-width: 440px) {
-  html body.page-pm header.mobile-header .h-actions {
-    grid-column: 1 / -1 !important; grid-row: 2;
-    width: 100% !important; justify-self: stretch !important; justify-content: center !important;
-    flex-wrap: wrap !important; border: 0 !important; border-top: 1px solid var(--br) !important;
-    padding: 10px 0 0 !important; margin: 2px 0 0 !important;
-  }
-  html body.page-pm header.mobile-header .kpi-dashboard {grid-row: 3;}
-  html body.page-pm header.mobile-header #hubFrameHeaderSlot:not(:empty) {grid-row: 4;}
+  html body.page-pm header.mobile-header .kpi-pill { gap: 4px !important; }
+  html body.page-pm header.mobile-header .kpi-group { padding: 0 4px !important; gap: 2px !important; }
+  html body.page-pm header.mobile-header .kpi-stats { gap: 8px !important; }
+  html body.page-pm header.mobile-header .kpi-stat { gap: 1px !important; }
+  html body.page-pm header.mobile-header .kpi-group-title { font-size: 8px !important; }
+  html body.page-pm header.mobile-header .kpi-stat .val { font-size: 12px !important; }
+  html body.page-pm header.mobile-header .kpi-stat .lbl { font-size: 7px !important; }
+  html body.page-pm header.mobile-header .kpi-divider { height: 16px !important; }
 }
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -872,12 +875,12 @@ html[data-theme-style="neomorph"] .dropdown-panel .ctab.on {
   .leg-left { gap: 6px; }
 
   /* KPI row: tighter spacing so pills don't overlap on 320-375px widths */
-  .kpi-dashboard { gap: 6px; padding: 4px 4px 12px 4px; }
-  .kpi-group { padding: 3px 6px; }
-  .kpi-stats { gap: 10px; }
-  .kpi-stat .val { font-size: 12px; }
-  .kpi-stat .lbl { font-size: 7px; }
-  .kpi-divider { height: 18px; }
+  html body.page-pm header.mobile-header .kpi-dashboard { gap: 4px !important; padding: 0 !important; }
+  html body.page-pm header.mobile-header .kpi-group { padding: 0 4px !important; }
+  html body.page-pm header.mobile-header .kpi-stats { gap: 8px !important; }
+  html body.page-pm header.mobile-header .kpi-stat .val { font-size: 12px !important; }
+  html body.page-pm header.mobile-header .kpi-stat .lbl { font-size: 7px !important; }
+  html body.page-pm header.mobile-header .kpi-divider { height: 16px !important; }
 
   /* Inspector detail sections */
   .insp-head { padding: 12px 14px; }

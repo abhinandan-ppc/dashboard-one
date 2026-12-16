@@ -1178,7 +1178,7 @@ table{font-variant-numeric:tabular-nums}
     left:auto!important;
     right:auto!important;
     transform:none!important;
-    padding:calc(8px + var(--safe-top)) 0 8px!important;
+    padding:calc(6px + var(--safe-top)) 0 6px!important;
     padding-left:max(var(--header-shell-gutter),var(--safe-left))!important;
     padding-right:max(var(--header-shell-gutter),var(--safe-right))!important;
   }
@@ -3608,9 +3608,15 @@ html body .year-options label:hover {background:var(--primary-bg)}
     display:grid!important;
     grid-template-columns:minmax(0,1fr) auto;
     align-items:center!important;
-    gap:12px 8px!important;
-    padding:12px!important;
+    gap:6px 8px!important;
+    padding:8px 12px!important;
     min-width:0;
+    min-height:0!important;
+  }
+  html body.page-order .glass-card.header-enter.mobile-header,
+  html body.page-rake .glass-card.header-enter.mobile-header {
+    display:grid!important;flex-direction:row!important;align-items:center!important;
+    min-height:0!important;padding:8px 12px!important;gap:6px 8px!important;
   }
   html body .mobile-header .mobile-header-identity {
     display:flex!important;align-items:center!important;gap:8px!important;
@@ -3618,18 +3624,19 @@ html body .year-options label:hover {background:var(--primary-bg)}
     flex-wrap:nowrap!important;text-align:left!important;
   }
   html body .mobile-header .mobile-header-identity > :last-child {min-width:0;flex-shrink:1!important}
+  html body .mobile-header :is(.app-header-title,.page-copy,.truck-brand-copy,.tol-brand-copy,.title-block,.brand-text,.hd,.top-l > div:last-child) {min-width:0!important}
   html body .mobile-header :is(.jspl-brand-text,.brand-text,.jspl-divider,.top-divider) {display:none!important}
   html body .mobile-header :is(.jspl-logo,.top-brand img) {
     width:32px!important;height:22px!important;flex:0 0 32px!important;
   }
-  html body .mobile-header :is(h1,h2,.app-header-title,.app-header-title > div:last-child) {
+  /* Compact identity: one title line; hide the eyebrow and secondary copy. */
+  html body .mobile-header :is(.eyebrow,.subtitle,.page-copy .sub,.mobile-header-identity .sub),
+  html body .mobile-header .app-header-title > div:first-child:not(:last-child),
+  html body .mobile-header .title-block::after {display:none!important}
+  html body .mobile-header :is(h1,h2,.app-header-title,.app-header-title > div:last-child,.brand-text h1) {
     font-size:16px!important;line-height:1.2!important;
-    white-space:normal!important;overflow:visible!important;text-overflow:clip!important;
-    overflow-wrap:anywhere;
-  }
-  html body .mobile-header :is(.eyebrow,.app-header-title > div:first-child:not(:last-child)) {
-    font-size:10px!important;line-height:1.2!important;letter-spacing:.05em!important;
-    white-space:normal!important;margin-bottom:3px!important;
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+    overflow-wrap:normal!important;
   }
   html body .mobile-header .mobile-header-controls {
     grid-column:2;grid-row:1;justify-self:end;align-self:center;
@@ -3642,7 +3649,7 @@ html body .year-options label:hover {background:var(--primary-bg)}
     padding:0!important;display:inline-flex;align-items:center;justify-content:center;
     font-size:12px!important;flex-shrink:0;
   }
-  html body .mobile-header .mobile-header-controls.view-tabs {padding:4px!important}
+  html body .mobile-header .mobile-header-controls.view-tabs {padding:2px!important}
   html body .mobile-header .mobile-header-controls.view-tabs > button {font-size:0!important}
   html body.page-vdo .mobile-header #uploadBtn > span:not(.spinner) {display:none}
   html body .mobile-header .app-header-title > div {text-align:left!important}
@@ -3653,13 +3660,20 @@ html body .year-options label:hover {background:var(--primary-bg)}
     grid-column:1 / -1;order:1;min-width:0;width:100%!important;
     margin:0!important;padding:0!important;border:0!important;text-align:left!important;
     justify-content:flex-start!important;
+    font-size:11px!important;line-height:1.3!important;
+  }
+  html body .mobile-header .mobile-header-details {
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  }
+  html body .mobile-header .mobile-header-details > div {
+    display:inline!important;margin-right:10px!important;
   }
   html body .mobile-header #hubFrameHeaderSlot:not(:empty) {
     grid-column:1 / -1;order:2;justify-self:stretch;
     display:flex!important;align-items:center!important;justify-content:center!important;
-    width:100%!important;max-width:none;gap:8px!important;
+    width:100%!important;max-width:none;gap:6px!important;
     border-top:1px solid var(--bdr)!important;
-    padding:10px 0 0!important;margin:0!important;
+    padding:6px 0 0!important;margin:0!important;
   }
   html body .mobile-header #hubFrameHeaderControls {gap:8px!important}
   html body .mobile-header #hubFrameHeaderSlot button {

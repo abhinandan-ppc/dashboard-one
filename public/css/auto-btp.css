@@ -319,9 +319,16 @@ html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-pc-row,htm
 /* Shared mobile-header roles, using a wrap layout so the connection status and
    hub navigation stay centered below the identity on phones and tablets. */
 @media(max-width:768px){
- html body.auto-btp .app-header.mobile-header{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:10px 12px!important;padding:12px!important}
+ html body.auto-btp .app-header.mobile-header{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:6px 8px!important;padding:8px 12px!important;min-height:0!important}
  html body.auto-btp .mobile-header .mobile-header-identity{flex:1 1 auto;width:auto!important;min-width:0}
  html body.auto-btp .mobile-header .jspl-badge{min-height:44px;min-width:44px;justify-content:center}
- html body.auto-btp .mobile-header .mobile-header-controls{flex:1 1 100%!important;width:100%!important;justify-content:center!important;flex-wrap:wrap!important;gap:8px!important;border:0!important;border-top:1px solid var(--bdr)!important;padding:10px 0 0!important;margin:2px 0 0!important}
- html body.auto-btp .mobile-header #hubFrameHeaderSlot:not(:empty){width:auto!important;flex:0 0 auto!important;border:0!important;padding:0!important;margin:0!important}
+ html body.auto-btp .mobile-header .mobile-header-controls{flex:1 1 100%!important;width:100%!important;justify-content:center!important;flex-wrap:wrap!important;gap:6px!important;border:0!important;border-top:1px solid var(--bdr)!important;padding:6px 0 0!important;margin:0!important;font-size:11px!important}
+ html body.auto-btp .mobile-header .header-pc-status{flex-direction:row!important;align-items:center!important;gap:4px!important;min-width:0}
+ html body.auto-btp .mobile-header .header-status-caption{display:none!important}
+ html body.auto-btp .mobile-header #status,
+ html body.auto-btp .mobile-header #runtime{font-size:11px!important;line-height:1.2!important;white-space:nowrap}
+ html body.auto-btp .mobile-header #hubFrameHeaderSlot:not(:empty){width:auto!important;flex:0 0 auto!important;border:0!important;padding:0!important;margin:0!important;gap:6px!important}
+}
+@media(max-width:360px){
+ html body.auto-btp .mobile-header #runtime{display:none!important}
 }
