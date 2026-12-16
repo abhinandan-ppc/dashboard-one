@@ -2817,11 +2817,11 @@ function expandCardToPage(card){
 
   // Splash overlay content: logo starts at card icon position, name below, spinner below name
   overlay.innerHTML = '' +
-    '<div class="splash-logo" style="position:absolute; left:' + iconRect.left + 'px; top:' + iconRect.top + 'px; width:' + iconRect.width + 'px; height:' + iconRect.height + 'px; border-radius:' + iconRadius + 'px; background:' + iconBg + '; color:' + iconColor + '; display:flex; align-items:center; justify-content:center; overflow:hidden; transition:left 0.28s cubic-bezier(0.4,0,0.2,1), top 0.28s cubic-bezier(0.4,0,0.2,1), width 0.28s cubic-bezier(0.4,0,0.2,1), height 0.28s cubic-bezier(0.4,0,0.2,1), border-radius 0.28s cubic-bezier(0.4,0,0.2,1); opacity:1;">' +
+    '<div class="splash-logo" style="position:absolute; left:' + iconRect.left + 'px; top:' + iconRect.top + 'px; width:' + iconRect.width + 'px; height:' + iconRect.height + 'px; border-radius:' + iconRadius + 'px; background:' + iconBg + '; color:' + iconColor + '; display:flex; align-items:center; justify-content:center; overflow:hidden; transition:left 0.18s cubic-bezier(0.4,0,0.2,1), top 0.18s cubic-bezier(0.4,0,0.2,1), width 0.18s cubic-bezier(0.4,0,0.2,1), height 0.18s cubic-bezier(0.4,0,0.2,1), border-radius 0.18s cubic-bezier(0.4,0,0.2,1); opacity:1;">' +
       '<div class="splash-icon-wrap" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center;">' + iconHtml + '</div>' +
     '</div>' +
-    '<div class="card-name" style="opacity:0; font-size:26px; margin-top:18px;">' + (cardNameEl ? cardNameEl.textContent : '') + '</div>' +
-    '<div class="splash-spinner ' + themeSpinnerClass() + '" aria-hidden="true" style="display:none; margin-top:0;"></div>';
+    '<div class="card-name" style="opacity:0; font-size:26px; margin-top:30px;">' + (cardNameEl ? cardNameEl.textContent : '') + '</div>' +
+    '<div class="splash-spinner ' + themeSpinnerClass() + '" aria-hidden="true" style="display:none; margin-top:16px;"></div>';
 
   document.body.appendChild(clone);
   document.body.appendChild(overlay);
@@ -2837,13 +2837,13 @@ function expandCardToPage(card){
   var scale = Math.max(window.innerWidth / rect.width, window.innerHeight / rect.height) * 1.05;
   var tx = window.innerWidth / 2 - cx;
   var ty = window.innerHeight / 2 - cy;
-  clone.style.transition = 'transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), border-radius 0.28s cubic-bezier(0.4, 0, 0.2, 1)';
+  clone.style.transition = 'transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), border-radius 0.18s cubic-bezier(0.4, 0, 0.2, 1)';
   clone.style.transform = 'translate(' + tx + 'px, ' + ty + 'px) scale(' + scale + ')';
   clone.style.borderRadius = '0';
 
   // Animate overlay: circular reveal from card centre (overlay stays transparent;
   // the expanded card clone below is the splash background)
-  overlay.style.transition = 'clip-path 0.28s cubic-bezier(0.4, 0, 0.2, 1)';
+  overlay.style.transition = 'clip-path 0.18s cubic-bezier(0.4, 0, 0.2, 1)';
   overlay.style.clipPath = 'circle(0 at ' + cx + 'px ' + cy + 'px)';
   overlay.style.clipPath = 'circle(140% at ' + cx + 'px ' + cy + 'px)';
 
@@ -2866,7 +2866,7 @@ function expandCardToPage(card){
     }
     var spinner = overlay.querySelector('.splash-spinner');
     if(spinner) spinner.style.display = 'block';
-  }, 100);
+  }, 60);
 
   // Show loader while page loads
   var fs = document.getElementById('frameSkeleton');
