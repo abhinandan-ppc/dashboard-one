@@ -5,6 +5,10 @@ function dashboardApiUrl(path) {
   const host = window.location.hostname;
   const isLocalPreview = host === 'localhost' || host === '127.0.0.1' || host === '::1' ||
     window.location.protocol === 'vscode-webview:';
+  // Local dev served by jspl-local-api.js on port 8123 — API lives on the same origin.
+  if (isLocalPreview && window.location.port === '8123') {
+    return path;
+  }
   if (isLocalPreview && (path === '/api/plate-tracker/ticket' || path.startsWith('/api/plate-tracker/v1/') || path.startsWith('/api/plate-tracker/local/')) && window.location.port !== '3200') {
     return 'http://127.0.0.1:3200' + path;
   }
