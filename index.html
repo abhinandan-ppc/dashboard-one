@@ -692,7 +692,6 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   width: calc(48 * var(--size));
   height: calc(48 * var(--size));
   border-radius: 50%;
-  border: calc(3 * var(--size)) solid var(--color-1);
   position: absolute;
   left: 0;
   top: 0;
@@ -701,6 +700,7 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   backface-visibility: hidden;
   will-change: transform, opacity;
   animation: animloader 0.8s linear infinite;
+  box-shadow: inset 0 0 0 calc(3 * var(--size)) var(--color-1);
 }
 
 .card-expand-overlay .loader::after {
