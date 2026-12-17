@@ -507,8 +507,8 @@ a.card:hover {
 }
 
 .loader {
-  --color-1: #fff;
-  --color-2: #ff3d00;
+  --color-1: var(--text);
+  --color-2: var(--sky);
   --size: 0.85px;
 
   animation: rotate 1s infinite;
