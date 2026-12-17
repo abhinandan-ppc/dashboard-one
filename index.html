@@ -674,7 +674,7 @@ html[data-theme-style="neomorph"] .user-btn:hover {
 }
 /* Spinner inside the splash overlay — Android 17 style circular progress indicator */
 .card-expand-overlay .loader {
-  --color-1: #fff;
+  --color-1: var(--text);
   --size: 1px;
 
   width: calc(48 * var(--size));
@@ -696,6 +696,8 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   position: absolute;
   left: 0;
   top: 0;
+  opacity: 0;
+  transform: scale(0);
   animation: animloader 0.8s linear infinite;
 }
 

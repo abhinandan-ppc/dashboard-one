@@ -507,7 +507,7 @@ a.card:hover {
 }
 
 .loader {
-  --color-1: #fff;
+  --color-1: var(--text);
   --size: 1px;
 
   width: calc(48 * var(--size));
@@ -526,6 +526,8 @@ a.card:hover {
   position: absolute;
   left: 0;
   top: 0;
+  opacity: 0;
+  transform: scale(0);
   animation: animloader 0.8s linear infinite;
 }
 .loader::after {
@@ -811,20 +813,20 @@ button:disabled,.btn:disabled{cursor:not-allowed;transform:none!important;filter
   color:var(--tm)!important;
   font-size:11px!important;
   font-weight:700!important;
-  line-height:1.2!important;
+  line-height:1!important;
   letter-spacing:.5px!important;
   text-transform:uppercase!important;
-  margin:0 0 3px!important;
+  margin:0 0 4px!important;
 }
 .app-header h1,
 .app-header h2,
 .app-header .app-header-title{
-  margin: 10px 0 !important;
+  margin: 0 !important;
   color:var(--text)!important;
   font-family:var(--font-display)!important;
   font-size:17px!important;
   font-weight:800!important;
-  line-height:1.2!important;
+  line-height:1!important;
   letter-spacing:-.01em!important;
   white-space:nowrap;
 }
