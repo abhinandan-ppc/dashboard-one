@@ -522,19 +522,23 @@ a.card:hover {
   width: calc(48 * var(--size));
   height: calc(48 * var(--size));
   border-radius: 50%;
-  border: calc(2 * var(--size)) solid var(--color-1);
+  border: calc(3 * var(--size)) solid var(--color-1);
   position: absolute;
   left: 0;
   top: 0;
-  animation: animloader 2s linear infinite;
+  animation: animloader 0.8s linear infinite;
 }
 .loader::after {
-  animation-delay: 1s;
+  animation-delay: 0.4s;
 }
 
 @keyframes animloader {
   0% {
     transform: scale(0);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(0.5);
     opacity: 1;
   }
   100% {
