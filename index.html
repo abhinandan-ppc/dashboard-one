@@ -644,11 +644,11 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   align-items: center;
 }
 .card-expand-overlay.expanded .icon-wrap {
-  width: 88px !important; height: 88px !important; border-radius: 22px !important;
-  background: var(--md-sys-color-primary-container) !important;
+  width: 88px; height: 88px; border-radius: 22px;
+  background: var(--md-sys-color-primary-container);
 }
 .card-expand-overlay.expanded .icon-wrap svg {
-  width: 42px !important; height: 42px !important;
+  width: 42px; height: 42px;
 }
 .card-expand-overlay.expanded .card-name {
   font-size: 26px !important;
@@ -667,10 +667,10 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
 }
 .card-expand-overlay .splash-logo .splash-icon-wrap .icon-wrap {
-  width: 100% !important; height: 100% !important; background: transparent !important;
+  width: 100%; height: 100%; background: transparent;
 }
 .card-expand-overlay .splash-logo .splash-icon-wrap .icon-wrap svg {
-  width: 100% !important; height: 100% !important;
+  width: 100%; height: 100%;
 }
 /* Spinner inside the splash overlay — theme-distinct */
 .card-expand-overlay .splash-spinner {
@@ -2823,8 +2823,8 @@ function expandCardToPage(card){
 
   overlay.innerHTML = '' +
     '<div class="splash-logo" style="position:absolute; left:' + iconRect.left + 'px; top:' + iconRect.top + 'px; width:' + iconRect.width + 'px; height:' + iconRect.height + 'px; border-radius:12px; background:' + iconBg + '; color:' + iconColor + '; display:flex; align-items:center; justify-content:center; box-sizing:border-box; will-change:transform; transition:transform 0.18s cubic-bezier(0.4,0,0.2,1), opacity 0.18s cubic-bezier(0.4,0,0.2,1); transform:translate(0,0) scale(1); opacity:1;">' +
-      '<div class="splash-icon-wrap" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; overflow:hidden; border-radius:12px; padding:12px;">' +
-      '<div class="icon-wrap" style="width:28px; height:28px; border-radius:8px; background:transparent;">' + iconHtml + '</div>' +
+      '<div class="splash-icon-wrap" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; border-radius:12px; padding:14px; box-sizing:border-box;">' +
+      '<div class="icon-wrap" style="width:26px; height:26px; border-radius:8px; background:transparent; flex-shrink:0;">' + iconHtml + '</div>' +
       '</div>' +
     '</div>' +
     '<div class="card-name" style="position:absolute; left:50%; transform:translateX(-50%); top:' + nameTop + 'px; opacity:0; font-size:26px; color:var(--tx); white-space:nowrap;">' + (cardNameEl ? cardNameEl.textContent : '') + '</div>' +
