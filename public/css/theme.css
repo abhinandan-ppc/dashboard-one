@@ -528,6 +528,8 @@ a.card:hover {
   top: 0;
   opacity: 0;
   transform: scale(0);
+  backface-visibility: hidden;
+  will-change: transform, opacity;
   animation: animloader 0.8s linear infinite;
 }
 .loader::after {
