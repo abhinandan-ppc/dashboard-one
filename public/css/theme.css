@@ -506,38 +506,34 @@ a.card:hover {
   gap:14px;
 }
 
-.frame-loader-spinner{
-  position:relative;
-  --color-1:var(--text);
-  --color-2:var(--sky);
-  --size:1px;
-  animation:rotate 1s infinite;
-  height:calc(50 * var(--size));
-  width:calc(50 * var(--size));
-  border-radius:50%;
+.loader {
+  --color-1: #fff;
+  --color-2: #ff3d00;
+  --size: 0.85px;
+
+  animation: rotate 1s infinite;
+  height: calc(50 * var(--size));
+  width: calc(50 * var(--size));
 }
 
-.frame-loader-spinner:before,
-.frame-loader-spinner:after{
-  border-radius:50%;
-  content:'';
-  display:block;
-  height:calc(20 * var(--size));
-  width:calc(20 * var(--size));
-  position:absolute;
+.loader:before,
+.loader:after {
+  border-radius: 50%;
+  content: '';
+  display: block;
+  height: calc(20 * var(--size));
+  width: calc(20 * var(--size));
 }
-
-.frame-loader-spinner:before{
-  animation:ball1 1s infinite;
-  background-color:var(--color-1);
-  box-shadow:calc(30 * var(--size)) 0 0 var(--color-2);
-  margin-bottom:calc(10 * var(--size));
+.loader:before {
+  animation: ball1 1s infinite;
+  background-color: var(--color-1);
+  box-shadow: calc(30 * var(--size)) 0 0 var(--color-2);
+  margin-bottom: calc(10 * var(--size));
 }
-
-.frame-loader-spinner:after{
-  animation:ball2 1s infinite;
-  background-color:var(--color-2);
-  box-shadow:calc(30 * var(--size)) 0 0 var(--color-1);
+.loader:after {
+  animation: ball2 1s infinite;
+  background-color: var(--color-2);
+  box-shadow: calc(30 * var(--size)) 0 0 var(--color-1);
 }
 
 .frame-loader-page-name{

@@ -673,22 +673,21 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   width: 100%; height: 100%;
 }
 /* Spinner inside the splash overlay — Android 17 style circular progress indicator */
-.card-expand-overlay .splash-spinner {
-  position: relative;
-  --color-1: var(--text);
-  --color-2: var(--sky);
-  --size: 1px;
+.card-expand-overlay .loader {
+  --color-1: #fff;
+  --color-2: #ff3d00;
+  --size: 0.85px;
+
   animation: rotate 1s infinite;
   height: calc(50 * var(--size));
   width: calc(50 * var(--size));
-  border-radius: 50%;
   margin-top: 14px;
   flex-shrink: 0;
   display: block;
 }
 
-.card-expand-overlay .splash-spinner:before,
-.card-expand-overlay .splash-spinner:after {
+.card-expand-overlay .loader:before,
+.card-expand-overlay .loader:after {
   border-radius: 50%;
   content: '';
   display: block;
@@ -697,14 +696,14 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   position: absolute;
 }
 
-.card-expand-overlay .splash-spinner:before {
+.card-expand-overlay .loader:before {
   animation: ball1 1s infinite;
   background-color: var(--color-1);
   box-shadow: calc(30 * var(--size)) 0 0 var(--color-2);
   margin-bottom: calc(10 * var(--size));
 }
 
-.card-expand-overlay .splash-spinner:after {
+.card-expand-overlay .loader:after {
   animation: ball2 1s infinite;
   background-color: var(--color-2);
   box-shadow: calc(30 * var(--size)) 0 0 var(--color-1);
@@ -726,7 +725,7 @@ html[data-theme-style="neomorph"] .user-btn:hover {
 /* Hide the original card while its clone is animating */
 .card.source-card-hiding { visibility: hidden !important; }
 @media (prefers-reduced-motion:reduce){
-  .card-expand-overlay,.card-expand-overlay .icon-wrap,.card-expand-overlay .icon-wrap svg,.card-expand-overlay .card-name,.card-expand-overlay .splash-logo,.card-expand-overlay .splash-spinner{
+  .card-expand-overlay,.card-expand-overlay .icon-wrap,.card-expand-overlay .icon-wrap svg,.card-expand-overlay .card-name,.card-expand-overlay .splash-logo,.card-expand-overlay .loader{
     transition:none !important;
     animation:none !important;
   }
@@ -1598,7 +1597,7 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
   <div class="frame-box" id="frameBox">
     <div class="frame-loader" id="frameSkeleton">
       <div class="frame-loader-inner">
-        <div class="frame-loader-spinner" aria-hidden="true"></div>
+        <span class="loader" aria-hidden="true"></span>
         <div class="frame-loader-page-name" id="frameLoaderPageName"></div>
       </div>
     </div>
@@ -2833,7 +2832,7 @@ function expandCardToPage(card){
       '</div>' +
     '</div>' +
     '<div class="card-name" style="position:absolute; left:50%; transform:translateX(-50%); top:' + nameTop + 'px; opacity:0; font-size:26px; color:var(--tx); white-space:nowrap;">' + (cardNameEl ? cardNameEl.textContent : '') + '</div>' +
-        '<div class="splash-spinner ' + themeSpinnerClass() + '" aria-hidden="true" style="position:absolute; left:0; right:0; margin:0 auto; top:' + spinnerTop + 'px; display:none;"></div>';
+        '<span class="loader" aria-hidden="true" style="position:absolute; left:0; right:0; margin:0 auto; top:' + spinnerTop + 'px; display:none;"></span>';
 
   document.body.appendChild(clone);
   document.body.appendChild(overlay);
@@ -2864,7 +2863,7 @@ function expandCardToPage(card){
   // only for fluid 60fps motion.
   var logo = overlay.querySelector('.splash-logo');
   var name = overlay.querySelector('.card-name');
-  var spinner = overlay.querySelector('.splash-spinner');
+  var spinner = overlay.querySelector('.loader');
   if(logo) logo.offsetHeight; // lock in "from" state
   if(logo){
     logo.style.transform = 'translate(' + logoEndTx + 'px, ' + logoEndTy + 'px) scale(' + logoEndSx + ', ' + logoEndSy + ')';
