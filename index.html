@@ -674,39 +674,33 @@ html[data-theme-style="neomorph"] .user-btn:hover {
 }
 /* Spinner inside the splash overlay — Android 17 style circular progress indicator */
 .card-expand-overlay .loader {
-  --color-1: var(--text);
-  --color-2: var(--sky);
-  --size: 0.85px;
+  --color-1: #fff;
+  --size: 1px;
 
-  animation: rotate 1s infinite;
-  height: calc(50 * var(--size));
-  width: calc(50 * var(--size));
+  width: calc(48 * var(--size));
+  height: calc(48 * var(--size));
+  display: inline-block;
+  position: relative;
   margin-top: 14px;
   flex-shrink: 0;
-  display: block;
 }
 
-.card-expand-overlay .loader:before,
-.card-expand-overlay .loader:after {
-  border-radius: 50%;
+.card-expand-overlay .loader::after,
+.card-expand-overlay .loader::before {
   content: '';
-  display: block;
-  height: calc(20 * var(--size));
-  width: calc(20 * var(--size));
+  box-sizing: border-box;
+  width: calc(48 * var(--size));
+  height: calc(48 * var(--size));
+  border-radius: 50%;
+  border: calc(2 * var(--size)) solid var(--color-1);
   position: absolute;
+  left: 0;
+  top: 0;
+  animation: animloader 2s linear infinite;
 }
 
-.card-expand-overlay .loader:before {
-  animation: ball1 1s infinite;
-  background-color: var(--color-1);
-  box-shadow: calc(30 * var(--size)) 0 0 var(--color-2);
-  margin-bottom: calc(10 * var(--size));
-}
-
-.card-expand-overlay .loader:after {
-  animation: ball2 1s infinite;
-  background-color: var(--color-2);
-  box-shadow: calc(30 * var(--size)) 0 0 var(--color-1);
+.card-expand-overlay .loader::after {
+  animation-delay: 1s;
 }
 .card-expand-overlay.fade-out {
   opacity: 0;
