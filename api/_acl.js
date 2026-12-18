@@ -27,7 +27,7 @@ const BLOB_API_VERSION = '12';
 // read on any instance. The local in-memory cache below is what absorbs
 // repeat reads; the CDN cache is only ever in the way.
 const WRITE_CACHE_MAX_AGE = '0';
-const MAX_WRITE_ATTEMPTS = 3;
+const MAX_WRITE_ATTEMPTS = 6;
 
 // Set by __setCacheTtl() in tests; null means "read the env var".
 let cacheTtlOverride = null;
@@ -66,7 +66,7 @@ async function blobPutJson(pathname, value, ifMatch) {
   const requestId = `${storeId}:${Date.now()}:${Math.random().toString(16).slice(2)}`;
   const url = `${BLOB_API_URL}/?${new URLSearchParams({ pathname })}`;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
+  const timeout = setTimeout(() => controller.abort(), 10000);
   try {
     const headers = {
       'x-api-blob-request-id': requestId,
@@ -236,8 +236,12 @@ export async function updateRegistry(mutate) {
     try {
       newEtag = await blobPutJson(REGISTRY_PATH, registry, etag);
     } catch (e) {
-      if (!isConflict(e) || attempt === MAX_WRITE_ATTEMPTS) throw e;
+      // Retry version conflicts, timeouts, 429 and 5xx with jittered backoff so
+      // a burst of logins or a slow Blob call doesn't surface as a failure.
+      const transient = isConflict(e) || /timeout/i.test(e.message) || e.status === 429 || e.status >= 500;
+      if (!transient || attempt === MAX_WRITE_ATTEMPTS) throw e;
       lastErr = e;
+      await new Promise(r => setTimeout(r, 100 * attempt + Math.random() * 200));
       continue; // re-read and re-apply against the newer version
     }
     // Refresh the local copy from what we just wrote, so the instance that made

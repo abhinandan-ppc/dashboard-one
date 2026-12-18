@@ -160,7 +160,7 @@ export default async function handler(req) {
           return registry.settings.openAccess;
         });
         return json({ ok: true, openAccess });
-      } catch { return json({ error: 'Unable to update the user registry' }, 500); }
+      } catch (e) { console.error('setOpenAccess failed:', e); return json({ error: 'Unable to update the user registry: ' + String(e.message || e).slice(0, 160) }, 500); }
     }
 
     const { action } = body;
@@ -248,7 +248,8 @@ export default async function handler(req) {
       return user ? json({ ok: true, user }) : json({ ok: true });
     } catch (e) {
       if (e instanceof ActionError) return json({ error: e.message }, e.status);
-      return json({ error: 'Unable to update the user registry' }, 500);
+      console.error('registry update failed:', e);
+      return json({ error: 'Unable to update the user registry: ' + String(e.message || e).slice(0, 160) }, 500);
     }
   }
 
