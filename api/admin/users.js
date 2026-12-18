@@ -88,6 +88,7 @@ export default async function handler(req) {
       users,
       knownPages: KNOWN_PAGES,
       adminEmails: ADMIN_EMAILS,
+      openAccess: (auth.registry && auth.registry.settings && auth.registry.settings.openAccess) || { enabled: false },
       me: { email: session.email, name: session.name || session.email },
     });
   }
@@ -148,6 +149,18 @@ export default async function handler(req) {
         await Promise.all(Array.from({ length: Math.min(4, valid.length) }, worker));
       }
       return json({ ok: true, results: rows });
+    }
+
+    if (body && body.action === 'setOpenAccess') {
+      const enabled = !!body.enabled;
+      try {
+        const openAccess = await updateRegistry(registry => {
+          registry.settings = registry.settings || {};
+          registry.settings.openAccess = { enabled, by: session.email, at: Date.now() };
+          return registry.settings.openAccess;
+        });
+        return json({ ok: true, openAccess });
+      } catch { return json({ error: 'Unable to update the user registry' }, 500); }
     }
 
     const { action } = body;

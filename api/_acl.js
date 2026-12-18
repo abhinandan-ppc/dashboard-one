@@ -265,7 +265,13 @@ export async function resolveAccess(email) {
   } catch {
     return { admin: false, user: null, registry: null };
   }
-  const user = registry.users[lower] || null;
+  let user = registry.users[lower] || null;
+  // Temporary company-wide access, switched on/off by any admin. Blocked users
+  // stay blocked; the synthesized grant is never written to the registry.
+  const open = registry.settings && registry.settings.openAccess;
+  if (open && open.enabled && lower.endsWith('@jindalsteel.in') && !(user && user.status === 'blocked')) {
+    user = { ...(user || { name: lower, pages: [], devAccess: false }), status: 'approved', allPages: true };
+  }
   const admin = !!(user && user.role === 'admin' && user.status !== 'blocked');
   return { admin, user, registry };
 }

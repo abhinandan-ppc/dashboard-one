@@ -297,6 +297,12 @@ a { color: var(--primary); }
 
   <div id="bannerHost"></div>
 
+  <div class="panel" id="openAccessPanel">
+    <h2>Open access for all jindalsteel.in employees</h2>
+    <label class="switch-chip"><input type="checkbox" id="openAccessToggle"> Allow every @jindalsteel.in employee to use all pages</label>
+    <div class="sub" id="openAccessInfo" style="margin-top:8px">Temporary: stays on until an admin turns it off. Blocked users stay blocked; admin pages and dev previews are unaffected.</div>
+  </div>
+
   <div class="panel">
     <h2>Add a user manually</h2>
     <form id="addUserForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -685,7 +691,25 @@ function matchesFilters(email, user){
   return true;
 }
 
+function renderOpenAccess(){
+  var o = registry.openAccess || {};
+  document.getElementById('openAccessToggle').checked = !!o.enabled;
+  document.getElementById('openAccessInfo').textContent = o.enabled
+    ? 'ON since ' + new Date(o.at).toLocaleString() + (o.by ? ' by ' + o.by : '') + '. All @jindalsteel.in employees currently have access to all pages. Turn off to revert to per-user permissions.'
+    : 'Temporary: stays on until an admin turns it off. Blocked users stay blocked; admin pages and dev previews are unaffected.';
+}
+document.getElementById('openAccessToggle').addEventListener('change', async function(e){
+  var box = e.target, want = box.checked;
+  box.disabled = true;
+  try {
+    var res = await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ action: 'setOpenAccess', enabled: want }) });
+    registry.openAccess = res.openAccess; clearBanner();
+  } catch(err) { banner('Could not change open access: ' + err.message, true); }
+  box.disabled = false; renderOpenAccess();
+});
+
 function render(){
+  renderOpenAccess();
   KNOWN_PAGES = registry.knownPages || [];
   var users = registry.users || {};
   var emails = Object.keys(users).sort(function(a,b){
