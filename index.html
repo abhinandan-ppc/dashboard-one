@@ -88,13 +88,13 @@ input { font: inherit; color: inherit; }
 }
 .top-l { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .top-l .eyebrow { font-size: 11px; color: var(--tm); letter-spacing: 0.5px; text-transform: uppercase; font-weight: 700; }
-.top-l h1 { font-size: 17px; font-weight: 800; color: var(--tx); letter-spacing: -0.01em; margin: 0; white-space: nowrap; }
+.top-l h1 { font-size: 17px; font-weight: 800; color: var(--tx); letter-spacing: -0.01em; margin: 0; line-height: 1; white-space: nowrap; }
 
 .jspl-badge { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .jspl-logo { width: 46px; height: 21px; object-fit: contain; object-position: left center; flex-shrink: 0; }
 .jspl-brand-text { line-height: 1; }
 .jspl-brand-l1 { font-family: var(--font-product); font-weight: 900; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--tx); }
-.jspl-brand-l2 { font-size: 9px; color: var(--tm); letter-spacing: 0.05em; text-transform: uppercase; font-weight: 700; margin-top: 2px; }
+.jspl-brand-l2 { font-size: 9px; color: var(--tm); letter-spacing: 0.05em; text-transform: uppercase; font-weight: 700; line-height: 1; }
 .jspl-divider { width: 1px; height: 28px; background: var(--br); flex-shrink: 0; }
 
 .hdr-r { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
@@ -481,8 +481,8 @@ html[data-theme-style="neomorph"] .user-btn:hover {
 
 /* frame-stage: container for in-hub iframe pages (fills viewport beneath header) */
 .frame-stage { position: fixed; left: 0; right: 0; bottom: 0; top: var(--frame-top, 88px); padding: 0; z-index: 200; display: none; }
-.frame-box { position: absolute; inset: 0; border-radius: 0; overflow: hidden; border: none; box-shadow: none; background: var(--bg-color); }
-.frame-box.on { display: block; }
+.frame-box { position: absolute; inset: 0; border-radius: 0; overflow: hidden; border: none; box-shadow: none; background: var(--bg-color); opacity: 0; transition: opacity 0.35s ease; }
+.frame-box.on { opacity: 1; }
 .frame-box iframe { width: 100%; height: 100%; border: none; display: block; background: var(--bg-color); }
 .frame-skeleton { position: absolute; inset: 0; z-index: 2; background: var(--bg-color); overflow: hidden; opacity: 1; transition: opacity .25s ease; }
 .frame-skeleton.hidden { opacity: 0; pointer-events: none; }
@@ -590,6 +590,145 @@ html[data-theme-style="neomorph"] .user-btn:hover {
 [data-theme="light"] .card .card-actions button { background: rgba(255,255,255,0.9); color: var(--tx); box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
 .card .card-actions button:hover { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
 .card .card-actions svg { width: 14px; height: 14px; }
+
+/* ─── Card → page expanding transition (Android app opening style) ─── */
+.card-expand-overlay {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--glass-shadow);
+  padding: 20px;
+  color: var(--tx);
+  /* Android app opening: fast circular reveal (~180ms), fast-out-slow-in.
+     clip-path is composite-only; left/top/width/height are set once via inline
+     styles and never animated, keeping the overlay GPU-composited and fluid. */
+  transition:
+    clip-path 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  opacity: 1;
+  will-change: clip-path, opacity;
+}
+.card-expand-overlay .icon-wrap {
+  width: 46px; height: 46px; border-radius: var(--radius-m); flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
+  transition:
+    width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    height 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    border-radius 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    background 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+.card-expand-overlay .icon-wrap svg { width: 24px; height: 24px; }
+.card-expand-overlay .card-name {
+  font-size: 15px; font-weight: 800; line-height: 1.3;
+  transition:
+    opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    font-size 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    margin-top 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  text-align: center;
+  opacity: 0;
+}
+.card-expand-overlay.expanded {
+  /* left/top/width/height are animated via inline JS from the card's position */
+  border-radius: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  /* Theme background (dark or light per theme), not the accent colour */
+  background: var(--bg-color) !important;
+  justify-content: center;
+  align-items: center;
+}
+.card-expand-overlay.expanded .icon-wrap {
+  width: 88px; height: 88px; border-radius: 22px;
+  background: var(--md-sys-color-primary-container);
+}
+.card-expand-overlay.expanded .icon-wrap svg {
+  width: 42px; height: 42px;
+}
+.card-expand-overlay.expanded .card-name {
+  font-size: 26px !important;
+  margin-top: 16px;
+  opacity: 1 !important;
+  color: var(--tx) !important;
+}
+/* Splash logo — zooms in above the page name */
+.card-expand-overlay .splash-logo {
+  width: 88px; height: 88px; border-radius: 22px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container);
+  flex-shrink: 0;
+}
+.card-expand-overlay .splash-logo .splash-icon-wrap {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+}
+.card-expand-overlay .splash-logo .splash-icon-wrap .icon-wrap {
+  width: 100%; height: 100%; background: transparent;
+}
+.card-expand-overlay .splash-logo .splash-icon-wrap .icon-wrap svg {
+  width: 100%; height: 100%;
+}
+/* Spinner inside the splash overlay — Android 17 style circular progress indicator */
+.card-expand-overlay .loader {
+  --color-1: var(--text);
+  --size: 1.2px;
+
+  width: calc(48 * var(--size));
+  height: calc(48 * var(--size));
+  display: inline-block;
+  position: relative;
+  margin-top: 14px;
+  flex-shrink: 0;
+}
+
+.card-expand-overlay .loader::after,
+.card-expand-overlay .loader::before {
+  content: '';
+  box-sizing: border-box;
+  width: calc(48 * var(--size));
+  height: calc(48 * var(--size));
+  border-radius: 50%;
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transform: translateZ(0) scale(0);
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+  animation: animloader 0.6s linear infinite;
+  box-shadow: inset 0 0 0 calc(4 * var(--size)) var(--color-1);
+}
+
+.card-expand-overlay .loader::after {
+  animation-delay: 0.3s;
+}
+.card-expand-overlay.fade-out {
+  opacity: 0;
+  transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* Card clone — the actual card element that expands fluidly into the splash */
+.card-clone {
+  position: fixed;
+  z-index: 10001;
+  pointer-events: none;
+  overflow: hidden;
+  border: none;
+  box-shadow: none;
+  will-change: transform, border-radius;
+}
+/* Hide the original card while its clone is animating */
+.card.source-card-hiding { visibility: hidden !important; }
+@media (prefers-reduced-motion:reduce){
+  .card-expand-overlay,.card-expand-overlay .icon-wrap,.card-expand-overlay .icon-wrap svg,.card-expand-overlay .card-name,.card-expand-overlay .splash-logo,.card-expand-overlay .loader{
+    transition:none !important;
+    animation:none !important;
+  }
+  .card-expand-overlay .splash-logo{ opacity:1 !important; transform:none !important; }
+}
 
 .empty-state {
   text-align: center; padding: 60px 20px; color: var(--tm);
@@ -1454,16 +1593,10 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
 
 <div class="frame-stage" id="frameStage" style="display:none;">
   <div class="frame-box" id="frameBox">
-    <div class="frame-skeleton" id="frameSkeleton">
-      <div class="frame-skeleton-inner">
-        <div class="skeleton skeleton-title" style="width:220px"></div>
-        <div class="skeleton-row" style="margin:20px 0">
-          <div class="skeleton skeleton-card" style="height:90px"></div>
-          <div class="skeleton skeleton-card" style="height:90px"></div>
-          <div class="skeleton skeleton-card" style="height:90px"></div>
-          <div class="skeleton skeleton-card" style="height:90px"></div>
-        </div>
-        <div class="skeleton skeleton-block" style="height:340px"></div>
+    <div class="frame-loader" id="frameSkeleton">
+      <div class="frame-loader-inner">
+        <span class="loader" aria-hidden="true"></span>
+        <div class="frame-loader-page-name" id="frameLoaderPageName"></div>
       </div>
     </div>
     <iframe id="pageFrame" src="" frameborder="0"></iframe>
@@ -2506,6 +2639,26 @@ function handleFrameLoad(){
   requestAnimationFrame(updateFrameTop);
   var fs = document.getElementById('frameSkeleton');
   if(fs) fs.classList.add('hidden');
+  // Fade out the card→page expanding overlay after the page loads
+  var overlay = window.__cardExpandOverlay;
+  var clone = window.__cardExpandClone;
+  var source = window.__cardExpandSource;
+  if(overlay && overlay.parentNode){
+    overlay.classList.add('fade-out');
+    // Fade the expanding card clone out too, so it doesn't snap away
+    if(clone && clone.parentNode){
+      clone.style.transition = 'opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1)';
+      clone.style.opacity = '0';
+    }
+    setTimeout(function(){
+      if(overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      if(clone && clone.parentNode) clone.parentNode.removeChild(clone);
+      if(source) source.classList.remove('source-card-hiding');
+      window.__cardExpandOverlay = null;
+      window.__cardExpandClone = null;
+      window.__cardExpandSource = null;
+    }, 600);
+  }
 }
 
 pageFrame.addEventListener('load', handleFrameLoad);
@@ -2589,13 +2742,161 @@ window.addEventListener('storage', function(e){
   }catch(err){}
 });
 
+function themeSpinnerClass(){
+  var style = document.documentElement.getAttribute('data-theme-style') || 'modern';
+  if(style === 'classic') return 'classic-spinner';
+  if(style === 'neomorph') return 'neomorph-spinner';
+  return 'modern-spinner';
+}
+
+function expandCardToPage(card){
+  if(!card) return;
+  var rect = card.getBoundingClientRect();
+
+  // Clone the actual card so it looks like the card itself is expanding
+  var clone = card.cloneNode(true);
+  clone.className = 'card card-clone';
+  clone.style.left = rect.left + 'px';
+  clone.style.top = rect.top + 'px';
+  clone.style.width = rect.width + 'px';
+  clone.style.height = rect.height + 'px';
+  clone.style.borderRadius = getComputedStyle(card).borderRadius || '12px';
+  clone.style.transformOrigin = 'center center';
+  clone.style.willChange = 'transform';
+  clone.style.transition = 'none';
+  // In the clone, keep only the icon visible; hide name/path/actions
+  var cName = clone.querySelector('.card-name');
+  var cPath = clone.querySelector('.card-path');
+  var cActions = clone.querySelector('.card-actions');
+  if(cName) cName.style.display = 'none';
+  if(cPath) cPath.style.display = 'none';
+  if(cActions) cActions.style.display = 'none';
+  var cIcon = clone.querySelector('.icon-wrap');
+  if(cIcon){
+    cIcon.style.display = 'none';
+  }
+
+  // Hide the original card during the animation
+  card.classList.add('source-card-hiding');
+
+  // Splash overlay on top of the expanding card: full screen, transparent,
+  // circular reveal of spinner + page name from card centre
+  var overlay = document.createElement('div');
+  overlay.className = 'card-expand-overlay';
+  overlay.style.left = '0px';
+  overlay.style.top = '0px';
+  overlay.style.width = '100vw';
+  overlay.style.height = '100vh';
+  overlay.style.borderRadius = '0';
+  overlay.style.border = 'none';
+  overlay.style.boxShadow = 'none';
+  overlay.style.padding = '0';
+  overlay.style.background = 'transparent';
+  overlay.style.zIndex = '10002';
+  overlay.style.pointerEvents = 'none';
+
+  var cardNameEl = card.querySelector('.card-name');
+  var cIconOrig = card.querySelector('.icon-wrap');
+  var iconHtml = cIconOrig ? cIconOrig.innerHTML : '';
+  var iconRect = cIconOrig ? cIconOrig.getBoundingClientRect() : {left:0, top:0, width:40, height:40};
+  var iconBg = cIconOrig ? getComputedStyle(cIconOrig).background : 'transparent';
+  var iconColor = cIconOrig ? getComputedStyle(cIconOrig).color : 'var(--tx)';
+  var iconRadius = cIconOrig ? getComputedStyle(cIconOrig).borderRadius : '12px';
+  // Clamp to squircle — never allow a full circle crop on the splash logo
+  if (iconRadius === '50%' || parseFloat(iconRadius) >= Math.max(iconRect.width, iconRect.height) / 2) {
+    iconRadius = '12px';
+  }
+
+  // Splash overlay content: logo starts at card icon position, name below, spinner below name.
+  // All three are absolutely positioned so they stay aligned; logo animates via transform only.
+  var centerX = window.innerWidth / 2;
+  var logoCenterY = window.innerHeight * 0.38;
+
+  // Logo end transform: move card icon to center-top, scale to 88x88
+  var logoEndTx = centerX - iconRect.left - iconRect.width / 2;
+  var logoEndTy = logoCenterY - iconRect.top - iconRect.height / 2;
+  var logoEndSx = 88 / Math.max(iconRect.width, 1);
+  var logoEndSy = 88 / Math.max(iconRect.height, 1);
+
+  // Name sits below the logo's final bottom edge (logoCenterY + 44) plus 30px gap
+  var nameTop = logoCenterY + 44 + 30;
+  // Spinner sits below the name (~40px text height) plus equal 30px gap
+  var spinnerTop = nameTop + 40 + 30;
+
+  overlay.innerHTML = '' +
+    '<div class="splash-logo" style="position:absolute; left:' + iconRect.left + 'px; top:' + iconRect.top + 'px; width:' + iconRect.width + 'px; height:' + iconRect.height + 'px; border-radius:' + iconRadius + '; background:' + iconBg + '; color:' + iconColor + '; display:flex; align-items:center; justify-content:center; box-sizing:border-box; will-change:transform; transition:transform 0.18s cubic-bezier(0.4,0,0.2,1), opacity 0.18s cubic-bezier(0.4,0,0.2,1); transform:translate(0,0) scale(1); opacity:1;">' +
+      '<div class="splash-icon-wrap" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; border-radius:' + iconRadius + '; padding:8px; box-sizing:border-box;">' +
+      '<div class="icon-wrap" style="width:20px; height:20px; border-radius:6px; background:transparent; flex-shrink:0;">' + iconHtml + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="card-name" style="position:absolute; left:50%; transform:translateX(-50%); top:' + nameTop + 'px; opacity:0; font-size:26px; color:var(--tx); white-space:nowrap;">' + (cardNameEl ? cardNameEl.textContent : '') + '</div>' +
+        '<span class="loader" aria-hidden="true" style="position:absolute; left:0; right:0; margin:0 auto; top:' + spinnerTop + 'px; display:none;"></span>';
+
+  document.body.appendChild(clone);
+  document.body.appendChild(overlay);
+
+  // Force reflow to capture the "from" state
+  clone.offsetHeight;
+  overlay.offsetHeight;
+
+  var cx = rect.left + rect.width / 2;
+  var cy = rect.top + rect.height / 2;
+
+  // Animate clone: scale up from card center to fill the screen, centered
+  var scale = Math.max(window.innerWidth / rect.width, window.innerHeight / rect.height) * 1.05;
+  var tx = window.innerWidth / 2 - cx;
+  var ty = window.innerHeight / 2 - cy;
+  clone.style.transition = 'transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), border-radius 0.18s cubic-bezier(0.4, 0, 0.2, 1)';
+  clone.style.transform = 'translate(' + tx + 'px, ' + ty + 'px) scale(' + scale + ')';
+  clone.style.borderRadius = '0';
+
+  // Animate overlay: circular reveal from card centre (overlay stays transparent;
+  // the expanded card clone below is the splash background)
+  overlay.style.transition = 'clip-path 0.18s cubic-bezier(0.4, 0, 0.2, 1)';
+  overlay.style.clipPath = 'circle(0 at ' + cx + 'px ' + cy + 'px)';
+  overlay.style.clipPath = 'circle(140% at ' + cx + 'px ' + cy + 'px)';
+
+  // Move logo, fade in name, and show spinner at the same pace as the card
+  // clone/overlay animation (all start together, no delay). Logo uses transform
+  // only for fluid 60fps motion.
+  var logo = overlay.querySelector('.splash-logo');
+  var name = overlay.querySelector('.card-name');
+  var spinner = overlay.querySelector('.loader');
+  if(logo) logo.offsetHeight; // lock in "from" state
+  if(logo){
+    logo.style.transform = 'translate(' + logoEndTx + 'px, ' + logoEndTy + 'px) scale(' + logoEndSx + ', ' + logoEndSy + ')';
+    logo.style.borderRadius = '22px';
+  }
+  if(name){
+    name.style.opacity = '1';
+    name.style.color = 'var(--tx)';
+  }
+  if(spinner) spinner.style.display = 'block';
+
+  // Show loader while page loads
+  var fs = document.getElementById('frameSkeleton');
+  if(fs) fs.classList.remove('hidden');
+  window.__cardExpandOverlay = overlay;
+  window.__cardExpandClone = clone;
+  window.__cardExpandSource = card;
+  return overlay;
+}
+
 function openInFrame(path, title, updateUrl){
   if(!path) return;
   updateFrameTop();
+  var wasHidden = frameStage.style.display !== 'block';
   frameStage.style.display = 'block';
+  if(wasHidden){
+    // render the box at opacity 0 first, so the opacity transition runs
+    frameBox.classList.remove('on');
+    frameBox.offsetHeight; // force reflow
+  }
   frameBox.classList.add('on');
   var fs = document.getElementById('frameSkeleton');
   if(fs) fs.classList.remove('hidden');
+  var pn = document.getElementById('frameLoaderPageName');
+  if(pn) pn.textContent = 'Opening ' + (title || 'page') + '…';
   removeInjectedFrameControls();
   // hide the main top header when a page is opened in-frame
   var tw = document.querySelector('.top-wrapper');
@@ -2614,7 +2915,7 @@ function openInFrame(path, title, updateUrl){
 document.getElementById('homeBtn').addEventListener('click', function(){
   // hide frame and clear src
   frameBox.classList.remove('on');
-  frameStage.style.display = 'none';
+  setTimeout(function(){ frameStage.style.display = 'none'; }, 350);
   removeInjectedFrameControls();
   try{ pageFrame.src = ''; }catch(e){}
   // restore the main header
@@ -2624,6 +2925,16 @@ document.getElementById('homeBtn').addEventListener('click', function(){
   requestAnimationFrame(updateFrameTop);
   // Update URL to home
   history.pushState({ path: '' }, '', '/');
+  // Clean up any in-progress card→page expansion
+  var ov = window.__cardExpandOverlay;
+  var cl = window.__cardExpandClone;
+  var sc = window.__cardExpandSource;
+  if(ov && ov.parentNode) ov.parentNode.removeChild(ov);
+  if(cl && cl.parentNode) cl.parentNode.removeChild(cl);
+  if(sc) sc.classList.remove('source-card-hiding');
+  window.__cardExpandOverlay = null;
+  window.__cardExpandClone = null;
+  window.__cardExpandSource = null;
 });
 
 // Handle browser back/forward
@@ -2634,7 +2945,7 @@ window.addEventListener('popstate', function(e){
   } else {
     // Navigated back to home
     frameBox.classList.remove('on');
-    frameStage.style.display = 'none';
+    setTimeout(function(){ frameStage.style.display = 'none'; }, 350);
     removeInjectedFrameControls();
     try{ pageFrame.src = ''; }catch(e){}
     var tw = document.querySelector('.top-wrapper');
@@ -2689,6 +3000,7 @@ grid.addEventListener("click", function(e){
     var item = items.find(function(i){return i.id===id;});
     var path = item && item.path;
     if(!path) return;
+    window.__cardExpandOverlay = expandCardToPage(card);
     openInFrame(path, item && item.name);
   }
 });

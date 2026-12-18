@@ -46,6 +46,7 @@
   /* M3 Border Radii */
   --radius-xs: 6px;
   --radius-s: 12px;
+  --radius-m: 16px;
   --radius-l: 24px;
   --radius-xl: 32px;
   --radius-pill: 100px;
@@ -214,8 +215,8 @@ button, select { font: inherit; cursor: pointer; transition: all 0.2s; border: n
 /* Compact Inputs */
 .compact-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-section); }
 .compact-inputs .irow-col { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-width: 0; }
-.compact-inputs .irow-lbl { flex: 1 1 auto; min-width: 0; }
-.compact-inputs .irow-lbl strong { font-size: 10px; font-weight: 800; color: var(--tm); margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.5px; display: block; }
+.compact-inputs .irow-lbl { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.compact-inputs .irow-lbl strong { font-size: 10px; font-weight: 800; color: var(--tm); margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.5px; display: block; white-space: nowrap; }
 .compact-inputs .irow-lbl span { font-size: 10px; color: var(--tm); font-weight: 500; }
 
 .inp { 

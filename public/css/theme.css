@@ -435,6 +435,9 @@ a.card:hover {
 @keyframes slideIn{from{transform:translateX(-100%);opacity:0}to{transform:translateX(0);opacity:1}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes rotate{0%{transform:rotate(0deg)scale(.8)}50%{transform:rotate(360deg)scale(1.2)}100%{transform:rotate(720deg)scale(.8)}}
+@keyframes ball1{0%{box-shadow:calc(30 * var(--size)) 0 0 var(--color-2)}50%{box-shadow:0 0 0 var(--color-2);margin-bottom:0;transform:translate(calc(15 * var(--size)),calc(15 * var(--size)))}100%{box-shadow:calc(30 * var(--size)) 0 0 var(--color-2);margin-bottom:calc(10 * var(--size))}}
+@keyframes ball2{0%{box-shadow:calc(30 * var(--size)) 0 0 var(--color-1)}50%{box-shadow:0 0 0 var(--color-1);margin-top:calc(-20 * var(--size));transform:translate(calc(15 * var(--size)),calc(15 * var(--size)))}100%{box-shadow:calc(30 * var(--size)) 0 0 var(--color-1);margin-top:0}}
 @keyframes glow{0%,100%{opacity:.9}50%{opacity:1}}
 
 /* ══════════════════════════════════════════════════════════
@@ -474,6 +477,92 @@ a.card:hover {
 /* Wrapper that fades the skeleton out once real content is ready */
 .skeleton-wrap{transition:opacity .25s ease}
 .skeleton-wrap.is-loaded{display:none}
+
+/* ══════════════════════════════════════════════════════════
+   FRAME LOADER — replaces the skeleton while an iframe page loads
+   Shows a spinner, an indeterminate progress bar, and the name of
+   the page being opened. Works for all three themes via CSS variables;
+   theme-specific motion overrides live at the end of this block.
+   ══════════════════════════════════════════════════════════ */
+.frame-loader{
+  position:absolute;
+  inset:0;
+  z-index:2;
+  background:var(--bg-color);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:16px;
+  opacity:1;
+  transition:opacity .25s ease;
+}
+.frame-loader.hidden{opacity:0;pointer-events:none}
+
+.frame-loader-inner{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:14px;
+}
+
+.loader {
+  --color-1: var(--text);
+  --size: 1.2px;
+
+  width: calc(48 * var(--size));
+  height: calc(48 * var(--size));
+  display: inline-block;
+  position: relative;
+}
+.loader::after,
+.loader::before {
+  content: '';
+  box-sizing: border-box;
+  width: calc(48 * var(--size));
+  height: calc(48 * var(--size));
+  border-radius: 50%;
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transform: translateZ(0) scale(0);
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+  animation: animloader 0.6s linear infinite;
+  box-shadow: inset 0 0 0 calc(4 * var(--size)) var(--color-1);
+}
+.loader::after {
+  animation-delay: 0.3s;
+}
+
+@keyframes animloader {
+  0% {
+    transform: translateZ(0) scale(0);
+    opacity: 0;
+  }
+  50% {
+    transform: translateZ(0) scale(0.5);
+    opacity: 1;
+  }
+  100% {
+    transform: translateZ(0) scale(0.6);
+    opacity: 0;
+  }
+}
+
+.frame-loader-page-name{
+  font-family:'Poppins',system-ui,sans-serif;
+  font-size:15px;
+  font-weight:600;
+  color:var(--text);
+  letter-spacing:0.2px;
+  text-align:center;
+}
+
+@media (prefers-reduced-motion:reduce){
+  .frame-loader-spinner{animation:none}
+}
 
 /* ══════════════════════════════════════════════════════════
    FETCH/PARSE STATUS OVERLAY — layered on top of a skeleton
@@ -726,20 +815,20 @@ button:disabled,.btn:disabled{cursor:not-allowed;transform:none!important;filter
   color:var(--tm)!important;
   font-size:11px!important;
   font-weight:700!important;
-  line-height:1.2!important;
+  line-height:1!important;
   letter-spacing:.5px!important;
   text-transform:uppercase!important;
-  margin:0 0 3px!important;
+  margin:0 0 4px!important;
 }
 .app-header h1,
 .app-header h2,
 .app-header .app-header-title{
-  margin:0!important;
+  margin: 0 !important;
   color:var(--text)!important;
   font-family:var(--font-display)!important;
   font-size:17px!important;
   font-weight:800!important;
-  line-height:1.2!important;
+  line-height:1!important;
   letter-spacing:-.01em!important;
   white-space:nowrap;
 }
@@ -2565,6 +2654,8 @@ html[data-theme-style="neomorph"] {
   --md-sys-color-primary: var(--primary);
   --md-sys-color-on-primary: var(--on-primary);
   --md-sys-color-primary-container: var(--primary-bg);
+  --bg-color: var(--neo-bg);
+  --md-sys-color-on-primary-container: var(--on-primary);
   /* Secondary ink darkened on the light side: #6c7580 only reached ~3.5:1 on
      the #e8eaed canvas, and this token carries small text (PM-Yard, VDO). */
   --secondary: color-mix(in srgb, #545f6c, #8a93a0 var(--td));
@@ -3625,7 +3716,7 @@ html body .year-options label:hover {background:var(--primary-bg)}
   }
   html body .mobile-header .mobile-header-identity > :last-child {min-width:0;flex-shrink:1!important}
   html body .mobile-header :is(.app-header-title,.page-copy,.truck-brand-copy,.tol-brand-copy,.title-block,.brand-text,.hd,.top-l > div:last-child) {min-width:0!important}
-  html body .mobile-header :is(.jspl-brand-text,.brand-text,.jspl-divider,.top-divider) {display:none!important}
+  html body .mobile-header :is(.jspl-divider,.top-divider) {display:none!important}
   html body .mobile-header :is(.jspl-logo,.top-brand img) {
     width:38px!important;height:26px!important;flex:0 0 38px!important;
   }

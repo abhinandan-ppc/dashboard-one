@@ -664,9 +664,10 @@ html[data-theme-style="neomorph"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
   .brand-text h1 { font-size: 16px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .jspl-logo { width: 34px; height: 16px; }
   .brand-text p { font-size: 9px; white-space: nowrap; }
-  /* Hide the JSPL brand text (name + plant line) on mobile; keep the logo
-     image and this page's own title visible. */
-  .jspl-brand-text, .jspl-divider { display: none; }
+  /* Show the JSPL brand text (name + plant line) on mobile next to the logo;
+     keep only the divider hidden. */
+  .jspl-brand-text { display: flex; flex-direction: column; gap: 1px; }
+  .jspl-divider { display: none; }
 
   /* Row 1 (cont.): Action Buttons - fixed width, sit to the right of the
      logo/title on the same row as .brand (both order:1, so they share the
