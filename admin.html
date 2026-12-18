@@ -700,6 +700,8 @@ function renderOpenAccess(){
 }
 document.getElementById('openAccessToggle').addEventListener('change', async function(e){
   var box = e.target, want = box.checked;
+  var msg = want ? 'Give ALL @jindalsteel.in employees access to ALL pages until an admin turns this off?' : 'Turn off open access? Employees will go back to their individual permissions.';
+  if(!window.confirm(msg)){ box.checked = !want; return; }
   box.disabled = true;
   try {
     var res = await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ action: 'setOpenAccess', enabled: want }) });
