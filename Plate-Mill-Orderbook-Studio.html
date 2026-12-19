@@ -44,10 +44,18 @@ input, select { font: inherit; color: var(--text); }
 
 /* ---------- Top bar ---------- */
 /* Controls + slicers live inside the header card; scrolled away from the top the slicer row folds up, hover/focus brings it back. */
-.app-header .view-tabs button.tab { padding: 0 14px; min-height: 34px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.app-header .view-tabs button.tab.active { background: var(--primary) !important; color: var(--on-primary, #fff) !important; border-color: transparent !important; }
-.app-header .h-actions > button { min-height: 36px; padding: 0 14px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.app-header .h-actions .pill { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-header { align-items: center !important; }
+.app-header .mobile-header-identity { flex: 0 0 auto; align-self: center; }
+/* one segmented pill; thin dividers between page names */
+.app-header .view-tabs { display: inline-flex !important; align-items: center; gap: 0; padding: 4px; background: var(--input-bg); border: 1px solid var(--bdr); border-radius: 999px; align-self: center; }
+.app-header .view-tabs button.tab { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 34px; min-height: 0; padding: 0 16px; font-size: 12.5px; font-weight: 600; white-space: nowrap; background: transparent !important; border: 0 !important; border-radius: 999px !important; box-shadow: none !important; color: var(--tx) !important; }
+.app-header .view-tabs button.tab:hover:not(.active) { background: var(--hover) !important; }
+.app-header .view-tabs button.tab + button.tab::before { content: ''; position: absolute; left: 0; top: 50%; height: 16px; width: 1px; transform: translateY(-50%); background: var(--bdr); transition: opacity .15s; }
+.app-header .view-tabs button.tab.active::before, .app-header .view-tabs button.tab.active + button.tab::before { opacity: 0; }
+.app-header .view-tabs button.tab.active { background: var(--primary) !important; color: var(--on-primary, #fff) !important; }
+.app-header .h-actions { align-items: center !important; align-self: center; margin-left: auto; }
+.app-header .h-actions > button { display: inline-flex; align-items: center; justify-content: center; height: 40px; min-height: 0; padding: 0 16px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.app-header .h-actions .pill { display: inline-flex; align-items: center; height: 40px; max-width: none; padding: 0 14px; white-space: nowrap; }
 .app-header #hubFrameHeaderSlot:empty { display: none; }
 .app-header #gDock { order: 10; flex: 0 0 100%; min-width: 0; background: transparent; border-top: 1px solid var(--bdr); padding: 0; margin-top: 2px; max-height: calc(100vh - 150px); overflow-y: auto; display: grid; grid-template-rows: 1fr; opacity: 1;
   transition: grid-template-rows .32s cubic-bezier(.4,0,.2,1), opacity .22s ease, margin-top .32s cubic-bezier(.4,0,.2,1), border-color .32s; }
@@ -69,6 +77,9 @@ input, select { font: inherit; color: var(--text); }
 .tab:hover { color: var(--text); background: var(--hover); }
 .tab.active { background: var(--accent); color: #fff; box-shadow: 0 2px 12px color-mix(in srgb, var(--accent) 45%, transparent); }
 .tab.is-new::after { content: 'NEW'; margin-left: 6px; font-size: 8.5px; padding: 1px 5px; border-radius: 99px; background: var(--std); color: #fff; vertical-align: 1px; letter-spacing: .4px; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px 2px 0; font-size: 12px; }
+.pager .pgb { display: inline-flex; align-items: center; gap: 8px; }
+.pager .btn:disabled { opacity: .4; cursor: default; }
 .dl-bar { display: flex; justify-content: flex-end; margin-bottom: 10px; }
 .camp-h td { background: var(--surface3); font-weight: 700; }
 .camp-h .n { color: var(--accent); }
@@ -488,6 +499,7 @@ details.how li { margin: 5px 0; }
         <thead id="obTableHead"></thead>
         <tbody id="obTableBody"></tbody>
       </table></div>
+      <div id="moqPager" class="pager"></div>
     </div>
   </div>
 </section>
@@ -909,7 +921,7 @@ const state = {
   histLayer: 'hist', histSweet: false, sweetThr: 180, minSlabs: 0, histFace: 'iso', histSel: null,
   hoverFocus: 'both', bubbleCap: 450, obFace: 'iso', obSel: null, obBand: 'all', preset: 'all', showCloud: true, showStd: false,
   orders: [], filtered: [], beforeBand: [], groups: [], pinned: new Set(), plan: [], book: { name: 'EBTP-19.12.2026 (preloaded)', live: false },
-  upload: null, stdView: 'w', stdPick: 'best', rev: { hist: 0, ob: 0 }, optOn: false, opt: null, histBest: true, stdOrders: true, stdMetric: 'n', obTbl: 'moq', obDirty: false, physMetric: 'desTph', physSel: null, rendered: {}
+  upload: null, stdView: 'w', stdPick: 'best', rev: { hist: 0, ob: 0 }, optOn: false, opt: null, histBest: true, stdOrders: true, stdMetric: 'n', obTbl: 'moq', obDirty: false, moqPage: 0, moqPageSize: 50, physMetric: 'desTph', physSel: null, rendered: {}
 };
 
 function buildVoxels(raw, lenLabels, mode) {
@@ -1294,7 +1306,7 @@ function renderOrderTable() {
   const view = state.obTbl, rows = state.filtered, pinBtn = o => `<td><button class="btn sm ${state.pinned.has(o.id) ? 'danger' : ''}" data-act="pin" data-id="${esc(o.id)}">${state.pinned.has(o.id) ? '✕' : '＋'}</button></td>`;
   document.querySelectorAll('#obTblSeg button').forEach(b => b.classList.toggle('active', b.dataset.v === view));
   if (view === 'top') {
-    $('obTblTitle').textContent = 'Top 30 filtered orders'; $('obTblSub').textContent = '(ranked by TPH, then BTR)'; $('moqSummary').innerHTML = '';
+    $('obTblTitle').textContent = 'Top 30 filtered orders'; $('obTblSub').textContent = '(ranked by TPH, then BTR)'; $('moqSummary').innerHTML = ''; $('moqPager').innerHTML = '';
     $('obTableHead').innerHTML = '<tr><th>SO / Item</th><th>Sold To Party</th><th>Ext Grade</th><th>Supply</th><th>Size Thk×Wid×Len</th><th>Packed MP</th><th>SRPH</th><th>Opt Slab</th><th>TPH</th><th>MOQ Std TPH</th><th>BTR (MT)</th><th>Slab Stk</th><th>Mode</th><th>Remarks</th><th>Plan</th></tr>';
     const top = rows.slice().sort((a, b) => b.tph - a.tph || b.btr - a.btr).slice(0, 30);
     $('obTableBody').innerHTML = top.map(o => `<tr class="${state.pinned.has(o.id) ? 'pinned' : ''}"><td>${esc(o.so)}</td><td>${esc(o.cust.slice(0, 26))}</td><td>${esc(o.extGrade.slice(0, 22))}</td><td>${esc(o.supShort)}</td>` +
@@ -1304,13 +1316,16 @@ function renderOrderTable() {
     return;
   }
   // ---- Order MOQ view: every filtered order against its minimum order quantity (mother plate) ----
-  const info = rows.map(o => ({ o, m: moqInfo(o) })).sort((a, b) => b.o.btr - a.o.btr), LIM = 400, grp = { ok: [0, 0], club: [0, 0], no: [0, 0], na: [0, 0] };
+  const info = rows.map(o => ({ o, m: moqInfo(o) })).sort((a, b) => b.o.btr - a.o.btr), grp = { ok: [0, 0], club: [0, 0], no: [0, 0], na: [0, 0] };
   info.forEach(x => { grp[x.m.st][0]++; grp[x.m.st][1] += Math.max(0, x.o.btr); });
-  $('obTblTitle').textContent = 'Order MOQ view'; $('obTblSub').textContent = `(${fmt(rows.length)} filtered orders, largest BTR first${rows.length > LIM ? `, showing ${LIM}` : ''})`;
+  $('obTblTitle').textContent = 'Order MOQ view'; if (state._pgRows !== rows) { state._pgRows = rows; state.moqPage = 0; }
+  const PS = state.moqPageSize, pages = Math.max(1, Math.ceil(info.length / PS)); state.moqPage = Math.min(state.moqPage, pages - 1);
+  $('obTblSub').textContent = `(${fmt(rows.length)} filtered orders, largest BTR first)`;
+  $('moqPager').innerHTML = info.length ? `<span class="muted">Showing ${fmt(state.moqPage * PS + 1)}–${fmt(Math.min(info.length, (state.moqPage + 1) * PS))} of ${fmt(info.length)}</span><span class="pgb"><button class="btn sm" data-pg="first" ${state.moqPage ? '' : 'disabled'}>&laquo;</button><button class="btn sm" data-pg="prev" ${state.moqPage ? '' : 'disabled'}>&lsaquo; Prev</button><b class="mono">Page ${state.moqPage + 1} / ${pages}</b><button class="btn sm" data-pg="next" ${state.moqPage < pages - 1 ? '' : 'disabled'}>Next &rsaquo;</button><button class="btn sm" data-pg="last" ${state.moqPage < pages - 1 ? '' : 'disabled'}>&raquo;</button></span><label class="ctl">Rows <select class="field" id="moqPageSize" style="width:auto;padding:2px 6px">${[25, 50, 100, 200].map(n => `<option ${n === PS ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : '';
   $('moqSummary').innerHTML = [['ok', 'Meets MOQ', 'good'], ['club', 'Club to meet MOQ', 'warn'], ['no', 'Below MOQ', 'bad'], ['na', 'Size not in MOQ table', 'muted']].map(([k, l, c]) => `<div class="pill2"><span class="${c}">●</span> ${l}: <b>${grp[k][0]}</b> orders · <b>${fmt(grp[k][1])}</b> MT</div>`).join('') +
     '<div class="pill2">MOQ = plates per mother plate from the MOQ standard table (nearest size). Order plates = BTR ÷ piece weight.</div>';
   $('obTableHead').innerHTML = '<tr><th>SO / Item</th><th>Sold To Party</th><th>Ext Grade</th><th>Order size Thk×Wid×Len</th><th>MOQ std size</th><th>MOQ plates</th><th>MOQ MP len (m)</th><th>MOQ MP wt (t)</th><th>Order plates</th><th>MOQ cover</th><th>MOQ status</th><th>BTR (MT)</th><th>Realized TPH</th><th>MOQ std TPH</th><th>Δ TPH</th><th>Mode</th><th>Plan</th></tr>';
-  $('obTableBody').innerHTML = info.slice(0, LIM).map(({ o, m }) => { const q = o.moq, d = o.moqTph != null ? o.moqTph - o.postTph : null;
+  $('obTableBody').innerHTML = info.slice(state.moqPage * PS, (state.moqPage + 1) * PS).map(({ o, m }) => { const q = o.moq, d = o.moqTph != null ? o.moqTph - o.postTph : null;
     return `<tr class="${state.pinned.has(o.id) ? 'pinned' : m.st === 'no' ? 'below' : ''}"><td>${esc(o.so)}</td><td>${esc(o.cust.slice(0, 26))}</td><td>${esc(o.extGrade.slice(0, 20))}</td><td class="num">${o.thk}×${fmt(o.wid)}×${o.len}</td>` +
       `<td class="num std-c">${q ? `${q.thk}×${fmt(q.wid)}×${q.len}${o.moqExact ? '' : ' ≈'}` : '–'}</td><td class="num"><b>${q ? q.moq : '–'}</b></td><td class="num">${q ? fmt(q.ml) : '–'}</td><td class="num">${q ? q.mwt.toFixed(1) : '–'}</td>` +
       `<td class="num">${m.plates != null ? m.plates.toFixed(1) : '–'}</td><td class="num">${m.cover != null ? m.cover.toFixed(2) + '×' : '–'}</td><td><span class="mbadge ${m.st === 'ok' ? 'ok' : m.st === 'no' ? 'no' : 'na'}">${m.lbl}</span></td>` +
@@ -1452,11 +1467,40 @@ function orderRow(o) {
   STAGES.forEach(([l, k]) => { const g = plateGap(o, o[k]); r[l.replace(' ', '_') + '_Plates'] = g ? g.n : ''; r[l.replace(' ', '_') + '_MP_Needed'] = g ? g.mp : ''; r[l.replace(' ', '_') + '_Plates_PlusMinus'] = g ? g.plates : ''; });
   return r;
 }
-function downloadRows(rowsIn, base, sheet) {
-  if (!rowsIn.length) return showToast('Nothing to download — no orders in this view.', true);
+// ---- styled Excel writer (ExcelJS when it can load, plain SheetJS otherwise) ----
+const XL_GROUPS = [[/^(Campaign|Seq|SO_Item|Customer|Ext_Grade|Int_Grade|Supply|Thk|Wid|Len)/, '1F3864'], [/(Qty|BTR|BTC|BTP|Alloc|Roll_MT|Slab_Stock|Cum_MT|Hrs|Orders)/, '0F766E'], [/(SRPH|TPH|Slab_MT|Proposed|Packed|MOQ_)/, '5B3FA0'], [/(Plates|MP_)/, 'B45309']];
+const xlHdrColor = k => (XL_GROUPS.find(([re]) => re.test(k)) || [0, '334155'])[1];
+async function saveWorkbook(sheets, base) {
   const nm = `${base}_${new Date().toISOString().slice(0, 10)}`;
-  if (typeof XLSX !== 'undefined') { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rowsIn), sheet || 'Orders'); XLSX.writeFile(wb, nm + '.xlsx'); }
-  else { downloadText(toCSV(rowsIn), nm + '.csv', 'text/csv;charset=utf-8;'); showToast('Excel library unavailable — downloaded CSV instead.'); }
+  if (await ensureExcelJS()) {
+    const wb = new ExcelJS.Workbook(); wb.creator = 'Plate Mill TPH Studio'; wb.created = new Date();
+    const thin = { style: 'thin', color: { argb: 'FFD9DDE2' } }, bd = { top: thin, left: thin, bottom: thin, right: thin };
+    sheets.forEach(({ name, rows, title }) => {
+      if (!rows.length) return; const keys = Object.keys(rows[0]), top = title ? 3 : 1, ws = wb.addWorksheet(name.slice(0, 31), { views: [{ state: 'frozen', xSplit: keys.indexOf('Customer') >= 0 ? 2 : 1, ySplit: top, showGridLines: false }] });
+      if (title) { ws.mergeCells(1, 1, 1, Math.min(keys.length, 12)); const t = ws.getCell(1, 1); t.value = title; t.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FF1F3864' } }; ws.getRow(1).height = 24;
+        ws.getCell(2, 1).value = 'Generated ' + new Date().toLocaleString('en-IN') + ' · ' + rows.length + ' rows'; ws.getCell(2, 1).font = { name: 'Arial', size: 9, italic: true, color: { argb: 'FF64748B' } }; }
+      const hr = ws.getRow(top); keys.forEach((k, i) => { const c = hr.getCell(i + 1); c.value = k.replace(/_PlusMinus$/, '_±').replace(/_/g, ' '); c.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + xlHdrColor(k) } }; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = bd; }); hr.height = 34;
+      rows.forEach((r, ri) => { const row = ws.getRow(top + 1 + ri); keys.forEach((k, i) => { const c = row.getCell(i + 1), v = r[k]; c.value = v === '' || v == null ? null : v; c.font = { name: 'Arial', size: 10 }; c.border = bd;
+        const num = typeof v === 'number'; c.alignment = { vertical: 'middle', horizontal: num ? 'right' : 'left' };
+        if (num) c.numFmt = /TPH|SRPH|MT|Slab|Hrs|TPH|Packed|MP_Wt/i.test(k) && !/Plates|MP_Needed/.test(k) ? '#,##0.0' : /PlusMinus/.test(k) ? '+0;-0;0' : /Thk|Wid|Len|Seq|Campaign|Plates|MP_|Orders/.test(k) ? '#,##0' : 'General';
+        if (ri % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4F6FA' } }; });
+      });
+      keys.forEach((k, i) => { const w = Math.max(k.length + 2, ...rows.slice(0, 200).map(r => String(r[k] == null ? '' : r[k]).length + 2)); ws.getColumn(i + 1).width = Math.min(38, Math.max(10, w)); });
+      const last = ws.getColumn(keys.length).letter, first = top + 1, end = top + rows.length;
+      ws.autoFilter = { from: { row: top, column: 1 }, to: { row: top, column: keys.length } };
+      keys.forEach((k, i) => { const col = ws.getColumn(i + 1).letter, ref = `${col}${first}:${col}${end}`;
+        if (/PlusMinus/.test(k)) ws.addConditionalFormatting({ ref, rules: [{ type: 'cellIs', operator: 'lessThan', formulae: [0], style: { font: { color: { argb: 'FFB91C1C' }, bold: true } } }, { type: 'cellIs', operator: 'greaterThan', formulae: [0], style: { font: { color: { argb: 'FFB45309' }, bold: true } } }] });
+        else if (/TPH/.test(k)) ws.addConditionalFormatting({ ref, rules: [{ type: 'cellIs', operator: 'lessThan', formulae: [130], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFCA5A5' } } } }, { type: 'cellIs', operator: 'between', formulae: [130, 170], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFDE68A' } } } }, { type: 'cellIs', operator: 'greaterThan', formulae: [170], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFA7F3D0' } } } }] }); });
+      ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+    });
+    const buf = await wb.xlsx.writeBuffer(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = nm + '.xlsx'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  } else if (typeof XLSX !== 'undefined') { const wb = XLSX.utils.book_new(); sheets.forEach(sh => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sh.rows), sh.name.slice(0, 31))); XLSX.writeFile(wb, nm + '.xlsx'); showToast('Downloaded without styling (the formatting library could not load).'); }
+  else { downloadText(toCSV(sheets[0].rows), nm + '.csv', 'text/csv;charset=utf-8;'); showToast('Excel library unavailable — downloaded CSV instead.'); }
+}
+function downloadRows(rowsIn, base, sheet, title) {
+  if (!rowsIn.length) return showToast('Nothing to download — no orders in this view.', true);
+  saveWorkbook([{ name: sheet || 'Orders', rows: rowsIn, title: title || 'Plate Mill orders — SRPH, TPH, proposed slab weight and plate gaps' }], base);
 }
 function exportFilteredCSV() { downloadRows(state.filtered.map(orderRow), 'PlateMill_Filtered_Orders'); }
 
@@ -1784,9 +1828,7 @@ function exportPlan() {
   const cs = campaignsOf(state.plan), rows = []; let seq = 0;
   cs.forEach(c => c.items.forEach(r => rows.push({ Campaign: c.n, Seq: ++seq, Campaign_Grade_Family: c.fam, ...orderRow(r.o), Plan_TPH: +r.tph.toFixed(1), Alloc_MT: +r.mt.toFixed(1), Run_Hrs: +r.hrs.toFixed(2), Slab_Stock_MT: r.o.slabStk, Pinned: state.pinned.has(r.o.id) ? 'YES' : '', Partial: r.partial ? 'YES' : '' })));
   const camp = cs.map(c => ({ Campaign: c.n, Thk_mm: c.thk, Wid_mm: c.wid, Grade_Family: c.fam, Orders: c.items.length, Roll_MT: +c.mt.toFixed(1), Hrs: +c.hrs.toFixed(2), TPH: +c.tph.toFixed(1), Cum_MT: +c.cumMt.toFixed(1), Cum_Hrs: +c.cumHrs.toFixed(2) }));
-  const nm = `PlateMill_Roll_Plan_${new Date().toISOString().slice(0, 10)}`;
-  if (typeof XLSX !== 'undefined') { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Rolling_Plan'); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(camp), 'Campaigns'); XLSX.writeFile(wb, nm + '.xlsx'); }
-  else { downloadText(toCSV(rows), nm + '.csv', 'text/csv;charset=utf-8;'); showToast('Excel library unavailable — exported CSV instead.'); }
+  saveWorkbook([{ name: 'Rolling_Plan', rows, title: 'Rolling plan — orders by campaign' }, { name: 'Campaigns', rows: camp, title: 'Rolling campaigns — thickness × width × grade family' }], 'PlateMill_Roll_Plan');
 }
 
 // =============================================================================
@@ -1834,7 +1876,7 @@ function handleFile(file) {
   rd.onload = e => ingestWorkbook(XLSX.read(new Uint8Array(e.target.result), { type: 'array' }), file.name);
   rd.readAsArrayBuffer(file);
 }
-function ingestWorkbook(wb, name) {
+function ingestWorkbook(wb, name, silent) {
   try {
       const names = wb.SheetNames, nm = names.includes('WS') ? 'WS' : names.slice().sort((a, b) => (wb.Sheets[b]['!ref'] ? XLSX.utils.decode_range(wb.Sheets[b]['!ref']).e.r : 0) - (wb.Sheets[a]['!ref'] ? XLSX.utils.decode_range(wb.Sheets[a]['!ref']).e.r : 0))[0];
       const aoa = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, defval: '' });
@@ -1843,7 +1885,7 @@ function ingestWorkbook(wb, name) {
       state.upload = { name, sheet: nm, aoa, hr, headers, map: autoMap(headers) };
       const miss = FIELDS.filter(f => f.req && state.upload.map[f.k] == null);
       if (miss.length) { showToast(`Could not find column(s): ${miss.map(f => f.label).join(', ')}. Please map them.`, true); openMapper(); return; }
-      commitUpload();
+      commitUpload(silent);
   } catch (err) { showToast('Upload failed: ' + err.message, true); }
 }
 // Hub EBTP feed: same service-account proxy the other pages use.
@@ -1852,9 +1894,9 @@ async function loadHubEbtp() {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const text = await r.text();
   if (!text || text.length < 50) throw new Error('empty response');
-  ingestWorkbook(XLSX.read(text, { type: 'string' }), 'EBTP (hub)');
+  ingestWorkbook(XLSX.read(text, { type: 'string' }), 'EBTP (hub)', true);
 }
-function commitUpload() {
+function commitUpload(silent) {
   const u = state.upload, m = u.map, g = (row, k) => (m[k] != null ? row[m[k]] : undefined), raw = []; let skipped = 0;
   for (let r = u.hr + 1; r < u.aoa.length; r++) {
     const row = u.aoa[r]; if (!row || row.every(c => c === '' || c == null)) continue;
@@ -1869,7 +1911,7 @@ function commitUpload() {
   if (!raw.length) return showToast('No usable order rows found (need thickness, width and BTR).', true);
   loadOrders(raw, u.name, true);
   const act = raw.filter(o => o.btr > 0);
-  showToast(`Loaded ${fmt(raw.length)} rows from ${u.name} (${fmt(act.length)} with BTR > 0, ${fmt(act.reduce((s, o) => s + o.btr, 0))} MT)` + (skipped ? ` · ${skipped} rows skipped (no thickness/width)` : ''));
+  if (!silent) showToast(`Loaded ${fmt(raw.length)} rows from ${u.name} (${fmt(act.length)} with BTR > 0, ${fmt(act.reduce((s, o) => s + o.btr, 0))} MT)` + (skipped ? ` · ${skipped} rows skipped (no thickness/width)` : ''));
 }
 function loadOrders(raw, name, live) {
   const { orders, groups } = enrichOrders(raw);
@@ -1973,6 +2015,8 @@ function bindEvents() {
   $('bandStrip').addEventListener('click', e => { const b = e.target.closest('.band'); if (!b) return; state.obBand = state.obBand === b.dataset.b ? 'all' : b.dataset.b; applyOrderSlicers(); });
   document.querySelectorAll('[data-dl="orders"]').forEach(b => b.addEventListener('click', exportFilteredCSV));
   $('stdGrid').addEventListener('click', e => { const td = e.target.closest('td[data-i]'); if (!td) return; const c = stdCells[+td.dataset.i]; if (!c.x) openStdModal(c); });
+  $('moqPager').addEventListener('click', e => { const b = e.target.closest('button[data-pg]'); if (!b) return; const n = Math.max(1, Math.ceil(state.filtered.length / state.moqPageSize)), d = b.dataset.pg; state.moqPage = d === 'first' ? 0 : d === 'last' ? n - 1 : state.moqPage + (d === 'next' ? 1 : -1); renderOrderTable(); });
+  $('moqPager').addEventListener('change', e => { if (e.target.id === 'moqPageSize') { state.moqPageSize = +e.target.value; state.moqPage = 0; renderOrderTable(); } });
   $('btnUpload').addEventListener('click', () => $('globalFileInput').click());
   $('btnStdModalXlsx').addEventListener('click', () => downloadRows(stdModalRows, 'PlateMill_MOQ_Cell_Orders'));
   $('obTableBody').addEventListener('click', e => { const o = e.target.closest('tr') && state.filtered; });
