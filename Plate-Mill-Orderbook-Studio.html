@@ -2,6 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <script src="public/js/theme-boot.js"></script>
+<script src="public/js/dashboard-api-url.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Plate Mill TPH &amp; 3D Orderbook Studio</title>
@@ -1763,20 +1764,28 @@ function handleFile(file) {
   if (typeof XLSX === 'undefined') return showToast('The Excel reader (SheetJS) could not be loaded — check internet access to cdn.jsdelivr.net.', true);
   const rd = new FileReader();
   rd.onerror = () => showToast('Could not read the file.', true);
-  rd.onload = e => {
-    try {
-      const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+  rd.onload = e => ingestWorkbook(XLSX.read(new Uint8Array(e.target.result), { type: 'array' }), file.name);
+  rd.readAsArrayBuffer(file);
+}
+function ingestWorkbook(wb, name) {
+  try {
       const names = wb.SheetNames, nm = names.includes('WS') ? 'WS' : names.slice().sort((a, b) => (wb.Sheets[b]['!ref'] ? XLSX.utils.decode_range(wb.Sheets[b]['!ref']).e.r : 0) - (wb.Sheets[a]['!ref'] ? XLSX.utils.decode_range(wb.Sheets[a]['!ref']).e.r : 0))[0];
       const aoa = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, defval: '' });
       if (aoa.length < 2) throw new Error('The sheet is empty.');
       const hr = findHeaderRow(aoa), headers = aoa[hr].map(h => String(h).trim());
-      state.upload = { name: file.name, sheet: nm, aoa, hr, headers, map: autoMap(headers) };
+      state.upload = { name, sheet: nm, aoa, hr, headers, map: autoMap(headers) };
       const miss = FIELDS.filter(f => f.req && state.upload.map[f.k] == null);
       if (miss.length) { showToast(`Could not find column(s): ${miss.map(f => f.label).join(', ')}. Please map them.`, true); openMapper(); return; }
       commitUpload();
-    } catch (err) { showToast('Upload failed: ' + err.message, true); }
-  };
-  rd.readAsArrayBuffer(file);
+  } catch (err) { showToast('Upload failed: ' + err.message, true); }
+}
+// Hub EBTP feed: same service-account proxy the other pages use.
+async function loadHubEbtp() {
+  const r = await fetch(dashboardApiUrl('/api/ebtp-proxy'), { cache: 'no-store', credentials: 'same-origin' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const text = await r.text();
+  if (!text || text.length < 50) throw new Error('empty response');
+  ingestWorkbook(XLSX.read(text, { type: 'string' }), 'EBTP (hub)');
 }
 function commitUpload() {
   const u = state.upload, m = u.map, g = (row, k) => (m[k] != null ? row[m[k]] : undefined), raw = []; let skipped = 0;
@@ -1939,6 +1948,7 @@ function init() {
   bindEvents(); setFaceUI('hist', 'iso'); setFaceUI('ob', 'iso');
   loadOrders(decodePreload(), 'EBTP-19.12.2026 (100-order sample)', false);
   renderHist();
+  loadHubEbtp().catch(err => showToast('Hub EBTP unavailable (' + err.message + ') — showing the sample. Upload an orderbook to replace it.', true));
 }
 const LIBS = {
   Plotly: ['https://cdn.plot.ly/plotly-2.32.0.min.js', 'https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.32.0/plotly.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.32.0/plotly.min.js', 'https://unpkg.com/plotly.js-dist-min@2.32.0/plotly.min.js'],
