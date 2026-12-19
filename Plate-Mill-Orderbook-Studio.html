@@ -43,14 +43,16 @@ input, select { font: inherit; color: var(--text); }
 .good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); }
 
 /* ---------- Top bar ---------- */
-.studio-panel { pointer-events: auto; margin-top: 8px; border-radius: var(--r); overflow: visible; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); transition: opacity .18s ease; }
-.studio-panel .topbar { background: transparent; backdrop-filter: none; border-bottom: 1px solid var(--line); border-radius: var(--r) var(--r) 0 0; }
-.studio-panel .dock { border-radius: 0 0 var(--r) var(--r); max-height: calc(100vh - 190px); overflow-y: auto; }
-/* Auto-hide: scrolled away from the top, the panel folds into the brand bar and returns on hover/focus. */
-.app-header-shell.is-collapsed .studio-panel { max-height: 0; opacity: 0; overflow: hidden; margin-top: 0; border-width: 0; pointer-events: none; }
-@media (max-width: 768px) { .app-header-shell { position: static !important; transform: none !important; left: auto !important; } .app-header-shell.is-collapsed .studio-panel { max-height: none; opacity: 1; overflow: visible; margin-top: 8px; border-width: 1px; pointer-events: auto; } }
-@media (prefers-reduced-motion: reduce) { .studio-panel { transition: none; } }
-.topbar { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px;
+/* Controls + slicers live inside the header card; scrolled away from the top the slicer row folds up, hover/focus brings it back. */
+.app-header .view-tabs button.tab { padding: 0 14px; min-height: 34px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.app-header .view-tabs button.tab.active { background: var(--primary) !important; color: var(--on-primary, #fff) !important; border-color: transparent !important; }
+.app-header .h-actions > button { min-height: 36px; padding: 0 14px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.app-header .h-actions .pill { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-header #hubFrameHeaderSlot:empty { display: none; }
+.app-header #gDock { order: 10; flex: 0 0 100%; min-width: 0; background: transparent; border-top: 1px solid var(--bdr); padding: 10px 0 0; margin-top: 2px; max-height: calc(100vh - 150px); overflow-y: auto; }
+.app-header-shell.is-collapsed #gDock { display: none; }
+.app-header-shell { transition: none; }
+@media (max-width: 768px) { .app-header-shell { position: static !important; transform: none !important; left: auto !important; } .app-header-shell.is-collapsed #gDock { display: block; } }
   padding: 10px 22px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .logo { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; letter-spacing: .5px; color: #fff;
@@ -100,7 +102,7 @@ input, select { font: inherit; color: var(--text); }
 .chk input { accent-color: var(--accent); width: 14px; height: 14px; }
 
 /* ---------- Layout ---------- */
-main { max-width: 1640px; margin: 0 auto; padding: 18px 22px 56px; }
+main { max-width: var(--header-shell-max-width, 1720px); margin: 0 auto; padding: 18px var(--page-gutter, 24px) 56px; }
 .tab-panel { display: none; flex-direction: column; gap: 16px; }
 .tab-panel.active { display: flex; animation: rise .22s ease; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -271,19 +273,11 @@ details.how { font-size: 12px; color: var(--muted); }
 details.how summary { cursor: pointer; color: var(--text); font-weight: 600; }
 details.how li { margin: 5px 0; }
 ::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 99px; } ::-webkit-scrollbar-track { background: transparent; }
-@media print { .topbar, .ribbon, .toast { display: none; } }
-/* ---- header: one uniform line ---- */
-.topbar { flex-wrap: nowrap; gap: 14px; padding: 8px 22px; }
+@media print { /* ---- header: one uniform line ---- */
 .brand { flex-shrink: 0; } .brand p { display: none; }
 .tabs { flex-wrap: nowrap; flex-shrink: 1; min-width: 0; }
 .top-actions { flex-wrap: nowrap; flex-shrink: 0; gap: 6px; }
-.topbar .tabs, .topbar .seg, .topbar .btn, .topbar .pill { height: 36px; box-sizing: border-box; }
-.topbar .tab { height: 100%; padding: 0 10px; display: inline-flex; align-items: center; }
-.topbar .seg button { height: 100%; padding: 0 12px; }
-.topbar .btn { padding: 0 12px; justify-content: center; cursor: pointer; }
-.topbar .pill { padding: 0 12px; white-space: nowrap; }
-@media (max-width: 1400px) { .topbar { flex-wrap: wrap; } .tabs { order: 3; width: 100%; overflow-x: auto; } }
-#hubFrameHeaderSlot button { width: 40px !important; height: 40px !important; min-width: 40px !important; min-height: 40px !important; max-width: 40px !important; max-height: 40px !important; padding: 0 !important; }
+@media (max-width: 1400px) { #hubFrameHeaderSlot button { width: 40px !important; height: 40px !important; min-width: 40px !important; min-height: 40px !important; max-width: 40px !important; max-height: 40px !important; padding: 0 !important; }
 #hubFrameHeaderSlot button img { width: 100% !important; height: 100% !important; border-radius: 50% !important; object-fit: cover !important; }
 .app-header h1 { margin: 0; }
 </style>
@@ -295,25 +289,21 @@ details.how li { margin: 5px 0; }
       <img class="jspl-logo" src="public/assets/jspl-logo.png" alt="Jindal Steel">
       <div style="min-width:0"><div class="eyebrow">Angul · Plate Mill</div><h1>Plate Mill TPH Studio</h1></div>
     </div>
-    <div id="hubFrameHeaderSlot"></div>
-  </header>
-<div class="studio-panel" id="studioPanel">
-<header class="topbar">
-  <nav class="tabs" id="mainNav">
+  <nav class="view-tabs mobile-header-controls" id="mainNav" aria-label="Studio views">
     <button class="tab active" data-tab="tab3d">3D Cloud &amp; Orderbook</button>
     <button class="tab" data-tab="tabStd">MOQ Std Map</button>
     <button class="tab" data-tab="tabPulse">TPH Pulse</button>
     <button class="tab" data-tab="tabPhysics">SRPH &times; Max MP</button>
     <button class="tab" data-tab="tabCoach">Roll Coach</button>
   </nav>
-  <div class="top-actions">
+  <div class="h-actions mobile-header-controls">
     <span id="bookStatusTag" class="pill">Loading&hellip;</span>
-    <label class="btn" for="globalFileInput" title="Upload daily EBTP .xlsx / .xls / .csv orderbook (or drop it anywhere on the page)">&#8679; Upload</label>
+    <button type="button" id="btnUpload" title="Upload daily EBTP .xlsx / .xls / .csv orderbook (or drop it anywhere on the page)">&#8679; Upload</button>
     <input type="file" id="globalFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
-    <button class="btn" id="btnMapper" title="Review / change column mapping">&#9881; Columns</button>
+    <button type="button" id="btnMapper" title="Review / change column mapping">&#9881; Columns</button>
   </div>
-</header>
-<div class="dock" id="gDock">
+  <div id="hubFrameHeaderSlot"></div>
+<div class="dock" id="gDock" role="region" aria-label="Orderbook slicers">
   <div class="dock-top">
     <div class="dock-title"><b>Orderbook slicers</b><span class="faint">apply to the 3D orderbook, MOQ map overlay and Roll Coach</span></div>
     <div class="dock-sum"><span id="fltSummary" class="mono"></span>
@@ -345,7 +335,7 @@ details.how li { margin: 5px 0; }
     </div>
   </div>
 </div>
-</div>
+  </header>
 </div>
 <div class="header-spacer" id="hdrSpacer"></div>
 
@@ -1984,6 +1974,7 @@ function bindEvents() {
   $('bandStrip').addEventListener('click', e => { const b = e.target.closest('.band'); if (!b) return; state.obBand = state.obBand === b.dataset.b ? 'all' : b.dataset.b; applyOrderSlicers(); });
   document.querySelectorAll('[data-dl="orders"]').forEach(b => b.addEventListener('click', exportFilteredCSV));
   $('stdGrid').addEventListener('click', e => { const td = e.target.closest('td[data-i]'); if (!td) return; const c = stdCells[+td.dataset.i]; if (!c.x) openStdModal(c); });
+  $('btnUpload').addEventListener('click', () => $('globalFileInput').click());
   $('btnStdModalXlsx').addEventListener('click', () => downloadRows(stdModalRows, 'PlateMill_MOQ_Cell_Orders'));
   $('obTableBody').addEventListener('click', e => { const o = e.target.closest('tr') && state.filtered; });
   // std tab
@@ -2047,7 +2038,7 @@ document.addEventListener('change', e => {
   const sync = () => {
     const collapsed = !mobile() && scrollY > 40 && !hover && !shell.matches(':focus-within') && !document.querySelector('.ms.open, .modal:not(.hidden)');
     shell.classList.toggle('is-collapsed', collapsed);
-    if (!collapsed && scrollY <= 40 && !mobile()) spacer.style.height = shell.offsetHeight + 8 + 'px';
+    if (!collapsed && scrollY <= 40 && !mobile()) spacer.style.setProperty('height', shell.offsetHeight + 8 + 'px', 'important');
   };
   shell.addEventListener('pointerenter', () => { hover = true; sync(); });
   shell.addEventListener('pointerleave', () => { hover = false; setTimeout(sync, 250); });
