@@ -166,6 +166,7 @@ export const KNOWN_PAGES = [
   'PM-Yard.html',
   'Plate-Tagging-Tool.html',
   'Thickness-Tolerance.html',
+  'Plate-Mill-Orderbook-Studio.html',
   'Rake-Planner.html',
   'SMS-Heat-Planner.html',
   'VDO-Generator.html',
