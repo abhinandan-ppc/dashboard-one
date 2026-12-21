@@ -313,6 +313,11 @@ details.how li { margin: 5px 0; }
 .fold-in { min-height: 0; overflow: hidden; }
 .fold.is-closed { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .fold { transition: none; } }
+html { overflow-anchor: none; }
+/* springy bubble drag */
+.pl-ghost { position: absolute; z-index: 3; pointer-events: none; transform: translate(-50%, -50%); border: 2px dashed; border-radius: 50%; opacity: .7; }
+.pl-ball { position: absolute; z-index: 5; pointer-events: none; border-radius: 50%; will-change: transform, left, top; }
+.pl-tether { position: absolute; z-index: 4; pointer-events: none; overflow: visible; }
 /* hover glow + frosted-glass tooltip */
 .plot-shell { position: relative; }
 .pl-veil, .pl-glow { position: absolute; pointer-events: none; opacity: 0; transition: opacity .14s ease; z-index: 3; }
@@ -501,7 +506,7 @@ html body #bandStrip .band { border-radius: 12px !important; min-height: 0 !impo
             <button class="face-btn" data-f="wl">Lock: Wid &times; Len</button>
           </div>
           <div class="chips">
-            <label class="chk"><input type="checkbox" id="chkCloud" checked /> Historical TPH cloud</label>
+            <label class="chk"><input type="checkbox" id="chkCloud" /> Historical TPH cloud</label>
             <label class="chk"><input type="checkbox" id="chkStdOv" /> MOQ std grid</label>
             <button class="btn sm" data-view="reset" data-p="ob" title="Reset camera">&#10226; Reset view</button>
             <button class="btn sm" data-view="full" data-p="ob" title="Full screen">&#9974; Full screen</button>
@@ -1033,7 +1038,7 @@ const lenOf = o => (state.lenMode === 'mp' ? o.packedMpLen : o.len);
 const state = {
   theme: 'dark', lenMode: 'mp', basis: 'real', cloudOpacity: 0.34, nodeScale: 1.05, cloudStyle: 'cloud',
   histLayer: 'hist', histSweet: false, sweetThr: 180, minSlabs: 0, histFace: 'iso', histSel: null,
-  hoverFocus: 'both', bubbleCap: 450, obFace: 'iso', obSel: null, obBand: 'all', preset: 'all', showCloud: true, showStd: false,
+  hoverFocus: 'both', bubbleCap: 450, obFace: 'iso', obSel: null, obBand: 'all', preset: 'all', showCloud: false, showStd: false,
   orders: [], filtered: [], beforeBand: [], groups: [], pinned: new Set(), plan: [], book: { name: 'EBTP-19.12.2026 (preloaded)', live: false },
   upload: null, stdView: 'w', stdPick: 'best', rev: { hist: 0, ob: 0 }, optOn: false, opt: null, histBest: true, stdOrders: true, stdMetric: 'n', obTbl: 'moq', obDirty: false, moqPage: 0, moqPageSize: 15, physMetric: 'desTph', physSel: null, rendered: {}
 };
@@ -1130,6 +1135,7 @@ function hoverEls(div) {
   return div._gl;
 }
 function hoverShow(div, ev) {
+  if (div._drag) return;
   const pt = ev && ev.points && ev.points[0]; if (!pt) return;
   const t = div._tr && div._tr[pt.curveNumber], i = pt.pointNumber, bb = pt.bbox; if (!t || !bb) return;
   clearTimeout(div._unT);
@@ -1141,6 +1147,7 @@ function hoverShow(div, ev) {
   const size = Math.max(10, +at(m.size) || 10);
   let rgb = [79, 157, 255]; const cv = at(m.color);
   if (typeof cv === 'number' && Number.isFinite(m.cmin) && m.cmax > m.cmin) rgb = scaleRGB((cv - m.cmin) / (m.cmax - m.cmin));
+  div._hv = { curve: pt.curveNumber, idx: i, px, py, size, rgb };
   const c = rgb.join(','), x = div.offsetLeft + px, y = div.offsetTop + py, d = size * 2.8;
   Object.assign(els.glow.style, { left: x + 'px', top: y + 'px', width: d + 'px', height: d + 'px', background: `radial-gradient(circle, rgba(${c},.95) 0%, rgba(${c},.55) 28%, rgba(${c},0) 70%)`, boxShadow: `0 0 ${size}px rgba(${c},.55)`, opacity: 1 });
   Object.assign(els.veil.style, { left: div.offsetLeft + 'px', top: div.offsetTop + 'px', width: div.offsetWidth + 'px', height: div.offsetHeight + 'px', background: `radial-gradient(circle at ${px}px ${py}px, transparent 0, transparent ${size * 1.1}px, rgba(4,7,14,.42) ${size * 1.1 + 90}px)`, opacity: 1 });
@@ -1157,10 +1164,43 @@ addEventListener('scroll', () => { const t = $('plTip'); if (t && t.classList.co
 addEventListener('blur', () => hideAllHover());
 document.addEventListener('mouseleave', () => hideAllHover());
 setInterval(() => { const t = $('plTip'); if (t && t.classList.contains('on') && !['obPlot', 'histPlot'].some(id => { const d = $(id); return d && d.offsetParent !== null && d.matches(':hover'); })) hideAllHover(); }, 250);
+// ---- springy bubbles: press on a bubble to pull it with the cursor; on release it springs back to its own place ----
+function bubbleDrag(div, e) {
+  const hv = div._hv; if (!hv || e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const host = div.parentNode, els = hoverEls(div), c = hv.rgb.join(','), size = Math.max(12, hv.size) * 1.1;
+  els.glow.style.opacity = 0; const tp = $('plTip'); if (tp) tp.classList.remove('on');
+  const mk = (cls) => { const n = document.createElement('div'); n.className = cls; host.appendChild(n); return n; };
+  const hr = () => host.getBoundingClientRect(), rel = ev => ({ x: ev.clientX - hr().left - host.clientLeft, y: ev.clientY - hr().top - host.clientTop });
+  const ox = div.offsetLeft + hv.px, oy = div.offsetTop + hv.py, p0 = rel(e), grab = { x: ox - p0.x, y: oy - p0.y };
+  const ghost = mk('pl-ghost'), ball = mk('pl-ball'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'pl-tether'); host.appendChild(svg);
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'line'); svg.appendChild(line);
+  Object.assign(ghost.style, { left: ox + 'px', top: oy + 'px', width: size + 'px', height: size + 'px', borderColor: `rgba(${c},.8)` });
+  Object.assign(ball.style, { width: size + 'px', height: size + 'px', background: `radial-gradient(circle at 34% 30%, rgba(255,255,255,.95) 0, rgb(${c}) 38%, rgba(${c},.78) 100%)`, boxShadow: `0 0 ${size * .9}px rgba(${c},.65), 0 6px 14px rgba(0,0,0,.35)` });
+  svg.style.cssText = `left:${div.offsetLeft}px;top:${div.offsetTop}px;width:${div.offsetWidth}px;height:${div.offsetHeight}px`; line.setAttribute('stroke', `rgba(${c},.7)`); line.setAttribute('stroke-linecap', 'round');
+  let x = ox, y = oy, vx = 0, vy = 0, tx = ox, ty = oy, dragging = true, moved = 0, raf = 0;
+  div._drag = true; div.style.cursor = 'grabbing';
+  const tick = () => {
+    const k = dragging ? 0.24 : 0.16, damp = dragging ? 0.6 : 0.88;
+    vx = (vx + (tx - x) * k) * damp; vy = (vy + (ty - y) * k) * damp; x += vx; y += vy;
+    const sp = Math.hypot(vx, vy), ang = Math.atan2(vy, vx) * 180 / Math.PI, st = 1 + Math.min(sp / 45, 0.45);
+    ball.style.transform = `translate(-50%,-50%) rotate(${ang}deg) scale(${st},${1 / Math.sqrt(st)})`; ball.style.left = x + 'px'; ball.style.top = y + 'px';
+    const dist = Math.hypot(x - ox, y - oy); line.setAttribute('x1', ox - div.offsetLeft); line.setAttribute('y1', oy - div.offsetTop); line.setAttribute('x2', x - div.offsetLeft); line.setAttribute('y2', y - div.offsetTop); line.setAttribute('stroke-width', Math.max(1, size * 0.32 / (1 + dist / 50)));
+    if (!dragging && dist < 0.4 && sp < 0.15) return end();
+    raf = requestAnimationFrame(tick);
+  };
+  const move = ev => { const p = rel(ev); tx = p.x + grab.x; ty = p.y + grab.y; moved = Math.max(moved, Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY)); ev.preventDefault(); };
+  const up = () => {
+    dragging = false; tx = ox; ty = oy; document.removeEventListener('mousemove', move, true); document.removeEventListener('mouseup', up, true);
+    if (moved < 4) { const it = ((REG[div._which] || [])[hv.curve] || [])[hv.idx]; if (it) onPlotPick(div._which, it); }
+  };
+  const end = () => { cancelAnimationFrame(raf); [ghost, ball, svg].forEach(n => n.remove()); div._drag = false; div._hv = null; div.style.cursor = ''; };
+  document.addEventListener('mousemove', move, true); document.addEventListener('mouseup', up, true); raf = requestAnimationFrame(tick);
+}
 function hideAllHover() { ['obPlot', 'histPlot'].forEach(id => { const d = $(id); if (d) hoverHide(d, true); }); const t = $('plTip'); if (t) t.classList.remove('on'); }
 function hoverHide(div, now) {
   clearTimeout(div._unT);
-  const go = () => { if (div._gl) { div._gl.glow.style.opacity = 0; div._gl.veil.style.opacity = 0; } const tip = $('plTip'); if (tip) tip.classList.remove('on'); };
+  const go = () => { if (!div._drag) div._hv = null; if (div._gl) { div._gl.glow.style.opacity = 0; div._gl.veil.style.opacity = 0; } const tip = $('plTip'); if (tip) tip.classList.remove('on'); };
   if (now) go(); else div._unT = setTimeout(go, 70);
 }
 function drawPlot(divId, which, TB, layout) {
@@ -1172,11 +1212,12 @@ function drawPlot(divId, which, TB, layout) {
   if (!div._ready) { div.innerHTML = ''; div._ready = true; }
   const traces = f ? TB.traces.map(t => to2D(t, f)) : TB.traces, lay = f ? layout2D(layout, f) : Object.assign({}, layout);
   if (!f) { delete lay._face; delete lay._rg; }
-  REG[which] = TB.items; div._tr = traces; hoverHide(div, true);
+  REG[which] = TB.items; div._which = which; div._tr = traces; hoverHide(div, true);
   Plotly.react(div, traces, lay, { responsive: true, displaylogo: false, scrollZoom: !!f, modeBarButtonsToRemove: f ? ['select2d', 'lasso2d'] : ['resetCameraLastSave3d'] });
   if (!div._bound) {
     div._bound = true;
     div.addEventListener('mousemove', e => { div._mx = e.clientX; div._my = e.clientY; }, true);
+    div.addEventListener('mousedown', e => { if (div._hv && !div._drag) bubbleDrag(div, e); }, true);
     div.on('plotly_hover', ev => hoverShow(div, ev));
     div.on('plotly_unhover', () => hoverHide(div)); div.addEventListener('mouseleave', () => hoverHide(div, true));
     div.on('plotly_click', ev => {
@@ -2314,19 +2355,15 @@ document.addEventListener('change', e => {
 (() => {
   const shell = document.querySelector('.app-header-shell'), spacer = $('hdrSpacer'); let hover = false;
   const mobile = () => matchMedia('(max-width: 768px)').matches;
-  // Collapse once scrolled past 40px; re-expand only when the page is back at the very top, so the header grows into the
-  // space already reserved above the first chart (the spacer never shrinks mid-expansion, which is what made it jump).
-  let col = false, settleUntil = 0;
+  // Collapse once scrolled past 40px, re-expand when the page is back at the very top. The spacer under the fixed header always
+  // equals the header's live height (updated every animation frame by the ResizeObserver below), so the page content slides up with
+  // the collapsing header and down with the expanding one: no empty band is ever shown.
+  let col = false;
   const sync = () => {
     const pinned = mobile() || hover || shell.matches(':focus-within') || document.querySelector('.ms.open, .modal:not(.hidden)');
-    const was = col;
     if (pinned) col = false; else if (scrollY > 40) col = true; else if (scrollY <= 2) col = false;
-    if (col !== was) settleUntil = performance.now() + 450;
     shell.classList.toggle('is-collapsed', col);
-    if (!col && scrollY <= 40 && !mobile()) {
-      const h = shell.offsetHeight + 8, cur = parseFloat(spacer.style.height) || 0;
-      spacer.style.setProperty('height', (performance.now() < settleUntil ? Math.max(cur, h) : h) + 'px', 'important');
-    }
+    if (!mobile()) spacer.style.setProperty('height', shell.offsetHeight + 8 + 'px', 'important');
   };
   shell.addEventListener('pointerenter', () => { hover = true; sync(); });
   shell.addEventListener('pointerleave', () => { hover = false; setTimeout(sync, 250); });
