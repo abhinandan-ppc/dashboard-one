@@ -394,7 +394,8 @@ html body #bandStrip .band { border-radius: 12px !important; min-height: 0 !impo
         <button class="chip" data-p="super">High TPH</button>
         <button class="chip" data-p="drag">Low TPH</button>
       </div>
-      <label class="chk"><input type="checkbox" id="chkZero" /> Include BTR &le; 0, short close and hold</label>
+      <div class="chips" style="gap:14px"><label class="chk"><input type="checkbox" id="chkZero" /> Include BTR &le; 0, short close and hold</label>
+        <button class="btn good sm" data-dl="orders" title="Download the orders in the current filter view with SRPH, TPH and proposed slab weight">&#11015; Orders + SRPH/TPH (.xlsx)</button></div>
     </div>
   </div>
 </div>
@@ -492,7 +493,6 @@ html body #bandStrip .band { border-radius: 12px !important; min-height: 0 !impo
         <h2 style="font-size:14px"><span id="obTblTitle">Order MOQ view</span> <span class="muted" id="obTblSub" style="font-weight:500;font-size:12px"></span></h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <div class="seg std" id="obTblSeg"><button data-v="moq" class="active">Order MOQ view</button><button data-v="top">Top 30 by TPH</button></div>
-          <button class="btn good sm" data-dl="orders">&#11015; Orders + SRPH/TPH (.xlsx)</button>
           <button class="btn sm" id="btnTblFold" aria-expanded="true" aria-controls="obTblFold">Collapse</button>
         </div>
       </div>
@@ -571,7 +571,6 @@ html body #bandStrip .band { border-radius: 12px !important; min-height: 0 !impo
         <label class="chk" title="Mark the standard cells where the filtered orderbook currently lies"><input type="checkbox" id="stdOrders" checked /> Show my orders</label>
         <div class="seg" id="stdMetricSeg"><button data-v="n" class="active">Orders</button><button data-v="mt">BTR MT</button></div>
         <button class="btn good sm" id="btnStdXlsx">&#11015; Download Excel</button>
-        <button class="btn good sm" data-dl="orders" title="Orders in the current slicer view with SRPH, TPH, proposed slab weight">&#11015; Orders (.xlsx)</button>
         <span id="stdDlStatus" class="muted" style="font-size:11.5px"></span>
       </div>
     </div>
@@ -597,13 +596,28 @@ html body #bandStrip .band { border-radius: 12px !important; min-height: 0 !impo
 
 <!-- ====================================================== TAB 3: PULSE -->
 <section id="tabPulse" class="tab-panel">
-  <div class="dl-bar"><button class="btn good sm" data-dl="orders">&#11015; Orders + SRPH/TPH (.xlsx)</button></div>
   <div class="kpis">
     <div class="kpi" style="--kc:var(--accent)"><div class="kl">Actual slab TPH (running)</div><div class="kv2">167.8 <small>MT/hr</small></div><div class="ks">10.02 SRPH &times; 16.75 MT avg slab (94.7% eff)</div></div>
     <div class="kpi" style="--kc:var(--good)"><div class="kl">Actual posting plate TPH</div><div class="kv2">155.1 <small>MT/hr</small></div><div class="ks">Calendar 139.1 MT/hr &middot; daily avg 3,339.4 MT/d</div></div>
     <div class="kpi" style="--kc:var(--std)"><div class="kl">Design ceiling TPH (max MP)</div><div class="kv2">221.1 <small>MT/hr</small></div><div class="ks">10.58 design SRPH &times; 20.90 MT max slab (80.1% load)</div></div>
     <div class="kpi" style="--kc:var(--bad)"><div class="kl">Biggest untapped leak</div><div class="kv2">&minus;43.9 <small>TPH</small></div><div class="ks">Slab under-loading &mdash; 4.7&times; the &minus;9.3 SRPH loss</div></div>
   </div>
+  <div id="pulseOb">
+    <div class="card-h" style="margin:4px 0 0"><div><h2>Your orderbook: how to lift TPH</h2><p class="sub" id="pulseObSub"></p></div></div>
+    <div class="kpis" id="obKpis"></div>
+    <div class="card"><h2 style="font-size:15px">What to do, in priority order</h2><p class="muted" style="margin:3px 0 10px">Generated from the orders in the current filter view.</p><div id="obInsights" style="display:flex;flex-direction:column;gap:8px"></div></div>
+    <div class="grid-eq">
+      <div class="card"><h2 style="font-size:15px">Weighted TPH as each lever is applied</h2><p class="muted" style="margin:3px 0 10px">Cumulative: realized, then clubbing, then 2-wide slit, then rolling at the MOQ standard. Dashed line is the 3-year actual.</p><div class="chart-box"><canvas id="scenChart"></canvas></div></div>
+      <div class="card"><h2 style="font-size:15px">Tonnage vs mill hours by TPH band</h2><p class="muted" style="margin:3px 0 10px">If a band takes a bigger share of hours than of tonnage, it is dragging the average.</p><div class="chart-box"><canvas id="bandChart"></canvas></div></div>
+    </div>
+    <div class="grid-eq">
+      <div class="card"><h2 style="font-size:15px">By thickness: orderbook vs MOQ standard vs 3-year actual</h2><p class="muted" style="margin:3px 0 10px">Weighted TPH per thickness band. A gap to MOQ standard means the order sizes are under-filling the mother plate.</p><div class="chart-box"><canvas id="thkChart"></canvas></div></div>
+      <div class="card"><h2 style="font-size:15px">Mother plate fill: tonnage by load</h2><p class="muted" style="margin:3px 0 10px">Packed mother plate weight as a share of the maximum it could carry. Low fill is lost TPH.</p><div class="chart-box"><canvas id="loadChart"></canvas></div></div>
+    </div>
+    <div class="card"><h2 style="font-size:15px">15 orders with the biggest mill-hour saving</h2><p class="muted" style="margin:3px 0 10px">Hours saved if the order is rolled the better way, against rolling it alone as it stands.</p><div class="tbl-wrap"><table class="tbl"><thead><tr><th>SO / Item</th><th>Customer</th><th>Size</th><th>BTR (MT)</th><th>Now TPH</th><th>Best TPH</th><th>Gain</th><th>Hours saved</th><th>How</th></tr></thead><tbody id="obUpliftBody"></tbody></table></div></div>
+    <div class="card"><h2 style="font-size:15px">Clubbing groups</h2><p class="muted" style="margin:3px 0 10px">Same internal grade, thickness, width and supply condition. Rolling them together fills the mother plate.</p><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Ext grade</th><th>Size</th><th>Supply</th><th>SOs</th><th>Combined BTR</th><th>Solo TPH</th><th>Clubbed TPH</th><th>Hours saved</th></tr></thead><tbody id="obClubBody"></tbody></table></div></div>
+  </div>
+  <div class="card-h" style="margin:8px 0 0"><div><h2>Historical picture</h2><p class="sub">3-year actuals: where TPH is lost between the design ceiling and the calendar.</p></div></div>
   <div class="grid-eq">
     <div class="card"><h2 style="font-size:15px">TPH loss waterfall: design ceiling &rarr; calendar output</h2><p class="muted" style="margin:3px 0 10px">The 82.0 TPH gap between the max-MP design ceiling (221.1) and calendar output (139.1)</p><div class="chart-box"><canvas id="waterfallChart"></canvas></div></div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
@@ -621,7 +635,6 @@ html body #bandStrip .band { border-radius: 12px !important; min-height: 0 !impo
 
 <!-- ====================================================== TAB 4: PHYSICS -->
 <section id="tabPhysics" class="tab-panel">
-  <div class="dl-bar"><button class="btn good sm" data-dl="orders">&#11015; Orders + SRPH/TPH (.xlsx)</button></div>
   <div class="grid-eq">
     <div class="card">
       <div class="card-h" style="margin-bottom:8px">
@@ -926,7 +939,7 @@ function enrichOrders(raw) {
     const fiReady = remU.includes('FI RELEASED') || remU.includes('SBU RELEASED') || remU.includes('CAPTIVE') || ostU === 'ROLLING TO BE PLANNED';
     return {
       ...o, orderQty: toNum(o.orderQty) || 0, btc: toNum(o.btc) || 0, btp: toNum(o.btp) || 0, thk, wid, len, btr, slabStk, pcWt: p.pcWt, supShort: mapSupplyShort(o.supply),
-      srph: p.srph, maxMpl: p.maxMpl, yld: p.yld, pcsUsed: p.pcsUsed, packedMpLen: +p.packedMpLen.toFixed(1), mpWt: p.mpWt,
+      srph: p.srph, maxMpl: p.maxMpl, yld: p.yld, pcsUsed: p.pcsUsed, packedMpLen: +p.packedMpLen.toFixed(1), mpWt: p.mpWt, mpFill: p.maxMpWt > 0 ? Math.min(1, p.mpWt / p.maxMpWt) : 1,
       optSlab: +p.optSlab.toFixed(2), postTph: +p.tph.toFixed(1), slabTph: +p.slabTph.toFixed(1),
       slitElig, slitTph: ps ? +ps.tph.toFixed(1) : null, slitGain: ps ? +(ps.tph - p.tph).toFixed(1) : 0,
       isHoldOrShort, fiReady, withPay: finU.includes('WITH PAY'), nonHtc: !rtU.includes('HTC') || rtU.includes('NON'), slabReady: slabStk > 0,
@@ -1056,12 +1069,34 @@ function drawPlot(divId, which, TB, layout) {
   if (div._mode && div._mode !== mode) { Plotly.purge(div); div._bound = false; div.innerHTML = ''; }
   div._mode = mode;
   if (!div._ready) { div.innerHTML = ''; div._ready = true; }
-  const traces = f ? TB.traces.map(t => to2D(t, f)) : TB.traces, lay = f ? layout2D(layout, f) : Object.assign({}, layout);
+  // spare "spotlight" trace (always last): lights up the hovered point while the rest dims
+  const spot = Object.assign({ type: f ? 'scatter' : 'scatter3d', mode: 'markers', x: [], y: [], marker: { size: [], color: [], opacity: 1 }, hoverinfo: 'skip', showlegend: false }, f ? {} : { z: [] });
+  const traces = (f ? TB.traces.map(t => to2D(t, f)) : TB.traces.slice()).concat(spot), lay = f ? layout2D(layout, f) : Object.assign({}, layout);
   if (!f) { delete lay._face; delete lay._rg; }
-  REG[which] = TB.items;
+  REG[which] = TB.items; div._base = traces.map(t => (t.marker && typeof t.marker.opacity === 'number' ? t.marker.opacity : null)); div._tr = traces; div._hl = traces.length - 1; div._hk = null; clearTimeout(div._unT);
   Plotly.react(div, traces, lay, { responsive: true, displaylogo: false, scrollZoom: !!f, modeBarButtonsToRemove: f ? ['select2d', 'lasso2d'] : ['resetCameraLastSave3d'] });
   if (!div._bound) {
     div._bound = true;
+    const dimUpdate = (on) => { const idx = [], ops = []; div._base.forEach((b, k) => { if (k !== div._hl && b !== null) { idx.push(k); ops.push(on ? b * 0.55 : b); } }); return { idx, ops }; };
+    div.on('plotly_hover', ev => {
+      const pt = ev && ev.points && ev.points[0]; if (!pt || pt.curveNumber === div._hl) return;
+      clearTimeout(div._unT); const key = pt.curveNumber + ':' + pt.pointNumber; if (div._hk === key) return;
+      const t = div._tr[pt.curveNumber], i = pt.pointNumber, m = t && t.marker; if (!m || t.mode !== 'markers') return;
+      const at = v => (Array.isArray(v) ? v[i] : v), first = div._hk === null;
+      div._hk = key;
+      const upd = { x: [[t.x[i]]], y: [[t.y[i]]], 'marker.size': [[(at(m.size) || 8) * 1.5 + 4]], 'marker.color': [[at(m.color)]], 'marker.symbol': [[at(m.symbol) || 'circle']], 'marker.opacity': [1], 'marker.line.color': ['#ffffff'], 'marker.line.width': [2] };
+      if (t.z) upd.z = [[t.z[i]]]; if (m.colorscale) { upd['marker.colorscale'] = [m.colorscale]; upd['marker.cmin'] = [m.cmin]; upd['marker.cmax'] = [m.cmax]; }
+      Plotly.restyle(div, upd, [div._hl]);
+      if (first) { const d = dimUpdate(true); if (d.idx.length) Plotly.restyle(div, { 'marker.opacity': d.ops }, d.idx); }
+    });
+    div.on('plotly_unhover', () => {
+      clearTimeout(div._unT);
+      div._unT = setTimeout(() => {
+        if (div._hk === null) return; div._hk = null;
+        const d = dimUpdate(false), clr = { x: [[]], y: [[]], 'marker.size': [[]], 'marker.color': [[]] }; if (div._tr[div._hl].z) clr.z = [[]];
+        Plotly.restyle(div, clr, [div._hl]); if (d.idx.length) Plotly.restyle(div, { 'marker.opacity': d.ops }, d.idx);
+      }, 80);
+    });
     div.on('plotly_click', ev => {
       const p = ev && ev.points && ev.points[0]; if (!p) return;
       const it = (REG[which][p.curveNumber] || [])[p.pointNumber]; if (it) onPlotPick(which, it);
@@ -1495,7 +1530,7 @@ function applyOrderSlicers() {
   const act = state.beforeBand.filter(o => o.btr > 0);
   $('fltSummary').textContent = `${fmt(state.beforeBand.length)} of ${fmt(state.orders.length)} orders · ${fmt(act.reduce((s, o) => s + o.btr, 0))} MT BTR`;
   // other order-driven tabs refresh lazily
-  state.rendered.std = false; state.rendered.coach = false;
+  state.rendered.std = false; state.rendered.coach = false; state.rendered.pulse = false;
   if (typeof activeTab !== 'undefined' && activeTab !== 'tab3d') { state.obDirty = true; if (typeof refreshActiveTab === 'function') refreshActiveTab(); } else renderOb();
 }
 function populateSlicers() { MS_DEFS.forEach(([id]) => msSetOptions(MS[id])); }
@@ -1734,6 +1769,65 @@ async function downloadStdXlsx() {
 // =============================================================================
 const charts = {};
 function chartBase() { const T = THEME[state.theme]; Chart.defaults.color = T.chartTx; Chart.defaults.font.family = "'IBM Plex Sans', system-ui, sans-serif"; return T; }
+function renderPulseOb(T) {
+  const act = state.filtered.filter(o => o.btr > 0), tot = act.reduce((a, o) => a + o.btr, 0), H = t => Math.max(20, t);
+  const wt = (list, f) => { const mt = list.reduce((a, o) => a + o.btr, 0), h = list.reduce((a, o) => a + o.btr / H(f(o)), 0); return h ? mt / h : 0; };
+  const hrsOf = (list, f) => list.reduce((a, o) => a + o.btr / H(f(o)), 0);
+  const cl = o => (o.clubbed ? o.clubTph : o.postTph), sl = o => Math.max(cl(o), o.slitElig ? o.slitTph : 0), mq = o => Math.max(sl(o), o.moqTph != null ? o.moqTph : 0);
+  const scen = [['Realized', o => o.postTph], ['+ Clubbing', cl], ['+ 2-wide slit', sl], ['+ MOQ standard', mq]].map(([n, f]) => ({ n, f, tph: wt(act, f), h: hrsOf(act, f) }));
+  if (!act.length) { $('pulseObSub').textContent = 'No active orders in the current filter view.'; ['obKpis', 'obInsights', 'obUpliftBody', 'obClubBody'].forEach(id => ($(id).innerHTML = '')); return; }
+  const base = scen[0], best = scen[3], dTph = best.tph - base.tph, dMt = dTph * 24, hSaved = base.h - best.h;
+  $('pulseObSub').textContent = `${fmt(act.length)} active orders · ${fmt(tot)} MT BTR · ${fmt(base.h, 0)} mill hours at today's pack`;
+  const kp = (l, v, sub, c) => `<div class="kpi" style="--kc:${c}"><div class="kl">${l}</div><div class="kv2">${v}</div><div class="ks">${sub}</div></div>`;
+  const vs = base.tph - REF_TPH;
+  $('obKpis').innerHTML = kp('Orderbook weighted TPH', `${base.tph.toFixed(1)} <small>MT/hr</small>`, `${vs >= 0 ? '+' : ''}${vs.toFixed(1)} vs 3-year actual (${REF_TPH.toFixed(1)})`, 'var(--accent)') +
+    kp('With every lever applied', `${best.tph.toFixed(1)} <small>MT/hr</small>`, `+${dTph.toFixed(1)} TPH (${(dTph / base.tph * 100).toFixed(1)}%)`, 'var(--good)') +
+    kp('Extra output', `${fmt(dMt)} <small>MT / 24 h</small>`, 'At the same running time', 'var(--std)') +
+    kp('Mill hours saved', `${hSaved.toFixed(1)} <small>h</small>`, `On ${fmt(tot)} MT of BTR`, 'var(--warn)');
+  // per-order best way
+  const rows = act.map(o => { const c = [['club', o.clubbed ? o.clubTph : 0], ['slit', o.slitElig ? o.slitTph : 0], ['moq', o.moqTph != null ? o.moqTph : 0]].reduce((a, b) => (b[1] > a[1] ? b : a), ['', o.postTph]);
+    return { o, how: c[0], best: Math.max(o.postTph, c[1]), hs: o.btr / H(o.postTph) - o.btr / H(Math.max(o.postTph, c[1])) }; }).filter(r => r.how && r.hs > 0.01).sort((a, b) => b.hs - a.hs);
+  const howTxt = r => r.how === 'club' ? `Club with ${r.o.clubCount - 1} other SO${r.o.clubCount > 2 ? 's' : ''} (${fmt(r.o.clubBtr)} MT)` : r.how === 'slit' ? 'Roll 2-wide and slit' : `Roll at MOQ standard${r.o.moq ? ` (${r.o.moq.moq} plate${r.o.moq.moq > 1 ? 's' : ''} per MP)` : ''}`;
+  $('obUpliftBody').innerHTML = rows.slice(0, 15).map(r => `<tr><td>${esc(r.o.so)}</td><td>${esc(r.o.cust.slice(0, 24))}</td><td class="num">${r.o.thk}×${fmt(r.o.wid)}×${r.o.len}</td><td class="num">${fmt(r.o.btr, 1)}</td><td>${tphPill(r.o.postTph)}</td><td>${tphPill(r.best)}</td><td class="num good">+${(r.best - r.o.postTph).toFixed(1)}</td><td class="num">${r.hs.toFixed(2)}</td><td>${esc(howTxt(r))}</td></tr>`).join('') || '<tr><td colspan="9" class="muted" style="padding:14px;text-align:center">No order improves on how it is rolled today.</td></tr>';
+  $('obClubBody').innerHTML = state.groups.slice().sort((a, b) => b.hrsSaved - a.hrsSaved).slice(0, 10).map(g => `<tr><td>${esc(g.ext)}</td><td class="num">${g.thk}×${fmt(g.wid)}</td><td>${esc(g.sup)}</td><td class="num">${g.sos.length}</td><td class="num">${fmt(g.btr, 1)}</td><td>${tphPill(g.soloTph)}</td><td>${tphPill(g.clubTph)}</td><td class="num good">${g.hrsSaved.toFixed(2)}</td></tr>`).join('') || '<tr><td colspan="8" class="muted" style="padding:14px;text-align:center">No clubbing groups found.</td></tr>';
+  // bands
+  const bands = ['super', 'high', 'mid', 'low'], bc = { super: '#10b981', high: '#84cc16', mid: '#f59e0b', low: '#ef4444' }, bn = { super: 'Super >200', high: 'High 170–200', mid: 'Mid 130–170', low: 'Low <130' };
+  const bs = {}; bands.forEach(k => (bs[k] = { mt: 0, h: 0, n: 0 })); act.forEach(o => { const b = getTphBand(o.postTph).key; bs[b].mt += o.btr; bs[b].h += o.btr / H(o.postTph); bs[b].n++; });
+  const totH = base.h;
+  // thickness
+  const nT = THK_LABELS.length, byT = Array.from({ length: nT }, () => []); act.forEach(o => byT[getBinIdx(o.thk, THK_EDGES)].push(o));
+  const hist = THK_LABELS.map((_, ti) => { const v = VOX.mp.filter(x => x.ti === ti); const h = v.reduce((a, x) => a + x.runHrs, 0); return h ? v.reduce((a, x) => a + x.postMt, 0) / h : null; });
+  const tReal = byT.map(l => (l.length ? wt(l, o => o.postTph) : null)), tStd = byT.map(l => { const m = l.filter(o => o.moqTph != null); return m.length ? wt(m, o => o.moqTph) : null; });
+  // mother plate fill
+  const fb = [['< 60%', 0, .6], ['60–75%', .6, .75], ['75–90%', .75, .9], ['90–100%', .9, 1.01]].map(([l, a, b]) => ({ l, mt: act.filter(o => o.mpFill >= a && o.mpFill < b).reduce((s, o) => s + o.btr, 0) }));
+  // insights
+  const below = act.filter(o => moqInfo(o).st === 'no'), belowMt = below.reduce((a, o) => a + o.btr, 0), clubG = state.groups, clubH = clubG.reduce((a, g) => a + g.hrsSaved, 0);
+  const slit = act.filter(o => o.slitElig), slitH = slit.reduce((a, o) => a + o.btr / H(o.postTph) - o.btr / H(o.slitTph), 0);
+  const low = bs.low, noSlab = act.filter(o => !(o.slabStk > 0)), noSlabMt = noSlab.reduce((a, o) => a + o.btr, 0), lowFill = fb[0].mt + fb[1].mt;
+  const drag = byT.map((l, i) => ({ i, mt: l.reduce((a, o) => a + o.btr, 0), tph: tReal[i] })).filter(x => x.tph != null && x.mt > tot * 0.05).sort((a, b) => a.tph - b.tph)[0];
+  const ins = [];
+  ins.push([base.tph >= REF_TPH ? 'g' : 'a', `Overall: ${base.tph.toFixed(1)} TPH against ${REF_TPH.toFixed(1)} over the last 3 years`, `All levers together reach ${best.tph.toFixed(1)} TPH, about ${fmt(dMt)} MT more in 24 running hours, or ${hSaved.toFixed(1)} fewer mill hours for the same ${fmt(tot)} MT.`]);
+  if (below.length) ins.push(['a', `${below.length} orders (${fmt(belowMt)} MT) are below one MOQ mother plate`, `They cannot fill a mother plate alone. Club them with the same grade, thickness and width, or hold them until more of that size is booked. Rolling them as they stand costs TPH.`]);
+  if (clubG.length) ins.push(['g', `Clubbing ${clubG.length} groups saves ${clubH.toFixed(1)} mill hours`, `Biggest group: ${esc(clubG.slice().sort((a, b) => b.hrsSaved - a.hrsSaved)[0].ext)} ${clubG.slice().sort((a, b) => b.hrsSaved - a.hrsSaved)[0].thk} × ${fmt(clubG.slice().sort((a, b) => b.hrsSaved - a.hrsSaved)[0].wid)} mm. See the clubbing table below.`]);
+  if (slit.length) ins.push(['b', `${slit.length} orders can be rolled 2-wide and slit`, `Slit-eligible sizes (up to 2,200 mm) that under-fill the mother plate gain ${slitH.toFixed(1)} mill hours when rolled double-width.`]);
+  if (low.n) ins.push(['a', `Low-TPH orders take ${(low.h / totH * 100).toFixed(0)}% of mill hours for ${(low.mt / tot * 100).toFixed(0)}% of tonnage`, `${low.n} orders run under 130 TPH. Schedule them between high-TPH campaigns, not back to back, and try clubbing or a longer pack first.`]);
+  if (drag) ins.push(['a', `${THK_LABELS[drag.i]} mm is the biggest thickness drag at ${drag.tph.toFixed(1)} TPH`, `It carries ${fmt(drag.mt)} MT (${(drag.mt / tot * 100).toFixed(0)}% of BTR). ${hist[drag.i] ? `The 3-year actual for this band is ${hist[drag.i].toFixed(1)} TPH.` : ''} Check mother plate length and slab weight for these sizes first.`]);
+  if (lowFill > tot * 0.2) ins.push(['b', `${fmt(lowFill)} MT (${(lowFill / tot * 100).toFixed(0)}%) is packed under 75% of mother plate capacity`, 'Raise the plates per mother plate, up to the 50 m limit and the 23.6 t weight limit, so each pass carries more steel.']);
+  if (noSlabMt > tot * 0.15) ins.push(['a', `${fmt(noSlabMt)} MT of BTR has no slab stock`, `${noSlab.length} orders cannot be rolled until slabs are available. Use the Slab ready preset to plan what can run now.`]);
+  $('obInsights').innerHTML = ins.map(([c, t, d]) => `<div class="lever ${c}"><b class="t">${t}</b>${d}</div>`).join('');
+  // charts
+  const ax = (extra) => Object.assign({ grid: { color: T.chartGrid } }, extra || {}), noLeg = { legend: { display: false } };
+  const refLine = { id: 'ref', afterDatasetsDraw(ch) { const y = ch.scales.y.getPixelForValue(REF_TPH), { ctx, chartArea: a } = ch; ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#b79cff'; ctx.beginPath(); ctx.moveTo(a.left, y); ctx.lineTo(a.right, y); ctx.stroke(); ctx.restore(); } };
+  const ymin = Math.floor(Math.min(...scen.map(s => s.tph), REF_TPH) / 10) * 10 - 10;
+  charts.sc = new Chart($('scenChart'), { type: 'bar', plugins: [refLine], data: { labels: scen.map(s => s.n), datasets: [{ data: scen.map(s => +s.tph.toFixed(1)), backgroundColor: ['#4f9dff', '#34d399', '#84cc16', '#b79cff'], borderRadius: 6, maxBarThickness: 64 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: Object.assign({ tooltip: { callbacks: { label: c => ` ${c.parsed.y} TPH · ${scen[c.dataIndex].h.toFixed(0)} mill hours` } } }, noLeg), scales: { y: ax({ min: ymin }), x: { grid: { display: false } } } } });
+  charts.bd = new Chart($('bandChart'), { type: 'bar', data: { labels: bands.map(k => bn[k]), datasets: [{ label: '% of tonnage', data: bands.map(k => +(bs[k].mt / tot * 100).toFixed(1)), backgroundColor: bands.map(k => bc[k]), borderRadius: 4 }, { label: '% of mill hours', data: bands.map(k => +(bs[k].h / totH * 100).toFixed(1)), backgroundColor: bands.map(k => bc[k] + '55'), borderColor: bands.map(k => bc[k]), borderWidth: 1.5, borderRadius: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } }, scales: { y: ax({ title: { display: true, text: '%' }, beginAtZero: true }), x: { grid: { display: false } } } } });
+  charts.th = new Chart($('thkChart'), { type: 'bar', data: { labels: THK_LABELS.map(l => l + ' mm'), datasets: [{ label: 'Orderbook (realized)', data: tReal.map(v => (v == null ? null : +v.toFixed(1))), backgroundColor: '#4f9dff', borderRadius: 4 }, { label: 'MOQ standard', data: tStd.map(v => (v == null ? null : +v.toFixed(1))), backgroundColor: '#b79cff', borderRadius: 4 }, { label: '3-year actual', data: hist.map(v => (v == null ? null : +v.toFixed(1))), backgroundColor: '#64748b', borderRadius: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } }, scales: { y: ax({ min: 80, title: { display: true, text: 'TPH' } }), x: { grid: { display: false } } } } });
+  charts.ld = new Chart($('loadChart'), { type: 'bar', data: { labels: fb.map(x => x.l), datasets: [{ data: fb.map(x => Math.round(x.mt)), backgroundColor: ['#ef4444', '#f59e0b', '#84cc16', '#10b981'], borderRadius: 6, maxBarThickness: 64 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: Object.assign({ tooltip: { callbacks: { label: c => ` ${fmt(c.parsed.y)} MT (${(c.parsed.y / tot * 100).toFixed(0)}%)` } } }, noLeg), scales: { y: ax({ title: { display: true, text: 'MT of BTR' }, beginAtZero: true }), x: { grid: { display: false } } } } });
+}
 function renderPulse() {
   const box = id => $(id).parentNode;
   if (typeof Chart === 'undefined') { ['waterfallChart', 'supplyChart', 'gradeChart'].forEach(id => (box(id).innerHTML = '<div class="plot-msg">Chart.js could not be loaded (needs internet access to cdn.jsdelivr.net).</div>')); return; }
@@ -1748,6 +1842,7 @@ function renderPulse() {
   const grouped = (id, data, horiz) => new Chart($(id), { type: 'bar', data: { labels: data.map(d => d.name), datasets: [{ label: 'Actual design TPH', data: data.map(d => d.des), backgroundColor: '#4f9dff', borderRadius: 4 }, { label: 'Max-MP ceiling TPH', data: data.map(d => d.ceil), backgroundColor: 'rgba(183,156,255,.55)', borderRadius: 4 }] },
     options: { indexAxis: horiz ? 'y' : 'x', responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } }, scales: { [horiz ? 'x' : 'y']: { min: 100, grid: { color: T.chartGrid } }, [horiz ? 'y' : 'x']: { grid: { display: false } } } } });
   charts.s = grouped('supplyChart', HIST_SUPPLY, false); charts.g = grouped('gradeChart', HIST_GRADES, true);
+  renderPulseOb(T);
 }
 
 // =============================================================================
