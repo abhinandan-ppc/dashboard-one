@@ -197,7 +197,14 @@ table.mx td small { display: block; font-size: 8.5px; font-weight: 500; opacity:
 .dock-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .dock-title { display: flex; align-items: baseline; gap: 10px; font-size: 12px; } .dock-title .faint { font-size: 11px; }
 .dock-sum { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--accent); }
-.dock.min #dockBody { display: none; } .dock.min .dock-top { margin-bottom: 0; }
+.dock-more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s cubic-bezier(.4,0,.2,1), opacity .25s ease, margin .3s ease; }
+.dock-more-in { min-height: 0; overflow: hidden; padding: 2px; margin: -2px; }
+.dock.more .dock-more { grid-template-rows: 1fr; opacity: 1; margin-top: 8px; }
+.dock-top { min-height: 32px; margin-bottom: 0; }
+details.more-d > summary { list-style: none; cursor: pointer; font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 5px 11px; border: 1px solid var(--line2); border-radius: 99px; background: var(--surface2); display: inline-block; }
+details.more-d > summary::-webkit-details-marker { display: none; } details.more-d[open] > summary { color: var(--accent); border-color: var(--accent); }
+details.more-d[open] > .grp { margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .dock-more { transition: none; } }
 .moq-sum { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; } .moq-sum .pill2 { background: var(--surface2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font-size: 11.5px; color: var(--muted); } .moq-sum b { font-family: var(--mono); color: var(--text); }
 tr.below td { background: color-mix(in srgb, var(--bad) 7%, transparent); }
 .mbadge { display: inline-block; padding: 1px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 700; } .mbadge.ok { background: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); } .mbadge.no { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); } .mbadge.na { background: var(--surface3); color: var(--muted); }
@@ -317,39 +324,44 @@ details.how li { margin: 5px 0; }
   </nav>
   <div class="h-actions mobile-header-controls">
     <span id="bookStatusTag" class="pill">Loading&hellip;</span>
-    <button type="button" id="btnUpload" title="Upload daily EBTP .xlsx / .xls / .csv orderbook (or drop it anywhere on the page)">&#8679; Upload</button>
+    <button type="button" id="btnUpload" title="Upload daily EBTP .xlsx / .xls / .csv orderbook (or drop it anywhere on the page)">Upload</button>
     <input type="file" id="globalFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
-    <button type="button" id="btnMapper" title="Review / change column mapping">&#9881; Columns</button>
+    <button type="button" id="btnMapper" title="Review / change column mapping">Columns</button>
   </div>
   <div id="hubFrameHeaderSlot"></div>
 <div class="dock" id="gDock" role="region" aria-label="Orderbook slicers"><div class="dock-in">
   <div class="dock-top">
-    <div class="dock-title"><b>Orderbook slicers</b><span class="faint">apply to the 3D orderbook, MOQ map overlay and Roll Coach</span></div>
+    <div class="dock-title"><b>Filters</b></div>
     <div class="dock-sum"><span id="fltSummary" class="mono"></span>
-      <button class="btn sm danger" id="btnResetSlicers">&#8634; Reset</button></div>
+      <button class="btn sm danger" id="btnResetSlicers">Reset</button></div>
   </div>
   <div id="dockBody">
     <div class="slicers">
-      <div><div class="lbl"><span>1. Sold To Party</span><span id="cntCust" class="mono accent"></span></div><div class="ms" id="msCust" data-ph="parties"></div></div>
-      <div><div class="lbl"><span>2. External Grade</span><span id="cntExt" class="mono accent"></span></div><div class="ms" id="msExt" data-ph="ext grades"></div></div>
-      <div><div class="lbl"><span>3. Internal Grade</span><span id="cntInt" class="mono accent"></span></div><div class="ms" id="msInt" data-ph="int grades"></div></div>
-      <div><div class="lbl"><span>4. Supply Condition</span><span id="cntSup" class="mono accent"></span></div><div class="ms" id="msSup" data-ph="supply conditions"></div></div>
-      <div><div class="lbl"><span>5. Remarks</span><span id="cntRem" class="mono accent"></span></div><div class="ms" id="msRem" data-ph="remarks"></div></div>
-      <div><div class="lbl"><span>6. Mode</span><span id="cntMod" class="mono accent"></span></div><div class="ms" id="msMod" data-ph="modes"></div></div>
-      <div><div class="lbl"><span>7. Thickness (mm)</span></div><div class="rng"><input id="slThkMin" type="number" class="field num" placeholder="min" /><input id="slThkMax" type="number" class="field num" placeholder="max" /></div></div>
-      <div><div class="lbl"><span>8. Width (mm)</span></div><div class="rng"><input id="slWidMin" type="number" step="50" class="field num" placeholder="min" /><input id="slWidMax" type="number" step="50" class="field num" placeholder="max" /></div></div>
-      <div><div class="lbl"><span id="slLenLbl">9. Packed MP Length (m)</span></div><div class="rng"><input id="slLenMin" type="number" class="field num" placeholder="min" /><input id="slLenMax" type="number" class="field num" placeholder="max" /></div></div>
+      <div><div class="lbl"><span>Sold-to party</span><span id="cntCust" class="mono accent"></span></div><div class="ms" id="msCust" data-ph="parties"></div></div>
+      <div><div class="lbl"><span>External grade</span><span id="cntExt" class="mono accent"></span></div><div class="ms" id="msExt" data-ph="ext grades"></div></div>
+      <div><div class="lbl"><span>Supply condition</span><span id="cntSup" class="mono accent"></span></div><div class="ms" id="msSup" data-ph="supply conditions"></div></div>
+      <div><div class="lbl"><span>Mode</span><span id="cntMod" class="mono accent"></span></div><div class="ms" id="msMod" data-ph="modes"></div></div>
     </div>
+    <div class="dock-more"><div class="dock-more-in">
+      <div class="slicers">
+        <div><div class="lbl"><span>Internal grade</span><span id="cntInt" class="mono accent"></span></div><div class="ms" id="msInt" data-ph="int grades"></div></div>
+        <div><div class="lbl"><span>Remarks</span><span id="cntRem" class="mono accent"></span></div><div class="ms" id="msRem" data-ph="remarks"></div></div>
+        <div><div class="lbl"><span>Thickness (mm)</span></div><div class="rng"><input id="slThkMin" type="number" class="field num" placeholder="min" /><input id="slThkMax" type="number" class="field num" placeholder="max" /></div></div>
+        <div><div class="lbl"><span>Width (mm)</span></div><div class="rng"><input id="slWidMin" type="number" step="50" class="field num" placeholder="min" /><input id="slWidMax" type="number" step="50" class="field num" placeholder="max" /></div></div>
+        <div><div class="lbl"><span id="slLenLbl">Packed MP length (m)</span></div><div class="rng"><input id="slLenMin" type="number" class="field num" placeholder="min" /><input id="slLenMax" type="number" class="field num" placeholder="max" /></div></div>
+      </div>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="chkZero" /> Include BTR &le; 0, short close and hold</label>
+    </div></div>
     <div class="dock-foot">
       <div class="chips" id="presetChips">
-        <button class="chip active" data-p="all">All Active BTR</button>
-        <button class="chip" data-p="fi">FI Released + With Pay</button>
-        <button class="chip" data-p="slab">Slab Stock Ready</button>
-        <button class="chip" data-p="nonhtc">Non-HTC Fast Track</button>
-        <button class="chip" data-p="super">High/Super TPH (&ge;170)</button>
-        <button class="chip" data-p="drag">Low-TPH Drag (&lt;130)</button>
+        <button class="chip active" data-p="all">All active BTR</button>
+        <button class="chip" data-p="fi">FI released + paid</button>
+        <button class="chip" data-p="slab">Slab ready</button>
+        <button class="chip" data-p="nonhtc">Non-HTC</button>
+        <button class="chip" data-p="super">High TPH</button>
+        <button class="chip" data-p="drag">Low TPH</button>
       </div>
-      <label class="chk"><input type="checkbox" id="chkZero" /> Include BTR &le; 0 &amp; Short Close / Hold</label>
+      <button class="btn sm" id="btnMoreFilters" aria-expanded="false" onclick="var d=document.getElementById('gDock'),m=d.classList.toggle('more');this.setAttribute('aria-expanded',m);this.textContent=m?'Fewer filters':'More filters'">More filters</button>
     </div>
   </div>
 </div>
@@ -367,25 +379,25 @@ details.how li { margin: 5px 0; }
 <section id="tab3d" class="tab-panel active">
   <div class="ribbon">
     <div class="grp">
-      <span class="t">3rd Axis</span>
+      <span class="t">Length axis</span>
       <div class="seg" id="lenModeSeg">
-        <button data-v="mp" class="active">Mother Plate Length (m)</button>
-        <button data-v="ch">Child Plate Length (m)</button>
+        <button data-v="mp" class="active">Mother plate</button>
+        <button data-v="ch">Child plate</button>
       </div>
-      <span class="t" style="margin-left:6px">Order TPH basis</span>
+      <span class="t" style="margin-left:6px">TPH basis</span>
       <div class="seg std" id="basisSeg" title="Realized = BTR-limited physics (SRPH × eff × slab wt × yield). MOQ Standard = full-MOQ table from the TPH heat map.">
-        <button data-v="real" class="active">Realized (BTR-capped)</button>
-        <button data-v="std">MOQ Standard (heat map)</button>
+        <button data-v="real" class="active">Realized</button>
+        <button data-v="std">MOQ standard</button>
       </div>
     </div>
-    <div class="grp">
+    <details class="grp more-d"><summary>Display</summary><div class="grp">
       <div class="ctl">Cloud Opacity <input type="range" id="cloudOpacity" min="10" max="75" value="34" /><b id="cloudOpacityVal">34%</b></div>
       <div class="ctl">Node Scale <input type="range" id="nodeScale" min="60" max="170" value="105" /><b id="nodeScaleVal">1.05&times;</b></div>
       <div class="seg" id="cloudStyleSeg">
         <button data-v="cloud" class="active">Volumetric Cloud</button>
         <button data-v="voxel">Crisp Voxels</button>
       </div>
-    </div>
+    </div></details>
   </div>
 
   <!-- ======== SECTION A ======== -->
@@ -397,12 +409,12 @@ details.how li { margin: 5px 0; }
       </div>
       <div class="grp" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <div class="seg std" id="histLayerSeg">
-          <button data-v="hist" class="active">Historical Actuals</button>
-          <button data-v="both">Actuals + MOQ Std</button>
-          <button data-v="std">MOQ Std Only</button>
+          <button data-v="hist" class="active">Actuals</button>
+          <button data-v="both">Actuals + MOQ</button>
+          <button data-v="std">MOQ only</button>
         </div>
-        <label class="chk"><input type="checkbox" id="histSweet" /> Sweet spot &ge; <input type="number" id="sweetThr" class="field num" value="180" min="100" max="260" step="5" style="width:64px;padding:3px 4px" /> TPH</label>
-        <div class="ctl">Min slabs/node <input type="range" id="minSlabs" min="0" max="500" step="10" value="0" /><b id="minSlabsVal">0</b></div>
+        <details class="more-d"><summary>Options</summary><div class="grp" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><label class="chk"><input type="checkbox" id="histSweet" /> Sweet spot &ge; <input type="number" id="sweetThr" class="field num" value="180" min="100" max="260" step="5" style="width:64px;padding:3px 4px" /> TPH</label>
+        <div class="ctl">Min slabs/node <input type="range" id="minSlabs" min="0" max="500" step="10" value="0" /><b id="minSlabsVal">0</b></div></div></details>
       </div>
     </div>
     <div class="grid2">
@@ -777,7 +789,7 @@ function mapSupplyShort(s) {
 }
 
 // One order-size -> physics.  mult = 2 models a 2-wide slit.
-function physics(thk, wid, len, pcWtIn, effBtr, eff, mult) {
+function physics(thk, wid, len, pcWtIn, effBtr, eff, mult, minMpWt) {
   const srph = lookup2D(thk, wid, SRPH, 10), maxMpl = lookup2D(thk, wid, MPL, 48.5), yld = getYieldEst(thk);
   const L = Math.max(2, len || 12);
   const pcWt = pcWtIn > 0.05 ? pcWtIn : thk * wid * L * 7.85e-6;
@@ -787,7 +799,8 @@ function physics(thk, wid, len, pcWtIn, effBtr, eff, mult) {
   const mpWt = effBtr > 0 ? Math.min(maxMpWt, Math.max(pcWt, effBtr)) : maxMpWt;
   const pcsUsed = Math.min(nLen, Math.max(1, Math.ceil(mpWt / (pcWt * mult) - 1e-6)));
   const packedMpLen = Math.min(maxMpl, pcsUsed * L + 1.5);
-  const optSlab = clamp(mpWt / yld, 4, 25.5);
+  // slab must always out-weigh the MOQ mother plate (slab = MP / yield, floored at the MOQ MP weight)
+  const optSlab = clamp(Math.max(mpWt, minMpWt || 0) / yld, 4, 25.5);
   return { srph, maxMpl, yld, pcWt, nLen, pcsUsed, packedMpLen, mpWt, maxMpWt, optSlab, slabTph: srph * eff * optSlab, tph: srph * eff * optSlab * yld };
 }
 
@@ -865,15 +878,15 @@ function enrichOrders(raw) {
   const orders = raw.map(o => {
     const thk = toNum(o.thk) || 20, wid = toNum(o.wid) || 2500, len = toNum(o.len) || 12;
     const btr = toNum(o.btr) || 0, slabStk = toNum(o.slabStk) || 0, pcWtIn = toNum(o.pcWt) || 0;
-    const p = physics(thk, wid, len, pcWtIn, btr, SRPH_EFF, 1);
-    const psRaw = isSlitEligible(thk, wid) ? physics(thk, wid, len, pcWtIn, btr, SRPH_EFF, 2) : null;
+    const std = stdLookup(thk, wid, len), minMp = std && std.r.mwt ? std.r.mwt : 0;
+    const p = physics(thk, wid, len, pcWtIn, btr, SRPH_EFF, 1, minMp);
+    const psRaw = isSlitEligible(thk, wid) ? physics(thk, wid, len, pcWtIn, btr, SRPH_EFF, 2, minMp) : null;
     // slit is only flagged when it actually lifts TPH (small pieces that under-fill the mother plate)
     const slitElig = !!psRaw && psRaw.tph > p.tph + 1, ps = slitElig ? psRaw : null;
     const remU = String(o.remarks || '').toUpperCase(), ostU = String(o.ordStat || '').toUpperCase(), modU = String(o.mode || '').toUpperCase();
     const finU = String(o.finStat || '').toUpperCase(), rtU = String(o.route || '').toUpperCase();
     const isHoldOrShort = /SHORT CLOS|HOLD/.test(remU) || /SHORT CLOS|HOLD/.test(ostU) || /HOLD/.test(modU);
     const fiReady = remU.includes('FI RELEASED') || remU.includes('SBU RELEASED') || remU.includes('CAPTIVE') || ostU === 'ROLLING TO BE PLANNED';
-    const std = stdLookup(thk, wid, len);
     return {
       ...o, orderQty: toNum(o.orderQty) || 0, btc: toNum(o.btc) || 0, btp: toNum(o.btp) || 0, thk, wid, len, btr, slabStk, pcWt: p.pcWt, supShort: mapSupplyShort(o.supply),
       srph: p.srph, maxMpl: p.maxMpl, yld: p.yld, pcsUsed: p.pcsUsed, packedMpLen: +p.packedMpLen.toFixed(1), mpWt: p.mpWt,
@@ -894,7 +907,7 @@ function enrichOrders(raw) {
     const tot = arr.reduce((s, x) => s + x.btr, 0);
     let soloH = 0, clubH = 0, gain = false;
     arr.forEach(o => {
-      const c = physics(o.thk, o.wid, o.len, o.pcWt, tot, SRPH_EFF, 1);
+      const c = physics(o.thk, o.wid, o.len, o.pcWt, tot, SRPH_EFF, 1, o.moq ? o.moq.mwt : 0);
       o.clubTph = +c.tph.toFixed(1); o.clubGain = +(c.tph - o.postTph).toFixed(1); o.clubCount = arr.length; o.clubBtr = +tot.toFixed(1);
       o.clubbed = o.clubGain > 1; if (o.clubbed) gain = true;
       soloH += o.btr / Math.max(20, o.postTph); clubH += o.btr / Math.max(20, c.tph);
@@ -1068,6 +1081,7 @@ function orderTip(o) {
     `<b>Packed MP:</b> ${o.pcsUsed} pcs/MP · ${o.packedMpLen} m (max ${o.maxMpl} m) · ${o.mpWt.toFixed(1)} MT<br>` +
     `<b>Realized TPH:</b> ${o.postTph}  |  <b>SRPH:</b> ${o.srph}  |  <b>Opt slab:</b> ${o.optSlab} MT<br>` +
     `<b>▣ MOQ std TPH:</b> ${o.moqTph != null ? o.moqTph.toFixed(1) + ` (cell ${m.thk}×${fmt(m.wid)}×${m.len}m${o.moqExact ? '' : ' ≈'}, MOQ ${m.moq})` : 'n/a (outside table)'}<br>` +
+    `<b>Order Qty Live:</b> ${fmt(o.orderQty, 1)} · <b>BTC:</b> ${fmt(o.btc, 1)} · <b>BTP:</b> ${fmt(o.btp, 1)} MT<br>` +
     `<b>BTR:</b> ${fmt(o.btr, 1)} MT  |  <b>Est. mill time:</b> ${o.hrs.toFixed(2)} h  |  <b>Slab stock:</b> ${fmt(o.slabStk, 1)} MT<br>` +
     `<b>Grade:</b> ${esc(o.extGrade)} / ${esc(o.intGrade)}<br>` +
     `<b>Supply:</b> ${esc(o.supply)} · ${esc(o.route)} · <b>Mode:</b> ${esc(o.mode)}<br>` +
@@ -1306,17 +1320,18 @@ function moqInfo(o) {
   if (o.clubCount > 1 && clubPlates >= m.moq) return { st: 'club', lbl: 'Club to meet', plates, cover };
   return { st: 'no', lbl: 'Below MOQ', plates, cover };
 }
+const ebtpCells = o => `<td class="num">${fmt(o.orderQty, 1)}</td><td class="num">${fmt(o.btc, 1)}</td><td class="num">${fmt(o.btp, 1)}</td>`;
 function renderOrderTable() {
   const view = state.obTbl, rows = state.filtered, pinBtn = o => `<td><button class="btn sm ${state.pinned.has(o.id) ? 'danger' : ''}" data-act="pin" data-id="${esc(o.id)}">${state.pinned.has(o.id) ? '✕' : '＋'}</button></td>`;
   document.querySelectorAll('#obTblSeg button').forEach(b => b.classList.toggle('active', b.dataset.v === view));
   if (view === 'top') {
     $('obTblTitle').textContent = 'Top 30 filtered orders'; $('obTblSub').textContent = '(ranked by TPH, then BTR)'; $('moqSummary').innerHTML = ''; $('moqPager').innerHTML = '';
-    $('obTableHead').innerHTML = '<tr><th>SO / Item</th><th>Sold To Party</th><th>Ext Grade</th><th>Supply</th><th>Size Thk×Wid×Len</th><th>Packed MP</th><th>SRPH</th><th>Opt Slab</th><th>TPH</th><th>MOQ Std TPH</th><th>BTR (MT)</th><th>Slab Stk</th><th>Mode</th><th>Remarks</th><th>Plan</th></tr>';
+    $('obTableHead').innerHTML = '<tr><th>SO / Item</th><th>Sold To Party</th><th>Ext Grade</th><th>Supply</th><th>Size Thk×Wid×Len</th><th>Packed MP</th><th>SRPH</th><th>Opt Slab</th><th>TPH</th><th>MOQ Std TPH</th><th>Order Qty</th><th>BTC</th><th>BTP</th><th>BTR (MT)</th><th>Slab Stk</th><th>Mode</th><th>Remarks</th><th>Plan</th></tr>';
     const top = rows.slice().sort((a, b) => b.tph - a.tph || b.btr - a.btr).slice(0, 30);
     $('obTableBody').innerHTML = top.map(o => `<tr class="${state.pinned.has(o.id) ? 'pinned' : ''}"><td>${esc(o.so)}</td><td>${esc(o.cust.slice(0, 26))}</td><td>${esc(o.extGrade.slice(0, 22))}</td><td>${esc(o.supShort)}</td>` +
       `<td class="num">${o.thk}×${fmt(o.wid)}×${o.len}</td><td class="num">${o.packedMpLen}</td><td class="num">${o.srph}</td><td class="num">${o.optSlab}</td><td>${tphPill(o.tph)}</td>` +
-      `<td class="num std-c">${o.moqTph != null ? o.moqTph.toFixed(1) : '–'}</td><td class="num">${fmt(o.btr, 1)}</td><td class="num">${fmt(o.slabStk, 1)}</td><td>${esc(o.mode)}</td><td>${esc(o.remarks)}</td>${pinBtn(o)}</tr>`).join('') ||
-      '<tr><td colspan="15" class="muted" style="padding:18px;text-align:center">No orders match the current slicers.</td></tr>';
+      `<td class="num std-c">${o.moqTph != null ? o.moqTph.toFixed(1) : '–'}</td>${ebtpCells(o)}<td class="num">${fmt(o.btr, 1)}</td><td class="num">${fmt(o.slabStk, 1)}</td><td>${esc(o.mode)}</td><td>${esc(o.remarks)}</td>${pinBtn(o)}</tr>`).join('') ||
+      '<tr><td colspan="18" class="muted" style="padding:18px;text-align:center">No orders match the current slicers.</td></tr>';
     return;
   }
   // ---- Order MOQ view: every filtered order against its minimum order quantity (mother plate) ----
@@ -1328,13 +1343,13 @@ function renderOrderTable() {
   $('moqPager').innerHTML = info.length ? `<span class="muted">Showing ${fmt(state.moqPage * PS + 1)}–${fmt(Math.min(info.length, (state.moqPage + 1) * PS))} of ${fmt(info.length)}</span><span class="pgb"><button class="btn sm" data-pg="first" ${state.moqPage ? '' : 'disabled'}>&laquo;</button><button class="btn sm" data-pg="prev" ${state.moqPage ? '' : 'disabled'}>&lsaquo; Prev</button><b class="mono">Page ${state.moqPage + 1} / ${pages}</b><button class="btn sm" data-pg="next" ${state.moqPage < pages - 1 ? '' : 'disabled'}>Next &rsaquo;</button><button class="btn sm" data-pg="last" ${state.moqPage < pages - 1 ? '' : 'disabled'}>&raquo;</button></span><label class="ctl">Rows <select class="field" id="moqPageSize" style="width:auto;padding:2px 6px">${[25, 50, 100, 200].map(n => `<option ${n === PS ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : '';
   $('moqSummary').innerHTML = [['ok', 'Meets MOQ', 'good'], ['club', 'Club to meet MOQ', 'warn'], ['no', 'Below MOQ', 'bad'], ['na', 'Size not in MOQ table', 'muted']].map(([k, l, c]) => `<div class="pill2"><span class="${c}">●</span> ${l}: <b>${grp[k][0]}</b> orders · <b>${fmt(grp[k][1])}</b> MT</div>`).join('') +
     '<div class="pill2">MOQ = plates per mother plate from the MOQ standard table (nearest size). Order plates = BTR ÷ piece weight.</div>';
-  $('obTableHead').innerHTML = '<tr><th>SO / Item</th><th>Sold To Party</th><th>Ext Grade</th><th>Order size Thk×Wid×Len</th><th>MOQ std size</th><th>MOQ plates</th><th>MOQ MP len (m)</th><th>MOQ MP wt (t)</th><th>Order plates</th><th>MOQ cover</th><th>MOQ status</th><th>BTR (MT)</th><th>Realized TPH</th><th>MOQ std TPH</th><th>Δ TPH</th><th>Mode</th><th>Plan</th></tr>';
+  $('obTableHead').innerHTML = '<tr><th>SO / Item</th><th>Sold To Party</th><th>Ext Grade</th><th>Order size Thk×Wid×Len</th><th>MOQ std size</th><th>MOQ plates</th><th>MOQ MP len (m)</th><th>MOQ MP wt (t)</th><th>Order plates</th><th>MOQ cover</th><th>MOQ status</th><th>Order Qty</th><th>BTC</th><th>BTP</th><th>BTR (MT)</th><th>Realized TPH</th><th>MOQ std TPH</th><th>Δ TPH</th><th>Mode</th><th>Plan</th></tr>';
   $('obTableBody').innerHTML = info.slice(state.moqPage * PS, (state.moqPage + 1) * PS).map(({ o, m }) => { const q = o.moq, d = o.moqTph != null ? o.moqTph - o.postTph : null;
     return `<tr class="${state.pinned.has(o.id) ? 'pinned' : m.st === 'no' ? 'below' : ''}"><td>${esc(o.so)}</td><td>${esc(o.cust.slice(0, 26))}</td><td>${esc(o.extGrade.slice(0, 20))}</td><td class="num">${o.thk}×${fmt(o.wid)}×${o.len}</td>` +
       `<td class="num std-c">${q ? `${q.thk}×${fmt(q.wid)}×${q.len}${o.moqExact ? '' : ' ≈'}` : '–'}</td><td class="num"><b>${q ? q.moq : '–'}</b></td><td class="num">${q ? fmt(q.ml) : '–'}</td><td class="num">${q ? q.mwt.toFixed(1) : '–'}</td>` +
       `<td class="num">${m.plates != null ? m.plates.toFixed(1) : '–'}</td><td class="num">${m.cover != null ? m.cover.toFixed(2) + '×' : '–'}</td><td><span class="mbadge ${m.st === 'ok' ? 'ok' : m.st === 'no' ? 'no' : 'na'}">${m.lbl}</span></td>` +
-      `<td class="num">${fmt(o.btr, 1)}</td><td class="num">${o.postTph}</td><td class="num std-c">${o.moqTph != null ? o.moqTph.toFixed(1) : '–'}</td><td class="num ${d == null ? '' : d >= 0 ? 'good' : 'bad'}">${d == null ? '–' : (d >= 0 ? '+' : '') + d.toFixed(1)}</td><td>${esc(o.mode)}</td>${pinBtn(o)}</tr>`; }).join('') ||
-    '<tr><td colspan="17" class="muted" style="padding:18px;text-align:center">No orders match the current slicers.</td></tr>';
+      `${ebtpCells(o)}<td class="num">${fmt(o.btr, 1)}</td><td class="num">${o.postTph}</td><td class="num std-c">${o.moqTph != null ? o.moqTph.toFixed(1) : '–'}</td><td class="num ${d == null ? '' : d >= 0 ? 'good' : 'bad'}">${d == null ? '–' : (d >= 0 ? '+' : '') + d.toFixed(1)}</td><td>${esc(o.mode)}</td>${pinBtn(o)}</tr>`; }).join('') ||
+    '<tr><td colspan="20" class="muted" style="padding:18px;text-align:center">No orders match the current slicers.</td></tr>';
 }
 
 // ---- interactions ----
@@ -1967,7 +1982,7 @@ function bindEvents() {
   $('mainNav').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) showTab(b.dataset.tab); });
   segBind('lenModeSeg', v => {
     state.lenMode = v; state.histSel = null; state.obSel = null; ['slLenMin', 'slLenMax'].forEach(id => ($(id).value = ''));
-    $('slLenLbl').textContent = v === 'mp' ? '9. Packed MP Length (m)' : '9. Child Plate Length (m)';
+    $('slLenLbl').textContent = v === 'mp' ? 'Packed MP length (m)' : 'Child plate length (m)';
     ['hist', 'ob'].forEach(p => setFaceUI(p, state[p + 'Face'])); renderHist(); applyOrderSlicers();
   });
   segBind('basisSeg', v => { state.basis = v; applyBasis(); state.rendered.coach = false; applyOrderSlicers(); if (activeTab === 'tabCoach') refreshActiveTab(); showToast(v === 'std' ? 'Order TPH now uses the MOQ standard table (orders outside the table keep Realized TPH).' : 'Order TPH now uses Realized (BTR-capped) physics.'); });
