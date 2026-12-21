@@ -2314,10 +2314,19 @@ document.addEventListener('change', e => {
 (() => {
   const shell = document.querySelector('.app-header-shell'), spacer = $('hdrSpacer'); let hover = false;
   const mobile = () => matchMedia('(max-width: 768px)').matches;
+  // Collapse once scrolled past 40px; re-expand only when the page is back at the very top, so the header grows into the
+  // space already reserved above the first chart (the spacer never shrinks mid-expansion, which is what made it jump).
+  let col = false, settleUntil = 0;
   const sync = () => {
-    const collapsed = !mobile() && scrollY > 40 && !hover && !shell.matches(':focus-within') && !document.querySelector('.ms.open, .modal:not(.hidden)');
-    shell.classList.toggle('is-collapsed', collapsed);
-    if (!collapsed && scrollY <= 40 && !mobile()) spacer.style.setProperty('height', shell.offsetHeight + 8 + 'px', 'important');
+    const pinned = mobile() || hover || shell.matches(':focus-within') || document.querySelector('.ms.open, .modal:not(.hidden)');
+    const was = col;
+    if (pinned) col = false; else if (scrollY > 40) col = true; else if (scrollY <= 2) col = false;
+    if (col !== was) settleUntil = performance.now() + 450;
+    shell.classList.toggle('is-collapsed', col);
+    if (!col && scrollY <= 40 && !mobile()) {
+      const h = shell.offsetHeight + 8, cur = parseFloat(spacer.style.height) || 0;
+      spacer.style.setProperty('height', (performance.now() < settleUntil ? Math.max(cur, h) : h) + 'px', 'important');
+    }
   };
   shell.addEventListener('pointerenter', () => { hover = true; sync(); });
   shell.addEventListener('pointerleave', () => { hover = false; setTimeout(sync, 250); });
