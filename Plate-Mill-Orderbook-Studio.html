@@ -1106,7 +1106,11 @@ function hoverShow(div, ev) {
   const t = div._tr && div._tr[pt.curveNumber], i = pt.pointNumber, bb = pt.bbox; if (!t || !bb) return;
   clearTimeout(div._unT);
   const els = hoverEls(div), m = t.marker || {}, at = v => (Array.isArray(v) ? v[i] : v);
-  const px = (bb.x0 + bb.x1) / 2, py = (bb.y0 + bb.y1) / 2, size = Math.max(10, +at(m.size) || 10);
+  // Plotly's bbox origin differs between chart types; take whichever reading lands nearest the real cursor, and fall back to the cursor
+  const rc = div.getBoundingClientRect(), cur = div._mx == null ? null : { x: div._mx - rc.left, y: div._my - rc.top }, bx = (bb.x0 + bb.x1) / 2, by = (bb.y0 + bb.y1) / 2;
+  let px = bx, py = by;
+  if (cur) { const cands = [{ x: bx, y: by }, { x: bx - div.offsetLeft, y: by - div.offsetTop }].sort((a, b) => Math.hypot(a.x - cur.x, a.y - cur.y) - Math.hypot(b.x - cur.x, b.y - cur.y)); px = cands[0].x; py = cands[0].y; if (Math.hypot(px - cur.x, py - cur.y) > 120) { px = cur.x; py = cur.y; } }
+  const size = Math.max(10, +at(m.size) || 10);
   let rgb = [79, 157, 255]; const cv = at(m.color);
   if (typeof cv === 'number' && Number.isFinite(m.cmin) && m.cmax > m.cmin) rgb = scaleRGB((cv - m.cmin) / (m.cmax - m.cmin));
   const c = rgb.join(','), x = div.offsetLeft + px, y = div.offsetTop + py, d = size * 2.8;
@@ -1137,6 +1141,7 @@ function drawPlot(divId, which, TB, layout) {
   Plotly.react(div, traces, lay, { responsive: true, displaylogo: false, scrollZoom: !!f, modeBarButtonsToRemove: f ? ['select2d', 'lasso2d'] : ['resetCameraLastSave3d'] });
   if (!div._bound) {
     div._bound = true;
+    div.addEventListener('mousemove', e => { div._mx = e.clientX; div._my = e.clientY; }, true);
     div.on('plotly_hover', ev => hoverShow(div, ev));
     div.on('plotly_unhover', () => hoverHide(div));
     div.on('plotly_click', ev => {
