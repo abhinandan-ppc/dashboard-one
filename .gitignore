@@ -96,3 +96,10 @@ automation-relay/.dev.vars
 automation-relay/preview-*.png
 database/gateway.log
 database/agent.log
+
+# Local-only helpers and uploads
+db_upload/
+parse-env.cjs
+start-auth.ps1
+start-server.bat
+start-server.cmd
