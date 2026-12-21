@@ -315,8 +315,9 @@ details.how li { margin: 5px 0; }
 @media (prefers-reduced-motion: reduce) { .fold { transition: none; } }
 html { overflow-anchor: none; }
 /* springy bubble drag */
-.pl-ghost { position: absolute; z-index: 3; pointer-events: none; transform: translate(-50%, -50%); border: 2px dashed; border-radius: 50%; opacity: .7; }
-.pl-ball { position: absolute; z-index: 5; pointer-events: none; border-radius: 50%; will-change: transform, left, top; }
+.pl-ghost { position: absolute; z-index: 3; pointer-events: none; transform: translate(-50%, -50%); border: 2px dashed; border-radius: 50%; opacity: 0; transition: opacity .25s ease; }
+.pl-ball { position: absolute; z-index: 5; pointer-events: none; border-radius: 50%; will-change: transform, left, top; opacity: 0; transition: opacity .16s ease, width .22s cubic-bezier(.2,.9,.3,1.2), height .22s cubic-bezier(.2,.9,.3,1.2), box-shadow .22s ease; }
+.pl-tether { transition: opacity .2s ease; }
 .pl-tether { position: absolute; z-index: 4; pointer-events: none; overflow: visible; }
 /* hover glow + frosted-glass tooltip */
 .plot-shell { position: relative; }
@@ -1164,6 +1165,19 @@ addEventListener('scroll', () => { const t = $('plTip'); if (t && t.classList.co
 addEventListener('blur', () => hideAllHover());
 document.addEventListener('mouseleave', () => hideAllHover());
 setInterval(() => { const t = $('plTip'); if (t && t.classList.contains('on') && !['obPlot', 'histPlot'].some(id => { const d = $(id); return d && d.offsetParent !== null && d.matches(':hover'); })) hideAllHover(); }, 250);
+// where a plotted point currently sits on screen (div coordinates), so the spring's anchor follows the bubble when the view rotates / pans / zooms
+function projPt(div, hv) {
+  try {
+    const t = div._tr[hv.curve], fl = div._fullLayout;
+    if (div._mode === '2d') return { x: fl.xaxis._offset + fl.xaxis.l2p(fl.xaxis.d2l(t.x[hv.idx])), y: fl.yaxis._offset + fl.yaxis.l2p(fl.yaxis.d2l(t.y[hv.idx])) };
+    const sc = fl.scene._scene, cp = sc.glplot.cameraParams, ds = sc.dataScale, v = [t.x[hv.idx] * ds[0], t.y[hv.idx] * ds[1], t.z[hv.idx] * ds[2], 1];
+    const mul = (m, a) => [0, 1, 2, 3].map(r => m[r] * a[0] + m[4 + r] * a[1] + m[8 + r] * a[2] + m[12 + r] * a[3]);
+    const c = mul(cp.projection, mul(cp.view, mul(cp.model, v)));
+    if (!(c[3] > 0)) return null;
+    const cv = sc.glplot.canvas, w = cv.clientWidth, h = cv.clientHeight;
+    return { x: (c[0] / c[3] + 1) / 2 * w, y: (1 - c[1] / c[3]) / 2 * h };
+  } catch (e) { return null; }
+}
 // ---- springy bubbles: press on a bubble to pull it with the cursor; on release it springs back to its own place ----
 function bubbleDrag(div, e) {
   const hv = div._hv; if (!hv || e.button !== 0) return;
@@ -1172,15 +1186,20 @@ function bubbleDrag(div, e) {
   els.glow.style.opacity = 0; const tp = $('plTip'); if (tp) tp.classList.remove('on');
   const mk = (cls) => { const n = document.createElement('div'); n.className = cls; host.appendChild(n); return n; };
   const hr = () => host.getBoundingClientRect(), rel = ev => ({ x: ev.clientX - hr().left - host.clientLeft, y: ev.clientY - hr().top - host.clientTop });
-  const ox = div.offsetLeft + hv.px, oy = div.offsetTop + hv.py, p0 = rel(e), grab = { x: ox - p0.x, y: oy - p0.y };
+  let ox = div.offsetLeft + hv.px, oy = div.offsetTop + hv.py;
+  const pj0 = projPt(div, hv), cx = pj0 ? hv.px - pj0.x : 0, cy = pj0 ? hv.py - pj0.y : 0;
+  const p0 = rel(e), grab = { x: ox - p0.x, y: oy - p0.y };
   const ghost = mk('pl-ghost'), ball = mk('pl-ball'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'pl-tether'); host.appendChild(svg);
   const line = document.createElementNS('http://www.w3.org/2000/svg', 'line'); svg.appendChild(line);
   Object.assign(ghost.style, { left: ox + 'px', top: oy + 'px', width: size + 'px', height: size + 'px', borderColor: `rgba(${c},.8)` });
-  Object.assign(ball.style, { width: size + 'px', height: size + 'px', background: `radial-gradient(circle at 34% 30%, rgba(255,255,255,.95) 0, rgb(${c}) 38%, rgba(${c},.78) 100%)`, boxShadow: `0 0 ${size * .9}px rgba(${c},.65), 0 6px 14px rgba(0,0,0,.35)` });
+  const s0 = Math.max(8, hv.size);
+  Object.assign(ball.style, { width: s0 + 'px', height: s0 + 'px', left: ox + 'px', top: oy + 'px', transform: 'translate(-50%,-50%)', background: `radial-gradient(circle at 34% 30%, rgba(255,255,255,.95) 0, rgb(${c}) 38%, rgba(${c},.78) 100%)`, boxShadow: `0 0 ${size * .9}px rgba(${c},.65), 0 6px 14px rgba(0,0,0,.35)` });
   svg.style.cssText = `left:${div.offsetLeft}px;top:${div.offsetTop}px;width:${div.offsetWidth}px;height:${div.offsetHeight}px`; line.setAttribute('stroke', `rgba(${c},.7)`); line.setAttribute('stroke-linecap', 'round');
+  svg.style.opacity = 0; requestAnimationFrame(() => requestAnimationFrame(() => { ball.style.opacity = 1; ball.style.width = ball.style.height = size + 'px'; ghost.style.opacity = .7; svg.style.opacity = 1; els.glow.style.opacity = 0; }));
   let x = ox, y = oy, vx = 0, vy = 0, tx = ox, ty = oy, dragging = true, moved = 0, raf = 0;
   div._drag = true; div.style.cursor = 'grabbing';
   const tick = () => {
+    const pj = projPt(div, hv); if (pj) { ox = div.offsetLeft + pj.x + cx; oy = div.offsetTop + pj.y + cy; ghost.style.left = ox + 'px'; ghost.style.top = oy + 'px'; if (!dragging) { tx = ox; ty = oy; } }
     const k = dragging ? 0.24 : 0.16, damp = dragging ? 0.6 : 0.88;
     vx = (vx + (tx - x) * k) * damp; vy = (vy + (ty - y) * k) * damp; x += vx; y += vy;
     const sp = Math.hypot(vx, vy), ang = Math.atan2(vy, vx) * 180 / Math.PI, st = 1 + Math.min(sp / 45, 0.45);
@@ -1195,7 +1214,7 @@ function bubbleDrag(div, e) {
     dragging = false; removeEventListener('blur', up); tx = ox; ty = oy; document.removeEventListener('mousemove', move, true); document.removeEventListener('mouseup', up, true);
     if (moved < 4) { const it = ((REG[div._which] || [])[hv.curve] || [])[hv.idx]; if (it) onPlotPick(div._which, it); }
   };
-  const end = () => { cancelAnimationFrame(raf); [ghost, ball, svg].forEach(n => n.remove()); div._drag = false; div._hv = null; div.style.cursor = ''; };
+  const end = () => { cancelAnimationFrame(raf); ball.style.opacity = 0; ghost.style.opacity = 0; svg.style.opacity = 0; ball.style.width = ball.style.height = s0 + 'px'; setTimeout(() => [ghost, ball, svg].forEach(n => n.remove()), 260); div._drag = false; div._hv = null; div.style.cursor = ''; };
   document.addEventListener('mousemove', move, true); document.addEventListener('mouseup', up, true); addEventListener('blur', up); raf = requestAnimationFrame(tick);
 }
 function hideAllHover() { ['obPlot', 'histPlot'].forEach(id => { const d = $(id); if (d) hoverHide(d, true); }); const t = $('plTip'); if (t) t.classList.remove('on'); }
