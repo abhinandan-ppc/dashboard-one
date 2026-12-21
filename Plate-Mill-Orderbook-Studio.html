@@ -61,11 +61,14 @@ input, select { font: inherit; color: var(--text); }
 .app-header .h-actions > button { display: inline-flex; align-items: center; justify-content: center; height: 40px; min-height: 0; padding: 0 16px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .app-header .h-actions .pill { display: inline-flex; align-items: center; height: 40px; max-width: none; padding: 0 14px; white-space: nowrap; }
 .app-header #hubFrameHeaderSlot:empty { display: none; }
-.app-header #gDock { order: 10; flex: 0 0 100%; min-width: 0; background: transparent; border-top: 1px solid var(--bdr); padding: 0; margin-top: 2px; max-height: calc(100vh - 150px); overflow-y: auto; display: grid; grid-template-rows: 1fr; opacity: 1;
+.app-header #gDock { order: 10; flex: 0 0 100%; min-width: 0; background: transparent; border-top: 1px solid var(--bdr); padding: 0; margin-top: 2px; display: grid; grid-template-rows: 1fr; opacity: 1;
   transition: grid-template-rows .32s cubic-bezier(.4,0,.2,1), opacity .22s ease, margin-top .32s cubic-bezier(.4,0,.2,1), border-color .32s; }
-.app-header #gDock > .dock-in { min-height: 0; padding-top: 10px; }
+.app-header #gDock > .dock-in { min-height: 0; padding-top: 10px; transition: padding .32s cubic-bezier(.4,0,.2,1); }
+.app-header-shell .app-header.mobile-header { row-gap: 0 !important; transition: padding .32s cubic-bezier(.4,0,.2,1); }
+.app-header #gDock { margin-top: 10px; }
 .app-header-shell.is-collapsed #gDock { grid-template-rows: 0fr; opacity: 0; margin-top: 0; border-top-color: transparent; overflow: hidden; pointer-events: none; }
-.app-header-shell.is-collapsed #gDock > .dock-in { overflow: hidden; }
+.app-header-shell.is-collapsed #gDock > .dock-in { overflow: hidden; padding-top: 0; }
+.app-header-shell.is-collapsed #gDock { border-top-width: 0; }
 @media (prefers-reduced-motion: reduce) { .app-header #gDock { transition: none; } }
 .app-header-shell { transition: none; }
 @media (max-width: 768px) { .app-header-shell { position: static !important; transform: none !important; left: auto !important; } }
@@ -197,14 +200,11 @@ table.mx td small { display: block; font-size: 8.5px; font-weight: 500; opacity:
 .dock-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .dock-title { display: flex; align-items: baseline; gap: 10px; font-size: 12px; } .dock-title .faint { font-size: 11px; }
 .dock-sum { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--accent); }
-.dock-more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s cubic-bezier(.4,0,.2,1), opacity .25s ease, margin .3s ease; }
-.dock-more-in { min-height: 0; overflow: hidden; padding: 2px; margin: -2px; }
-.dock.more .dock-more { grid-template-rows: 1fr; opacity: 1; margin-top: 8px; }
 .dock-top { min-height: 32px; margin-bottom: 0; }
 details.more-d > summary { list-style: none; cursor: pointer; font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 5px 11px; border: 1px solid var(--line2); border-radius: 99px; background: var(--surface2); display: inline-block; }
 details.more-d > summary::-webkit-details-marker { display: none; } details.more-d[open] > summary { color: var(--accent); border-color: var(--accent); }
 details.more-d[open] > .grp { margin-top: 8px; }
-@media (prefers-reduced-motion: reduce) { .dock-more { transition: none; } }
+
 .moq-sum { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; } .moq-sum .pill2 { background: var(--surface2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font-size: 11.5px; color: var(--muted); } .moq-sum b { font-family: var(--mono); color: var(--text); }
 tr.below td { background: color-mix(in srgb, var(--bad) 7%, transparent); }
 .mbadge { display: inline-block; padding: 1px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 700; } .mbadge.ok { background: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); } .mbadge.no { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); } .mbadge.na { background: var(--surface3); color: var(--muted); }
@@ -341,17 +341,13 @@ details.how li { margin: 5px 0; }
       <div><div class="lbl"><span>External grade</span><span id="cntExt" class="mono accent"></span></div><div class="ms" id="msExt" data-ph="ext grades"></div></div>
       <div><div class="lbl"><span>Supply condition</span><span id="cntSup" class="mono accent"></span></div><div class="ms" id="msSup" data-ph="supply conditions"></div></div>
       <div><div class="lbl"><span>Mode</span><span id="cntMod" class="mono accent"></span></div><div class="ms" id="msMod" data-ph="modes"></div></div>
-    </div>
-    <div class="dock-more"><div class="dock-more-in">
-      <div class="slicers">
+
         <div><div class="lbl"><span>Internal grade</span><span id="cntInt" class="mono accent"></span></div><div class="ms" id="msInt" data-ph="int grades"></div></div>
         <div><div class="lbl"><span>Remarks</span><span id="cntRem" class="mono accent"></span></div><div class="ms" id="msRem" data-ph="remarks"></div></div>
         <div><div class="lbl"><span>Thickness (mm)</span></div><div class="rng"><input id="slThkMin" type="number" class="field num" placeholder="min" /><input id="slThkMax" type="number" class="field num" placeholder="max" /></div></div>
         <div><div class="lbl"><span>Width (mm)</span></div><div class="rng"><input id="slWidMin" type="number" step="50" class="field num" placeholder="min" /><input id="slWidMax" type="number" step="50" class="field num" placeholder="max" /></div></div>
         <div><div class="lbl"><span id="slLenLbl">Packed MP length (m)</span></div><div class="rng"><input id="slLenMin" type="number" class="field num" placeholder="min" /><input id="slLenMax" type="number" class="field num" placeholder="max" /></div></div>
-      </div>
-      <label class="chk" style="margin-top:8px"><input type="checkbox" id="chkZero" /> Include BTR &le; 0, short close and hold</label>
-    </div></div>
+    </div>
     <div class="dock-foot">
       <div class="chips" id="presetChips">
         <button class="chip active" data-p="all">All active BTR</button>
@@ -361,7 +357,7 @@ details.how li { margin: 5px 0; }
         <button class="chip" data-p="super">High TPH</button>
         <button class="chip" data-p="drag">Low TPH</button>
       </div>
-      <button class="btn sm" id="btnMoreFilters" aria-expanded="false" onclick="var d=document.getElementById('gDock'),m=d.classList.toggle('more');this.setAttribute('aria-expanded',m);this.textContent=m?'Fewer filters':'More filters'">More filters</button>
+      <label class="chk"><input type="checkbox" id="chkZero" /> Include BTR &le; 0, short close and hold</label>
     </div>
   </div>
 </div>
