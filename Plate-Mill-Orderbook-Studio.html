@@ -1189,13 +1189,14 @@ function bubbleDrag(div, e) {
     if (!dragging && dist < 0.4 && sp < 0.15) return end();
     raf = requestAnimationFrame(tick);
   };
-  const move = ev => { const p = rel(ev); tx = p.x + grab.x; ty = p.y + grab.y; moved = Math.max(moved, Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY)); ev.preventDefault(); };
-  const up = () => {
-    dragging = false; tx = ox; ty = oy; document.removeEventListener('mousemove', move, true); document.removeEventListener('mouseup', up, true);
+  const move = ev => { const p = rel(ev); tx = p.x + grab.x; ty = p.y + grab.y; if (!ev.buttons) return up(ev); moved = Math.max(moved, Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY)); ev.preventDefault(); ev.stopPropagation(); };
+  const up = ev => {
+    if (ev && ev.stopPropagation) ev.stopPropagation(); if (!dragging) return;
+    dragging = false; removeEventListener('blur', up); tx = ox; ty = oy; document.removeEventListener('mousemove', move, true); document.removeEventListener('mouseup', up, true);
     if (moved < 4) { const it = ((REG[div._which] || [])[hv.curve] || [])[hv.idx]; if (it) onPlotPick(div._which, it); }
   };
   const end = () => { cancelAnimationFrame(raf); [ghost, ball, svg].forEach(n => n.remove()); div._drag = false; div._hv = null; div.style.cursor = ''; };
-  document.addEventListener('mousemove', move, true); document.addEventListener('mouseup', up, true); raf = requestAnimationFrame(tick);
+  document.addEventListener('mousemove', move, true); document.addEventListener('mouseup', up, true); addEventListener('blur', up); raf = requestAnimationFrame(tick);
 }
 function hideAllHover() { ['obPlot', 'histPlot'].forEach(id => { const d = $(id); if (d) hoverHide(d, true); }); const t = $('plTip'); if (t) t.classList.remove('on'); }
 function hoverHide(div, now) {
