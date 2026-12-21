@@ -332,12 +332,12 @@ details.how li { margin: 5px 0; }
 .tip { background: color-mix(in srgb, var(--surface) 58%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); border-radius: 14px; border-color: color-mix(in srgb, var(--text) 16%, transparent); }
 /* ---------- Visual refresh: quiet cards, clear KPI tiles, calmer controls ---------- */
 .kpis { gap: 14px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
-.kpi { padding: 16px 18px 15px; border-radius: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--kc, var(--accent)) 7%, var(--surface)) 0%, var(--surface) 70%); border: 1px solid color-mix(in srgb, var(--kc, var(--accent)) 22%, var(--line)); box-shadow: none; }
-.kpi::before { left: 18px; top: 0; bottom: auto; width: 28px; height: 3px; border-radius: 0 0 3px 3px; }
-.kpi .kl { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: .01em; color: var(--muted); }
-.kpi .kv2 { margin-top: 8px; font-size: 30px; font-weight: 600; letter-spacing: -.5px; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
+.kpi { padding: 0; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); box-shadow: none; overflow: hidden; }
+.kpi::before { content: none !important; display: none !important; }
+.kpi .kl { display: block; padding: 10px 16px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); background: color-mix(in srgb, var(--text) 4%, transparent); border-bottom: 1px solid var(--line); }
+.kpi .kv2 { margin: 0; padding: 14px 16px 0; font-size: 30px; font-weight: 600; letter-spacing: -.5px; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
 .kpi .kv2 small { font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--muted); margin-left: 2px; }
-.kpi .ks { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+.kpi .ks { margin: 0; padding: 6px 16px 14px; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
 .card { border-radius: 16px; padding: 18px 20px; }
 .card.stage { box-shadow: none; }
 .card-h { margin-bottom: 14px; }
@@ -357,8 +357,8 @@ details.how li { margin: 5px 0; }
 .tbl tbody tr:hover td { background: var(--hover); }
 .tab-panel { gap: 18px; }
 /* band tiles are <button>s: the shared theme pills every button, so force the rectangular rounded-corner KPI shape used on the other pages */
-html body #bandStrip .band { border-radius: 12px !important; min-height: 0 !important; height: auto !important; padding: 12px 16px !important; display: block; width: 100%; background: linear-gradient(180deg, color-mix(in srgb, var(--bc) 7%, var(--surface)) 0%, var(--surface) 75%) !important; border: 1px solid color-mix(in srgb, var(--bc) 25%, var(--line)) !important; box-shadow: inset 0 3px 0 -0px var(--bc) !important; overflow: hidden; }
-.band.on { box-shadow: inset 0 3px 0 var(--bc), 0 0 0 2px var(--bc) !important; }
+html body #bandStrip .band { border-radius: 12px !important; min-height: 0 !important; height: auto !important; padding: 12px 16px !important; display: block; width: 100%; background: linear-gradient(180deg, color-mix(in srgb, var(--bc) 7%, var(--surface)) 0%, var(--surface) 75%) !important; border: 1px solid color-mix(in srgb, var(--bc) 25%, var(--line)) !important; box-shadow: none !important; overflow: hidden; }
+.band.on { box-shadow: 0 0 0 2px var(--bc) !important; }
 .band .bt { font-size: 11px; }
 .band .bv { font-size: 24px; margin-top: 4px; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
 .band .bs { margin-top: 4px; }
@@ -622,7 +622,7 @@ html body #bandStrip .band { border-radius: 12px !important; min-height: 0 !impo
     <div class="kpi" style="--kc:var(--bad)"><div class="kl">Biggest untapped leak</div><div class="kv2">&minus;43.9 <small>TPH</small></div><div class="ks">Slab under-loading &mdash; 4.7&times; the &minus;9.3 SRPH loss</div></div>
   </div>
   <div id="pulseOb">
-    <div class="card-h" style="margin:4px 0 0"><div><h2>Your orderbook: how to lift TPH</h2><p class="sub" id="pulseObSub"></p></div></div>
+    <div class="card-h" style="margin:4px 0 8px"><div><h2>Your orderbook: how to lift TPH</h2><p class="sub" id="pulseObSub"></p></div></div>
     <div class="kpis" id="obKpis"></div>
     <div class="card"><h2 style="font-size:15px">What to do, in priority order</h2><p class="muted" style="margin:3px 0 10px">Generated from the orders in the current filter view.</p><div id="obInsights" style="display:flex;flex-direction:column;gap:8px"></div></div>
     <div class="grid-eq">
@@ -636,7 +636,7 @@ html body #bandStrip .band { border-radius: 12px !important; min-height: 0 !impo
     <div class="card"><h2 style="font-size:15px">15 orders with the biggest mill-hour saving</h2><p class="muted" style="margin:3px 0 10px">Hours saved if the order is rolled the better way, against rolling it alone as it stands.</p><div class="tbl-wrap"><table class="tbl"><thead><tr><th>SO / Item</th><th>Customer</th><th>Size</th><th>BTR (MT)</th><th>Now TPH</th><th>Best TPH</th><th>Gain</th><th>Hours saved</th><th>How</th></tr></thead><tbody id="obUpliftBody"></tbody></table></div></div>
     <div class="card"><h2 style="font-size:15px">Clubbing groups</h2><p class="muted" style="margin:3px 0 10px">Same internal grade, thickness, width and supply condition. Rolling them together fills the mother plate.</p><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Ext grade</th><th>Size</th><th>Supply</th><th>SOs</th><th>Combined BTR</th><th>Solo TPH</th><th>Clubbed TPH</th><th>Hours saved</th></tr></thead><tbody id="obClubBody"></tbody></table></div></div>
   </div>
-  <div class="card-h" style="margin:8px 0 0"><div><h2>Historical picture</h2><p class="sub">3-year actuals: where TPH is lost between the design ceiling and the calendar.</p></div></div>
+  <div class="card-h" style="margin:8px 0 8px"><div><h2>Historical picture</h2><p class="sub">3-year actuals: where TPH is lost between the design ceiling and the calendar.</p></div></div>
   <div class="grid-eq">
     <div class="card"><h2 style="font-size:15px">TPH loss waterfall: design ceiling &rarr; calendar output</h2><p class="muted" style="margin:3px 0 10px">The 82.0 TPH gap between the max-MP design ceiling (221.1) and calendar output (139.1)</p><div class="chart-box"><canvas id="waterfallChart"></canvas></div></div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
@@ -1083,7 +1083,7 @@ function layout2D(layout, f) {
 }
 // ---- hover: glowing point + dimmed surroundings + frosted-glass tooltip (all DOM, no chart redraw, so nothing flickers) ----
 function tipParse(src) {
-  const strip = h => h.replace(/<[^>]+>/g, ''), lines = String(src || '').split('<br>'), head = strip(lines.shift() || ''), secs = [[]];
+  const strip = h => h.replace(/<\/?(?:b|i|br|span)\b[^>]*>/g, ''), lines = String(src || '').split('<br>'), head = strip(lines.shift() || ''), secs = [[]];
   lines.forEach(l => { if (/^─{4,}/.test(l)) secs.push([]); else if (l.trim()) secs[secs.length - 1].push(l); });
   const [title, ...rest] = head.split(' · '), badge = rest.join(' · ');
   const body = secs.filter(x => x.length).map(sec => '<div class="pt-sec">' + sec.map(l => {
@@ -1123,6 +1123,7 @@ function hoverShow(div, ev) {
     tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
   }
 }
+function hideAllHover() { ['obPlot', 'histPlot'].forEach(id => { const d = $(id); if (d) hoverHide(d, true); }); const t = $('plTip'); if (t) t.classList.remove('on'); }
 function hoverHide(div, now) {
   clearTimeout(div._unT);
   const go = () => { if (div._gl) { div._gl.glow.style.opacity = 0; div._gl.veil.style.opacity = 0; } const tip = $('plTip'); if (tip) tip.classList.remove('on'); };
@@ -1143,7 +1144,7 @@ function drawPlot(divId, which, TB, layout) {
     div._bound = true;
     div.addEventListener('mousemove', e => { div._mx = e.clientX; div._my = e.clientY; }, true);
     div.on('plotly_hover', ev => hoverShow(div, ev));
-    div.on('plotly_unhover', () => hoverHide(div));
+    div.on('plotly_unhover', () => hoverHide(div)); div.addEventListener('mouseleave', () => hoverHide(div, true));
     div.on('plotly_click', ev => {
       const p = ev && ev.points && ev.points[0]; if (!p) return;
       const it = (REG[which][p.curveNumber] || [])[p.pointNumber]; if (it) onPlotPick(which, it);
@@ -2136,6 +2137,7 @@ function applyMapping() {
 // =============================================================================
 let activeTab = 'tab3d';
 function showTab(id) {
+  hideAllHover();
   activeTab = id;
   document.querySelectorAll('#mainNav .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === id));
