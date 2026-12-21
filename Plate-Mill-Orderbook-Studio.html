@@ -306,6 +306,11 @@ details.how li { margin: 5px 0; }
 @media (max-width: 1400px) { #hubFrameHeaderSlot button { width: 40px !important; height: 40px !important; min-width: 40px !important; min-height: 40px !important; max-width: 40px !important; max-height: 40px !important; padding: 0 !important; }
 #hubFrameHeaderSlot button img { width: 100% !important; height: 100% !important; border-radius: 50% !important; object-fit: cover !important; }
 .app-header h1 { margin: 0; }
+/* collapsible section */
+.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .3s cubic-bezier(.4,0,.2,1), opacity .25s ease; }
+.fold-in { min-height: 0; overflow: hidden; }
+.fold.is-closed { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .fold { transition: none; } }
 /* ---------- Visual refresh: quiet cards, clear KPI tiles, calmer controls ---------- */
 .kpis { gap: 14px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .kpi { padding: 16px 18px 15px; border-radius: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--kc, var(--accent)) 7%, var(--surface)) 0%, var(--surface) 70%); border: 1px solid color-mix(in srgb, var(--kc, var(--accent)) 22%, var(--line)); box-shadow: none; }
@@ -488,14 +493,17 @@ html body #bandStrip .band { border-radius: 12px !important; min-height: 0 !impo
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <div class="seg std" id="obTblSeg"><button data-v="moq" class="active">Order MOQ view</button><button data-v="top">Top 30 by TPH</button></div>
           <button class="btn good sm" data-dl="orders">&#11015; Orders + SRPH/TPH (.xlsx)</button>
+          <button class="btn sm" id="btnTblFold" aria-expanded="true" aria-controls="obTblFold">Collapse</button>
         </div>
       </div>
+      <div class="fold" id="obTblFold"><div class="fold-in">
       <div id="moqSummary" class="moq-sum"></div>
       <div class="tbl-wrap"><table class="tbl">
         <thead id="obTableHead"></thead>
         <tbody id="obTableBody"></tbody>
       </table></div>
       <div id="moqPager" class="pager"></div>
+      </div></div>
     </div>
   </div>
 
@@ -966,7 +974,7 @@ const state = {
   histLayer: 'hist', histSweet: false, sweetThr: 180, minSlabs: 0, histFace: 'iso', histSel: null,
   hoverFocus: 'both', bubbleCap: 450, obFace: 'iso', obSel: null, obBand: 'all', preset: 'all', showCloud: true, showStd: false,
   orders: [], filtered: [], beforeBand: [], groups: [], pinned: new Set(), plan: [], book: { name: 'EBTP-19.12.2026 (preloaded)', live: false },
-  upload: null, stdView: 'w', stdPick: 'best', rev: { hist: 0, ob: 0 }, optOn: false, opt: null, histBest: true, stdOrders: true, stdMetric: 'n', obTbl: 'moq', obDirty: false, moqPage: 0, moqPageSize: 50, physMetric: 'desTph', physSel: null, rendered: {}
+  upload: null, stdView: 'w', stdPick: 'best', rev: { hist: 0, ob: 0 }, optOn: false, opt: null, histBest: true, stdOrders: true, stdMetric: 'n', obTbl: 'moq', obDirty: false, moqPage: 0, moqPageSize: 15, physMetric: 'desTph', physSel: null, rendered: {}
 };
 
 function buildVoxels(raw, lenLabels, mode) {
@@ -1368,7 +1376,7 @@ function renderOrderTable() {
   $('obTblTitle').textContent = 'Order MOQ view'; if (state._pgRows !== rows) { state._pgRows = rows; state.moqPage = 0; }
   const PS = state.moqPageSize, pages = Math.max(1, Math.ceil(info.length / PS)); state.moqPage = Math.min(state.moqPage, pages - 1);
   $('obTblSub').textContent = `(${fmt(rows.length)} filtered orders, largest BTR first)`;
-  $('moqPager').innerHTML = info.length ? `<span class="muted">Showing ${fmt(state.moqPage * PS + 1)}–${fmt(Math.min(info.length, (state.moqPage + 1) * PS))} of ${fmt(info.length)}</span><span class="pgb"><button class="btn sm" data-pg="first" ${state.moqPage ? '' : 'disabled'}>&laquo;</button><button class="btn sm" data-pg="prev" ${state.moqPage ? '' : 'disabled'}>&lsaquo; Prev</button><b class="mono">Page ${state.moqPage + 1} / ${pages}</b><button class="btn sm" data-pg="next" ${state.moqPage < pages - 1 ? '' : 'disabled'}>Next &rsaquo;</button><button class="btn sm" data-pg="last" ${state.moqPage < pages - 1 ? '' : 'disabled'}>&raquo;</button></span><label class="ctl">Rows <select class="field" id="moqPageSize" style="width:auto;padding:2px 6px">${[25, 50, 100, 200].map(n => `<option ${n === PS ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : '';
+  $('moqPager').innerHTML = info.length ? `<span class="muted">Showing ${fmt(state.moqPage * PS + 1)}–${fmt(Math.min(info.length, (state.moqPage + 1) * PS))} of ${fmt(info.length)}</span><span class="pgb"><button class="btn sm" data-pg="first" ${state.moqPage ? '' : 'disabled'}>&laquo;</button><button class="btn sm" data-pg="prev" ${state.moqPage ? '' : 'disabled'}>&lsaquo; Prev</button><b class="mono">Page ${state.moqPage + 1} / ${pages}</b><button class="btn sm" data-pg="next" ${state.moqPage < pages - 1 ? '' : 'disabled'}>Next &rsaquo;</button><button class="btn sm" data-pg="last" ${state.moqPage < pages - 1 ? '' : 'disabled'}>&raquo;</button></span><label class="ctl">Rows <select class="field" id="moqPageSize" style="width:auto;padding:2px 6px">${[15, 25, 50, 100].map(n => `<option ${n === PS ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : '';
   $('moqSummary').innerHTML = [['ok', 'Meets MOQ', 'good'], ['club', 'Club to meet MOQ', 'warn'], ['no', 'Below MOQ', 'bad'], ['na', 'Size not in MOQ table', 'muted']].map(([k, l, c]) => `<div class="pill2"><span class="${c}">●</span> ${l}: <b>${grp[k][0]}</b> orders · <b>${fmt(grp[k][1])}</b> MT</div>`).join('') +
     '<div class="pill2">MOQ = plates per mother plate from the MOQ standard table (nearest size). Order plates = BTR ÷ piece weight.</div>';
   $('obTableHead').innerHTML = '<tr><th>SO / Item</th><th>Sold To Party</th><th>Ext Grade</th><th>Order size Thk×Wid×Len</th><th>MOQ std size</th><th>MOQ plates</th><th>MOQ MP len (m)</th><th>MOQ MP wt (t)</th><th>Order plates</th><th>MOQ cover</th><th>MOQ status</th><th>Order Qty</th><th>BTC</th><th>BTP</th><th>BTR (MT)</th><th>Realized TPH</th><th>MOQ std TPH</th><th>Δ TPH</th><th>Mode</th><th>Plan</th></tr>';
@@ -2047,6 +2055,7 @@ function bindEvents() {
   const ap = deb(applyOrderSlicers, 140);
   ['chkZero', ...Object.values(SL_NUM)].forEach(id => $(id).addEventListener('change', applyOrderSlicers));
   Object.values(SL_NUM).forEach(id => $(id).addEventListener('input', ap));
+  $('btnTblFold').addEventListener('click', () => { const c = $('obTblFold').classList.toggle('is-closed'); $('btnTblFold').textContent = c ? 'Expand' : 'Collapse'; $('btnTblFold').setAttribute('aria-expanded', String(!c)); });
   segBind('obTblSeg', v => { state.obTbl = v; renderOrderTable(); });
   $('chkHistBest').addEventListener('change', e => { state.histBest = e.target.checked; renderHist(); });
   $('stdOrders').addEventListener('change', e => { state.stdOrders = e.target.checked; renderStd(); });
