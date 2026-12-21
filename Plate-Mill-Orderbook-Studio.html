@@ -306,11 +306,30 @@ details.how li { margin: 5px 0; }
 @media (max-width: 1400px) { #hubFrameHeaderSlot button { width: 40px !important; height: 40px !important; min-width: 40px !important; min-height: 40px !important; max-width: 40px !important; max-height: 40px !important; padding: 0 !important; }
 #hubFrameHeaderSlot button img { width: 100% !important; height: 100% !important; border-radius: 50% !important; object-fit: cover !important; }
 .app-header h1 { margin: 0; }
+}
+}
 /* collapsible section */
 .fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .3s cubic-bezier(.4,0,.2,1), opacity .25s ease; }
 .fold-in { min-height: 0; overflow: hidden; }
 .fold.is-closed { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .fold { transition: none; } }
+/* hover glow + frosted-glass tooltip */
+.plot-shell { position: relative; }
+.pl-veil, .pl-glow { position: absolute; pointer-events: none; opacity: 0; transition: opacity .14s ease; z-index: 3; }
+.pl-glow { border-radius: 50%; transform: translate(-50%, -50%); mix-blend-mode: screen; }
+.pl-tip { position: fixed; z-index: 400; pointer-events: none; width: max-content; min-width: 250px; max-width: 380px; padding: 0; overflow: hidden; font-size: 12px; line-height: 1.45; color: var(--text); border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 58%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
+  border: 1px solid color-mix(in srgb, var(--text) 16%, transparent); box-shadow: 0 14px 40px rgba(0,0,0,.38), inset 0 1px 0 color-mix(in srgb, var(--text) 14%, transparent);
+  opacity: 0; transform: translateY(4px) scale(.98); transition: opacity .14s ease, transform .14s ease; }
+.pl-tip.on { opacity: 1; transform: none; }
+.pl-tip .pt-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 12.5px; background: linear-gradient(90deg, color-mix(in srgb, var(--tc, var(--accent)) 26%, transparent), transparent); border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent); border-left: 3px solid var(--tc, var(--accent)); }
+.pl-tip .pt-head span { font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; background: color-mix(in srgb, var(--tc, var(--accent)) 22%, transparent); }
+.pl-tip .pt-sec { padding: 8px 14px; display: flex; flex-direction: column; gap: 3px; } .pl-tip .pt-sec + .pt-sec { border-top: 1px solid color-mix(in srgb, var(--text) 10%, transparent); background: color-mix(in srgb, var(--text) 3%, transparent); }
+.pl-tip .pt-row { display: flex; justify-content: space-between; gap: 16px; } .pl-tip .pt-row span { color: var(--muted); } .pl-tip .pt-row b { font-family: var(--mono); font-weight: 600; text-align: right; }
+.pl-tip .pt-row.stack { flex-direction: column; gap: 0; } .pl-tip .pt-row.stack b { text-align: left; font-family: inherit; font-weight: 500; }
+.pl-tip .pt-sub { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tc, var(--accent)); margin-top: 2px; }
+.pl-tip .pt-note { color: var(--muted); }
+.tip { background: color-mix(in srgb, var(--surface) 58%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); border-radius: 14px; border-color: color-mix(in srgb, var(--text) 16%, transparent); }
 /* ---------- Visual refresh: quiet cards, clear KPI tiles, calmer controls ---------- */
 .kpis { gap: 14px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .kpi { padding: 16px 18px 15px; border-radius: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--kc, var(--accent)) 7%, var(--surface)) 0%, var(--surface) 70%); border: 1px solid color-mix(in srgb, var(--kc, var(--accent)) 22%, var(--line)); box-shadow: none; }
@@ -1062,6 +1081,49 @@ function layout2D(layout, f) {
   return { margin: { l: 64, r: 18, t: 12, b: 54 }, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: T.wall, showlegend: false, hovermode: 'closest', dragmode: 'pan', uirevision: layout.uirevision, hoverlabel: layout.hoverlabel,
     xaxis: Object.assign(ax(f.xt, rg[f.x], f.xs), { side: 'bottom' }), yaxis: Object.assign(ax(f.yt || lenTitle(), rg[f.y], f.ys), { side: 'left' }) };
 }
+// ---- hover: glowing point + dimmed surroundings + frosted-glass tooltip (all DOM, no chart redraw, so nothing flickers) ----
+function tipParse(src) {
+  const strip = h => h.replace(/<[^>]+>/g, ''), lines = String(src || '').split('<br>'), head = strip(lines.shift() || ''), secs = [[]];
+  lines.forEach(l => { if (/^─{4,}/.test(l)) secs.push([]); else if (l.trim()) secs[secs.length - 1].push(l); });
+  const [title, ...rest] = head.split(' · '), badge = rest.join(' · ');
+  const body = secs.filter(x => x.length).map(sec => '<div class="pt-sec">' + sec.map(l => {
+    const parts = l.split(/\s{2}\|\s{2}/), pairs = parts.map(x => x.match(/^<b>([^<]*?):<\/b>\s*([\s\S]*)$/));
+    if (pairs.every(Boolean)) return pairs.map(m => { const v = m[2]; return v.length > 34 ? `<div class="pt-row stack"><span>${m[1]}</span><b>${v}</b></div>` : `<div class="pt-row"><span>${m[1]}</span><b>${v}</b></div>`; }).join('');
+    if (/^<b>[^<]*<\/b>$/.test(l)) return `<div class="pt-sub">${strip(l)}</div>`;
+    return `<div class="pt-note">${l}</div>`;
+  }).join('') + '</div>').join('');
+  return `<div class="pt-head"><b>${title}</b>${badge ? `<span>${badge}</span>` : ''}</div>${body}`;
+}
+function hoverEls(div) {
+  if (div._gl) return div._gl;
+  const host = div.parentNode, mk = c => { const e = document.createElement('div'); e.className = c; host.appendChild(e); return e; };
+  div._gl = { veil: mk('pl-veil'), glow: mk('pl-glow') };
+  if (!$('plTip')) { const t = document.createElement('div'); t.id = 'plTip'; t.className = 'pl-tip'; document.body.appendChild(t); }
+  return div._gl;
+}
+function hoverShow(div, ev) {
+  const pt = ev && ev.points && ev.points[0]; if (!pt) return;
+  const t = div._tr && div._tr[pt.curveNumber], i = pt.pointNumber, bb = pt.bbox; if (!t || !bb) return;
+  clearTimeout(div._unT);
+  const els = hoverEls(div), m = t.marker || {}, at = v => (Array.isArray(v) ? v[i] : v);
+  const px = (bb.x0 + bb.x1) / 2, py = (bb.y0 + bb.y1) / 2, size = Math.max(10, +at(m.size) || 10);
+  let rgb = [79, 157, 255]; const cv = at(m.color);
+  if (typeof cv === 'number' && Number.isFinite(m.cmin) && m.cmax > m.cmin) rgb = scaleRGB((cv - m.cmin) / (m.cmax - m.cmin));
+  const c = rgb.join(','), x = div.offsetLeft + px, y = div.offsetTop + py, d = size * 2.8;
+  Object.assign(els.glow.style, { left: x + 'px', top: y + 'px', width: d + 'px', height: d + 'px', background: `radial-gradient(circle, rgba(${c},.95) 0%, rgba(${c},.55) 28%, rgba(${c},0) 70%)`, boxShadow: `0 0 ${size}px rgba(${c},.55)`, opacity: 1 });
+  Object.assign(els.veil.style, { left: div.offsetLeft + 'px', top: div.offsetTop + 'px', width: div.offsetWidth + 'px', height: div.offsetHeight + 'px', background: `radial-gradient(circle at ${px}px ${py}px, transparent 0, transparent ${size * 1.1}px, rgba(4,7,14,.42) ${size * 1.1 + 90}px)`, opacity: 1 });
+  const tip = $('plTip'); if (t.text && t.text[i]) {
+    tip.innerHTML = tipParse(Array.isArray(t.text) ? t.text[i] : t.text); tip.style.setProperty('--tc', `rgb(${c})`); tip.classList.add('on');
+    const r = div.getBoundingClientRect(), W = tip.offsetWidth, Hh = tip.offsetHeight; let tx = r.left + px + size + 14, ty = r.top + py - 20;
+    if (tx + W > innerWidth - 8) tx = r.left + px - size - 14 - W; tx = Math.max(8, tx); ty = Math.max(8, Math.min(ty, innerHeight - Hh - 8));
+    tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
+  }
+}
+function hoverHide(div, now) {
+  clearTimeout(div._unT);
+  const go = () => { if (div._gl) { div._gl.glow.style.opacity = 0; div._gl.veil.style.opacity = 0; } const tip = $('plTip'); if (tip) tip.classList.remove('on'); };
+  if (now) go(); else div._unT = setTimeout(go, 70);
+}
 function drawPlot(divId, which, TB, layout) {
   const div = $(divId);
   if (typeof Plotly === 'undefined') { div.innerHTML = '<div class="plot-msg"><div><b>Plotly could not be loaded.</b><br>Tried cdn.plot.ly, jsDelivr, cdnjs and unpkg &mdash; your network seems to block all of them.<br>Fix: download <a href="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.32.0/plotly.min.js" target="_blank" rel="noopener" style="color:var(--accent)">plotly.min.js</a> on any open connection, then load it here:<br><br><input type="file" class="plyFile" accept=".js"></div></div>'; return; }
@@ -1069,34 +1131,14 @@ function drawPlot(divId, which, TB, layout) {
   if (div._mode && div._mode !== mode) { Plotly.purge(div); div._bound = false; div.innerHTML = ''; }
   div._mode = mode;
   if (!div._ready) { div.innerHTML = ''; div._ready = true; }
-  // spare "spotlight" trace (always last): lights up the hovered point while the rest dims
-  const spot = Object.assign({ type: f ? 'scatter' : 'scatter3d', mode: 'markers', x: [], y: [], marker: { size: [], color: [], opacity: 1 }, hoverinfo: 'skip', showlegend: false }, f ? {} : { z: [] });
-  const traces = (f ? TB.traces.map(t => to2D(t, f)) : TB.traces.slice()).concat(spot), lay = f ? layout2D(layout, f) : Object.assign({}, layout);
+  const traces = f ? TB.traces.map(t => to2D(t, f)) : TB.traces, lay = f ? layout2D(layout, f) : Object.assign({}, layout);
   if (!f) { delete lay._face; delete lay._rg; }
-  REG[which] = TB.items; div._base = traces.map(t => (t.marker && typeof t.marker.opacity === 'number' ? t.marker.opacity : null)); div._tr = traces; div._hl = traces.length - 1; div._hk = null; clearTimeout(div._unT);
+  REG[which] = TB.items; div._tr = traces; hoverHide(div, true);
   Plotly.react(div, traces, lay, { responsive: true, displaylogo: false, scrollZoom: !!f, modeBarButtonsToRemove: f ? ['select2d', 'lasso2d'] : ['resetCameraLastSave3d'] });
   if (!div._bound) {
     div._bound = true;
-    const dimUpdate = (on) => { const idx = [], ops = []; div._base.forEach((b, k) => { if (k !== div._hl && b !== null) { idx.push(k); ops.push(on ? b * 0.55 : b); } }); return { idx, ops }; };
-    div.on('plotly_hover', ev => {
-      const pt = ev && ev.points && ev.points[0]; if (!pt || pt.curveNumber === div._hl) return;
-      clearTimeout(div._unT); const key = pt.curveNumber + ':' + pt.pointNumber; if (div._hk === key) return;
-      const t = div._tr[pt.curveNumber], i = pt.pointNumber, m = t && t.marker; if (!m || t.mode !== 'markers') return;
-      const at = v => (Array.isArray(v) ? v[i] : v), first = div._hk === null;
-      div._hk = key;
-      const upd = { x: [[t.x[i]]], y: [[t.y[i]]], 'marker.size': [[(at(m.size) || 8) * 1.5 + 4]], 'marker.color': [[at(m.color)]], 'marker.symbol': [[at(m.symbol) || 'circle']], 'marker.opacity': [1], 'marker.line.color': ['#ffffff'], 'marker.line.width': [2] };
-      if (t.z) upd.z = [[t.z[i]]]; if (m.colorscale) { upd['marker.colorscale'] = [m.colorscale]; upd['marker.cmin'] = [m.cmin]; upd['marker.cmax'] = [m.cmax]; }
-      Plotly.restyle(div, upd, [div._hl]);
-      if (first) { const d = dimUpdate(true); if (d.idx.length) Plotly.restyle(div, { 'marker.opacity': d.ops }, d.idx); }
-    });
-    div.on('plotly_unhover', () => {
-      clearTimeout(div._unT);
-      div._unT = setTimeout(() => {
-        if (div._hk === null) return; div._hk = null;
-        const d = dimUpdate(false), clr = { x: [[]], y: [[]], 'marker.size': [[]], 'marker.color': [[]] }; if (div._tr[div._hl].z) clr.z = [[]];
-        Plotly.restyle(div, clr, [div._hl]); if (d.idx.length) Plotly.restyle(div, { 'marker.opacity': d.ops }, d.idx);
-      }, 80);
-    });
+    div.on('plotly_hover', ev => hoverShow(div, ev));
+    div.on('plotly_unhover', () => hoverHide(div));
     div.on('plotly_click', ev => {
       const p = ev && ev.points && ev.points[0]; if (!p) return;
       const it = (REG[which][p.curveNumber] || [])[p.pointNumber]; if (it) onPlotPick(which, it);
@@ -1153,11 +1195,11 @@ function orderTip(o) {
     `<b>Packed MP:</b> ${o.pcsUsed} pcs/MP · ${o.packedMpLen} m (max ${o.maxMpl} m) · ${o.mpWt.toFixed(1)} MT<br>` +
     `<b>Realized TPH:</b> ${o.postTph}  |  <b>SRPH:</b> ${o.srph}  |  <b>Opt slab:</b> ${o.optSlab} MT<br>` +
     `<b>▣ MOQ std TPH:</b> ${o.moqTph != null ? o.moqTph.toFixed(1) + ` (cell ${m.thk}×${fmt(m.wid)}×${m.len}m${o.moqExact ? '' : ' ≈'}, MOQ ${m.moq})` : 'n/a (outside table)'}<br>` +
-    `<b>Order Qty Live:</b> ${fmt(o.orderQty, 1)} · <b>BTC:</b> ${fmt(o.btc, 1)} · <b>BTP:</b> ${fmt(o.btp, 1)} MT<br>` +
+    `<b>Order Qty Live:</b> ${fmt(o.orderQty, 1)}  |  <b>BTC:</b> ${fmt(o.btc, 1)}  |  <b>BTP:</b> ${fmt(o.btp, 1)}<br>` +
     `<b>BTR:</b> ${fmt(o.btr, 1)} MT  |  <b>Est. mill time:</b> ${o.hrs.toFixed(2)} h  |  <b>Slab stock:</b> ${fmt(o.slabStk, 1)} MT<br>` +
     `<b>Grade:</b> ${esc(o.extGrade)} / ${esc(o.intGrade)}<br>` +
-    `<b>Supply:</b> ${esc(o.supply)} · ${esc(o.route)} · <b>Mode:</b> ${esc(o.mode)}<br>` +
-    `<b>Remarks:</b> ${esc(o.remarks)} · ${esc(o.finStat)}` +
+    `<b>Supply:</b> ${esc(o.supply)}  |  <b>Route:</b> ${esc(o.route)}  |  <b>Mode:</b> ${esc(o.mode)}<br>` +
+    `<b>Remarks:</b> ${esc(o.remarks)}  |  <b>Finance:</b> ${esc(o.finStat)}` +
     orderBestTxt(o) +
     (o.clubCount > 1 ? `<br><b>🔗 Clubbing:</b> ${o.clubCount} SOs, ${fmt(o.clubBtr)} MT → ${o.clubTph} TPH (${o.clubGain >= 0 ? '+' : ''}${o.clubGain})` : '') +
     (o.slitElig ? `<br><b>✂ 2-wide slit:</b> eligible → ${o.slitTph} TPH (${o.slitGain >= 0 ? '+' : ''}${o.slitGain})` : '') +
@@ -1170,7 +1212,7 @@ function cloudTraces(TB, vox, scale, o) {
   const mk = (arr, k, op, hover, extra) => ({
     type: 'scatter3d', mode: 'markers', x: arr.map(v => v.avgThk), y: arr.map(v => v.avgWid), z: arr.map(v => v.avgLen),
     marker: Object.assign({ size: arr.map(v => sz(v) * k), color: arr.map(v => v.postTph), colorscale: RED_GREEN_SCALE, cmin: scale.min, cmax: scale.max, opacity: op, symbol: 'circle', line: { width: 0 }, showscale: false }, extra || {}),
-    hoverinfo: hover ? 'text' : 'skip', text: hover ? arr.map(cloudTip) : undefined, showlegend: false
+    hoverinfo: hover ? 'none' : 'skip', text: hover ? arr.map(cloudTip) : undefined, showlegend: false
   });
   const add = (arr, k, op, hover, extra) => { if (arr.length) TB.add(mk(arr, k, op, hover, extra), hover ? arr.map(v => ({ kind: 'vox', v })) : null); };
   const style = state.cloudStyle, op = o.opacity;
@@ -1192,7 +1234,7 @@ function stdTraces(TB, scale, o) {
     if (!arr.length) return;
     TB.add({ type: 'scatter3d', mode: 'markers', x: arr.map(r => r.thk), y: arr.map(r => r.wid), z: arr.map(z),
       marker: { size: sz, color: arr.map(r => r.tph), colorscale: RED_GREEN_SCALE, cmin: scale.min, cmax: scale.max, opacity: o.opacity, symbol: sym, line: { color: '#b79cff', width: 1.5 }, showscale: false },
-      hoverinfo: o.hover ? 'text' : 'skip', text: o.hover ? arr.map(stdTip) : undefined, showlegend: false }, o.hover ? arr.map(r => ({ kind: 'std', r })) : null);
+      hoverinfo: o.hover ? 'none' : 'skip', text: o.hover ? arr.map(stdTip) : undefined, showlegend: false }, o.hover ? arr.map(r => ({ kind: 'std', r })) : null);
   });
 }
 function ringTrace(TB, pts, color, size) {
@@ -1321,7 +1363,7 @@ function renderOb() {
     shown.forEach(o => pts.push({ x: o.thk, y: o.wid, z: lenOf(o) }));
     TB.add({ type: 'scatter3d', mode: 'markers', x: shown.map(o => o.thk), y: shown.map(o => o.wid), z: shown.map(lenOf),
       marker: { size: shown.map(o => (5 + 24 * Math.sqrt(Math.max(0, o.btr) / maxB)) * state.nodeScale), color: shown.map(o => o.tph), colorscale: RED_GREEN_SCALE, cmin: scale.min, cmax: scale.max, opacity: 0.96, symbol: shown.map(o => (o.moq && o.btr < o.moq.mwt ? 'square' : 'circle')), line: { color: THEME[state.theme].ttl, width: 1 }, showscale: false },
-      hoverinfo: focus === 'cloud' ? 'skip' : 'text', text: focus === 'cloud' ? undefined : shown.map(orderTip), showlegend: false }, focus === 'cloud' ? null : shown.map(o => ({ kind: 'ord', o })));
+      hoverinfo: focus === 'cloud' ? 'skip' : 'none', text: focus === 'cloud' ? undefined : shown.map(orderTip), showlegend: false }, focus === 'cloud' ? null : shown.map(o => ({ kind: 'ord', o })));
   }
   const pinPts = shown.filter(o => state.pinned.has(o.id)).map(o => ({ x: o.thk, y: o.wid, z: lenOf(o) }));
   ringTrace(TB, pinPts, '#fbbf24', 20 * state.nodeScale);
