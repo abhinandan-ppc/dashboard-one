@@ -330,6 +330,21 @@ details.how li { margin: 5px 0; }
 .pl-tip .pt-sub { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tc, var(--accent)); margin-top: 2px; }
 .pl-tip .pt-note { color: var(--muted); }
 .tip { background: color-mix(in srgb, var(--surface) 58%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); border-radius: 14px; border-color: color-mix(in srgb, var(--text) 16%, transparent); }
+/* roll coach controls */
+.coach-ctl { display: grid; grid-template-columns: minmax(200px, .8fr) repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+@media (max-width: 1100px) { .coach-ctl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cc-grp { display: flex; flex-direction: column; gap: 9px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--text) 3%, transparent); }
+.cc-t { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.cc-hrs { display: flex; align-items: baseline; justify-content: space-between; font-size: 12px; color: var(--muted); } .cc-hrs b { font-family: var(--mono); font-size: 26px; font-weight: 600; color: var(--text); }
+.cc-cap input[type=range] { width: 100%; accent-color: var(--accent); } .cc-scale { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--faint); font-family: var(--mono); }
+.sw { position: relative; display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+.sw input { position: absolute; opacity: 0; pointer-events: none; }
+.sw i { flex: none; position: relative; width: 34px; height: 20px; border-radius: 99px; background: var(--surface3); border: 1px solid var(--line2); transition: background .18s ease, border-color .18s ease; }
+.sw i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform .18s ease, background .18s ease; }
+.sw input:checked + i { background: var(--accent); border-color: var(--accent); } .sw input:checked + i::after { transform: translateX(14px); background: #fff; }
+.sw input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sw span { display: flex; flex-direction: column; line-height: 1.25; } .sw b { font-size: 12.5px; font-weight: 600; } .sw small { font-size: 10.5px; color: var(--faint); }
+@media (prefers-reduced-motion: reduce) { .sw i, .sw i::after { transition: none; } }
 /* ---------- Visual refresh: quiet cards, clear KPI tiles, calmer controls ---------- */
 .kpis { gap: 14px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .kpi { padding: 0; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); box-shadow: none; overflow: hidden; }
@@ -695,19 +710,32 @@ html body #bandStrip .band { border-radius: 12px !important; min-height: 0 !impo
         <button class="btn good" id="btnPlanXlsx">&#11015; Export roll plan (.xlsx)</button>
       </div>
     </div>
-    <div class="dock" style="display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:12px">
-      <div class="ctl">Net run hours <input type="range" id="planHrs" min="16" max="24" step="0.5" value="22" /><b id="planHrsVal">22.0h</b></div>
-      <label class="chk"><input type="checkbox" id="fFI" checked /> FI released / ready</label>
-      <label class="chk"><input type="checkbox" id="fPay" checked /> With pay only</label>
-      <label class="chk"><input type="checkbox" id="fNon" checked /> Non-HTC only</label>
-      <label class="chk"><input type="checkbox" id="fSlab" /> Slab stock first</label>
-      <label class="chk"><input type="checkbox" id="fClub" checked /> Apply mother-plate clubbing</label>
-      <label class="chk"><input type="checkbox" id="fRing" /> Ring-fence low TPH (&lt;130)</label>
-      <label class="chk"><input type="checkbox" id="fSeq" /> Mill-friendly sequence (width &darr;)</label>
-      <span class="faint" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em">Optimizer</span>
-      <label class="chk" title="Allocate in whole mother plates; skip orders smaller than one MOQ mother plate unless they can be clubbed"><input type="checkbox" id="optMoq" checked /> Respect MOQ</label>
-      <label class="chk" title="Only roll what the slab stock covers (slab stock &times; yield)"><input type="checkbox" id="optSlab" /> Slab stock only</label>
-      <label class="chk" title="Roll slit-eligible orders 2-wide when that lifts TPH"><input type="checkbox" id="optSlit" checked /> Allow 2-wide slit</label>
+    <div class="coach-ctl">
+      <div class="cc-grp cc-cap">
+        <div class="cc-t">Capacity</div>
+        <div class="cc-hrs"><span>Net run hours</span><b id="planHrsVal">22.0h</b></div>
+        <input type="range" id="planHrs" min="16" max="24" step="0.5" value="22" />
+        <div class="cc-scale"><span>16 h</span><span>24 h</span></div>
+      </div>
+      <div class="cc-grp">
+        <div class="cc-t">Which orders</div>
+        <label class="sw"><input type="checkbox" id="fFI" checked /><i></i><span><b>FI released / ready</b><small>Cleared by finance</small></span></label>
+        <label class="sw"><input type="checkbox" id="fPay" checked /><i></i><span><b>With pay only</b><small>Payment received</small></span></label>
+        <label class="sw"><input type="checkbox" id="fNon" checked /><i></i><span><b>Non-HTC only</b><small>Skip heat-treat route</small></span></label>
+        <label class="sw"><input type="checkbox" id="fSlab" /><i></i><span><b>Slab stock first</b><small>Orders with slabs ahead</small></span></label>
+      </div>
+      <div class="cc-grp">
+        <div class="cc-t">Plan rules</div>
+        <label class="sw"><input type="checkbox" id="fClub" checked /><i></i><span><b>Mother-plate clubbing</b><small>Combine matching orders</small></span></label>
+        <label class="sw"><input type="checkbox" id="fRing" /><i></i><span><b>Ring-fence low TPH</b><small>Keep orders under 130 TPH apart</small></span></label>
+        <label class="sw"><input type="checkbox" id="fSeq" /><i></i><span><b>Mill-friendly sequence</b><small>Widest first, then narrower</small></span></label>
+      </div>
+      <div class="cc-grp">
+        <div class="cc-t">Optimizer</div>
+        <label class="sw" title="Allocate in whole mother plates; skip orders smaller than one MOQ mother plate unless they can be clubbed"><input type="checkbox" id="optMoq" checked /><i></i><span><b>Respect MOQ</b><small>Whole mother plates only</small></span></label>
+        <label class="sw" title="Only roll what the slab stock covers (slab stock x yield)"><input type="checkbox" id="optSlab" /><i></i><span><b>Slab stock only</b><small>Roll only what slabs cover</small></span></label>
+        <label class="sw" title="Roll slit-eligible orders 2-wide when that lifts TPH"><input type="checkbox" id="optSlit" checked /><i></i><span><b>Allow 2-wide slit</b><small>When it lifts TPH</small></span></label>
+      </div>
     </div>
     <div id="optReport"></div>
     <div id="planCampaigns"></div>
@@ -1123,6 +1151,12 @@ function hoverShow(div, ev) {
     tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
   }
 }
+// the popup only belongs to the 3D / 2D charts: drop it the moment the pointer is anywhere else, the page scrolls, or the chart is hidden
+document.addEventListener('mousemove', e => { const t = $('plTip'); if (t && t.classList.contains('on') && !(e.target.closest && e.target.closest('#obPlot, #histPlot'))) hideAllHover(); }, true);
+addEventListener('scroll', () => { const t = $('plTip'); if (t && t.classList.contains('on')) hideAllHover(); }, { passive: true, capture: true });
+addEventListener('blur', () => hideAllHover());
+document.addEventListener('mouseleave', () => hideAllHover());
+setInterval(() => { const t = $('plTip'); if (t && t.classList.contains('on') && !['obPlot', 'histPlot'].some(id => { const d = $(id); return d && d.offsetParent !== null && d.matches(':hover'); })) hideAllHover(); }, 250);
 function hideAllHover() { ['obPlot', 'histPlot'].forEach(id => { const d = $(id); if (d) hoverHide(d, true); }); const t = $('plTip'); if (t) t.classList.remove('on'); }
 function hoverHide(div, now) {
   clearTimeout(div._unT);
