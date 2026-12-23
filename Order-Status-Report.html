@@ -1581,26 +1581,27 @@ function Dashboard({rawRows,rawArr,headers,fileName}){
         </div>
         </div>
 
-        {headerMobile&&<div className="app-header-filter-actions mobile-header-controls" style={{display:'flex',gap:6,alignItems:'center',flexShrink:0}}>
-        <button onClick={()=>setReleasedOnly(v=>!v)} title="Released Orders" aria-label="Released Orders" style={{height:44,padding:'0 12px',borderRadius:'var(--radius-pill)',
+        {headerMobile&&<div className="app-header-filter-actions mobile-header-controls" style={{display:'flex',gap:8,alignItems:'center',flexShrink:0,marginLeft:'auto'}}>
+        <button onClick={()=>setReleasedOnly(v=>!v)} title="Released Orders" style={{height:34,width:releasedOnly?40:34,padding:0,borderRadius:'var(--radius-pill)',
           border:`1.5px solid ${releasedOnly?C.sky:'var(--bdrHi)'}`,background:releasedOnly?'var(--sky-bg)':'var(--s2)',
-          color:releasedOnly?C.sky:'var(--dim)',fontFamily:F.h,fontSize:11.5,fontWeight:700,cursor:'pointer',
-          display:'inline-flex',alignItems:'center',justifyContent:'center',gap:5,
-          textTransform:'uppercase',transition:'all .15s',flexShrink:0,whiteSpace:'nowrap'}}>
+          color:releasedOnly?C.sky:'var(--dim)',fontFamily:F.h,fontSize:13,fontWeight:700,cursor:'pointer',
+          display:'flex',alignItems:'center',justifyContent:'center',gap:2,
+          textTransform:'uppercase',transition:'all .15s',flexShrink:0}}>
           <svg className="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#checkCircle"/></svg>
-          <span>{releasedOnly?'Released':'Released Orders'}</span>
         </button>
-        <button onClick={clearAll} disabled={!anyFilterActive} title="Clear Filters" aria-label="Clear Filters" style={{height:44,padding:'0 12px',borderRadius:'var(--radius-pill)',
+        <button onClick={clearAll} disabled={!anyFilterActive} title="Clear Filters" style={{height:34,width:34,padding:0,borderRadius:'var(--radius-pill)',
           border:'1.5px solid var(--bdrHi)',background:'var(--s2)',color:anyFilterActive?C.rose:'var(--mute)',
-          fontFamily:F.h,fontSize:11.5,fontWeight:700,cursor:anyFilterActive?'pointer':'default',
-          display:'inline-flex',alignItems:'center',justifyContent:'center',gap:5,
-          textTransform:'uppercase',transition:'all .15s',flexShrink:0,whiteSpace:'nowrap'}}>
-          ✕<span>Clear Filters</span>
+          fontFamily:F.h,fontSize:15,fontWeight:700,cursor:anyFilterActive?'pointer':'default',
+          display:'flex',alignItems:'center',justifyContent:'center',
+          textTransform:'uppercase',transition:'all .15s',flexShrink:0}}>
+          ✕
         </button>
         </div>}
 
-        {headerMobile&&<div className="mobile-header-details" style={{fontSize:11,fontFamily:F.m,color:'var(--mute)',textAlign:'left',lineHeight:1.3}}>
-          <div style={{color:'var(--dim)'}}>{fileName}</div>
+        {headerMobile&&<div className="mobile-header-details" style={{width:'100%',fontSize:11,fontFamily:F.m,color:'var(--mute)',textAlign:'left',lineHeight:1.5,
+          maxHeight:scrolled?0:50,opacity:scrolled?0:1,overflow:'hidden',
+          transition:'max-height .2s ease,opacity .2s ease'}}>
+          <div style={{color:'var(--dim)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{fileName}</div>
           <div>EBTP loaded: <b style={{color:'var(--text)'}}>{ebtpDateLabel}</b></div>
           <div>{fmt(filtered.length,0)} / {fmt(rows.length,0)} rows</div>
         </div>}
@@ -2078,7 +2079,6 @@ function App(){
               <h1>Order Status Report</h1>
             </div>
           </div>
-          <div className="mobile-header-details mobile-meta-only">Order Status</div>
           {!mob&&<div style={{flex:1}}/>}
           <div id="hubFrameHeaderSlot" style={{display:'flex',gap:8,alignItems:'center',flexShrink:0,justifyContent:'flex-start'}}/>
         </div>

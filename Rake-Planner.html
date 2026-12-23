@@ -294,12 +294,6 @@ thead tr th:last-child{border-radius:0 var(--radius-xs) 0 0}
    buttons' own inline style attributes. */
 #hubFrameHeaderSlot button{width:40px !important;height:40px !important;min-width:40px !important;min-height:40px !important;max-width:40px !important;max-height:40px !important;padding:0 !important;border-radius:999px !important;box-sizing:border-box !important;}
 #hubFrameHeaderSlot button img{width:100% !important;height:100% !important;border-radius:50% !important;object-fit:cover !important;}
-@media (max-width:768px){
-  .page-rake .app-header .rake-header-subrow,
-  .page-rake .app-header .app-header-actions{display:contents!important}
-  .page-rake .app-header .mobile-header-controls > button{height:36px!important;min-height:36px!important;min-width:36px!important;width:auto!important;padding:0 11px!important;font-size:12px!important}
-  .page-rake .app-header .mobile-header-details{flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:0 6px!important}
-}
 </style>
 </head>
 <body class="page-rake">
@@ -8425,9 +8419,8 @@ function App(){
           <div style={{fontFamily:F.h,fontWeight:800,fontSize:17,letterSpacing:'-.01em',color:'var(--text)',whiteSpace:'nowrap',lineHeight:1.2,textAlign:'left'}}>Rake Planner</div>
         </div>
       </div>
-      <div className="mobile-header-details mobile-meta-only">Rake Planning</div>
       {!headerMobile&&<div style={{flex:1}}/>}
-      <div id="hubFrameHeaderSlot" style={{display:'flex',gap:8,alignItems:'center',flexShrink:0}}/>
+      <div id="hubFrameHeaderSlot" style={{display:'flex',gap:8,alignItems:'center',flexShrink:0,justifyContent:headerMobile?'center':'flex-start',width:headerMobile?'100%':'auto'}}/>
     </div>
     </div>
     {/* Spacer reserving the fixed header's visual footprint in the flex flow below (mobile header is sticky, so it reserves its own space and needs no spacer) */}
@@ -8578,23 +8571,15 @@ function App(){
         <DestinationMappingButton/>
         <button onClick={()=>exportEBTPWithMapping(rows)}
           title="Export full EBTP raw file with _State, _Region, _Siding appended as last 3 columns"
-          style={{height:headerMobile?44:34,width:'auto',padding:headerMobile?'0 12px':'0 16px',borderRadius:'var(--radius-pill)',
+          style={{height:headerMobile?34:34,width:headerMobile?34:'auto',padding:headerMobile?0:'0 16px',borderRadius:'var(--radius-pill)',
             border:'1.5px solid rgba(91,163,217,.35)',background:'rgba(91,163,217,.12)',
-            color:C.sky,fontFamily:F.h,fontSize:12,fontWeight:700,
+            color:C.sky,fontFamily:F.h,fontSize:headerMobile?15:12,fontWeight:700,
             textTransform:'uppercase',cursor:'pointer',
             display:'flex',alignItems:'center',justifyContent:'center',gap:5,transition:'all .15s',flexShrink:0,whiteSpace:'nowrap'}}
           onMouseEnter={e=>e.currentTarget.style.background='rgba(91,163,217,.22)'}
           onMouseLeave={e=>e.currentTarget.style.background='rgba(91,163,217,.12)'}>
-          ↓{headerMobile?' EBTP':' EBTP+Map'}
+          ↓{!headerMobile&&' EBTP+Map'}
         </button>
-        {headerMobile&&<button onClick={()=>fileRef.current.click()} style={{height:44,padding:'0 12px',
-          borderRadius:'var(--radius-pill)',border:'1.5px solid var(--amber)',
-          background:'color-mix(in srgb,var(--amber) 12%,transparent)',
-          color:C.amber,fontFamily:F.h,fontSize:12,fontWeight:700,
-          textTransform:'uppercase',cursor:'pointer',
-          display:'flex',alignItems:'center',gap:5,transition:'all .15s',flexShrink:0,whiteSpace:'nowrap'}}>
-          ↑ New File
-        </button>}
       </div>
 
       {!headerMobile&&<div className="rake-header-search" style={{position:'relative',flex:'1 1 200px',maxWidth:360}}>
@@ -8615,12 +8600,12 @@ function App(){
 
       {!headerMobile&&<div className="rake-header-spacer" style={{flex:1}}/>}
 
-      {fileDate?<div className="rake-header-status mobile-header-details" style={{fontSize:11,fontFamily:F.m,color:'var(--mute)',
-        textAlign:headerMobile?'left':'right',lineHeight:headerMobile?1.25:1.6,flexShrink:0}}>
-        <div style={{color:'var(--dim)',maxWidth:headerMobile?'100%':200,overflow:'hidden',
+      {fileDate&&!headerMobile&&<div className="rake-header-status" style={{fontSize:11,fontFamily:F.m,color:'var(--mute)',
+        textAlign:'right',lineHeight:1.6,flexShrink:0}}>
+        <div style={{color:'var(--dim)',maxWidth:200,overflow:'hidden',
           textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{fileName}</div>
         <div>{fileDate.toLocaleDateString('en-GB')}</div>
-      </div>:<div className="mobile-header-details mobile-meta-only">Rake Planning</div>}
+      </div>}
 
       <div className="app-header-actions mobile-header-navigation" style={{display:'flex',gap:headerMobile?12:10,flexWrap:'wrap',justifyContent:headerMobile?'center':'flex-start',
         alignItems:'center',width:headerMobile?'100%':'auto',paddingTop:headerMobile?8:0,borderTop:headerMobile?'1px solid var(--bdr)':'none'}}>

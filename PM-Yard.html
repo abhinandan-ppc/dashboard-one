@@ -681,11 +681,21 @@ html[data-theme-style="neomorph"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
   .jspl-brand-text { display: flex; flex-direction: column; gap: 1px; }
   .jspl-divider { display: none; }
 
-  /* Row 2: comfortable action strip */
+  /* Row 1 (cont.): Action Buttons - fixed width, sit to the right of the
+     logo/title on the same row as .brand (both order:1, so they share the
+     first flex line; no explicit width/basis so they never force a wrap). */
   .h-actions {
-    display: flex; gap: 6px; align-items: center; justify-content: flex-start;
-    padding: 8px 0 0; flex-shrink: 0; background: transparent; border: none; box-shadow: none;
-    backdrop-filter: none; -webkit-backdrop-filter: none; margin-left: 0;
+  display: flex; gap: 8px; align-items: center; justify-content: flex-end;
+  padding: 4px 0; /* Added vertical padding to prevent animation clipping */
+  flex-shrink: 0; background: transparent; border: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; margin-left: 0;
+  order: 1;
+}
+
+  /* Row 2: hub-injected Home/Refresh/Theme/User controls get their own
+     centered row below row 1; flex-basis:100% forces the line break. */
+  #hubFrameHeaderSlot {
+    order: 2 !important; flex-shrink: 0 !important; flex-basis: 100% !important; justify-content: center !important;
+    width: 100%; box-sizing: border-box; border-top: 1px solid var(--br); padding-top: 10px; margin-top: 2px;
   }
 
 .btn { 
@@ -699,13 +709,19 @@ html[data-theme-style="neomorph"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
 .btn:hover { background: var(--input-hover); transform: translateY(-1px); }
 .btn:active { transform: scale(0.96); box-shadow: none; } /* Shrinks slightly on click for a tactile feel */
 
-  /* Comfortable mobile action pills with legible 11.5px text. */
+  /* Compact mobile text labels; the full accessible button names remain
+     in the markup. Keep the same four actions without emoji-only controls. */
   #btn-analysis, #btn-export, #btn-upload-dd, #btn-ctrl {
-    font-size: 11.5px !important; padding: 0 10px !important; width: auto !important; height: 36px !important;
-    min-height: 36px !important; min-width: 36px !important; justify-content: center; align-items: center; gap: 5px; position: relative;
+    font-size: 0 !important; padding: 0; width: 44px; height: 44px; justify-content: center; align-items: center; gap: 0; position: relative;
   }
-  .h-actions button > svg.ui-icon { margin: 0; width: 14px; height: 14px; }
-  #btn-analysis .caret, #btn-upload-dd .caret { display: none !important; }
+  #btn-analysis::before, #btn-export::before, #btn-upload-dd::before, #btn-ctrl::before {
+    display:none;
+  }
+  #btn-analysis::before { content: "Analysis"; }
+  #btn-export::before { content: "Export"; }
+  #btn-upload-dd::before { content: "Upload"; }
+  #btn-ctrl::before { content: "Settings"; }
+  .h-actions button>svg.ui-icon{margin:0;width:18px;height:18px}
 
   /* Row 3: KPIs */
   .kpi-dashboard {
@@ -753,17 +769,19 @@ html[data-theme-style="neomorph"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
 }
 
 @media (max-width: 768px) {
-  /* Ultra-compact: identity + hub Row 1, slim actions Row 2, compact KPI strip Row 3. */
+  /* Shared mobile-header roles are a two-column grid; keep the action buttons
+     beside the logo on row 1 and the compact KPI strip on its own row. */
   html body.page-pm header.mobile-header .h-actions {
-    grid-column: 1 / -1 !important; grid-row: 2 !important;
-    justify-self: stretch !important; width: 100% !important;
+    grid-column: 2 !important; grid-row: 1 !important;
+    justify-self: end !important; width: auto !important;
   }
-  html body.page-pm header.mobile-header .dropdown-wrapper { flex-shrink: 0 !important; }
   html body.page-pm header.mobile-header .kpi-dashboard {
-    grid-column: 1 / -1 !important; grid-row: 3 !important;
-    width: 100% !important; margin: 0 !important; padding: 5px 0 0 !important;
-    border-top: 1px solid var(--bdr) !important;
+    grid-column: 1 / -1 !important; grid-row: 2 !important;
+    width: 100% !important; margin: 0 !important; padding: 0 !important;
     gap: 4px !important;
+  }
+  html body.page-pm header.mobile-header #hubFrameHeaderSlot:not(:empty) {
+    grid-column: 1 / -1 !important; grid-row: 3 !important;
   }
   html body.page-pm header.mobile-header .kpi-pill { gap: 4px !important; }
   html body.page-pm header.mobile-header .kpi-group { padding: 0 4px !important; gap: 2px !important; }
@@ -916,8 +934,7 @@ html[data-theme-style="neomorph"] .dropdown-panel .ctab.on {
       <h1>Plate Yard 3D</h1>
     </div>
   </div>
-  <div class="mobile-header-details mobile-meta-only">Angul · Plate Mill</div>
-
+  
   <div class="kpi-dashboard">
   
   <!-- PILL 1: LOGISTICS -->

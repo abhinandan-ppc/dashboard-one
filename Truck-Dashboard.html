@@ -331,9 +331,15 @@ tbody tr:nth-child(even):not(.state-row):not(:hover){background:rgba(var(--prima
   .page-truck .app-header-shell{margin-bottom:18px!important}
   .page-truck .header-spacer{height:0!important}
   .page-truck .truck-brand{flex:1 1 100%}
-  .page-truck .truck-brand .jspl-logo{width:32px!important;height:20px!important;max-width:32px!important;max-height:20px!important}
-  .truck-header-actions{width:100%;flex:1 1 100%;justify-content:flex-start;gap:6px;margin-left:0;overflow-x:visible!important;flex-wrap:wrap!important}
-  .rules{flex:1 1 100%;min-width:0;justify-content:flex-start;text-align:left;font-size:11px!important;line-height:1.35!important;white-space:normal!important}
+  .truck-header-actions{width:100%;flex:1 1 100%;justify-content:flex-start;gap:10px;margin-left:0}
+  .rules{flex:1;min-width:0;justify-content:flex-start;text-align:left}
+  .page-truck .truck-brand .jspl-logo{height:24px!important;max-width:82px!important}
+  .page-truck .truck-brand-copy h1{font-size:17px}
+  .kpi-grid{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+  .block{padding:12px}
+  .upload-card{flex-direction:row;align-items:stretch}
+  .mf-bar .btn{margin-left:0}
+  .page-truck .db-table{min-width:720px}
   .page-truck .truck-brand-copy .subtitle{font-size:11px}
   .page-truck .view-switch{gap:6px}
   .truck-toolbar{align-items:stretch}
@@ -399,8 +405,7 @@ tbody tr:nth-child(even):not(.state-row):not(:hover){background:rgba(var(--prima
         <div class="subtitle">FTL-first dispatch planning · ODC-safe truck loads</div>
       </div>
     </div>
-    <div class="mobile-header-details mobile-meta-only">FTL dispatch · ODC-safe</div>
-    <div class="truck-header-actions mobile-header-controls">
+    <div class="truck-header-actions mobile-header-details">
       <div class="rules">
         <span>40 → 32 → 28/26 MT priority · ODC mix ≥ 60% or pure · clubbing ≤ 100&nbsp;km · max 2 customers/truck</span>
       </div>

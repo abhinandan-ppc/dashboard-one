@@ -90,14 +90,15 @@ a { color: var(--primary); }
 @media (max-width: 640px) {
   .top-wrapper{padding:8px 0 0;position:sticky}
   .header-spacer{display:none}
-  .top-bar{padding:10px 12px;gap:8px}
-  .hd h1{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .top-bar{padding:12px;gap:12px;flex-wrap:wrap;align-items:center}
+  .hd h1{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .jspl-divider{display:none}
   .jspl-brand-text{display:none}
   .hd{justify-content:flex-start;text-align:left;flex:1;min-width:0}
   .hd>div{width:100%;min-width:0}
-  .jspl-logo{width:34px;height:22px}
+  .jspl-logo{width:34px;height:16px}
   .hd .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #hubFrameHeaderSlot{justify-content:center;width:100%;border-top:1px solid var(--br);padding-top:12px}
 }
 /* Mobile header geometry. Two problems, both from this page being the only one
    that nests .top-wrapper (which is also .app-header-shell) INSIDE the padded
@@ -146,8 +147,9 @@ a { color: var(--primary); }
 .hd h1 { font-size: 17px; font-weight: 800; margin: 0; }
 .sub { font-size: 12px; color: var(--tm); line-height: 1.5; }
 .hd .sub { font-size: 12.5px; margin-top: 4px; transition: max-height .2s ease, opacity .2s ease, margin-top .2s ease; }
-@media (max-width: 768px) {
-  .page-admin .hd .sub { display: none !important; }
+@media (max-width: 640px) {
+  .hd .sub { max-height: 40px; opacity: 1; overflow: hidden; }
+  .hd .sub.hdr-sub-collapsed { max-height: 0; opacity: 0; margin-top: 0; }
 }
 .hd-actions { display: flex; align-items: center; gap: 10px; }
 .btn { padding: 9px 16px; border-radius: var(--radius-pill); font-weight: 700; font-size: 13px; background: var(--input-bg); color: var(--tx); border:  1px solid var(--glass-border); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
@@ -288,7 +290,6 @@ a { color: var(--primary); }
         </div>
       </div>
       </div>
-      <div class="mobile-header-details mobile-meta-only" id="signedInAsMobile">Access Management</div>
       <div id="hubFrameHeaderSlot" style="display:flex;gap:8px;align-items:center;flex-shrink:0"></div>
     </div>
   </div>
@@ -437,10 +438,8 @@ async function api(path, opts){
 // so it now returns the name and email directly and there is nothing to fetch.
 function showSignedInAs(me){
   var el = document.getElementById('signedInAs');
-  var mobEl = document.getElementById('signedInAsMobile');
-  if(!me) return;
-  if(el) el.textContent = 'Signed in as ' + (me.name || me.email) + ' (' + me.email + ')';
-  if(mobEl) mobEl.textContent = me.email || me.name || 'Access Management';
+  if(!el || !me) return;
+  el.textContent = 'Signed in as ' + (me.name || me.email) + ' (' + me.email + ')';
 }
 
 // Mobile-only: collapse the "Signed in as..." subtitle on scroll (reappears at scroll-top),

@@ -84,17 +84,15 @@ input, select { font: inherit; color: var(--text); }
 .app-header .view-tabs button.tab + button.tab::before { content: ''; position: absolute; left: 0; top: 50%; height: 16px; width: 1px; transform: translateY(-50%); background: var(--bdr); transition: opacity .15s; }
 .app-header .view-tabs button.tab.active::before, .app-header .view-tabs button.tab.active + button.tab::before { opacity: 0; }
 .app-header .view-tabs button.tab.active { background: var(--primary) !important; color: var(--on-primary, #fff) !important; }
-.app-header .h-actions { display: inline-flex; align-items: center !important; align-self: center; flex-wrap: wrap; gap: 8px; max-width: 100%; }
-.app-header #bookStatusTag.pill { display: inline-flex; align-items: center; align-self: center; height: 40px; max-width: none; padding: 0 14px; white-space: nowrap; margin-left: auto; }
+.app-header .h-actions { display: inline-flex; align-items: center !important; align-self: center; flex-wrap: wrap; gap: 8px; max-width: 100%; margin-left: auto; }
 .app-header .h-actions > button { display: inline-flex; align-items: center; justify-content: center; height: 40px; min-height: 0; padding: 0 16px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .app-header .h-actions .pill { display: inline-flex; align-items: center; height: 40px; max-width: none; padding: 0 14px; white-space: nowrap; }
 .app-header #hubFrameHeaderSlot:empty { display: none; }
 .app-header #hubFrameHeaderSlot:not(:empty) { display: inline-flex; align-items: center; align-self: center; }
 @media (min-width: 769px) and (max-width: 1480px) {
   .app-header .mobile-header-identity { order: 1; flex: 0 0 auto; }
-  .app-header #bookStatusTag.pill { order: 2; margin-left: auto !important; flex: 0 1 auto; min-width: 0; }
-  .app-header .h-actions.mobile-header-controls { order: 3; margin-left: 0 !important; flex: 0 0 auto; min-width: 0; flex-wrap: nowrap; }
-  .app-header #hubFrameHeaderSlot:not(:empty) { order: 4; flex-shrink: 0; }
+  .app-header .h-actions.mobile-header-controls { order: 2; margin-left: auto !important; flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
+  .app-header #hubFrameHeaderSlot:not(:empty) { order: 3; flex-shrink: 0; }
   .app-header #mainNav.view-tabs { order: 5; margin: 0 auto !important; }
 }
 @media (min-width: 769px) and (max-width: 1020px) {
@@ -104,14 +102,11 @@ input, select { font: inherit; color: var(--text); }
   .app-header .mobile-header-identity .eyebrow { font-size: 9.5px !important; }
   .app-header .mobile-header-identity h1 { font-size: 15.5px !important; }
   .app-header .h-actions { gap: 6px; }
-  .app-header #bookStatusTag.pill,
   .app-header .h-actions .pill { display: inline-block; flex: 0 1 auto; min-width: 0; max-width: 240px; height: 34px; line-height: 32px; overflow: hidden; text-overflow: ellipsis; padding: 0 10px; font-size: 11px; text-align: center; vertical-align: middle; }
-  .app-header #bookStatusTag.pill::before,
   .app-header .h-actions .pill::before { display: inline-block; vertical-align: middle; margin-right: 6px; margin-top: -2px; }
   .app-header .h-actions > button { height: 34px; padding: 0 10px; font-size: 11.5px; flex-shrink: 0; }
 }
 @media (min-width: 769px) and (max-width: 840px) {
-  .app-header #bookStatusTag.pill,
   .app-header .h-actions .pill { max-width: 120px; }
   .app-header .h-actions > button { padding: 0 9px; }
 }
@@ -574,40 +569,41 @@ html[data-reduce-transparency="1"] :is(.ms-pop, .tip, .pl-tip, .toast, .modal-bo
 
 @media (max-width: 768px) {
   .app-header-shell { position: static !important; transform: none !important; left: auto !important; margin-bottom: var(--space-stack-sm, 16px) !important; }
-  html body.page-plate .app-header-shell .app-header.mobile-header { column-gap: 8px !important; row-gap: 8px !important; }
-  /* Compact, comfortable common-row layout:
-     Row 1: Logo + comfortable Title / #bookStatusTag subline + 36x36 Hub icons.
-     Row 2: Scrollable tabs (left) + Upload/Columns (right) on ONE shared row.
-     Row 3: Comfortable single-line collapsible Filters bar. */
-  html body.page-plate .app-header.mobile-header #bookStatusTag.pill {
-    grid-column: 1 / 3 !important; grid-row: 1 !important;
-    align-self: end !important; justify-self: start !important;
-    display: flex !important; flex-wrap: nowrap !important; align-items: center !important;
-    white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important;
-    width: auto !important; height: auto !important; min-height: 0 !important; max-width: calc(100% - 42px) !important;
-    margin: 0 0 0 42px !important; line-height: 1.25 !important; font-size: 11px !important;
-    border: 0 !important; border-radius: 0 !important;
-    background: transparent !important; box-shadow: none !important; padding: 0 !important;
+  html body.page-plate .app-header.mobile-header {
+    grid-template-columns: minmax(0, 1fr) !important;
+    row-gap: 10px !important;
   }
-  html body.page-plate .app-header.mobile-header #bookStatusTag.pill::before { flex: 0 0 auto; width: 6px; height: 6px; margin-right: 5px; margin-top: 0; }
+  html body.page-plate .app-header.mobile-header .mobile-header-identity {
+    grid-column: 1 / -1 !important;
+    grid-row: 1 !important;
+    order: initial !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
   html body.page-plate .app-header.mobile-header .h-actions.mobile-header-controls {
-    grid-column: 3 !important;
+    grid-column: 1 / -1 !important;
     grid-row: 2 !important;
-    justify-content: flex-end !important;
-    width: auto !important;
-    gap: 4px !important;
-    padding: 8px 0 0 8px !important;
+    order: initial !important;
+    justify-self: stretch !important;
+    width: 100% !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    padding: 8px 0 0 !important;
     border-top: 1px solid var(--bdr) !important;
-    border-left: 1px solid var(--bdr) !important;
-    overflow-x: visible !important;
   }
-  html body.page-plate .app-header.mobile-header .h-actions.mobile-header-controls > button {
-    height: 36px !important; min-height: 36px !important; min-width: 0 !important;
-    padding: 0 10px !important; font-size: 11.5px !important;
+  html body.page-plate .app-header.mobile-header .h-actions .pill {
+    flex: 1 1 auto;
+    min-width: 120px;
+    max-width: none;
+    height: 36px;
+    padding: 0 10px;
+    font-size: 11px;
   }
   html body.page-plate .app-header.mobile-header #mainNav.view-tabs {
-    grid-column: 1 / 3 !important;
-    grid-row: 2 !important;
+    grid-column: 1 / -1 !important;
+    grid-row: 3 !important;
+    order: initial !important;
     width: 100% !important;
     justify-content: flex-start !important;
     flex-wrap: nowrap !important;
@@ -615,35 +611,30 @@ html[data-reduce-transparency="1"] :is(.ms-pop, .tip, .pl-tip, .toast, .modal-bo
     overscroll-behavior-inline: contain;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    margin: 0 !important;
-    padding: 8px 6px 0 0 !important;
-    border: 0 !important;
-    border-top: 1px solid var(--bdr) !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
+    margin: 2px 0 !important;
+    padding: 4px !important;
   }
   html body.page-plate .app-header.mobile-header #mainNav.view-tabs::-webkit-scrollbar { display: none; }
   html body.page-plate .app-header.mobile-header #mainNav.view-tabs > button.tab {
     width: auto !important;
     min-width: max-content !important;
-    height: 36px !important;
-    min-height: 36px !important;
+    height: 38px !important;
+    min-height: 38px !important;
     padding: 0 12px !important;
     font-size: 12px !important;
   }
+  html body.page-plate .app-header.mobile-header #hubFrameHeaderSlot:not(:empty) {
+    grid-column: 1 / -1 !important;
+    grid-row: 4 !important;
+    order: initial !important;
+  }
   html body.page-plate .app-header.mobile-header #gDock {
     grid-column: 1 / -1 !important;
-    grid-row: 3 !important;
+    grid-row: 5 !important;
     order: initial !important;
-    margin-top: 0 !important;
+    margin-top: 2px !important;
   }
-  html body.page-plate .app-header.mobile-header #gDock > .dock-in { padding-top: 8px !important; }
-  html body.page-plate .app-header.mobile-header #gDock .dock-top { flex-wrap: nowrap !important; align-items: center !important; gap: 8px !important; }
-  html body.page-plate .app-header.mobile-header #gDock .dock-title { display: none !important; }
-  html body.page-plate .app-header.mobile-header #gDock .dock-sum { display: flex !important; align-items: center !important; width: 100% !important; flex-wrap: nowrap !important; gap: 6px !important; justify-content: flex-end !important; }
-  html body.page-plate .app-header.mobile-header #gDock #fltSummary { display: block !important; flex: 1 1 auto !important; min-width: 0 !important; font-size: 11px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; text-align: left !important; }
-  html body.page-plate .app-header.mobile-header #gDock .dock-sum .btn { height: 34px !important; min-height: 34px !important; padding: 0 10px !important; font-size: 11.5px !important; flex-shrink: 0 !important; }
+  html body.page-plate .app-header.mobile-header #gDock > .dock-in { padding-top: 10px; }
   .dock-mob-toggle { display: inline-flex; }
   .app-header #gDock:not(.is-open) #dockBody { display: none; }
   .app-header #gDock.is-open #dockBody { display: block; padding-top: 6px; }
@@ -711,8 +702,8 @@ html[data-reduce-transparency="1"] :is(.ms-pop, .tip, .pl-tip, .toast, .modal-bo
     <button class="tab" data-tab="tabPhysics">SRPH &times; Max MP</button>
     <button class="tab" data-tab="tabCoach">Roll Coach</button>
   </nav>
-  <span id="bookStatusTag" class="pill mobile-header-details">Loading&hellip;</span>
   <div class="h-actions mobile-header-controls">
+    <span id="bookStatusTag" class="pill">Loading&hellip;</span>
     <button type="button" id="btnUpload" title="Upload daily EBTP .xlsx / .xls / .csv orderbook (or drop it anywhere on the page)">Upload</button>
     <input type="file" id="globalFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
     <button type="button" id="btnMapper" title="Review / change column mapping">Columns</button>
