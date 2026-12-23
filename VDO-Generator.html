@@ -230,14 +230,15 @@ tr:hover td{background:var(--input-hover)}
   #sumCards{gap:10px}
   .tabs{flex-wrap:wrap;gap:8px}
   .btn,.btn.ghost{padding:11px 18px}
-  /* Icon-only header action buttons on mobile: these buttons already carry an
-     inline SVG icon plus a text label (span or bare text node), so we just
-     collapse the label via font-size:0 and re-square the button — no ::before
-     content-injection needed since the icon isn't an emoji glyph. */
-  #uploadBtn{font-size:0;padding:0;width:40px;height:40px;justify-content:center;gap:0}
-  .hdr-r #uploadBtn svg{width:18px;height:18px;flex-shrink:0}
+  /* Unified Layout B on mobile: upload control keeps its clear text label on Row 3. */
+  #uploadBtn{width:auto!important;height:44px!important;min-height:44px!important;padding:0 14px!important;font-size:12px!important;justify-content:center;gap:6px!important}
+  .hdr-r #uploadBtn svg{width:16px;height:16px;flex-shrink:0}
   .sub,#status.status{display:none}
   .jspl-brand-text,.jspl-divider{display:none}
+}
+@media (max-width:768px){
+  html body.page-vdo .mobile-header:has(#fileBadge[style*="flex"]) .vdo-idle-meta{display:none!important}
+  html body.page-vdo .mobile-header .hdr-r #uploadBtn > span:not(.spinner){display:inline!important}
 }
 @media (max-width:560px){
   #sumCards{grid-template-columns:1fr}
@@ -247,9 +248,9 @@ tr:hover td{background:var(--input-hover)}
   .header-spacer{height:0}
   .top-bar{padding:10px;gap:0}
   .hdr-r button:not(#uploadBtn){min-height:44px}
-  #uploadBtn{width:44px;height:44px;min-height:44px;max-height:44px;box-sizing:border-box}
+  #uploadBtn{width:auto!important;height:44px;min-height:44px;max-height:44px;box-sizing:border-box}
   #themeToggle{width:44px;height:44px}
-  .hdr-r{justify-content:center;gap:10px 8px}
+  .hdr-r{justify-content:flex-start;gap:8px}
   #dist{gap:10px}
   .panel{margin-bottom:14px}
   .panel h2{margin-bottom:12px}
@@ -276,6 +277,7 @@ tr:hover td{background:var(--input-hover)}
          Order-Status-Report.html's header order (brand/title → status block → controls):
          the upload action moved into .hdr-r so the badge is no longer stranded on the far
          side of the buttons. -->
+    <div class="mobile-header-details mobile-meta-only vdo-idle-meta">Value of Delayed Orders</div>
     <div class="file-badge" id="fileBadge" style="display:none">
       <div id="fname"></div>
       <div>EBTP loaded: <b id="fSnapshot"></b></div>

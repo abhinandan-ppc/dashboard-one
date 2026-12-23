@@ -113,22 +113,18 @@ body.file-dragging .upload-summary{outline:2px solid var(--primary)}
 .upload-panel-body{padding:16px 20px 18px}
 @media(max-width:600px){.upload-summary{padding:12px 14px}.upload-panel-body{padding:14px}}
 @media (max-width:768px){
-  /* Keep the header's custom wrapping while mapping controls onto shared roles:
-     identity, then a centered action row, status, and the hub navigation slot. */
-  html body.page-trace .app-header.mobile-header{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:6px 8px!important;padding:8px 12px!important;min-height:0!important}
-  html body.page-trace .mobile-header .mobile-header-identity{gap:8px!important;flex:1 1 auto;width:auto!important}
-  html body.page-trace .mobile-header .mobile-header-controls{flex:1 1 100%!important;width:100%!important;justify-content:center!important;flex-wrap:wrap!important;gap:4px!important;border:0!important;border-top:1px solid var(--bdr)!important;padding:6px 0 0!important;margin:0!important;order:2}
+  /* Inherit the unified Layout B mobile-header grid: identity Row 1,
+     data status left + hub nav right Row 2, data source/upload controls Row 3. */
   html body.page-trace .mobile-header .upload-summary-status{display:none!important}
-  html body.page-trace .mobile-header #uploadButton{width:auto!important;gap:4px!important;padding:0 8px!important;border-left:0!important}
-  html body.page-trace .mobile-header #dataSourceSwitch{width:auto!important;flex:0 0 auto!important;flex-wrap:nowrap!important;justify-content:center;padding:0!important}
-  html body.page-trace .mobile-header #dataSourceSwitch .view-tab{min-height:44px;padding:0 10px!important}
-  html body.page-trace .mobile-header :is(.mobile-header-details,#fileBadge){flex:1 1 100%!important;width:100%!important;justify-content:flex-start!important;order:3!important;border:0!important;padding:0!important;margin:0!important;font-size:11px!important;line-height:1.2!important}
-  html body.page-trace .mobile-header #hubFrameHeaderSlot:not(:empty){flex:1 1 100%!important;width:100%!important;justify-content:center!important;order:4;border-top:1px solid var(--bdr)!important;padding:6px 0 0!important;margin:0!important;gap:6px!important}
+  html body.page-trace .mobile-header #uploadButton{width:auto!important;height:44px!important;min-height:44px!important;gap:6px!important;padding:0 12px!important;border-left:1px solid var(--bdr)!important;flex-shrink:0!important}
+  html body.page-trace .mobile-header #dataSourceSwitch{width:auto!important;flex:0 0 auto!important;flex-wrap:nowrap!important;justify-content:flex-start;padding:2px!important}
+  html body.page-trace .mobile-header #dataSourceSwitch .view-tab{min-height:40px;height:40px;padding:0 12px!important;font-size:12px!important}
+  html body.page-trace .mobile-header #dataStatus{flex-wrap:nowrap!important;white-space:nowrap!important}
+  html body.page-trace .mobile-header #dataStatusText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-@media (max-width:360px){
-  html body.page-trace .mobile-header #uploadButton{width:44px!important;min-width:44px!important;padding:0!important;justify-content:center}
-  html body.page-trace .mobile-header #uploadButton .upload-summary-copy,
-  html body.page-trace .mobile-header #uploadButton::after{display:none!important}
+@media (max-width:359px){
+  html body.page-trace .mobile-header #dataSourceSwitch .view-tab{padding:0 10px!important;font-size:11.5px!important}
+  html body.page-trace .mobile-header #uploadButton{padding:0 10px!important}
 }
 @media (max-width:480px){
   .page-trace .app-header{padding:8px 12px!important}
