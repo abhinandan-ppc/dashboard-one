@@ -47,6 +47,12 @@ html,body{min-height:100%}
 .header-status{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--tm);font-weight:700;white-space:nowrap}
 .header-status .dot{width:7px;height:7px;border-radius:50%;background:var(--bdrHi);flex-shrink:0}
 .header-status.live .dot{background:var(--green)}
+@media (min-width:769px) and (max-width:1180px){
+  .page-trace .app-header .app-header-brand{order:1}
+  .page-trace .app-header #dataStatus{order:2;margin-left:auto}
+  .page-trace .app-header #hubFrameHeaderSlot:not(:empty){order:3}
+  .page-trace .app-header .app-header-tools{order:4;flex:0 0 100%;width:100%;margin-left:0;justify-content:space-between;padding-top:8px;border-top:1px solid var(--bdr)}
+}
 
 /* One vertical rhythm for every top-level block, matching the shared contract
    the other dashboards use (--space-stack, one step down on mobile).

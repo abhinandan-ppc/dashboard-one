@@ -168,6 +168,19 @@ input:focus{outline:none;border-color:var(--amber) !important;box-shadow:var(--s
 .rake-entry-toggle::after{content:'';position:absolute;inset:0}
 .rake-entry-heading .rake-select{position:relative;z-index:1}
 html body.page-rake .rake-predictor .rake-entry-toggle{position:static!important;scale:none!important}
+.rake-header-subrow{display:contents}
+@media(min-width:769px) and (max-width:1500px){
+  .page-rake .app-header .app-header-brand-row{order:1}
+  .page-rake .app-header .rake-header-spacer{display:none!important}
+  .page-rake .app-header .rake-header-status{order:2;margin-left:auto!important}
+  .page-rake .app-header .app-header-actions{order:3;margin-left:auto!important}
+  .page-rake .app-header .rake-header-status + .app-header-actions{margin-left:0!important}
+  .page-rake .app-header .rake-header-subrow{order:4;flex:0 0 100%;width:100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--bdr)}
+  .page-rake .app-header .rake-header-search{max-width:none!important;flex:1 1 220px!important}
+}
+@media(min-width:769px) and (max-width:960px){
+  .page-rake .app-header .rake-header-status > div:first-child{max-width:140px!important}
+}
 html body.page-rake .rake-predictor .rake-entry-toggle:focus{outline:none!important}
 .rake-entry-heading:has(.rake-entry-toggle:focus-visible){outline:2px solid var(--primary);outline-offset:-3px}
 .rake-entry-toggle{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1;min-width:0;padding:0;background:transparent;border:0;color:inherit;cursor:pointer;text-align:left}
@@ -8526,6 +8539,7 @@ function App(){
 
       </div>
 
+      <div className="rake-header-subrow">
       <div className="app-header-filter-actions mobile-header-controls" style={{display:'flex',alignItems:'center',gap:8}}>
       {/* Hamburger on narrow */}
       {isNarrow&&<button onClick={()=>setSideOpen(o=>!o)} aria-label="Filters" style={{
@@ -8568,7 +8582,7 @@ function App(){
         </button>
       </div>
 
-      {!headerMobile&&<div style={{position:'relative',flex:'1 1 200px',maxWidth:360}}>
+      {!headerMobile&&<div className="rake-header-search" style={{position:'relative',flex:'1 1 200px',maxWidth:360}}>
         <span style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',
           color:'var(--mute)',fontSize:16,pointerEvents:'none'}}>⌕</span>
         <input style={{...inp,paddingLeft:34,paddingRight:srch?34:12,fontSize:13,
@@ -8582,10 +8596,11 @@ function App(){
           color:C.amber,cursor:'pointer',fontSize:12,padding:'3px 8px',
           fontFamily:F.b,fontWeight:600}} title="Clear">✕</button>}
       </div>}
+      </div>
 
-      {!headerMobile&&<div style={{flex:1}}/>}
+      {!headerMobile&&<div className="rake-header-spacer" style={{flex:1}}/>}
 
-      {fileDate&&!headerMobile&&<div style={{fontSize:11,fontFamily:F.m,color:'var(--mute)',
+      {fileDate&&!headerMobile&&<div className="rake-header-status" style={{fontSize:11,fontFamily:F.m,color:'var(--mute)',
         textAlign:'right',lineHeight:1.6,flexShrink:0}}>
         <div style={{color:'var(--dim)',maxWidth:200,overflow:'hidden',
           textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{fileName}</div>

@@ -77,21 +77,44 @@ input, select { font: inherit; color: var(--text); }
 .app-header .mobile-header-identity > div { display: flex; flex-direction: column; justify-content: center; gap: 3px; }
 .app-header .mobile-header-identity .eyebrow, .app-header .mobile-header-identity h1 { margin: 0 !important; padding: 0 !important; line-height: 1.1 !important; }
 .app-header .jspl-logo { align-self: center; }
-.app-header .view-tabs { display: inline-flex !important; align-items: center; gap: 0; padding: 4px; background: var(--input-bg); border: 1px solid var(--bdr); border-radius: var(--radius-pill); align-self: center; }
+.app-header .view-tabs { display: inline-flex !important; align-items: center; gap: 0; padding: 4px; max-width: 100%; overflow-x: auto; scrollbar-width: none; background: var(--input-bg); border: 1px solid var(--bdr); border-radius: var(--radius-pill); align-self: center; }
+.app-header .view-tabs::-webkit-scrollbar { display: none; }
 .app-header .view-tabs button.tab { position: relative; display: inline-flex; align-items: center; justify-content: center; height: 34px; min-height: 0; padding: 0 16px; font-size: 12.5px; font-weight: 600; white-space: nowrap; background: transparent !important; border: 0 !important; border-radius: var(--radius-pill) !important; box-shadow: none !important; color: var(--tx) !important; }
 .app-header .view-tabs button.tab:hover:not(.active) { background: var(--hover) !important; }
 .app-header .view-tabs button.tab + button.tab::before { content: ''; position: absolute; left: 0; top: 50%; height: 16px; width: 1px; transform: translateY(-50%); background: var(--bdr); transition: opacity .15s; }
 .app-header .view-tabs button.tab.active::before, .app-header .view-tabs button.tab.active + button.tab::before { opacity: 0; }
 .app-header .view-tabs button.tab.active { background: var(--primary) !important; color: var(--on-primary, #fff) !important; }
-.app-header .h-actions { align-items: center !important; align-self: center; margin-left: auto; }
+.app-header .h-actions { display: inline-flex; align-items: center !important; align-self: center; flex-wrap: wrap; gap: 8px; max-width: 100%; margin-left: auto; }
 .app-header .h-actions > button { display: inline-flex; align-items: center; justify-content: center; height: 40px; min-height: 0; padding: 0 16px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .app-header .h-actions .pill { display: inline-flex; align-items: center; height: 40px; max-width: none; padding: 0 14px; white-space: nowrap; }
 .app-header #hubFrameHeaderSlot:empty { display: none; }
-.app-header #gDock { order: 10; flex: 0 0 100%; min-width: 0; width: 100%; background: transparent; border-top: 1px solid var(--bdr); padding: 0; margin-top: 10px; display: grid; grid-template-rows: 1fr; opacity: 1;
+.app-header #hubFrameHeaderSlot:not(:empty) { display: inline-flex; align-items: center; align-self: center; }
+@media (min-width: 769px) and (max-width: 1480px) {
+  .app-header .mobile-header-identity { order: 1; flex: 0 0 auto; }
+  .app-header .h-actions.mobile-header-controls { order: 2; margin-left: auto !important; flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
+  .app-header #hubFrameHeaderSlot:not(:empty) { order: 3; flex-shrink: 0; }
+  .app-header #mainNav.view-tabs { order: 5; margin: 0 auto !important; }
+}
+@media (min-width: 769px) and (max-width: 1020px) {
+  .app-header-shell .app-header.mobile-header { column-gap: 8px !important; padding: 10px 14px !important; }
+  .app-header .mobile-header-identity { gap: 8px !important; }
+  .app-header .mobile-header-identity .jspl-logo { width: 38px !important; height: 18px !important; }
+  .app-header .mobile-header-identity .eyebrow { font-size: 9.5px !important; }
+  .app-header .mobile-header-identity h1 { font-size: 15.5px !important; }
+  .app-header .h-actions { gap: 6px; }
+  .app-header .h-actions .pill { display: inline-block; flex: 0 1 auto; min-width: 0; max-width: 240px; height: 34px; line-height: 32px; overflow: hidden; text-overflow: ellipsis; padding: 0 10px; font-size: 11px; text-align: center; vertical-align: middle; }
+  .app-header .h-actions .pill::before { display: inline-block; vertical-align: middle; margin-right: 6px; margin-top: -2px; }
+  .app-header .h-actions > button { height: 34px; padding: 0 10px; font-size: 11.5px; flex-shrink: 0; }
+}
+@media (min-width: 769px) and (max-width: 840px) {
+  .app-header .h-actions .pill { max-width: 120px; }
+  .app-header .h-actions > button { padding: 0 9px; }
+}
+.app-header #gDock { order: 10; flex: 0 0 100%; min-width: 0; width: 100%; background: transparent; border-top: 1px solid var(--bdr); padding: 0; margin-top: 2px; display: grid; grid-template-rows: 1fr; opacity: 1;
   transition: grid-template-rows .32s cubic-bezier(.4,0,.2,1), opacity .22s ease, margin-top .32s cubic-bezier(.4,0,.2,1), border-color .32s; }
-.app-header #gDock > .dock-in { min-height: 0; padding-top: 10px; transition: padding .32s cubic-bezier(.4,0,.2,1); }
-.app-header-shell .app-header.mobile-header { row-gap: 0 !important; transition: padding .32s cubic-bezier(.4,0,.2,1); }
-.app-header-shell.is-collapsed #gDock { grid-template-rows: 0fr; opacity: 0; margin-top: 0; border-top-color: transparent; overflow: hidden; pointer-events: none; }
+.app-header #gDock > .dock-in { min-height: 0; padding-top: 12px; transition: padding .32s cubic-bezier(.4,0,.2,1); }
+.app-header-shell .app-header.mobile-header { row-gap: 12px !important; column-gap: var(--header-gap, 16px) !important; transition: padding .32s cubic-bezier(.4,0,.2,1); }
+.app-header-shell.is-collapsed #gDock { grid-template-rows: 0fr; opacity: 0; margin-top: -12px; border-top-color: transparent; overflow: hidden; pointer-events: none; }
 .app-header-shell.is-collapsed #gDock > .dock-in { overflow: hidden; padding-top: 0; }
 .app-header-shell.is-collapsed #gDock { border-top-width: 0; }
 @media (prefers-reduced-motion: reduce) { .app-header #gDock { transition: none; } }
@@ -548,7 +571,7 @@ html[data-reduce-transparency="1"] :is(.ms-pop, .tip, .pl-tip, .toast, .modal-bo
   .app-header-shell { position: static !important; transform: none !important; left: auto !important; margin-bottom: var(--space-stack-sm, 16px) !important; }
   html body.page-plate .app-header.mobile-header {
     grid-template-columns: minmax(0, 1fr) !important;
-    row-gap: 8px !important;
+    row-gap: 10px !important;
   }
   html body.page-plate .app-header.mobile-header .mobile-header-identity {
     grid-column: 1 / -1 !important;
@@ -588,7 +611,7 @@ html[data-reduce-transparency="1"] :is(.ms-pop, .tip, .pl-tip, .toast, .modal-bo
     overscroll-behavior-inline: contain;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    margin: 0 !important;
+    margin: 2px 0 !important;
     padding: 4px !important;
   }
   html body.page-plate .app-header.mobile-header #mainNav.view-tabs::-webkit-scrollbar { display: none; }
@@ -609,8 +632,9 @@ html[data-reduce-transparency="1"] :is(.ms-pop, .tip, .pl-tip, .toast, .modal-bo
     grid-column: 1 / -1 !important;
     grid-row: 5 !important;
     order: initial !important;
-    margin-top: 4px !important;
+    margin-top: 2px !important;
   }
+  html body.page-plate .app-header.mobile-header #gDock > .dock-in { padding-top: 10px; }
   .dock-mob-toggle { display: inline-flex; }
   .app-header #gDock:not(.is-open) #dockBody { display: none; }
   .app-header #gDock.is-open #dockBody { display: block; padding-top: 6px; }

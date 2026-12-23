@@ -639,10 +639,11 @@ html[data-theme-style="neomorph"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
   header { flex-wrap: wrap; padding: 12px 16px; align-items: center; }
   .brand { order: 1; margin-right: auto; }
   .h-actions { order: 2; }
+  #hubFrameHeaderSlot { order: 3; }
   
   /* Force KPIs to their own full-width row below the buttons */
   .kpi-dashboard {
-    order: 3; width: 100%; flex-basis: 100%; margin-top: 8px;
+    order: 4; width: 100%; flex-basis: 100%; margin-top: 8px;
     justify-content: flex-start; padding: 4px; /* no shadow to clear since the groups are flat */
     -webkit-overflow-scrolling: touch; scroll-snap-type: x mandatory;
   }
@@ -651,6 +652,17 @@ html[data-theme-style="neomorph"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
   /* Push panels and their toggle buttons down to clear the 2-row header */
   .panel { top: var(--panel-top, 143px); }
   .side-toggle-btn { top: 24px; }
+}
+@media (min-width: 769px) and (max-width: 1080px) {
+  .app-header { gap: 8px !important; padding: 10px 14px !important; }
+  .app-header .h-actions { gap: 5px !important; }
+  .app-header .h-actions .btn,
+  .app-header .h-actions .dropdown-wrapper > button { height: 36px !important; padding: 0 8px !important; font-size: 11px !important; gap: 4px !important; }
+}
+@media (min-width: 769px) and (max-width: 960px) {
+  .app-header .brand .jspl-brand-text,
+  .app-header .brand .jspl-divider { display: none !important; }
+  .app-header .h-actions :is(.btn, .dropdown-wrapper > button) { padding: 0 7px !important; font-size: 10.5px !important; }
 }
 
 /* Mobile Devices */

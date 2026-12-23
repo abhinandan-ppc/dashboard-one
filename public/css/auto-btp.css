@@ -81,6 +81,18 @@ body.auto-btp{margin:0;background:var(--bg);color:var(--text);font-size:14px}
 .auto-btp progress{display:block;margin-top:14px}
 :root[data-theme-style="neomorph"] .auto-btp .year-field summary{background:var(--neo-bg);box-shadow:var(--shadow-inset)}
 @media(max-width:900px){.auto-btp main{padding:12px var(--page-gutter) 32px}.auto-btp .automation-header{top:8px}.auto-btp .steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:769px) and (max-width:1020px){
+  .auto-btp .app-header{gap:8px!important;padding:10px 12px!important}
+  .auto-btp .header-brand{gap:8px}
+  .auto-btp .app-header .h-actions{gap:8px!important;margin-left:auto;flex-wrap:nowrap!important}
+  .auto-btp .header-pc-status{display:inline-flex;align-items:center;gap:6px;font-size:11px}
+  .auto-btp .header-status-caption{display:none}
+  .auto-btp #status{padding:5px 9px;font-size:11.5px;min-height:36px}
+  .auto-btp #runtime{font-size:11px;white-space:nowrap}
+}
+@media(min-width:769px) and (max-width:860px){
+  .auto-btp .app-header .jspl-divider,.auto-btp .app-header .jspl-brand-text{display:none}
+}
 @media(max-width:600px){.auto-btp .automation-header{position:relative;top:0}.auto-btp .app-header .h-actions{flex:1 1 100%!important;width:100%!important;flex-wrap:wrap!important;justify-content:center!important;gap:8px;border-top:1px solid var(--bdr);padding-top:10px;margin-top:2px}.auto-btp .steps{grid-template-columns:1fr}.auto-btp section{padding:16px}.auto-btp .controls>button{flex:1 1 140px}.auto-btp .controls>label,.auto-btp .year-field{flex-basis:100%}.auto-btp #runtime{font-size:12px}.auto-btp .year-options{width:100%;max-width:100%}}
 
 /* Shared operations-page brand lockup and spacing. */

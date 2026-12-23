@@ -137,6 +137,15 @@ thead tr th:last-child{border-radius:0 var(--radius-xs) 0 0}
    sets its own fill/stroke inline via Leaflet's path options, but guard against any stray
    `svg *{fill:...}` / `path{fill:...}` rule elsewhere overriding .leaflet-interactive shapes. */
 .leaflet-container path.leaflet-interactive{fill-opacity:inherit !important;stroke-opacity:inherit !important;}
+@media (min-width:769px) and (max-width:1280px){
+  .page-order .app-header .mobile-header-group{order:1}
+  .page-order .app-header .osr-header-spacer{display:none!important}
+  .page-order .app-header .osr-header-status{order:2;margin-left:auto!important}
+  .page-order .app-header .app-header-actions{order:3;margin-left:auto!important}
+  .page-order .app-header .osr-header-status + .app-header-actions,
+  .page-order .app-header .osr-header-status + .app-header-filter-actions + .app-header-actions{margin-left:0!important}
+  .page-order .app-header .app-header-filter-actions{order:4;flex:0 0 100%;width:100%;justify-content:flex-end!important;padding-top:8px;border-top:1px solid var(--bdr)}
+}
 </style>
 </head>
 <body class="page-order">
@@ -1152,7 +1161,7 @@ function isReleasedRow(r){
 
 /* ═══════════════════ MAIN DASHBOARD ═══════════════════ */
 function Dashboard({rawRows,rawArr,headers,fileName}){
-  const{mob}=useBreakpoint();
+  const{mob,w}=useBreakpoint();
   const{shellRef,spacerRef}=useHeaderClearance();
   const[scrolled,setScrolled]=useState(false);
   useEffect(()=>{
@@ -1551,7 +1560,7 @@ function Dashboard({rawRows,rawArr,headers,fileName}){
     return latestDate?latestDate.split('-').reverse().join('/'):'—';
   },[fileName,latestDate]);
 
-  const headerMobile=window.innerWidth<=768;
+  const headerMobile=w<=768;
   return<div style={{padding:'0 var(--page-gutter) 60px',width:'100%',maxWidth:'none',boxSizing:'border-box'}}>
     {/* ═══ HEADER (fixed on desktop — floats in place regardless of ancestor scroll containers.
         On mobile it switches to sticky: sticky occupies real space in the flex flow, so the header's
@@ -1598,9 +1607,9 @@ function Dashboard({rawRows,rawArr,headers,fileName}){
         </div>}
       </div>
 
-      {!headerMobile&&<div style={{flex:1}}/>}
+      {!headerMobile&&<div className="osr-header-spacer" style={{flex:1}}/>}
 
-      {!headerMobile&&<div style={{fontSize:11,fontFamily:F.m,color:'var(--mute)',textAlign:'right',lineHeight:1.6,flexShrink:0}}>
+      {!headerMobile&&<div className="osr-header-status" style={{fontSize:11,fontFamily:F.m,color:'var(--mute)',textAlign:'right',lineHeight:1.6,flexShrink:0}}>
         <div style={{color:'var(--dim)',maxWidth:220,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{fileName}</div>
         <div>EBTP loaded: <b style={{color:'var(--text)'}}>{ebtpDateLabel}</b></div>
         {/* Row count lives with the EBTP status rather than at the end of the filter
@@ -2062,7 +2071,7 @@ function App(){
     <>
       <div className="app-header-shell" ref={ph.shellRef} style={{position:mob?'sticky':'fixed',top:0,left:0,right:0,zIndex:50,boxSizing:'border-box'}}>
         <div className="glass-card header-enter app-header mobile-header">
-          <div className="top-l mobile-header-identity">
+          <div className="top-l mobile-header-identity" style={{display:'flex',alignItems:'center',gap:14,minWidth:0}}>
             <JSPLBadge compact={mob}/>
             <div className="jspl-divider" style={{display:mob?'none':'block'}}/>
             <div className="app-header-title">

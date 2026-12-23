@@ -145,7 +145,11 @@ header{padding:10px 12px;gap:10px;flex-direction:row;justify-content:flex-start;
 .header-spacer{height:0}
 .step:first-of-type{margin-top:32px}
 }
-.header-brand{display:flex;align-items:center;gap:16px;min-width:0;flex-wrap:wrap}
+.header-brand{display:flex;align-items:center;gap:16px;min-width:0;flex:1 1 0;flex-wrap:wrap}
+@media(min-width:769px) and (max-width:920px){
+  .header-brand{flex-wrap:nowrap;gap:10px}
+  .page-copy .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
 .jspl-badge{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .jspl-logo{height:28px;width:auto;object-fit:contain;object-position:left center;flex-shrink:0;filter:drop-shadow(0 6px 14px rgba(2,6,23,.16))}
 .jspl-brand-text{line-height:1}
