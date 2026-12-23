@@ -3117,6 +3117,7 @@ html[data-theme-style="win11"],
   /* WinUI 3 Acrylic & Mica blur tokens */
   --win-acrylic-blur: blur(44px) saturate(190%) brightness(1.06);
   --win-acrylic-card-blur: blur(28px) saturate(165%) brightness(1.04);
+  --win-acrylic-ctrl-blur: blur(18px) saturate(155%) brightness(1.03);
   --win-acrylic-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
 
   /* WinUI 3 Elevation Strokes (top-edge lit in dark, bottom-edge weighted in light) */
@@ -3209,7 +3210,7 @@ html[data-theme-style="win11"],
   --glass-border-rule-hi: 1px solid var(--win-ctrl-bevel);
   --glass-border-heavy: var(--win-divider);
   --glass-border-heavy-rule: 1px solid var(--win-divider);
-  --glass-blur: none;
+  --glass-blur: var(--win-acrylic-card-blur);
   --glass-shadow: none;
   --glass-bg: var(--win-card);
   --glass-bg-solid: var(--win-card-solid);
@@ -3316,7 +3317,42 @@ html[data-theme-style="win11"] body :is(
   .table-wrap,
   .table-responsive,
   .tw,
-  .app-side-panel
+  .app-side-panel,
+  .metric-card,
+  .summary-card,
+  .status-card,
+  .info-card,
+  .chart-card,
+  .sub-card,
+  .inner-card,
+  .tile,
+  .filter-card,
+  .filter-bar,
+  .ctrl-bar,
+  .search-box,
+  .section-card,
+  .heat-card,
+  .slab-card,
+  .rake-card,
+  .plate-card,
+  .fc-node,
+  .fn,
+  .panel-head,
+  .ph,
+  .coll-h,
+  .notice,
+  .callout,
+  .legend-box,
+  .page-overview-modal,
+  .page-overview-summary,
+  .page-overview-item,
+  .inspector,
+  .compass,
+  .fetch-status,
+  .toast,
+  .side-toggle-btn,
+  .leaflet-control,
+  .leaflet-bar
 ) {
   background: var(--win-card) !important;
   border: 1px solid var(--win-card-stroke) !important;
@@ -3347,6 +3383,7 @@ html[data-theme-style="win11"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card) {
   box-shadow: var(--shadow-xs) !important;
   backdrop-filter: var(--win-acrylic-card-blur) !important;
   -webkit-backdrop-filter: var(--win-acrylic-card-blur) !important;
+  background-image: var(--win-acrylic-noise) !important;
 }
 html[data-theme-style="win11"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card):hover {
   background: var(--win-card-hover) !important;
@@ -3386,6 +3423,8 @@ html[data-theme-style="win11"] .app-header :is(.app-header-brand-row, .app-heade
   border-bottom-color: var(--win-ctrl-bevel) !important;
   border-radius: 4px !important;
   box-shadow: none !important;
+  backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
+  -webkit-backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
 }
 html[data-theme-style="win11"][data-theme="dark"] .app-header :is(.top-l, .hdr-r, .h-actions, .top-right) > button,
 html[data-theme-style="win11"][data-theme="dark"] .app-header .theme-menu > button,
@@ -3408,14 +3447,16 @@ html[data-theme-style="win11"] .app-header :is(.add-btn:not(.home-btn), .upload-
 }
 
 /* ── Signature WinUI 3 SelectorBar / NavigationView Tabs (3px Bottom Accent Bar) ── */
-html[data-theme-style="win11"] :is(.tab-bar, .tabs, .segmented-control, .ctrl-tabs, .view-tabs, .seg) {
-  background: transparent !important;
+html[data-theme-style="win11"] :is(.tab-bar, .tabs, .tabs-hdr, .segmented-control, .ctrl-tabs, .view-tabs, .gradeModeSwitch, .seg) {
+  background: color-mix(in srgb, var(--win-layer) 72%, transparent) !important;
   border: none !important;
   border-bottom: 1px solid var(--win-divider) !important;
-  border-radius: 0 !important;
-  padding: 2px 0 !important;
+  border-radius: 4px 4px 0 0 !important;
+  padding: 3px 4px !important;
   gap: 4px !important;
   box-shadow: none !important;
+  backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
+  -webkit-backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
 }
 html[data-theme-style="win11"] :is(.tab-bar, .tabs, .segmented-control, .ctrl-tabs, .view-tabs, .seg) button {
   background: transparent !important;
@@ -3449,6 +3490,8 @@ html[data-theme-style="win11"] .action-btn {
   border-radius: 4px;
   box-shadow: none;
   font-weight: 500;
+  backdrop-filter: var(--win-acrylic-ctrl-blur);
+  -webkit-backdrop-filter: var(--win-acrylic-ctrl-blur);
 }
 html[data-theme-style="win11"][data-theme="dark"] button:not([type=range]):not(.app-header .view-tabs button):not(.tab-bar button):not(.tabs button):not(.segmented-control button):not(.seg button):not(.theme-preset-btn),
 html[data-theme-style="win11"][data-theme="dark"] .btn,
@@ -3483,12 +3526,16 @@ html[data-theme-style="win11"] .theme-preset-grid {
   border-radius: 6px !important;
   padding: 4px !important;
   gap: 4px !important;
+  backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
+  -webkit-backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
 }
 html[data-theme-style="win11"] .theme-preset-btn {
   border-radius: 4px !important;
   background: var(--win-ctrl-fill) !important;
   color: var(--text) !important;
   border: 1px solid var(--win-ctrl-stroke) !important;
+  backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
+  -webkit-backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
 }
 html[data-theme-style="win11"] .theme-preset-btn.active {
   background: var(--primary) !important;
@@ -3508,6 +3555,8 @@ html[data-theme-style="win11"] .m3-field {
   border-radius: 4px !important;
   color: var(--text-hi) !important;
   box-shadow: none !important;
+  backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
+  -webkit-backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
 }
 html[data-theme-style="win11"] input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,
 html[data-theme-style="win11"] select:focus,
@@ -3546,6 +3595,8 @@ html[data-theme-style="win11"] :is(table, .data-table-wrap table, .table-wrap ta
   font-size: 12px !important;
   font-weight: 600 !important;
   padding: 9px 12px !important;
+  backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
+  -webkit-backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
 }
 html[data-theme-style="win11"] :is(table, .data-table-wrap table, .table-wrap table) tbody td {
   background: transparent !important;
@@ -3570,25 +3621,30 @@ html[data-theme-style="win11"] :is(table, .data-table-wrap table, .table-wrap ta
 }
 
 /* ── WinUI 3 InfoBadges, InfoBars & ProgressBar ── */
-html[data-theme-style="win11"] :is(.sap-badge, .status-chip, .kpi-status, .badge, .chip) {
+html[data-theme-style="win11"] :is(.sap-badge, .status-chip, .kpi-status, .badge, .chip, .pill, .tag, .switch-chip) {
   border-radius: 4px;
   border: 1px solid var(--win-ctrl-stroke);
   background: var(--win-ctrl-fill);
   color: var(--text-hi);
   font-weight: 600;
+  backdrop-filter: var(--win-acrylic-ctrl-blur);
+  -webkit-backdrop-filter: var(--win-acrylic-ctrl-blur);
 }
-html[data-theme-style="win11"] :is(.sap-badge, .status-chip, .kpi-status):is(.success, .ok, .good) { background: var(--success-bg); color: var(--success); border-color: color-mix(in srgb, var(--success) 25%, transparent); }
-html[data-theme-style="win11"] :is(.sap-badge, .status-chip, .kpi-status):is(.warning, .warn) { background: var(--warning-bg); color: var(--warning); border-color: color-mix(in srgb, var(--warning) 25%, transparent); }
-html[data-theme-style="win11"] :is(.sap-badge, .status-chip, .kpi-status):is(.danger, .err, .error, .bad) { background: var(--danger-bg); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 25%, transparent); }
-html[data-theme-style="win11"] :is(.alert-box, .alert) {
+html[data-theme-style="win11"] :is(.sap-badge, .status-chip, .kpi-status):is(.success, .ok, .good) { background: color-mix(in srgb, var(--success-bg) 78%, transparent); color: var(--success); border-color: color-mix(in srgb, var(--success) 25%, transparent); }
+html[data-theme-style="win11"] :is(.sap-badge, .status-chip, .kpi-status):is(.warning, .warn) { background: color-mix(in srgb, var(--warning-bg) 78%, transparent); color: var(--warning); border-color: color-mix(in srgb, var(--warning) 25%, transparent); }
+html[data-theme-style="win11"] :is(.sap-badge, .status-chip, .kpi-status):is(.danger, .err, .error, .bad) { background: color-mix(in srgb, var(--danger-bg) 78%, transparent); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 25%, transparent); }
+html[data-theme-style="win11"] :is(.alert-box, .alert, .tot-eb-card) {
   border-radius: 4px;
   border: 1px solid var(--win-card-stroke);
-  background: var(--win-card-solid);
+  background: color-mix(in srgb, var(--win-card-solid) 72%, transparent);
   color: var(--text-hi);
+  backdrop-filter: var(--win-acrylic-card-blur) !important;
+  -webkit-backdrop-filter: var(--win-acrylic-card-blur) !important;
+  background-image: var(--win-acrylic-noise);
 }
-html[data-theme-style="win11"] :is(.alert-box, .alert).success { background: var(--success-bg); color: var(--success); border-color: color-mix(in srgb, var(--success) 28%, transparent); }
-html[data-theme-style="win11"] :is(.alert-box, .alert).warning { background: var(--warning-bg); color: var(--warning); border-color: color-mix(in srgb, var(--warning) 28%, transparent); }
-html[data-theme-style="win11"] :is(.alert-box, .alert):is(.error, .danger) { background: var(--danger-bg); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 28%, transparent); }
+html[data-theme-style="win11"] :is(.alert-box, .alert).success { background: color-mix(in srgb, var(--success-bg) 78%, transparent); color: var(--success); border-color: color-mix(in srgb, var(--success) 28%, transparent); }
+html[data-theme-style="win11"] :is(.alert-box, .alert).warning { background: color-mix(in srgb, var(--warning-bg) 78%, transparent); color: var(--warning); border-color: color-mix(in srgb, var(--warning) 28%, transparent); }
+html[data-theme-style="win11"] :is(.alert-box, .alert):is(.error, .danger) { background: color-mix(in srgb, var(--danger-bg) 78%, transparent); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 28%, transparent); }
 html[data-theme-style="win11"] :is(.sap-progress, .progress-bar, .progress, progress) {
   height: 4px;
   border-radius: 999px;
@@ -4217,7 +4273,7 @@ html[data-reduce-transparency="1"],
 html[data-reduce-transparency="1"][data-theme-style],
 html[data-reduce-transparency="1"][data-theme-style][data-theme] {
   --overlay-tint:100%!important;--overlay-blur:none!important;--glass-blur:none!important;
-  --win-acrylic-blur:none!important;--win-acrylic-card-blur:none!important;--win-acrylic-noise:none!important;
+  --win-acrylic-blur:none!important;--win-acrylic-card-blur:none!important;--win-acrylic-ctrl-blur:none!important;--win-acrylic-noise:none!important;
 }
 html[data-reduce-transparency="1"] body :is(
   .overlay,.drawer-overlay,[data-overlay-backdrop],
@@ -4225,11 +4281,18 @@ html[data-reduce-transparency="1"] body :is(
   .dropdown-panel,.dd-menu,.filterpop,.m3-popover,.portal-dropdown,
   .select-items,.suggestions,.upload-panel,.year-options,
   .column-filter-panel,.trace-filter-popover,.tooltip,.m3-tooltip,
-  .leaflet-popup-content-wrapper,.leaflet-tooltip,[data-overlay-surface],
+  .leaflet-popup-content-wrapper,.leaflet-tooltip,.leaflet-control,.leaflet-bar,[data-overlay-surface],
   dialog,.modal,.detail-drawer,.app-side-drawer,.rake-drill-panel,
   .app-header,.top-bar,.flow-controls,.flow-toolbar,.toolbar,.fetch-status,.frame-pill > .pill,
   .card,.glass-card,.panel,.kpi,.stat,.kcard,.kpi-card,.stat-card,
   .best-card,.compat-card,.target-card,.upload-card,.block,
+  .metric-card,.summary-card,.status-card,.info-card,.chart-card,.sub-card,.inner-card,.tile,
+  .filter-card,.filter-bar,.ctrl-bar,.search-box,.section-card,.heat-card,.slab-card,.rake-card,.plate-card,
+  .fc-node,.fn,.panel-head,.ph,.coll-h,.notice,.callout,.legend-box,.alert,.alert-box,.tot-eb-card,
+  .page-overview-modal,.page-overview-summary,.page-overview-item,.inspector,.compass,.toast,.side-toggle-btn,
+  .tab-bar,.tabs,.tabs-hdr,.segmented-control,.ctrl-tabs,.view-tabs,.gradeModeSwitch,.seg,.theme-preset-grid,
+  button,.btn,.m3-button,.action-btn,.theme-preset-btn,.theme-stop-btn,input,select,textarea,.m3-field,
+  .sap-badge,.status-chip,.kpi-status,.badge,.chip,.pill,.tag,.switch-chip,thead th,
   .data-table-wrap,.table-wrap,.table-responsive,.tw,.app-side-panel
 ),
 html[data-reduce-transparency="1"] body dialog::backdrop {
@@ -4239,7 +4302,7 @@ html[data-reduce-transparency="1"] body dialog::backdrop {
   :root[data-theme],
   :root[data-theme-style][data-theme] {
     --overlay-tint:100%!important;--overlay-blur:none!important;--glass-blur:none!important;
-    --win-acrylic-blur:none!important;--win-acrylic-card-blur:none!important;--win-acrylic-noise:none!important;
+    --win-acrylic-blur:none!important;--win-acrylic-card-blur:none!important;--win-acrylic-ctrl-blur:none!important;--win-acrylic-noise:none!important;
   }
   html body :is(
     .overlay,.drawer-overlay,[data-overlay-backdrop],
@@ -4247,11 +4310,18 @@ html[data-reduce-transparency="1"] body dialog::backdrop {
     .dropdown-panel,.dd-menu,.filterpop,.m3-popover,.portal-dropdown,
     .select-items,.suggestions,.upload-panel,.year-options,
     .column-filter-panel,.trace-filter-popover,.tooltip,.m3-tooltip,
-    .leaflet-popup-content-wrapper,.leaflet-tooltip,[data-overlay-surface],
+    .leaflet-popup-content-wrapper,.leaflet-tooltip,.leaflet-control,.leaflet-bar,[data-overlay-surface],
     dialog,.modal,.detail-drawer,.app-side-drawer,.rake-drill-panel,
     .app-header,.top-bar,.flow-controls,.flow-toolbar,.toolbar,.fetch-status,.frame-pill > .pill,
     .card,.glass-card,.panel,.kpi,.stat,.kcard,.kpi-card,.stat-card,
     .best-card,.compat-card,.target-card,.upload-card,.block,
+    .metric-card,.summary-card,.status-card,.info-card,.chart-card,.sub-card,.inner-card,.tile,
+    .filter-card,.filter-bar,.ctrl-bar,.search-box,.section-card,.heat-card,.slab-card,.rake-card,.plate-card,
+    .fc-node,.fn,.panel-head,.ph,.coll-h,.notice,.callout,.legend-box,.alert,.alert-box,.tot-eb-card,
+    .page-overview-modal,.page-overview-summary,.page-overview-item,.inspector,.compass,.toast,.side-toggle-btn,
+    .tab-bar,.tabs,.tabs-hdr,.segmented-control,.ctrl-tabs,.view-tabs,.gradeModeSwitch,.seg,.theme-preset-grid,
+    button,.btn,.m3-button,.action-btn,.theme-preset-btn,.theme-stop-btn,input,select,textarea,.m3-field,
+    .sap-badge,.status-chip,.kpi-status,.badge,.chip,.pill,.tag,.switch-chip,thead th,
     .data-table-wrap,.table-wrap,.table-responsive,.tw,.app-side-panel
   ),
   html body dialog::backdrop {
@@ -4385,8 +4455,12 @@ html[data-theme-style] body .app-header{
   backdrop-filter:var(--overlay-blur)!important;
   -webkit-backdrop-filter:var(--overlay-blur)!important;
 }
-html:not([data-reduce-transparency="1"])[data-theme-style="win11"][data-theme] body :is(.theme-panel,.user-panel,.dropdown-panel,.dd-menu,.filterpop,dialog,.modal,.app-header,.top-bar){
+html[data-theme-style="win11"]:not([data-reduce-transparency="1"]) body :is(.theme-panel,.user-panel,.dropdown-panel,.dd-menu,.filterpop,dialog,.modal,.app-header,.top-bar,.detail-drawer,.app-side-drawer,.rake-drill-panel,.page-overview-modal,.fetch-status,.toast,.inspector,.compass,.side-toggle-btn,.view-tabs,.flow-toolbar,.flow-controls,.toolbar){
   background-image:var(--win-acrylic-noise)!important;
+}
+html[data-theme-style="win11"] .frame-pill .panel,
+html[data-theme-style="win11"] body.page-grade .hero>.panel:not(.app-header){
+  background:transparent!important;background-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;box-shadow:none!important;
 }
 
 /* ── Shared motion layer (all pages) ──

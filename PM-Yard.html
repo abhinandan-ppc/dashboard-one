@@ -909,8 +909,8 @@ html[data-theme-style="win11"] .dropdown-panel {
   border: 1px solid var(--win-divider) !important;
   border-radius: 8px !important;
   box-shadow: var(--overlay-shadow, var(--shadow-lg)) !important;
-  backdrop-filter: var(--overlay-blur, blur(30px) saturate(125%)) !important;
-  -webkit-backdrop-filter: var(--overlay-blur, blur(30px) saturate(125%)) !important;
+  backdrop-filter: var(--overlay-blur, var(--win-acrylic-blur)) !important;
+  -webkit-backdrop-filter: var(--overlay-blur, var(--win-acrylic-blur)) !important;
 }
 html[data-theme-style="win11"] .dropdown-panel :is(.dd-head, .ctrl-tabs) {
   background: transparent !important;
@@ -921,6 +921,8 @@ html[data-theme-style="win11"] .dropdown-panel :is(.theme-opt, .upload-opt) {
   border: 1px solid var(--win-ctrl-stroke) !important;
   border-radius: 4px !important;
   box-shadow: none !important;
+  backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
+  -webkit-backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
 }
 html[data-theme-style="win11"] .dropdown-panel :is(.theme-opt, .upload-opt):hover {
   background: var(--win-ctrl-hover) !important;

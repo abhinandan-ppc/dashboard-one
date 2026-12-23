@@ -551,26 +551,27 @@ html[data-theme-style="classic"] .cc-grp,
 html[data-theme-style="classic"] .plot-shell { background: var(--component-surface); box-shadow: none; }
 
 /* Windows 11 Fluent 2 refinements for local components */
-html[data-theme-style="win11"] .ribbon { background: var(--win-card); border: 1px solid var(--win-card-stroke); border-radius: 8px; box-shadow: var(--shadow-xs); }
-html[data-theme-style="win11"] .sub-panel { background: var(--win-layer); border: 1px solid var(--win-card-stroke); border-radius: 8px; box-shadow: none; }
+html[data-theme-style="win11"] .ribbon { background: var(--win-card); border: 1px solid var(--win-card-stroke); border-radius: 8px; box-shadow: var(--shadow-xs); backdrop-filter: var(--win-acrylic-card-blur); -webkit-backdrop-filter: var(--win-acrylic-card-blur); background-image: var(--win-acrylic-noise); }
+html[data-theme-style="win11"] .sub-panel { background: var(--win-layer); border: 1px solid var(--win-card-stroke); border-radius: 8px; box-shadow: none; backdrop-filter: var(--win-acrylic-card-blur); -webkit-backdrop-filter: var(--win-acrylic-card-blur); }
 html[data-theme-style="win11"] .cc-grp { background: transparent; border: none; border-radius: 4px; box-shadow: none; }
-html[data-theme-style="win11"] .plot-shell { background: var(--win-card); border: 1px solid var(--win-card-stroke); border-radius: 8px; box-shadow: none; }
+html[data-theme-style="win11"] .plot-shell { background: var(--win-card); border: 1px solid var(--win-card-stroke); border-radius: 8px; box-shadow: none; backdrop-filter: var(--win-acrylic-card-blur); -webkit-backdrop-filter: var(--win-acrylic-card-blur); background-image: var(--win-acrylic-noise); }
 html[data-theme-style="win11"] .plot-bar { background: transparent; border-color: var(--win-divider); }
-html[data-theme-style="win11"] .band { background: var(--win-card); border-color: var(--win-card-stroke); border-radius: 8px; }
+html[data-theme-style="win11"] .band { background: var(--win-card); border-color: var(--win-card-stroke); border-radius: 8px; backdrop-filter: var(--win-acrylic-card-blur); -webkit-backdrop-filter: var(--win-acrylic-card-blur); background-image: var(--win-acrylic-noise); }
 html[data-theme-style="win11"] .band.on { background: var(--win-subtle-hover); border-color: var(--primary); }
-html[data-theme-style="win11"] .rank { border: 1px solid var(--win-card-stroke); background: var(--win-card); border-radius: 8px; box-shadow: none; }
-html[data-theme-style="win11"] .moq-sum .pill2 { border: 1px solid var(--win-ctrl-stroke); background: var(--win-ctrl-fill); border-radius: 4px; box-shadow: none; }
-html[data-theme-style="win11"] body.page-plate .chip { background: var(--win-ctrl-fill); border-color: var(--win-ctrl-stroke); border-radius: 4px; color: var(--dim); }
+html[data-theme-style="win11"] .rank { border: 1px solid var(--win-card-stroke); background: var(--win-card); border-radius: 8px; box-shadow: none; backdrop-filter: var(--win-acrylic-card-blur); -webkit-backdrop-filter: var(--win-acrylic-card-blur); background-image: var(--win-acrylic-noise); }
+html[data-theme-style="win11"] .moq-sum .pill2 { border: 1px solid var(--win-ctrl-stroke); background: var(--win-ctrl-fill); border-radius: 4px; box-shadow: none; backdrop-filter: var(--win-acrylic-ctrl-blur); -webkit-backdrop-filter: var(--win-acrylic-ctrl-blur); }
+html[data-theme-style="win11"] body.page-plate .chip { background: var(--win-ctrl-fill); border-color: var(--win-ctrl-stroke); border-radius: 4px; color: var(--dim); backdrop-filter: var(--win-acrylic-ctrl-blur); -webkit-backdrop-filter: var(--win-acrylic-ctrl-blur); }
 html[data-theme-style="win11"] body.page-plate .chip:hover { background: var(--win-ctrl-hover); color: var(--text-hi); }
-html[data-theme-style="win11"] body.page-plate .chip.active { background: var(--primary) !important; color: var(--on-primary) !important; border-color: transparent !important; }
+html[data-theme-style="win11"] body.page-plate .chip.active { background: color-mix(in srgb, var(--primary) 88%, transparent) !important; color: var(--on-primary) !important; border-color: transparent !important; }
 html[data-theme-style="win11"] body.page-plate .band { background: var(--win-card); }
 html[data-theme-style="win11"] body.page-plate table:is(.mx, .hm, .tbl) td[style*="--cell-bg"] { background: var(--cell-bg) !important; color: var(--cell-fg) !important; }
 html[data-theme-style="win11"] body.page-plate table:is(.mx, .hm) td[style*="--cell-bg"] :is(small, .v, .s) { color: inherit !important; }
 
 /* Reduced transparency fallback */
-html[data-reduce-transparency="1"] :is(.ms-pop, .tip, .pl-tip, .toast, .modal-box) {
+html[data-reduce-transparency="1"] :is(.ms-pop, .tip, .pl-tip, .toast, .modal-box, .ribbon, .sub-panel, .plot-shell, .band, .rank, .moq-sum .pill2, .chip) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  background-image: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

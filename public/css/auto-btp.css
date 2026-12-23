@@ -31,12 +31,13 @@ body.auto-btp{margin:0;background:var(--bg);color:var(--text);font-size:14px}
 :root[data-theme-style="neomorph"] .auto-btp :is(input,select){background:var(--neo-bg);box-shadow:var(--shadow-inset)}
 :root[data-theme-style="neomorph"] .auto-btp button{background:var(--neo-bg);box-shadow:var(--shadow-sm)}
 :root[data-theme-style="neomorph"] .auto-btp :is(.group,.notice,.badge,#status){box-shadow:none;background:var(--neo-bg)}
-:root[data-theme-style="win11"] .auto-btp section{background:var(--win-card);border:1px solid var(--win-card-stroke);border-radius:8px;box-shadow:var(--shadow-xs);backdrop-filter:none}
-:root[data-theme-style="win11"] .auto-btp :is(input,select){background:var(--win-ctrl-fill);border:1px solid var(--win-ctrl-stroke);border-bottom:1px solid var(--win-input-bottom);border-radius:4px}
-:root[data-theme-style="win11"] .auto-btp button{border-radius:4px}
-:root[data-theme-style="win11"] .auto-btp :is(.group,.notice){background:var(--win-layer);border:1px solid var(--win-card-stroke);border-radius:8px}
+:root[data-theme-style="win11"] .auto-btp section{background:var(--win-card);border:1px solid var(--win-card-stroke);border-radius:8px;box-shadow:var(--shadow-xs);backdrop-filter:var(--win-acrylic-card-blur);-webkit-backdrop-filter:var(--win-acrylic-card-blur);background-image:var(--win-acrylic-noise)}
+:root[data-theme-style="win11"] .auto-btp :is(input,select){background:var(--win-ctrl-fill);border:1px solid var(--win-ctrl-stroke);border-bottom:1px solid var(--win-input-bottom);border-radius:4px;backdrop-filter:var(--win-acrylic-ctrl-blur);-webkit-backdrop-filter:var(--win-acrylic-ctrl-blur)}
+:root[data-theme-style="win11"] .auto-btp button{border-radius:4px;backdrop-filter:var(--win-acrylic-ctrl-blur);-webkit-backdrop-filter:var(--win-acrylic-ctrl-blur)}
+:root[data-theme-style="win11"] .auto-btp :is(.group,.notice){background:var(--win-layer);border:1px solid var(--win-card-stroke);border-radius:8px;backdrop-filter:var(--win-acrylic-card-blur);-webkit-backdrop-filter:var(--win-acrylic-card-blur)}
 :root[data-theme-style="win11"] .auto-btp .steps{gap:10px}
-:root[data-reduce-transparency="1"] .auto-btp section{background:var(--s0);backdrop-filter:none}
+:root[data-reduce-transparency="1"] .auto-btp :is(section,.group,.notice,input,select,button,.machine-card,.schedule-editor,.schedule-pc-row,.schedule-empty,.schedule-period){background-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+:root[data-reduce-transparency="1"] .auto-btp section{background:var(--s0)}
 @media(max-width:900px){.auto-btp .grid{grid-template-columns:1fr}.auto-btp main{padding:20px}.auto-btp .steps{grid-template-columns:1fr}}
 @media(max-width:500px){.auto-btp main{padding:16px}.auto-btp section{padding:16px}.auto-btp button{min-height:44px}.auto-btp h1{font-size:24px}.auto-btp .controls>label{flex:1 1 130px}}
 @media(prefers-reduced-motion:reduce){.auto-btp *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
