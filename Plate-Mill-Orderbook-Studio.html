@@ -44,6 +44,9 @@ html[data-theme-style="classic"] {
 html[data-theme-style="neomorph"] {
   --plot-bg: var(--neo-bg);
 }
+html[data-theme-style="win11"] {
+  --plot-bg: var(--win-card);
+}
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -510,17 +513,17 @@ details.how li { margin: 5px 0; }
 .sw small { font-size: 10.5px; color: var(--faint); }
 
 /* Neomorph refinements for local components */
-html[data-theme-style="neomorph"] .ribbon { background: var(--neo-bg); border: none; box-shadow: var(--shadow-md); }
-html[data-theme-style="neomorph"] .sub-panel { background: color-mix(in srgb, var(--neo-bg) 96%, var(--neo-shadow-dark) 4%); border: none; box-shadow: var(--shadow-inset); }
-html[data-theme-style="neomorph"] .cc-grp { background: var(--neo-bg); border: none; box-shadow: var(--shadow-inset); }
-html[data-theme-style="neomorph"] .plot-shell { border: none; box-shadow: var(--shadow-inset); }
+html[data-theme-style="neomorph"] .ribbon { background: var(--neo-bg); border: none; border-radius: 22px; box-shadow: var(--shadow-md); }
+html[data-theme-style="neomorph"] .sub-panel { background: color-mix(in srgb, var(--neo-bg) 96%, var(--neo-shadow-dark) 4%); border: none; border-radius: 18px; box-shadow: var(--shadow-inset); }
+html[data-theme-style="neomorph"] .cc-grp { background: var(--neo-bg); border: none; border-radius: 999px; box-shadow: var(--shadow-inset); }
+html[data-theme-style="neomorph"] .plot-shell { border: none; border-radius: 20px; box-shadow: var(--shadow-inset); }
 html[data-theme-style="neomorph"] .plot-bar { background: transparent; border-color: color-mix(in srgb, var(--neo-shadow-dark) 22%, transparent); }
-html[data-theme-style="neomorph"] .ms-btn { border: none; box-shadow: var(--shadow-inset); }
-html[data-theme-style="neomorph"] .sw i { background: var(--neo-bg); border: none; box-shadow: var(--shadow-inset); }
-html[data-theme-style="neomorph"] .rank { border: none; background: var(--neo-bg); box-shadow: var(--shadow-sm); }
-html[data-theme-style="neomorph"] .moq-sum .pill2 { border: none; background: var(--neo-bg); box-shadow: var(--shadow-inset); }
-html[data-theme-style="neomorph"] body.page-plate .seg { border-radius: var(--radius-md) !important; }
-html[data-theme-style="neomorph"] body.page-plate .seg button { border-radius: var(--radius-sm) !important; }
+html[data-theme-style="neomorph"] .ms-btn { border: none; border-radius: 14px; box-shadow: var(--shadow-inset); }
+html[data-theme-style="neomorph"] .sw i { background: var(--neo-bg); border: none; border-radius: 999px; box-shadow: var(--shadow-inset); }
+html[data-theme-style="neomorph"] .rank { border: none; border-radius: 16px; background: var(--neo-bg); box-shadow: var(--shadow-sm); }
+html[data-theme-style="neomorph"] .moq-sum .pill2 { border: none; border-radius: 999px; background: var(--neo-bg); box-shadow: var(--shadow-inset); }
+html[data-theme-style="neomorph"] body.page-plate .seg { border-radius: 999px !important; }
+html[data-theme-style="neomorph"] body.page-plate .seg button { border-radius: 999px !important; }
 html[data-theme-style="neomorph"] body.page-plate table:is(.mx, .hm, .tbl) td[style*="--cell-bg"] { background: var(--cell-bg) !important; color: var(--cell-fg) !important; }
 html[data-theme-style="neomorph"] body.page-plate table:is(.mx, .hm) td[style*="--cell-bg"] :is(small, .v, .s) { color: inherit !important; }
 
@@ -546,6 +549,23 @@ html[data-theme-style="classic"] .ribbon,
 html[data-theme-style="classic"] .sub-panel,
 html[data-theme-style="classic"] .cc-grp,
 html[data-theme-style="classic"] .plot-shell { background: var(--component-surface); box-shadow: none; }
+
+/* Windows 11 Fluent 2 refinements for local components */
+html[data-theme-style="win11"] .ribbon { background: var(--win-card); border: 1px solid var(--win-card-stroke); border-radius: 8px; box-shadow: var(--shadow-xs); }
+html[data-theme-style="win11"] .sub-panel { background: var(--win-layer); border: 1px solid var(--win-card-stroke); border-radius: 8px; box-shadow: none; }
+html[data-theme-style="win11"] .cc-grp { background: transparent; border: none; border-radius: 4px; box-shadow: none; }
+html[data-theme-style="win11"] .plot-shell { background: var(--win-card); border: 1px solid var(--win-card-stroke); border-radius: 8px; box-shadow: none; }
+html[data-theme-style="win11"] .plot-bar { background: transparent; border-color: var(--win-divider); }
+html[data-theme-style="win11"] .band { background: var(--win-card); border-color: var(--win-card-stroke); border-radius: 8px; }
+html[data-theme-style="win11"] .band.on { background: var(--win-subtle-hover); border-color: var(--primary); }
+html[data-theme-style="win11"] .rank { border: 1px solid var(--win-card-stroke); background: var(--win-card); border-radius: 8px; box-shadow: none; }
+html[data-theme-style="win11"] .moq-sum .pill2 { border: 1px solid var(--win-ctrl-stroke); background: var(--win-ctrl-fill); border-radius: 4px; box-shadow: none; }
+html[data-theme-style="win11"] body.page-plate .chip { background: var(--win-ctrl-fill); border-color: var(--win-ctrl-stroke); border-radius: 4px; color: var(--dim); }
+html[data-theme-style="win11"] body.page-plate .chip:hover { background: var(--win-ctrl-hover); color: var(--text-hi); }
+html[data-theme-style="win11"] body.page-plate .chip.active { background: var(--primary) !important; color: var(--on-primary) !important; border-color: transparent !important; }
+html[data-theme-style="win11"] body.page-plate .band { background: var(--win-card); }
+html[data-theme-style="win11"] body.page-plate table:is(.mx, .hm, .tbl) td[style*="--cell-bg"] { background: var(--cell-bg) !important; color: var(--cell-fg) !important; }
+html[data-theme-style="win11"] body.page-plate table:is(.mx, .hm) td[style*="--cell-bg"] :is(small, .v, .s) { color: inherit !important; }
 
 /* Reduced transparency fallback */
 html[data-reduce-transparency="1"] :is(.ms-pop, .tip, .pl-tip, .toast, .modal-box) {

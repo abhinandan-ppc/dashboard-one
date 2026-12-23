@@ -31,6 +31,11 @@ body.auto-btp{margin:0;background:var(--bg);color:var(--text);font-size:14px}
 :root[data-theme-style="neomorph"] .auto-btp :is(input,select){background:var(--neo-bg);box-shadow:var(--shadow-inset)}
 :root[data-theme-style="neomorph"] .auto-btp button{background:var(--neo-bg);box-shadow:var(--shadow-sm)}
 :root[data-theme-style="neomorph"] .auto-btp :is(.group,.notice,.badge,#status){box-shadow:none;background:var(--neo-bg)}
+:root[data-theme-style="win11"] .auto-btp section{background:var(--win-card);border:1px solid var(--win-card-stroke);border-radius:8px;box-shadow:var(--shadow-xs);backdrop-filter:none}
+:root[data-theme-style="win11"] .auto-btp :is(input,select){background:var(--win-ctrl-fill);border:1px solid var(--win-ctrl-stroke);border-bottom:1px solid var(--win-input-bottom);border-radius:4px}
+:root[data-theme-style="win11"] .auto-btp button{border-radius:4px}
+:root[data-theme-style="win11"] .auto-btp :is(.group,.notice){background:var(--win-layer);border:1px solid var(--win-card-stroke);border-radius:8px}
+:root[data-theme-style="win11"] .auto-btp .steps{gap:10px}
 :root[data-reduce-transparency="1"] .auto-btp section{background:var(--s0);backdrop-filter:none}
 @media(max-width:900px){.auto-btp .grid{grid-template-columns:1fr}.auto-btp main{padding:20px}.auto-btp .steps{grid-template-columns:1fr}}
 @media(max-width:500px){.auto-btp main{padding:16px}.auto-btp section{padding:16px}.auto-btp button{min-height:44px}.auto-btp h1{font-size:24px}.auto-btp .controls>label{flex:1 1 130px}}
@@ -141,6 +146,7 @@ body.auto-btp{margin:0;background:var(--bg);color:var(--text);font-size:14px}
 .auto-btp .file-meta{grid-column:1/-1;color:var(--dim)}
 :root[data-theme-style="neomorph"] .auto-btp .machine-card{background:var(--neo-bg)}
 :root[data-theme-style="classic"] .auto-btp .machine-card{box-shadow:none}
+:root[data-theme-style="win11"] .auto-btp .machine-card{background:var(--win-card);border:1px solid var(--win-card-stroke);border-radius:8px;box-shadow:none}
 
 .auto-btp #hostDiagnostics>summary{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer;min-height:44px;font-weight:700;padding:8px 0;color:var(--text)}
 .auto-btp #hostDiagnostics>summary::-webkit-details-marker{display:none}
@@ -223,7 +229,7 @@ html body.auto-btp #run.stop:hover{background:#a51e1e!important;border-color:#a5
 .auto-btp .app-header #status::before{width:7px;height:7px;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 12%,transparent)}
 /* Explicit page opt-in to the shared pointer glow; leave other pages untouched. */
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
- html:not([data-theme-style="neomorph"]) body.auto-btp :is(.glow-edge,.glow-sheen){display:block!important}
+ html:not([data-theme-style="neomorph"]):not([data-theme-style="win11"]) body.auto-btp :is(.glow-edge,.glow-sheen){display:block!important}
 }
 @media(max-width:600px){.auto-btp .header-pc-status{padding-right:12px;min-width:0}.auto-btp .header-status-caption{font-size:9px}.auto-btp .app-header #status[data-tone]{font-size:13px}}
 
@@ -307,6 +313,8 @@ html[data-theme="light"][data-theme-style="neomorph"] body.auto-btp{--bg:var(--n
 .auto-btp #scheduleDialog .schedule-period button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
 html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-period{background:var(--neo-bg);border-color:transparent;box-shadow:var(--shadow-inset)}
 html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-period button[aria-pressed="true"]{background:var(--neo-bg);color:var(--primary);box-shadow:var(--shadow-sm)}
+html[data-theme-style="win11"] .auto-btp #scheduleDialog .schedule-period{background:var(--win-layer);border:1px solid var(--win-card-stroke);border-radius:4px}
+html[data-theme-style="win11"] .auto-btp #scheduleDialog .schedule-period button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
 .auto-btp #scheduleDialog .schedule-enabled{display:flex;align-items:center;gap:9px;min-height:40px;font-size:14px;color:var(--text)}
 .auto-btp #scheduleDialog .schedule-enabled input{width:17px;height:17px;min-height:0;margin:0;padding:0;accent-color:var(--primary)}
 .auto-btp #scheduleDialog .schedule-pc-label{margin:22px 0 10px;font-size:12px;font-weight:600;color:var(--dim)}
@@ -326,6 +334,8 @@ html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-period but
 .auto-btp #scheduleDialog .schedule-dialog-actions{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:22px;padding-top:18px;border-top:1px solid var(--bdr)}
 html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-editor{background:var(--neo-bg);border-color:transparent;box-shadow:var(--shadow-sm)}
 html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-pc-row,html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-empty{background:var(--neo-bg)}
+html[data-theme-style="win11"] .auto-btp #scheduleDialog .schedule-editor{background:var(--win-card);border:1px solid var(--win-card-stroke);border-radius:8px}
+html[data-theme-style="win11"] .auto-btp #scheduleDialog .schedule-pc-row,html[data-theme-style="win11"] .auto-btp #scheduleDialog .schedule-empty{background:var(--win-layer);border-radius:4px}
 @media(max-width:520px){.auto-btp #scheduleDialog{padding:20px}.auto-btp #scheduleDialog .schedule-editor{padding:16px}.auto-btp #scheduleDialog .schedule-add-pc{flex-wrap:wrap}.auto-btp #scheduleDialog .schedule-add-pc select{flex-basis:100%}.auto-btp #scheduleDialog .schedule-dialog-actions button{flex:1 1 140px}}
 
 /* Shared mobile-header roles, using a wrap layout so the connection status and

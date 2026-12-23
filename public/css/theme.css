@@ -191,7 +191,7 @@
   --border-accent-hi: color-mix(in srgb,
       color-mix(in srgb, #000000 76%, hsl(var(--ah) var(--as) var(--al))),
       hsl(var(--ah) calc(var(--as) * 0.8) 62%) var(--td));
-  --glass-blur: blur(16px);
+  --glass-blur: blur(24px) saturate(165%);
   --glass-shadow: 0 4px 20px rgb(0 0 0 / calc(.07 + .21 * var(--tdsn)));
   /* Shared content chrome — mirrors the reference header while keeping
      component geometry owned by each page. */
@@ -1482,120 +1482,119 @@ tr.has-glow-fx .glow-sheen,
 }
 
 /* ══════════════════════════════════════════════════════════
-   SAP CLASSIC + FROSTED GLASS THEME (data-theme-style="classic")
-   Faithful fusion of SAP GUI Signature/CorBu enterprise aesthetic
-   with luminous frosted glassmorphism depth.
-   Supports continuous light and dark slider modes (--theme-d 0..100)
-   with crisp enterprise contrast and 100% boxy architecture.
-   Strictly non-destructive: zero shifts in element layout or position.
+   SAP CLASSIC / HORIZON ENTERPRISE THEME (data-theme-style="classic")
+   Restrained, opaque enterprise data interface with crisp 1px
+   separators, square 0px geometry, tabular IBM Plex Mono figures,
+   WCAG 2.2 AA contrast at both slider ends, and dynamic accent.
+   Floating menus/headers/dialogs inherit the shared --overlay-*
+   material with a solid fallback for reduced transparency.
    ══════════════════════════════════════════════════════════ */
 
 html[data-theme-style="classic"],
 [data-theme-style="classic"] {
-  /* Surfaces & Canvas: smoothly blend from SAP CorBu ice-blue to deep enterprise slate-navy, retinted with accent */
+  /* Opaque stepped enterprise surfaces — crisp tonal hierarchy, no washed blur */
   --bg: color-mix(in srgb,
-    color-mix(in srgb, #d9e5f2 92%, hsl(var(--ah) var(--as) 92%)),
-    color-mix(in srgb, #101724 90%, hsl(var(--ah) var(--as) 12%)) var(--td)
+    color-mix(in srgb, #e5ecf4 94%, hsl(var(--ah) var(--as) 90%)),
+    color-mix(in srgb, #0f1620 93%, hsl(var(--ah) var(--as) 12%)) var(--td)
   );
   --bg-color: var(--bg);
-  --s0: color-mix(in srgb, rgba(255, 255, 255, 0.94), rgba(28, 40, 58, 0.92) var(--td));
-  --s1: color-mix(in srgb, rgba(244, 249, 254, 0.88), rgba(22, 33, 48, 0.88) var(--td));
-  --s2: color-mix(in srgb, rgba(234, 242, 251, 0.82), rgba(18, 27, 40, 0.84) var(--td));
-  --s3: color-mix(in srgb, rgba(222, 234, 247, 0.78), rgba(15, 22, 34, 0.80) var(--td));
-  --s4: color-mix(in srgb, rgba(210, 225, 241, 0.74), rgba(12, 18, 28, 0.76) var(--td));
-  --bdr: color-mix(in srgb, rgba(140, 168, 196, 0.50), rgba(76, 106, 140, 0.40) var(--td));
-  --bdrHi: color-mix(in srgb, rgba(95, 136, 175, 0.75), rgba(110, 150, 196, 0.60) var(--td));
-  --bdr-10: color-mix(in srgb, rgba(140, 168, 196, 0.25), rgba(76, 106, 140, 0.20) var(--td));
+  --s0: color-mix(in srgb, #ffffff, #1b2635 var(--td));
+  --s1: color-mix(in srgb, #f5f8fc, #151f2d var(--td));
+  --s2: color-mix(in srgb, #ebf1f7, #101824 var(--td));
+  --s3: color-mix(in srgb, #dfe8f2, #223044 var(--td));
+  --s4: color-mix(in srgb, #d1deec, #2a3b52 var(--td));
+  --bdr: color-mix(in srgb, #b8c9dc, #2d425a var(--td));
+  --bdrHi: color-mix(in srgb, #7f9bb8, #4d6b8c var(--td));
+  --bdr-10: color-mix(in srgb, rgba(17, 36, 56, 0.08), rgba(226, 236, 248, 0.08) var(--td));
 
   /* Typography default (Dark end) — high-contrast crisp text */
-  --text: #f0f4f9;
+  --text: #edf3f9;
   --text-hi: #ffffff;
-  --dim: #9eb5cd;
-  --mute: #738da8;
+  --dim: #b2c5d8;
+  --mute: #8fa6bf;
   --tx: var(--text);
   --tm: var(--dim);
   --br: var(--bdr);
 
-  /* Glass Tokens */
-  --glass: color-mix(in srgb, rgba(240, 246, 252, 0.82), rgba(24, 35, 52, 0.85) var(--td));
-  --glass-card: color-mix(in srgb, rgba(248, 251, 254, 0.88), rgba(20, 30, 45, 0.82) var(--td));
-  --glass-hi: color-mix(in srgb, rgba(224, 236, 248, 0.95), rgba(30, 44, 64, 0.94) var(--td));
+  /* Opaque enterprise surface aliases (floating overlays use --overlay-*) */
+  --glass: var(--s1);
+  --glass-card: var(--s0);
+  --glass-hi: color-mix(in srgb, #e7eff8, #192636 var(--td));
   --glass-border: var(--bdr);
   --glass-border-hi: var(--bdrHi);
   --glass-border-heavy: var(--bdrHi);
-  --glass-blur: blur(14px) saturate(135%);
-  --glass-shadow: 0 4px 20px rgb(0 0 0 / calc(0.08 + 0.22 * var(--tdsn)));
-  --glass-bg: var(--glass);
-  --glass-bg-solid: var(--glass-hi);
-  --glass-bg-hover: color-mix(in srgb, rgba(255, 255, 255, 0.98), rgba(36, 52, 75, 0.92) var(--td));
+  --glass-blur: none;
+  --glass-shadow: none;
+  --glass-bg: var(--s1);
+  --glass-bg-solid: var(--s0);
+  --glass-bg-hover: var(--s3);
 
-  /* Elevation Shadows */
-  --shadow-xs: 0 1px 2px rgb(0 0 0 / calc(0.06 + 0.18 * var(--tdsn)));
-  --shadow-sm: 0 2px 6px rgb(0 0 0 / calc(0.08 + 0.20 * var(--tdsn))), 0 1px 2px rgb(0 0 0 / calc(0.04 + 0.10 * var(--tdsn)));
-  --shadow-md: 0 4px 12px rgb(0 0 0 / calc(0.10 + 0.22 * var(--tdsn))), 0 1px 4px rgb(0 0 0 / calc(0.05 + 0.12 * var(--tdsn)));
-  --shadow-lg: 0 8px 24px rgb(0 0 0 / calc(0.12 + 0.26 * var(--tdsn))), 0 3px 8px rgb(0 0 0 / calc(0.06 + 0.14 * var(--tdsn)));
-  --shadow-xl: 0 16px 40px rgb(0 0 0 / calc(0.14 + 0.30 * var(--tdsn))), 0 6px 16px rgb(0 0 0 / calc(0.08 + 0.16 * var(--tdsn)));
-  --shadow-inset: inset 0 1px 0 rgb(255 255 255 / calc(0.90 - 0.82 * var(--tdsn)));
+  /* Flat data surfaces — crisp borders carry structure, not drop shadows */
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-inset: none;
 
-  /* Dynamic Accent Colour Integration:
-     Classic theme responds dynamically to user's selected hue, saturation & lightness */
+  /* Dynamic Accent Colour Integration (WCAG 2.2 AA paired with snapped --on-primary) */
   --primary: color-mix(in srgb,
-    hsl(var(--ah) var(--as) calc(var(--al) * 0.88)),
-    hsl(var(--ah) var(--as) calc(var(--al) * 1.08)) var(--td)
+    hsl(var(--ah) var(--as) calc(var(--al) * 0.68)),
+    hsl(var(--ah) var(--as) calc(var(--al) * 1.12)) var(--td)
   );
   --primary-hover: color-mix(in srgb,
-    hsl(var(--ah) var(--as) calc(var(--al) * 0.76)),
-    hsl(var(--ah) var(--as) calc(var(--al) * 1.18)) var(--td)
+    hsl(var(--ah) var(--as) calc(var(--al) * 0.58)),
+    hsl(var(--ah) var(--as) calc(var(--al) * 1.22)) var(--td)
   );
   --primary-active: color-mix(in srgb,
-    hsl(var(--ah) var(--as) calc(var(--al) * 0.64)),
-    hsl(var(--ah) var(--as) calc(var(--al) * 1.25)) var(--td)
+    hsl(var(--ah) var(--as) calc(var(--al) * 0.50)),
+    hsl(var(--ah) var(--as) calc(var(--al) * 1.28)) var(--td)
   );
-  --on-primary: #ffffff;
+  --on-primary: #071625;
   --primary-bg: hsl(var(--ah) var(--as) var(--al) / calc(0.10 + 0.08 * var(--tdsn)));
   --border-accent: color-mix(in srgb,
-    hsl(var(--ah) calc(var(--as) * 0.75) 55%),
-    hsl(var(--ah) calc(var(--as) * 0.85) 65%) var(--td)
+    hsl(var(--ah) calc(var(--as) * 0.72) 48%),
+    hsl(var(--ah) calc(var(--as) * 0.80) 64%) var(--td)
   );
   --border-accent-hi: color-mix(in srgb,
-    hsl(var(--ah) var(--as) 42%),
-    hsl(var(--ah) var(--as) 72%) var(--td)
+    hsl(var(--ah) var(--as) 36%),
+    hsl(var(--ah) var(--as) 70%) var(--td)
   );
   --component-primary-hover: var(--primary-hover);
 
-  --secondary: color-mix(in srgb, #4a5c6d, #8ea7c2 var(--td));
-  --on-secondary: #ffffff;
-  --secondary-bg: color-mix(in srgb, rgba(74, 92, 109, 0.10), rgba(142, 167, 194, 0.14) var(--td));
-  --success: color-mix(in srgb, #107e3e, #22c55e var(--td));
-  --success-bg: color-mix(in srgb, rgba(16, 126, 62, 0.12), rgba(34, 197, 94, 0.15) var(--td));
-  --warning: color-mix(in srgb, #c27800, #f59e0b var(--td));
-  --warning-bg: color-mix(in srgb, rgba(194, 120, 0, 0.12), rgba(245, 158, 11, 0.15) var(--td));
-  --danger: color-mix(in srgb, #bb0000, #ef4444 var(--td));
-  --danger-bg: color-mix(in srgb, rgba(187, 0, 0, 0.12), rgba(239, 68, 68, 0.15) var(--td));
+  --secondary: color-mix(in srgb, #3e5266, #9ab2ca var(--td));
+  --on-secondary: color-mix(in srgb, #ffffff, #0b1622 var(--td));
+  --secondary-bg: color-mix(in srgb, rgba(62, 82, 102, 0.10), rgba(154, 178, 202, 0.14) var(--td));
+  --success: color-mix(in srgb, #0b6e35, #34d399 var(--td));
+  --success-bg: color-mix(in srgb, rgba(11, 110, 53, 0.11), rgba(52, 211, 153, 0.16) var(--td));
+  --warning: color-mix(in srgb, #8a5100, #fbbf24 var(--td));
+  --warning-bg: color-mix(in srgb, rgba(138, 81, 0, 0.12), rgba(251, 191, 36, 0.16) var(--td));
+  --danger: color-mix(in srgb, #a31621, #f87171 var(--td));
+  --danger-bg: color-mix(in srgb, rgba(163, 22, 33, 0.11), rgba(248, 113, 113, 0.16) var(--td));
 
   --amber: var(--warning);       --amber-bg: var(--warning-bg);
   --sky: var(--primary);         --sky-bg: var(--primary-bg);
   --green: var(--success);       --green-bg: var(--success-bg);
   --rose: var(--danger);         --rose-bg: var(--danger-bg);
-  --violet: color-mix(in srgb, #5a5286, #9d91d4 var(--td));
-  --violet-bg: color-mix(in srgb, rgba(90, 82, 134, 0.10), rgba(157, 145, 212, 0.14) var(--td));
-  --orange: color-mix(in srgb, #d97706, #fb923c var(--td));
-  --orange-bg: color-mix(in srgb, rgba(217, 119, 6, 0.12), rgba(251, 146, 60, 0.15) var(--td));
+  --violet: color-mix(in srgb, #524886, #b4a9eb var(--td));
+  --violet-bg: color-mix(in srgb, rgba(82, 72, 134, 0.10), rgba(180, 169, 235, 0.15) var(--td));
+  --orange: color-mix(in srgb, #b45309, #fb923c var(--td));
+  --orange-bg: color-mix(in srgb, rgba(180, 83, 9, 0.12), rgba(251, 146, 60, 0.16) var(--td));
 
   --md-sys-color-primary: var(--primary);
-  --md-sys-color-on-primary: #ffffff;
-  --md-sys-color-primary-container: color-mix(in srgb, hsl(var(--ah) calc(var(--as) * 0.5) 90%), hsl(var(--ah) 55% 26%) var(--td));
-  --md-sys-color-on-primary-container: color-mix(in srgb, hsl(var(--ah) var(--as) 18%), hsl(var(--ah) 70% 88%) var(--td));
+  --md-sys-color-on-primary: var(--on-primary);
+  --md-sys-color-primary-container: color-mix(in srgb, hsl(var(--ah) calc(var(--as) * 0.52) 90%), hsl(var(--ah) 52% 24%) var(--td));
+  --md-sys-color-on-primary-container: color-mix(in srgb, hsl(var(--ah) var(--as) 18%), hsl(var(--ah) 80% 90%) var(--td));
   --md-sys-color-secondary: var(--secondary);
 
   /* Inputs */
-  --input-bg: color-mix(in srgb, rgba(255, 255, 255, 0.94), rgba(22, 34, 49, 0.92) var(--td));
-  --input-hover: color-mix(in srgb, rgba(255, 255, 255, 1.0), rgba(28, 42, 60, 0.96) var(--td));
-  --header-border-color: color-mix(in srgb, rgba(125, 156, 188, 0.65), rgba(70, 96, 126, 0.55) var(--td));
+  --input-bg: color-mix(in srgb, #ffffff, #101925 var(--td));
+  --input-hover: color-mix(in srgb, #f4f8fc, #1a283a var(--td));
+  --header-border-color: var(--bdrHi);
 
   /* Component Surfaces */
-  --component-surface: color-mix(in srgb, #f7fafd, #162231 var(--td));
-  --component-shadow: 0 2px 10px rgb(0 0 0 / calc(0.08 + 0.18 * var(--tdsn))), inset 0 1px 0 rgb(255 255 255 / calc(0.95 - 0.90 * var(--tdsn)));
+  --component-surface: var(--s0);
+  --component-shadow: none;
 
   /* Complete Boxy Corner Radius Scale (0px everywhere in Classic mode) */
   --component-radius: 0px !important;
@@ -1613,22 +1612,26 @@ html[data-theme-style="classic"],
   --glow-radius: 0px !important;
 }
 
-/* Light side text snap for Classic */
+/* Light side text + on-primary snap for Classic (avoids mid-ramp collapse at d=41) */
 html[data-theme-style="classic"][data-theme="light"],
 [data-theme-style="classic"][data-theme="light"] {
-  --text: #132a42;
-  --text-hi: #0b1a2a;
-  --dim: #3f5a77;
-  --mute: #627d98;
+  --text: #112438;
+  --text-hi: #081523;
+  --dim: #314b66;
+  --mute: #455f7a;
+  --on-primary: #ffffff;
+  --on-secondary: #ffffff;
 }
 
-/* Dark side text snap for Classic */
+/* Dark side text + on-primary snap for Classic */
 html[data-theme-style="classic"][data-theme="dark"],
 [data-theme-style="classic"][data-theme="dark"] {
-  --text: #f0f4f9;
+  --text: #edf3f9;
   --text-hi: #ffffff;
-  --dim: #9eb5cd;
-  --mute: #738da8;
+  --dim: #b2c5d8;
+  --mute: #8fa6bf;
+  --on-primary: #071625;
+  --on-secondary: #0b1622;
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -1911,20 +1914,16 @@ html[data-theme-style="classic"][data-theme="dark"] .app-header :is(.app-header-
               inset 0 1px 0 rgba(255, 255, 255, 0.20)!important;
 }
 
-/* Primary / Active Header Actions with Dynamic Accent */
+/* Primary / Active Header Actions with Dynamic Accent (contrast-safe --on-primary) */
 html[data-theme-style="classic"] .app-header :is(.add-btn:not(.home-btn),.upload-btn,.btn-primary),
 html[data-theme-style="classic"] .app-header .view-tabs button.on {
-  background: linear-gradient(180deg,
-    hsl(var(--ah) var(--as) calc(var(--al) * 0.98)) 0%,
-    hsl(var(--ah) var(--as) calc(var(--al) * 0.82)) 100%
-  )!important;
-  color: #ffffff!important;
-  border: 1px solid hsl(var(--ah) var(--as) calc(var(--al) * 0.65))!important;
-  box-shadow: 0 2px 6px rgba(var(--primary-rgb), 0.30),
-              inset 0 1px 0 rgba(255, 255, 255, 0.40)!important;
+  background: var(--primary)!important;
+  color: var(--on-primary)!important;
+  border: 1px solid var(--border-accent-hi)!important;
+  box-shadow: none!important;
 }
 
-/* 3. Improved KPI Cards — Boxy SAP Enterprise Group Box with Accent Highlights */
+/* 3. KPI Cards — Crisp Enterprise Group Box with Structural Top Rule */
 html[data-theme-style="classic"][data-theme="light"] :is(
   .kpi,
   .stat,
@@ -1932,13 +1931,12 @@ html[data-theme-style="classic"][data-theme="light"] :is(
   .kpi-card,
   .stat-card
 ) {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(236, 245, 253, 0.86) 100%)!important;
-  border: 1px solid rgba(135, 168, 198, 0.65)!important;
-  border-top: 3px solid var(--primary)!important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95),
-              0 2px 8px rgba(25, 55, 88, 0.08)!important;
-  backdrop-filter: var(--glass-blur)!important;
-  -webkit-backdrop-filter: var(--glass-blur)!important;
+  background: var(--s0)!important;
+  border: 1px solid var(--bdr)!important;
+  border-top: 3px solid var(--kc, var(--primary))!important;
+  box-shadow: none!important;
+  backdrop-filter: none!important;
+  -webkit-backdrop-filter: none!important;
 }
 
 html[data-theme-style="classic"][data-theme="dark"] :is(
@@ -1948,52 +1946,53 @@ html[data-theme-style="classic"][data-theme="dark"] :is(
   .kpi-card,
   .stat-card
 ) {
-  background: linear-gradient(180deg, rgba(28, 41, 58, 0.92) 0%, rgba(20, 30, 44, 0.86) 100%)!important;
-  border: 1px solid rgba(68, 98, 132, 0.55)!important;
-  border-top: 3px solid var(--primary)!important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12),
-              0 3px 12px rgba(0, 0, 0, 0.35)!important;
-  backdrop-filter: var(--glass-blur)!important;
-  -webkit-backdrop-filter: var(--glass-blur)!important;
+  background: var(--s0)!important;
+  border: 1px solid var(--bdr)!important;
+  border-top: 3px solid var(--kc, var(--primary))!important;
+  box-shadow: none!important;
+  backdrop-filter: none!important;
+  -webkit-backdrop-filter: none!important;
 }
 
 html[data-theme-style="classic"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card):hover {
-  border-color: var(--primary)!important;
-  border-top-color: var(--primary)!important;
-  box-shadow: 0 6px 18px rgba(var(--primary-rgb), 0.22)!important;
+  border-color: var(--bdrHi)!important;
+  border-top-color: var(--kc, var(--primary))!important;
+  box-shadow: none!important;
 }
 
 html[data-theme-style="classic"][data-theme="light"] :is(.kpi, .stat, .kcard, .kpi-card, .pm-card) :is(.num, .val, .value, .stat-val, .kpi-num, h3, h4) {
-  color: #0c233c!important;
-  font-family: 'JetBrains Mono', 'Segoe UI', monospace!important;
-  font-weight: 800!important;
-  letter-spacing: -0.02em;
+  color: var(--text-hi)!important;
+  font-family: var(--font-data)!important;
+  font-variant-numeric: tabular-nums slashed-zero!important;
+  font-weight: 700!important;
+  letter-spacing: -0.015em;
 }
 
 html[data-theme-style="classic"][data-theme="dark"] :is(.kpi, .stat, .kcard, .kpi-card, .pm-card) :is(.num, .val, .value, .stat-val, .kpi-num, h3, h4) {
-  color: #ffffff!important;
-  font-family: 'JetBrains Mono', 'Segoe UI', monospace!important;
-  font-weight: 800!important;
-  letter-spacing: -0.02em;
+  color: var(--text-hi)!important;
+  font-family: var(--font-data)!important;
+  font-variant-numeric: tabular-nums slashed-zero!important;
+  font-weight: 700!important;
+  letter-spacing: -0.015em;
 }
 
 html[data-theme-style="classic"][data-theme="light"] :is(.kpi, .stat, .kcard, .kpi-card, .pm-card) :is(.lbl, .label, .sub, .kpi-lbl, .eyebrow) {
-  color: #3e5d7c!important;
+  color: var(--dim)!important;
   font-size: 11px!important;
-  font-weight: 700!important;
+  font-weight: 600!important;
   text-transform: uppercase!important;
   letter-spacing: 0.06em;
 }
 
 html[data-theme-style="classic"][data-theme="dark"] :is(.kpi, .stat, .kcard, .kpi-card, .pm-card) :is(.lbl, .label, .sub, .kpi-lbl, .eyebrow) {
-  color: #9eb5cd!important;
+  color: var(--dim)!important;
   font-size: 11px!important;
-  font-weight: 700!important;
+  font-weight: 600!important;
   text-transform: uppercase!important;
   letter-spacing: 0.06em;
 }
 
-/* General Panels, Cards & Containers in Classic (All Boxy) */
+/* General Panels, Cards & Containers in Classic (Crisp Opaque Square Surfaces) */
 html[data-theme-style="classic"][data-theme="light"] body:is(.page-hub,.page-admin,.page-grade,.page-order,.page-pm,.page-plate,.page-rake,.page-sms-child,.page-vdo,.page-trace,.page-truck,.page-auto-btp,.page-tolerance) :is(
   .panel:not(.app-header),
   .glass-card:not(.app-header),
@@ -2020,11 +2019,11 @@ html[data-theme-style="classic"][data-theme="light"] body:is(.page-hub,.page-adm
   .table-wrap,
   .app-side-panel
 ) {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(234, 244, 253, 0.84) 100%)!important;
-  border: 1px solid rgba(140, 168, 196, 0.55)!important;
-  box-shadow: 0 3px 12px rgba(25, 55, 88, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95)!important;
-  backdrop-filter: var(--glass-blur)!important;
-  -webkit-backdrop-filter: var(--glass-blur)!important;
+  background: var(--s0)!important;
+  border: 1px solid var(--bdr)!important;
+  box-shadow: none!important;
+  backdrop-filter: none!important;
+  -webkit-backdrop-filter: none!important;
 }
 
 html[data-theme-style="classic"][data-theme="dark"] body:is(.page-hub,.page-admin,.page-grade,.page-order,.page-pm,.page-plate,.page-rake,.page-sms-child,.page-vdo,.page-trace,.page-truck,.page-auto-btp,.page-tolerance) :is(
@@ -2053,28 +2052,27 @@ html[data-theme-style="classic"][data-theme="dark"] body:is(.page-hub,.page-admi
   .table-wrap,
   .app-side-panel
 ) {
-  background: linear-gradient(145deg, rgba(26, 38, 54, 0.92) 0%, rgba(18, 27, 40, 0.86) 100%)!important;
-  border: 1px solid rgba(68, 98, 132, 0.50)!important;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12)!important;
-  backdrop-filter: var(--glass-blur)!important;
-  -webkit-backdrop-filter: var(--glass-blur)!important;
+  background: var(--s0)!important;
+  border: 1px solid var(--bdr)!important;
+  box-shadow: none!important;
+  backdrop-filter: none!important;
+  -webkit-backdrop-filter: none!important;
 }
 
-/* 4. Improved ALV Tables & Data Grids (Faithful to SAP ALV Grid) */
+/* 4. Crisp Enterprise ALV Data Grids */
 html[data-theme-style="classic"][data-theme="light"] table thead th,
 html[data-theme-style="classic"][data-theme="light"] .data-table-wrap th,
 html[data-theme-style="classic"][data-theme="light"] .table-wrap th,
 html[data-theme-style="classic"][data-theme="light"] th {
-  background: linear-gradient(180deg, #e4eff8 0%, #cce0f2 100%)!important;
-  color: #0f2c4a!important;
-  border-right: 1px solid #94b2cd!important;
-  border-bottom: 2px solid #7597b8!important;
-  border-top: 1px solid #ffffff!important;
-  border-left: 1px solid #ffffff!important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95)!important;
+  background: var(--s2)!important;
+  color: var(--text-hi)!important;
+  border-right: 1px solid var(--bdr)!important;
+  border-bottom: 2px solid var(--bdrHi)!important;
+  border-top: 1px solid var(--bdr)!important;
+  border-left: 1px solid transparent!important;
+  box-shadow: none!important;
   font-weight: 700!important;
-  font-size: 12px!important;
-  text-transform: none!important;
+  font-size: 11px!important;
   padding: 8px 12px!important;
 }
 
@@ -2082,183 +2080,157 @@ html[data-theme-style="classic"][data-theme="dark"] table thead th,
 html[data-theme-style="classic"][data-theme="dark"] .data-table-wrap th,
 html[data-theme-style="classic"][data-theme="dark"] .table-wrap th,
 html[data-theme-style="classic"][data-theme="dark"] th {
-  background: linear-gradient(180deg, #1e334a 0%, #253e5a 100%)!important;
-  color: #ffffff!important;
-  border-right: 1px solid #3d5877!important;
+  background: var(--s3)!important;
+  color: var(--text-hi)!important;
+  border-right: 1px solid var(--bdr)!important;
   border-bottom: 2px solid var(--primary)!important;
-  border-top: 1px solid #364f6b!important;
-  border-left: 1px solid #364f6b!important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15)!important;
+  border-top: 1px solid var(--bdr)!important;
+  border-left: 1px solid transparent!important;
+  box-shadow: none!important;
   font-weight: 700!important;
-  font-size: 12px!important;
-  text-transform: none!important;
+  font-size: 11px!important;
   padding: 8px 12px!important;
 }
 
-/* Table zebra striping & cell gridlines (Light) */
+/* Table zebra striping & crisp 1px gridlines (Light & Dark) */
 html[data-theme-style="classic"][data-theme="light"] table tbody tr:nth-child(even) td,
 html[data-theme-style="classic"][data-theme="light"] .data-table-wrap tbody tr:nth-child(even) td {
-  background: rgba(244, 249, 254, 0.85);
+  background: var(--s1);
 }
 html[data-theme-style="classic"][data-theme="light"] table tbody tr:nth-child(odd) td,
 html[data-theme-style="classic"][data-theme="light"] .data-table-wrap tbody tr:nth-child(odd) td {
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--s0);
 }
 html[data-theme-style="classic"][data-theme="light"] table td,
 html[data-theme-style="classic"][data-theme="light"] .data-table-wrap td {
-  border-right: 1px solid rgba(170, 195, 220, 0.55)!important;
-  border-bottom: 1px solid rgba(170, 195, 220, 0.55)!important;
-  color: #122a42!important;
+  border-right: 1px solid var(--bdr)!important;
+  border-bottom: 1px solid var(--bdr)!important;
+  color: var(--text)!important;
   font-size: 12.5px!important;
-  padding: 6px 10px!important;
+  padding: 7px 12px!important;
 }
 
-/* Table zebra striping & cell gridlines (Dark) */
 html[data-theme-style="classic"][data-theme="dark"] table tbody tr:nth-child(even) td,
 html[data-theme-style="classic"][data-theme="dark"] .data-table-wrap tbody tr:nth-child(even) td {
-  background: rgba(20, 31, 45, 0.85);
+  background: var(--s1);
 }
 html[data-theme-style="classic"][data-theme="dark"] table tbody tr:nth-child(odd) td,
 html[data-theme-style="classic"][data-theme="dark"] .data-table-wrap tbody tr:nth-child(odd) td {
-  background: rgba(24, 37, 54, 0.92);
+  background: var(--s0);
 }
 html[data-theme-style="classic"][data-theme="dark"] table td,
 html[data-theme-style="classic"][data-theme="dark"] .data-table-wrap td {
-  border-right: 1px solid rgba(60, 88, 120, 0.45)!important;
-  border-bottom: 1px solid rgba(60, 88, 120, 0.45)!important;
-  color: #f0f4f9!important;
+  border-right: 1px solid var(--bdr)!important;
+  border-bottom: 1px solid var(--bdr)!important;
+  color: var(--text)!important;
   font-size: 12.5px!important;
-  padding: 6px 10px!important;
+  padding: 7px 12px!important;
 }
 
-/* SAP Key / Lead Column */
+/* Key / Lead Column */
 html[data-theme-style="classic"][data-theme="light"] table tbody tr td:first-child,
 html[data-theme-style="classic"][data-theme="light"] .data-table-wrap tbody tr td:first-child {
-  background: rgba(204, 226, 246, 0.92)!important;
-  color: #0b2540!important;
-  font-weight: 700!important;
-  border-right: 1px solid #8faec9!important;
+  background: var(--s2)!important;
+  color: var(--text-hi)!important;
+  font-weight: 600!important;
+  border-right: 1px solid var(--bdrHi)!important;
 }
 html[data-theme-style="classic"][data-theme="dark"] table tbody tr td:first-child,
 html[data-theme-style="classic"][data-theme="dark"] .data-table-wrap tbody tr td:first-child {
-  background: rgba(34, 56, 80, 0.94)!important;
-  color: #ffffff!important;
-  font-weight: 700!important;
-  border-right: 1px solid #486a92!important;
+  background: var(--s2)!important;
+  color: var(--text-hi)!important;
+  font-weight: 600!important;
+  border-right: 1px solid var(--bdrHi)!important;
 }
 
-/* Row Hover State with Accent Soft Wash */
-html[data-theme-style="classic"][data-theme="light"] table tbody tr:hover td,
-html[data-theme-style="classic"][data-theme="light"] .data-table-wrap tbody tr:hover td {
-  background: color-mix(in srgb, rgba(208, 230, 252, 0.88) 82%, var(--primary-bg))!important;
-}
-html[data-theme-style="classic"][data-theme="dark"] table tbody tr:hover td,
-html[data-theme-style="classic"][data-theme="dark"] .data-table-wrap tbody tr:hover td {
-  background: color-mix(in srgb, rgba(38, 62, 92, 0.90) 80%, var(--primary-bg))!important;
+/* Row Hover & Selected States harmonized with dynamic --primary accent */
+html[data-theme-style="classic"] table tbody tr:hover td,
+html[data-theme-style="classic"] .data-table-wrap tbody tr:hover td {
+  background: color-mix(in srgb, var(--s3) 76%, var(--primary-bg))!important;
 }
 
-/* Iconic SAP Warm Amber/Gold Selected Row */
-html[data-theme-style="classic"][data-theme="light"] table tbody tr:is(.selected, .active, [aria-selected="true"], .row-selected) td,
-html[data-theme-style="classic"][data-theme="light"] .data-table-wrap tbody tr:is(.selected, .active, [aria-selected="true"], .row-selected) td {
-  background: linear-gradient(180deg, #f5cb74 0%, #ebd08f 100%)!important;
-  color: #151515!important;
-  border-top: 1px solid #ffd880!important;
-  border-bottom: 1px solid #d4a342!important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65)!important;
-  font-weight: 700!important;
+html[data-theme-style="classic"] table tbody tr:is(.selected, .active, [aria-selected="true"], .row-selected) td,
+html[data-theme-style="classic"] .data-table-wrap tbody tr:is(.selected, .active, [aria-selected="true"], .row-selected) td {
+  background: var(--md-sys-color-primary-container)!important;
+  color: var(--md-sys-color-on-primary-container)!important;
+  border-top: 1px solid var(--border-accent)!important;
+  border-bottom: 1px solid var(--border-accent)!important;
+  box-shadow: none!important;
+  font-weight: 600!important;
 }
-html[data-theme-style="classic"][data-theme="dark"] table tbody tr:is(.selected, .active, [aria-selected="true"], .row-selected) td,
-html[data-theme-style="classic"][data-theme="dark"] .data-table-wrap tbody tr:is(.selected, .active, [aria-selected="true"], .row-selected) td {
-  background: linear-gradient(180deg, #9c741e 0%, #b88e2c 100%)!important;
-  color: #ffffff!important;
-  border-top: 1px solid #cfa33e!important;
-  border-bottom: 1px solid #7d5b12!important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25)!important;
-  font-weight: 700!important;
+html[data-theme-style="classic"] table tbody tr:is(.selected, .active, [aria-selected="true"], .row-selected) td:first-child,
+html[data-theme-style="classic"] .data-table-wrap tbody tr:is(.selected, .active, [aria-selected="true"], .row-selected) td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary)!important;
 }
 
-/* 5. Inputs & Form Controls — Boxy with Accent Focus Ring */
+/* 5. Inputs & Form Controls — Crisp Boundaries with 2px Accent Focus Ring */
 html[data-theme-style="classic"][data-theme="light"] input,
 html[data-theme-style="classic"][data-theme="light"] select,
 html[data-theme-style="classic"][data-theme="light"] textarea,
 html[data-theme-style="classic"][data-theme="light"] .m3-field {
-  background: rgba(255, 255, 255, 0.94)!important;
-  border: 1px solid #8ca8c4!important;
-  color: #122a42!important;
-  box-shadow: inset 0 1px 2px rgba(25, 55, 88, 0.06)!important;
+  background: var(--input-bg)!important;
+  border: 1px solid var(--bdrHi)!important;
+  color: var(--text-hi)!important;
+  box-shadow: none!important;
 }
 
 html[data-theme-style="classic"][data-theme="dark"] input,
 html[data-theme-style="classic"][data-theme="dark"] select,
 html[data-theme-style="classic"][data-theme="dark"] textarea,
 html[data-theme-style="classic"][data-theme="dark"] .m3-field {
-  background: rgba(22, 35, 50, 0.94)!important;
-  border: 1px solid #4a6c92!important;
-  color: #f0f4f9!important;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35)!important;
+  background: var(--input-bg)!important;
+  border: 1px solid var(--bdrHi)!important;
+  color: var(--text-hi)!important;
+  box-shadow: none!important;
 }
 
-/* Iconic SAP Yellow Input Active / Focus */
-html[data-theme-style="classic"][data-theme="light"] input:focus,
-html[data-theme-style="classic"][data-theme="light"] select:focus,
-html[data-theme-style="classic"][data-theme="light"] textarea:focus,
-html[data-theme-style="classic"][data-theme="light"] .m3-field:focus {
-  background: #fffde4!important;
+html[data-theme-style="classic"] input:focus,
+html[data-theme-style="classic"] select:focus,
+html[data-theme-style="classic"] textarea:focus,
+html[data-theme-style="classic"] .m3-field:focus {
+  background: var(--input-hover)!important;
   border-color: var(--primary)!important;
-  color: #122a42!important;
-  box-shadow: inset 0 1px 2px rgba(25, 55, 88, 0.06), 0 0 0 2px rgba(var(--primary-rgb), 0.35)!important;
-  outline: none!important;
+  color: var(--text-hi)!important;
+  box-shadow: none!important;
+  outline: 2px solid var(--primary)!important;
+  outline-offset: 0!important;
 }
 
-html[data-theme-style="classic"][data-theme="dark"] input:focus,
-html[data-theme-style="classic"][data-theme="dark"] select:focus,
-html[data-theme-style="classic"][data-theme="dark"] textarea:focus,
-html[data-theme-style="classic"][data-theme="dark"] .m3-field:focus {
-  background: #2b2a14!important;
-  border-color: var(--primary)!important;
-  color: #fffde4!important;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px rgba(var(--primary-rgb), 0.45)!important;
-  outline: none!important;
-}
-
-/* 6. Button Styling in Body (Boxy Rectangles) */
+/* 6. Button Styling in Body (Crisp Flat Enterprise Controls) */
 html[data-theme-style="classic"][data-theme="light"] body:is(.page-hub,.page-admin,.page-grade,.page-order,.page-pm,.page-plate,.page-rake,.page-sms-child,.page-vdo,.page-trace,.page-truck,.page-auto-btp,.page-tolerance) button:not(.app-header button) {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(228, 239, 250, 0.88) 100%);
-  color: #122a42;
-  border: 1px solid rgba(135, 166, 196, 0.70);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 2px rgba(25, 55, 88, 0.06);
+  background: var(--s1);
+  color: var(--text-hi);
+  border: 1px solid var(--bdrHi);
+  box-shadow: none;
 }
 
 html[data-theme-style="classic"][data-theme="light"] body:is(.page-hub,.page-admin,.page-grade,.page-order,.page-pm,.page-plate,.page-rake,.page-sms-child,.page-vdo,.page-trace,.page-truck,.page-auto-btp,.page-tolerance) button:not(.app-header button):hover:not(:disabled) {
-  background: linear-gradient(180deg, #ffffff 0%, rgba(240, 247, 255, 0.98) 100%);
+  background: var(--s2);
   border-color: var(--primary);
   color: var(--primary);
-  box-shadow: 0 3px 10px rgba(var(--primary-rgb), 0.20), inset 0 1px 0 rgba(255, 255, 255, 1.0);
+  box-shadow: none;
 }
 
 html[data-theme-style="classic"][data-theme="dark"] body:is(.page-hub,.page-admin,.page-grade,.page-order,.page-pm,.page-plate,.page-rake,.page-sms-child,.page-vdo,.page-trace,.page-truck,.page-auto-btp,.page-tolerance) button:not(.app-header button) {
-  background: linear-gradient(180deg, rgba(36, 54, 76, 0.92) 0%, rgba(26, 40, 58, 0.88) 100%);
-  color: #f0f4f9;
-  border: 1px solid rgba(75, 108, 145, 0.60);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 3px rgba(0, 0, 0, 0.35);
+  background: var(--s3);
+  color: var(--text-hi);
+  border: 1px solid var(--bdrHi);
+  box-shadow: none;
 }
 
 html[data-theme-style="classic"][data-theme="dark"] body:is(.page-hub,.page-admin,.page-grade,.page-order,.page-pm,.page-plate,.page-rake,.page-sms-child,.page-vdo,.page-trace,.page-truck,.page-auto-btp,.page-tolerance) button:not(.app-header button):hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(46, 68, 94, 0.96) 0%, rgba(34, 52, 74, 0.92) 100%);
+  background: var(--s4);
   border-color: var(--primary);
-  color: #ffffff;
-  box-shadow: 0 3px 12px rgba(var(--primary-rgb), 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+  color: var(--primary);
+  box-shadow: none;
 }
 
 html[data-theme-style="classic"] body:is(.page-hub,.page-admin,.page-grade,.page-order,.page-pm,.page-plate,.page-rake,.page-sms-child,.page-vdo,.page-trace,.page-truck,.page-auto-btp,.page-tolerance) button:not(.app-header button):is(.primary,.btn-primary,.m3-button-primary,#runBtn),
 html[data-theme-style="classic"] body:is(.page-hub,.page-admin,.page-grade,.page-order,.page-pm,.page-plate,.page-rake,.page-sms-child,.page-vdo,.page-trace,.page-truck,.page-auto-btp,.page-tolerance) button:not(.app-header button):is(.on,.active,.act,[aria-selected="true"],[aria-pressed="true"]) {
-  background: linear-gradient(180deg,
-    hsl(var(--ah) var(--as) calc(var(--al) * 0.98)) 0%,
-    hsl(var(--ah) var(--as) calc(var(--al) * 0.82)) 100%
-  )!important;
-  color: #ffffff!important;
-  border: 1px solid hsl(var(--ah) var(--as) calc(var(--al) * 0.65))!important;
-  box-shadow: 0 2px 8px rgba(var(--primary-rgb), 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.40)!important;
+  background: var(--primary)!important;
+  color: var(--on-primary)!important;
+  border: 1px solid var(--border-accent-hi)!important;
+  box-shadow: none!important;
 }
 
 /* 7. PM Yard Specifics (HUD Panels & Toolbar — Boxy) */
@@ -2559,12 +2531,12 @@ html[data-theme-style="classic"] :is(.kpi, .kcard, .kpi-card, .stat-card).intent
   color: var(--success) !important;
 }
 
-/* 17. Optimized Hover Transitions for Classic Cards */
+/* 17. Classic Flat Interactions (static enterprise cards stay stationary) */
 html[data-theme-style="classic"] :is(.kpi, .kcard, .kpi-card, .stat-card, .card, .panel, .glass-card) {
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, transform 0.12s ease !important;
+  transition: border-color 140ms ease, background-color 140ms ease !important;
 }
-html[data-theme-style="classic"] :is(.kpi, .kcard, .kpi-card, .stat-card, .card, .panel, .glass-card):hover {
-  transform: perspective(var(--tilt-perspective, 800px)) translateY(-1px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) !important;
+html[data-theme-style="classic"] :is(.kpi, .kcard, .kpi-card, .stat-card, .card, .panel, .glass-card):not([data-card-tilt]):not(.dragging):hover {
+  transform: none !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════════════════
@@ -2575,108 +2547,123 @@ html[data-theme-style="classic"] :is(.kpi, .kcard, .kpi-card, .stat-card, .card,
    ══════════════════════════════════════════════════════════════════════════════════════════ */
 
 html[data-theme-style="neomorph"] {
+  /* Porcelain light & sculptural slate dark canvases, gently harmonized with --ah */
   --neo-bg: color-mix(in srgb,
-      color-mix(in srgb, #e8eaed 92%, hsl(var(--ah) var(--as) 90%)),
-      color-mix(in srgb, #1e2228 90%, hsl(var(--ah) var(--as) 10%)) var(--td));
+      color-mix(in srgb, #e5ebf1 94%, hsl(var(--ah) min(var(--as), 55%) 91%)),
+      color-mix(in srgb, #20252d 93%, hsl(var(--ah) min(var(--as), 48%) 13%)) var(--td));
   --neo-bg-color: var(--neo-bg);
-  --neo-shadow-light: color-mix(in srgb, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.06) var(--td));
-  --neo-shadow-dark: color-mix(in srgb, rgba(36, 46, 61, 0.22), rgba(0, 0, 0, 0.55) var(--td));
-  --text: color-mix(in srgb, #33404f, #eef3f8 var(--td));
-  --text-hi: color-mix(in srgb, #26313e, #ffffff var(--td));
-  /* Light-mode dim/mute darkened to clear 4.5:1 against the #e8eaed canvas
-     (labels are body text, not decoration — WCAG AA applies to them too). */
-  --dim: color-mix(in srgb, #55677a, #9eb1c6 var(--td));
-  --mute: color-mix(in srgb, #4d5d6e, #7f93a8 var(--td));
+  /* Consistent top-left light source, bottom-right ambient shadow */
+  --neo-shadow-light: color-mix(in srgb, rgba(255, 255, 255, 0.90), rgba(255, 255, 255, 0.085) var(--td));
+  --neo-shadow-dark: color-mix(in srgb, rgba(138, 154, 174, 0.44), rgba(0, 0, 0, 0.62) var(--td));
+  /* Subtle inner specular bevel keeps raised edges crisp without hard borders */
+  --neo-bevel-light: color-mix(in srgb, rgba(255, 255, 255, 0.68), rgba(255, 255, 255, 0.07) var(--td));
+  --neo-bevel-dark: color-mix(in srgb, rgba(138, 154, 174, 0.22), rgba(0, 0, 0, 0.34) var(--td));
+  --neo-surface-raised: linear-gradient(145deg,
+    color-mix(in srgb, var(--neo-bg) 95%, white 5%),
+    color-mix(in srgb, var(--neo-bg) 96%, black 4%));
+  --neo-surface-sunk: linear-gradient(145deg,
+    color-mix(in srgb, var(--neo-bg) 96%, black 4%),
+    color-mix(in srgb, var(--neo-bg) 97%, white 3%));
+
+  /* Typography default (dark end; snapped cleanly at light/dark boundary below) */
+  --text: #edf2f7;
+  --text-hi: #ffffff;
+  --dim: #a8b9cb;
+  --mute: #8fa2b8;
   --tx: var(--text);
   --tm: var(--dim);
-  /* Borders follow the same light→dark ramp as every other token: a soft
-     slate line on light, a faint pale line on dark. Never a fixed grey. */
-  --bdr: color-mix(in srgb, rgba(36, 46, 61, 0.20), rgba(226, 232, 240, 0.16) var(--td));
-  /* Surfaces derive FROM the canvas rather than restating it: the old values
-     were flat grey literals ramped only by --td, so a tinted --neo-bg canvas
-     and a neutral-grey popup/sidebar sat side by side — the grey read as
-     "foreign" (the bottom sync popup was the loudest example). Translucency
-     keeps the frosted-blur panels honest; --glass-hi stays solid because it
-     backs solid chrome (sticky table headers, the sync popup). */
-  --glass: color-mix(in srgb, var(--neo-bg) 88%, transparent);
-  --glass-card: color-mix(in srgb, var(--neo-bg) 94%, transparent);
+  --bdr: color-mix(in srgb, rgba(28, 40, 56, 0.16), rgba(226, 232, 240, 0.14) var(--td));
+  --bdrHi: color-mix(in srgb, rgba(28, 40, 56, 0.26), rgba(226, 232, 240, 0.24) var(--td));
+  --glass: color-mix(in srgb, var(--neo-bg) 90%, transparent);
+  --glass-card: var(--neo-bg);
   --glass-hi: var(--neo-bg);
   --glass-border: transparent !important;
-  /* Neomorph has NO borders — elevation is shadow-only. Override the base
-     --glass-border-rule (1px solid var(--glass-border)) so every page that
-     uses `border: var(--glass-border-rule)` gets border: none under neomorph. */
   --glass-border-rule: none !important;
   --glass-border-hi: none !important;
   --glass-border-heavy: none !important;
   --glass-border-heavy-rule: none !important;
-  --glass-blur: blur(12px) saturate(120%);
-  --shadow-xs: 1px 1px 2px var(--neo-shadow-dark), -1px -1px 2px var(--neo-shadow-light);
-  --shadow-sm: 2px 2px 4px var(--neo-shadow-dark), -2px -2px 4px var(--neo-shadow-light);
-  --shadow-md: 4px 4px 8px var(--neo-shadow-dark), -4px -4px 8px var(--neo-shadow-light);
-  --shadow-lg: 6px 6px 12px var(--neo-shadow-dark), -6px -6px 12px var(--neo-shadow-light);
-  --shadow-xl: 8px 8px 16px var(--neo-shadow-dark), -8px -8px 16px var(--neo-shadow-light);
-  --shadow-inset: inset 1px 1px 2px var(--neo-shadow-dark), inset -1px -1px 2px var(--neo-shadow-light);
-  /* Hover glow for neomorph — soft, omnidirectional bloom that lifts the
-     element off the canvas without the harsh directional "edge glow" of the
-     opposed shadow pair. No 1px rim — pure diffused bloom only. Blends into
-     --neo-bg on both light and dark. */
-  /* Hover remains a directional elevation change. A radial/omnidirectional
-     bloom reads as a ghost shadow on a single-canvas Neomorph surface. */
-  --neo-glow-hover: 6px 6px 12px var(--neo-shadow-dark), -6px -6px 12px var(--neo-shadow-light);
-  --neo-glow-hover-btn: 4px 4px 8px var(--neo-shadow-dark), -4px -4px 8px var(--neo-shadow-light);
+  --glass-blur: none;
+  --shadow-xs: 2px 2px 4px var(--neo-shadow-dark), -2px -2px 4px var(--neo-shadow-light);
+  --shadow-sm: 3px 3px 6px var(--neo-shadow-dark), -3px -3px 6px var(--neo-shadow-light);
+  --shadow-md: 5px 5px 11px var(--neo-shadow-dark), -5px -5px 11px var(--neo-shadow-light), inset 1px 1px 0 var(--neo-bevel-light), inset -1px -1px 0 var(--neo-bevel-dark);
+  --shadow-lg: 7px 7px 16px var(--neo-shadow-dark), -7px -7px 16px var(--neo-shadow-light), inset 1px 1px 0 var(--neo-bevel-light);
+  --shadow-xl: 10px 10px 22px var(--neo-shadow-dark), -10px -10px 22px var(--neo-shadow-light), inset 1px 1px 0 var(--neo-bevel-light);
+  --shadow-inset: inset 3px 3px 6px var(--neo-shadow-dark), inset -3px -3px 6px var(--neo-shadow-light);
+  --neo-glow-hover: 7px 7px 15px var(--neo-shadow-dark), -7px -7px 15px var(--neo-shadow-light), inset 1px 1px 0 var(--neo-bevel-light);
+  --neo-glow-hover-btn: 4px 4px 9px var(--neo-shadow-dark), -4px -4px 9px var(--neo-shadow-light), inset 1px 1px 0 var(--neo-bevel-light);
+
+  /* Accent roles paired with snapped --on-primary for >=4.5:1 WCAG AA */
   --primary: color-mix(in srgb,
-    hsl(var(--ah) var(--as) calc(var(--al) * 0.85)),
+    hsl(var(--ah) var(--as) calc(var(--al) * 0.70)),
     hsl(var(--ah) var(--as) calc(var(--al) * 1.12)) var(--td));
   --primary-hover: color-mix(in srgb,
-    hsl(var(--ah) var(--as) calc(var(--al) * 0.75)),
+    hsl(var(--ah) var(--as) calc(var(--al) * 0.60)),
     hsl(var(--ah) var(--as) calc(var(--al) * 1.20)) var(--td));
   --primary-active: color-mix(in srgb,
-    hsl(var(--ah) var(--as) calc(var(--al) * 0.65)),
+    hsl(var(--ah) var(--as) calc(var(--al) * 0.52)),
     hsl(var(--ah) var(--as) calc(var(--al) * 1.28)) var(--td));
-  /* White text on light-side accent, near-black on the dark-side (lightened)
-     accent — same shape as the base token so contrast holds at both ends. */
-  --on-primary: color-mix(in srgb, hsl(var(--ah) 20% 100%), hsl(var(--ah) 70% 8%) var(--td));
-  --primary-bg: hsl(var(--ah) var(--as) var(--al) / calc(0.10 + 0.06 * var(--tdsn)));
-  --success: color-mix(in srgb, #107e3e, #22c55e var(--td));
-  --success-bg: color-mix(in srgb, rgba(16, 126, 62, 0.14), rgba(34, 197, 94, 0.18) var(--td));
-  --warning: color-mix(in srgb, #c27800, #f59e0b var(--td));
-  --warning-bg: color-mix(in srgb, rgba(194, 120, 0, 0.14), rgba(245, 158, 11, 0.18) var(--td));
-  --danger: color-mix(in srgb, #bb0000, #ef4444 var(--td));
-  --danger-bg: color-mix(in srgb, rgba(187, 0, 0, 0.14), rgba(239, 68, 68, 0.18) var(--td));
+  --on-primary: #071625;
+  --primary-bg: hsl(var(--ah) var(--as) var(--al) / calc(0.10 + 0.08 * var(--tdsn)));
+  --success: color-mix(in srgb, #0b6e35, #34d399 var(--td));
+  --success-bg: color-mix(in srgb, rgba(11, 110, 53, 0.14), rgba(52, 211, 153, 0.18) var(--td));
+  --warning: color-mix(in srgb, #8a5100, #fbbf24 var(--td));
+  --warning-bg: color-mix(in srgb, rgba(138, 81, 0, 0.14), rgba(251, 191, 36, 0.18) var(--td));
+  --danger: color-mix(in srgb, #a31621, #f87171 var(--td));
+  --danger-bg: color-mix(in srgb, rgba(163, 22, 33, 0.14), rgba(248, 113, 113, 0.18) var(--td));
   --amber: var(--warning); --amber-bg: var(--warning-bg);
   --sky: var(--primary); --sky-bg: var(--primary-bg);
   --green: var(--success); --green-bg: var(--success-bg);
   --rose: var(--danger); --rose-bg: var(--danger-bg);
-  --violet: color-mix(in srgb, #5a5286, #9d91d4 var(--td));
-  --violet-bg: color-mix(in srgb, rgba(90, 82, 134, 0.10), rgba(157, 145, 212, 0.14) var(--td));
-  --orange: color-mix(in srgb, #d97706, #fb923c var(--td));
-  --orange-bg: color-mix(in srgb, rgba(217, 119, 6, 0.12), rgba(251, 146, 60, 0.15) var(--td));
+  --violet: color-mix(in srgb, #524886, #b4a9eb var(--td));
+  --violet-bg: color-mix(in srgb, rgba(82, 72, 134, 0.12), rgba(180, 169, 235, 0.16) var(--td));
+  --orange: color-mix(in srgb, #b45309, #fb923c var(--td));
+  --orange-bg: color-mix(in srgb, rgba(180, 83, 9, 0.12), rgba(251, 146, 60, 0.16) var(--td));
   --md-sys-color-primary: var(--primary);
   --md-sys-color-on-primary: var(--on-primary);
   --md-sys-color-primary-container: var(--primary-bg);
   --bg-color: var(--neo-bg);
-  --md-sys-color-on-primary-container: var(--on-primary);
-  /* Secondary ink darkened on the light side: #6c7580 only reached ~3.5:1 on
-     the #e8eaed canvas, and this token carries small text (PM-Yard, VDO). */
-  --secondary: color-mix(in srgb, #545f6c, #8a93a0 var(--td));
+  --md-sys-color-on-primary-container: var(--text-hi);
+  --secondary: color-mix(in srgb, #445363, #9eb0c4 var(--td));
   --on-secondary: var(--text-hi);
-  --secondary-bg: color-mix(in srgb, rgba(108, 117, 128, 0.10), rgba(138, 147, 160, 0.14) var(--td));
+  --secondary-bg: color-mix(in srgb, rgba(68, 83, 99, 0.11), rgba(158, 176, 196, 0.15) var(--td));
   --input-bg: var(--neo-bg);
-  /* Hover wash, not a flat grey: same ramp logic as the base theme. */
-  --input-hover: color-mix(in srgb, rgba(36, 46, 61, 0.10), rgba(226, 232, 240, 0.12) var(--td));
-  --header-border-color: color-mix(in srgb, rgba(36, 46, 61, 0.22), rgba(226, 232, 240, 0.14) var(--td));
+  --input-hover: color-mix(in srgb, rgba(28, 40, 56, 0.08), rgba(226, 232, 240, 0.10) var(--td));
+  --header-border-color: transparent;
   --component-surface: var(--neo-bg);
   --component-shadow: var(--shadow-md);
   --component-primary-hover: var(--primary-hover);
-  --component-radius: 16px !important;
-  --radius-xs: 8px !important;
-  --radius-sm: 12px !important;
-  --radius-md: 16px !important;
-  --radius-lg: 20px !important;
-  --radius-xl: 24px !important;
+  --component-radius: 22px !important;
+  --radius-xs: 10px !important;
+  --radius-sm: 14px !important;
+  --radius-md: 18px !important;
+  --radius-lg: 24px !important;
+  --radius-xl: 28px !important;
   --radius-pill: 999px !important;
+  --radius-s: 14px !important;
+  --radius-m: 18px !important;
+  --radius-l: 24px !important;
+  --header-main-radius: 24px !important;
+  --header-radius: 22px !important;
   --space-section: 24px;
   --space-stack: 32px;
+}
+
+/* Text + on-primary snaps prevent mid-ramp contrast collapse at d=41 */
+html[data-theme-style="neomorph"][data-theme="light"],
+[data-theme-style="neomorph"][data-theme="light"] {
+  --text: #1c2836;
+  --text-hi: #0f1823;
+  --dim: #3d5064;
+  --mute: #4a5c6f;
+  --on-primary: #ffffff;
+}
+html[data-theme-style="neomorph"][data-theme="dark"],
+[data-theme-style="neomorph"][data-theme="dark"] {
+  --text: #edf2f7;
+  --text-hi: #ffffff;
+  --dim: #a8b9cb;
+  --mute: #8fa2b8;
+  --on-primary: #071625;
 }
 
 /* ── Neomorph Body / Canvas ── */
@@ -2701,6 +2688,7 @@ html[data-theme-style="neomorph"] :is(.app-header, .top-bar, header.app-header,
      Base .app-header already forces border:0; re-stating none here also defeats
      any page-local !important border (index/admin/Grade .top-bar hairlines). */
   border: none !important;
+  border-radius: 24px !important;
   box-shadow: 6px 6px 14px var(--neo-shadow-dark), -6px -6px 14px var(--neo-shadow-light),
     inset 0 1px 0 color-mix(in srgb, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.10) var(--td)) !important;
   backdrop-filter: var(--glass-blur) !important;
@@ -2739,7 +2727,7 @@ html[data-theme-style="neomorph"] .app-header .view-tabs button {
   color: var(--text-hi) !important;
   border: none !important;
   box-shadow: 2px 2px 5px var(--neo-shadow-dark), -2px -2px 5px var(--neo-shadow-light) !important;
-  border-radius: 10px !important;
+  border-radius: 999px !important;
 }
 html[data-theme-style="neomorph"] .app-header :is(.top-l,.hdr-r,.h-actions,.top-right)>button:hover,
 html[data-theme-style="neomorph"] .app-header .theme-menu>button:hover,
@@ -2758,8 +2746,8 @@ html[data-theme-style="neomorph"] .app-header .view-tabs button:is(.on, .active,
 }
 
 /* ── 1. NEOMORPH SURFACES — Cards / Panels / KPI Cards (Raised / Extruded) ── */
-/* Flat cards rest at the canvas colour; two opposed soft shadows do the
-   lifting. Hover deepens the extrusion; active/pressed flips to inset. */
+/* Flat cards rest at the canvas colour; opposed soft shadows plus a hairline
+   specular bevel carry depth. Passive containers stay calm on click. */
 html[data-theme-style="neomorph"] :is(.card, .glass-card, .panel, .hero, .slot,
   .kpi, .stat, .kcard, .kpi-card, .stat-card, .tot-eb-card, .user-card, .embed, .banner, .sms-blk,
   .analysis-detail, .pormap-panel, .chartcard, .coll-panel, .pm-card,
@@ -2770,22 +2758,26 @@ html[data-theme-style="neomorph"] :is(.card, .glass-card, .panel, .hero, .slot,
   .flow-toolbar, .flow-controls, .detail-drawer, .m3-popover, .dropdown-panel,
   .dd-menu, .filterpop, .fc-node, .fn, .tab-bar, .tabs-hdr,
   .ctrl-tabs, .view-tabs, .tabs) {
-  background: var(--neo-bg) !important;
+  background: var(--neo-surface-raised) !important;
   border: none !important;
-  box-shadow: 4px 4px 9px var(--neo-shadow-dark), -4px -4px 9px var(--neo-shadow-light) !important;
-  backdrop-filter: var(--glass-blur) !important;
-  -webkit-backdrop-filter: var(--glass-blur) !important;
-  transition: box-shadow 0.22s ease, transform 0.16s ease, background 0.22s ease, border-color 0.22s ease !important;
+  border-radius: 22px !important;
+  box-shadow: var(--shadow-md) !important;
+  transition: box-shadow 0.2s ease, transform 0.16s ease, background 0.2s ease !important;
+}
+html[data-theme-style="neomorph"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card, .sub-panel, .band, .rank, .group, .machine-card, .schedule-editor, .upload-opt) {
+  border-radius: 18px !important;
 }
 html[data-theme-style="neomorph"] :is(.kpi, .kcard, .kpi-card, .stat-card,
   .card, .panel, .glass-card):hover {
-  transform: perspective(var(--tilt-perspective, 800px)) translateY(-2px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) !important;
-  box-shadow: var(--neo-glow-hover) !important;
+  box-shadow: var(--shadow-md) !important;
 }
-html[data-theme-style="neomorph"] :is(.kpi, .kcard, .kpi-card, .stat-card,
-  .card, .panel, .glass-card):active {
-  transform: translateY(0) !important;
-  box-shadow: inset 3px 3px 7px var(--neo-shadow-dark), inset -3px -3px 7px var(--neo-shadow-light) !important;
+html[data-theme-style="neomorph"] :is(.theme-preset-grid, .tab-bar, .tabs, .ctrl-tabs, .view-tabs) {
+  background: var(--neo-surface-sunk) !important;
+  box-shadow: var(--shadow-inset) !important;
+}
+html[data-theme-style="neomorph"] .theme-preset-grid {
+  border-radius: 18px !important;
+  padding: 5px !important;
 }
 
 /* ── 2. NEOMORPH BUTTONS — Raised; Press / Active = Inset ── */
@@ -2800,12 +2792,15 @@ html[data-theme-style="neomorph"] .hchip,
 html[data-theme-style="neomorph"] .ochip,
 html[data-theme-style="neomorph"] .theme-opt,
 html[data-theme-style="neomorph"] .theme-preset-btn {
-  background: var(--neo-bg) !important;
+  background: var(--neo-surface-raised) !important;
   color: var(--text-hi) !important;
   border: none !important;
-  border-radius: 12px !important;
-  box-shadow: 3px 3px 7px var(--neo-shadow-dark), -3px -3px 7px var(--neo-shadow-light) !important;
-  transition: box-shadow 0.18s ease, color 0.18s ease, transform 0.12s ease !important;
+  border-radius: 999px !important;
+  box-shadow: var(--shadow-sm), inset 1px 1px 0 var(--neo-bevel-light) !important;
+  transition: box-shadow 0.18s ease, color 0.16s ease, transform 0.14s ease !important;
+}
+html[data-theme-style="neomorph"] .theme-preset-btn {
+  border-radius: 13px !important;
 }
 html[data-theme-style="neomorph"] button:not([type=range]):hover:not(:disabled),
 html[data-theme-style="neomorph"] .btn:hover:not(:disabled),
@@ -2817,20 +2812,20 @@ html[data-theme-style="neomorph"] button:not([type=range]):active:not(:disabled)
 html[data-theme-style="neomorph"] .btn:active:not(:disabled),
 html[data-theme-style="neomorph"] button:not([type=range]):is(.on,.active,.act,[aria-selected="true"],[aria-pressed="true"]),
 html[data-theme-style="neomorph"] .theme-preset-btn.active {
-  background: var(--neo-bg) !important;
+  background: var(--neo-surface-sunk) !important;
   color: var(--primary) !important;
   border-color: transparent !important;
-  box-shadow: inset 3px 3px 7px var(--neo-shadow-dark), inset -3px -3px 7px var(--neo-shadow-light) !important;
+  box-shadow: var(--shadow-inset) !important;
 }
 html[data-theme-style="neomorph"] :is(.btn-primary,.primary,.m3-button-primary,#runBtn,.add-btn:not(.home-btn),.upload-btn) {
-  background: linear-gradient(145deg, hsl(var(--ah) var(--as) calc(var(--al) * 1.05)), hsl(var(--ah) var(--as) calc(var(--al) * 0.85))) !important;
-  color: #ffffff !important;
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
   border: none !important;
-  border-radius: 12px !important;
-  box-shadow: 3px 3px 8px var(--neo-shadow-dark), -2px -2px 6px var(--neo-shadow-light), inset 1px 1px 1px rgba(255,255,255,0.35) !important;
+  border-radius: 999px !important;
+  box-shadow: var(--shadow-sm), inset 1px 1px 0 rgba(255,255,255,0.28) !important;
 }
 html[data-theme-style="neomorph"] :is(.btn-primary,.primary,.m3-button-primary,#runBtn):active {
-  box-shadow: inset 3px 3px 7px rgba(0,0,0,0.30), inset -2px -2px 5px rgba(255,255,255,0.25) !important;
+  box-shadow: inset 3px 3px 6px rgba(0,0,0,0.26), inset -2px -2px 4px rgba(255,255,255,0.22) !important;
 }
 
 /* ── 3. NEOMORPH KPI VALUES — Single Neutral; Red Warning / Green Profit ── */
@@ -2883,11 +2878,11 @@ html[data-theme-style="neomorph"] input:not([type=checkbox]):not([type=radio]):n
 html[data-theme-style="neomorph"] select,
 html[data-theme-style="neomorph"] textarea,
 html[data-theme-style="neomorph"] .m3-field {
-  background: var(--neo-bg) !important;
+  background: var(--neo-surface-sunk) !important;
   border: none !important;
-  border-radius: 12px !important;
+  border-radius: 14px !important;
   color: var(--text-hi) !important;
-  box-shadow: inset 3px 3px 7px var(--neo-shadow-dark), inset -3px -3px 7px var(--neo-shadow-light) !important;
+  box-shadow: var(--shadow-inset) !important;
   outline: none !important;
   transition: box-shadow 0.18s ease !important;
 }
@@ -2907,10 +2902,12 @@ html[data-theme-style="neomorph"] table,
 html[data-theme-style="neomorph"] .data-table-wrap table {
   background: var(--neo-bg) !important;
   border: none !important;
-  border-radius: 16px !important;
+  border-radius: 20px !important;
   overflow: hidden;
   box-shadow: 5px 5px 12px var(--neo-shadow-dark), -5px -5px 12px var(--neo-shadow-light) !important;
 }
+html[data-theme-style="neomorph"] table thead tr:first-child th:first-child { border-start-start-radius: 16px; }
+html[data-theme-style="neomorph"] table thead tr:first-child th:last-child { border-start-end-radius: 16px; }
 html[data-theme-style="neomorph"] table thead th,
 html[data-theme-style="neomorph"] .data-table-wrap thead th {
   background: var(--neo-bg) !important;
@@ -2946,7 +2943,7 @@ html[data-theme-style="neomorph"] .data-table-wrap tbody tr:is(.selected,.active
 /* ── 7. NEOMORPH TABS & SEGMENTED — Track Inset, Active Raised ── */
 html[data-theme-style="neomorph"] :is(.tab-bar, .tabs, .segmented-control, .ctrl-tabs, .view-tabs) {
   background: var(--neo-bg) !important;
-  border-radius: 14px !important;
+  border-radius: 999px !important;
   padding: 4px !important;
   gap: 4px !important;
   box-shadow: inset 3px 3px 7px var(--neo-shadow-dark), inset -3px -3px 7px var(--neo-shadow-light) !important;
@@ -2955,7 +2952,7 @@ html[data-theme-style="neomorph"] :is(.tab-bar, .tabs, .segmented-control) butto
   background: transparent !important;
   color: var(--mute) !important;
   border: none !important;
-  border-radius: 10px !important;
+  border-radius: 999px !important;
   box-shadow: none !important;
   font-weight: 700 !important;
 }
@@ -3059,11 +3056,9 @@ html[data-theme-style="neomorph"] :is(.kpi, .kcard, .kpi-card, .stat-card, .card
 }
 
 /* ── 15. NEOMORPH THEME-PICKER CONTROLS ── */
-html[data-theme-style="neomorph"] .theme-preset-grid,
-html[data-theme-style="neomorph"] .theme-preset-btn,
-html[data-theme-style="neomorph"] .theme-chip {
-  border-radius: 12px !important;
-}
+html[data-theme-style="neomorph"] .theme-preset-grid { border-radius: 18px !important; }
+html[data-theme-style="neomorph"] .theme-preset-btn { border-radius: 13px !important; }
+html[data-theme-style="neomorph"] .theme-chip { border-radius: 999px !important; }
 /* The slider track presses into the panel; the thumb is a raised circular
    nub with the standard dual-shadow pair. Thumbs stay round (50%). */
 html[data-theme-style="neomorph"] .theme-range::-webkit-slider-runnable-track,
@@ -3083,6 +3078,560 @@ html[data-theme-style="neomorph"] .theme-range:active::-webkit-slider-thumb,
 html[data-theme-style="neomorph"] .theme-range:active::-moz-range-thumb {
   cursor: grabbing;
   box-shadow: inset 2px 2px 5px var(--neo-shadow-dark), inset -2px -2px 5px var(--neo-shadow-light) !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   WINDOWS 11 FLUENT 2 THEME (data-theme-style="win11")
+   Native WinUI 3 / Fluent 2 design language: Mica canvas, layered acrylic
+   flyouts, 4px ControlCornerRadius / 8px OverlayCornerRadius, directional
+   ControlElevationBorderBrush bevel strokes, bottom-accent TextBox focus,
+   3px SelectorBar active tab indicators, and Segoe UI Variable typography.
+   Mirrors continuous light/dark slider (--theme-d) & accent (--ah/--as/--al).
+   ══════════════════════════════════════════════════════════════════════════ */
+
+html[data-theme-style="win11"],
+[data-theme-style="win11"] {
+  /* Native Windows 11 Typography */
+  --font-body: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-data: 'Cascadia Code', 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
+
+  /* WinUI 3 fast decelerate motion curve (zero bouncy overshoot) */
+  --win-ease: cubic-bezier(0, 0, 0, 1);
+
+  /* Mica base & WinUI 3 Layer / Card Fills (light <-> dark ramp) */
+  --win-mica: color-mix(in srgb,
+    color-mix(in srgb, #f3f3f3 95%, hsl(var(--ah) min(var(--as), 55%) 92%)),
+    color-mix(in srgb, #202020 96%, hsl(var(--ah) min(var(--as), 36%) 15%)) var(--td)
+  );
+  --win-layer: color-mix(in srgb, rgba(255, 255, 255, 0.52), rgba(58, 58, 58, 0.30) var(--td));
+  --win-card: color-mix(in srgb, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.052) var(--td));
+  --win-card-solid: color-mix(in srgb, #fbfbfb, #2b2b2b var(--td));
+  --win-card-hover: color-mix(in srgb, rgba(255, 255, 255, 0.90), rgba(255, 255, 255, 0.084) var(--td));
+  --win-ctrl-fill: color-mix(in srgb, rgba(255, 255, 255, 0.70), rgba(255, 255, 255, 0.0605) var(--td));
+  --win-ctrl-hover: color-mix(in srgb, rgba(249, 249, 249, 0.55), rgba(255, 255, 255, 0.0837) var(--td));
+  --win-ctrl-pressed: color-mix(in srgb, rgba(249, 249, 249, 0.35), rgba(255, 255, 255, 0.0326) var(--td));
+  --win-subtle-hover: color-mix(in srgb, rgba(0, 0, 0, 0.042), rgba(255, 255, 255, 0.0605) var(--td));
+  --win-flyout-solid: color-mix(in srgb, #fcfcfc, #2c2c2c var(--td));
+
+  /* WinUI 3 Acrylic & Mica blur tokens */
+  --win-acrylic-blur: blur(44px) saturate(190%) brightness(1.06);
+  --win-acrylic-card-blur: blur(28px) saturate(165%) brightness(1.04);
+  --win-acrylic-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+
+  /* WinUI 3 Elevation Strokes (top-edge lit in dark, bottom-edge weighted in light) */
+  --win-card-stroke: color-mix(in srgb, rgba(0, 0, 0, 0.065), rgba(255, 255, 255, 0.065) var(--td));
+  --win-divider: color-mix(in srgb, rgba(0, 0, 0, 0.088), rgba(255, 255, 255, 0.084) var(--td));
+  --win-ctrl-stroke: color-mix(in srgb, rgba(0, 0, 0, 0.072), rgba(255, 255, 255, 0.070) var(--td));
+  --win-ctrl-bevel: color-mix(in srgb, rgba(0, 0, 0, 0.175), rgba(255, 255, 255, 0.105) var(--td));
+  --win-input-bottom: color-mix(in srgb, rgba(0, 0, 0, 0.45), rgba(255, 255, 255, 0.54) var(--td));
+
+  /* Shared surface mappings */
+  --bg: var(--win-mica);
+  --bg-color: var(--win-mica);
+  --s0: var(--win-card-solid);
+  --s1: var(--win-card);
+  --s2: var(--win-layer);
+  --s3: var(--win-ctrl-fill);
+  --s4: var(--win-ctrl-hover);
+  --bdr: var(--win-card-stroke);
+  --bdrHi: var(--win-ctrl-bevel);
+  --bdr-10: var(--win-divider);
+
+  /* Typography default (dark end; snapped cleanly at light/dark boundary below) */
+  --text: #ffffff;
+  --text-hi: #ffffff;
+  --dim: #c5c5c5;
+  --mute: #9e9e9e;
+  --tx: var(--text);
+  --tm: var(--dim);
+  --br: var(--bdr);
+
+  /* Windows 11 Dynamic Accent (default hue 199 -> #0067c0 light / #60cdff dark feel) */
+  --primary: color-mix(in srgb,
+    hsl(var(--ah) min(var(--as), 94%) calc(var(--al) * 0.68)),
+    hsl(var(--ah) min(var(--as), 92%) clamp(66%, calc(var(--al) * 1.40), 76%)) var(--td)
+  );
+  --primary-hover: color-mix(in srgb,
+    hsl(var(--ah) min(var(--as), 94%) calc(var(--al) * 0.60)),
+    hsl(var(--ah) min(var(--as), 92%) clamp(72%, calc(var(--al) * 1.50), 82%)) var(--td)
+  );
+  --primary-active: color-mix(in srgb,
+    hsl(var(--ah) min(var(--as), 90%) calc(var(--al) * 0.52)),
+    hsl(var(--ah) min(var(--as), 88%) clamp(60%, calc(var(--al) * 1.28), 72%)) var(--td)
+  );
+  --on-primary: #000000;
+  --primary-bg: color-mix(in srgb, var(--primary) 13%, transparent);
+  --border-accent: color-mix(in srgb, var(--primary) 46%, var(--bdr));
+  --border-accent-hi: var(--primary);
+  --component-primary-hover: var(--primary-hover);
+
+  --md-sys-color-primary: var(--primary);
+  --md-sys-color-on-primary: var(--on-primary);
+  --md-sys-color-primary-container: color-mix(in srgb,
+    hsl(var(--ah) min(var(--as), 75%) 92%),
+    hsl(var(--ah) min(var(--as), 48%) 24%) var(--td)
+  );
+  --md-sys-color-on-primary-container: color-mix(in srgb,
+    hsl(var(--ah) min(var(--as), 85%) 18%),
+    hsl(var(--ah) min(var(--as), 90%) 88%) var(--td)
+  );
+  --md-sys-color-secondary: var(--secondary);
+
+  --secondary: color-mix(in srgb, #5c5c5c, #b5b5b5 var(--td));
+  --on-secondary: color-mix(in srgb, #ffffff, #141414 var(--td));
+  --secondary-bg: var(--win-subtle-hover);
+
+  /* Windows 11 System Status Colors */
+  --success: color-mix(in srgb, #0f7b0f, #6ccb5f var(--td));
+  --success-bg: color-mix(in srgb, #dff6dd, #393d1b var(--td));
+  --warning: color-mix(in srgb, #9d5d00, #fce100 var(--td));
+  --warning-bg: color-mix(in srgb, #fff4ce, #433519 var(--td));
+  --danger: color-mix(in srgb, #c42b1c, #ff99a4 var(--td));
+  --danger-bg: color-mix(in srgb, #fde7e9, #442726 var(--td));
+
+  --amber: var(--warning); --amber-bg: var(--warning-bg);
+  --sky: var(--primary); --sky-bg: var(--primary-bg);
+  --green: var(--success); --green-bg: var(--success-bg);
+  --rose: var(--danger); --rose-bg: var(--danger-bg);
+  --violet: color-mix(in srgb, #6b69d6, #b4b2ff var(--td));
+  --violet-bg: color-mix(in srgb, rgba(107, 105, 214, 0.12), rgba(180, 178, 255, 0.16) var(--td));
+  --orange: color-mix(in srgb, #bc4b09, #f7a368 var(--td));
+  --orange-bg: color-mix(in srgb, #fff1e6, rgba(247, 163, 104, 0.18) var(--td));
+
+  /* WinUI 3 Surface Tokens */
+  --glass: var(--win-card);
+  --glass-card: var(--win-card);
+  --glass-hi: var(--win-flyout-solid);
+  --glass-border: var(--win-card-stroke);
+  --glass-border-rule: 1px solid var(--win-card-stroke);
+  --glass-border-hi: var(--win-ctrl-bevel);
+  --glass-border-rule-hi: 1px solid var(--win-ctrl-bevel);
+  --glass-border-heavy: var(--win-divider);
+  --glass-border-heavy-rule: 1px solid var(--win-divider);
+  --glass-blur: none;
+  --glass-shadow: none;
+  --glass-bg: var(--win-card);
+  --glass-bg-solid: var(--win-card-solid);
+  --glass-bg-hover: var(--win-card-hover);
+
+  /* Crisp minimal Fluent elevation shadows */
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / calc(0.04 + 0.14 * var(--tdsn)));
+  --shadow-sm: 0 2px 4px rgb(0 0 0 / calc(0.05 + 0.18 * var(--tdsn)));
+  --shadow-md: 0 4px 10px rgb(0 0 0 / calc(0.08 + 0.22 * var(--tdsn)));
+  --shadow-lg: 0 8px 16px rgb(0 0 0 / calc(0.14 + 0.22 * var(--tdsn)));
+  --shadow-xl: 0 16px 32px rgb(0 0 0 / calc(0.18 + 0.26 * var(--tdsn)));
+  --shadow-inset: none;
+
+  --input-bg: var(--win-ctrl-fill);
+  --input-hover: var(--win-ctrl-hover);
+  --header-border-color: var(--win-divider);
+  --component-surface: var(--win-card-solid);
+  --component-shadow: none;
+
+  /* Native Windows 11 Corner Geometry: 4px Controls, 8px Overlays & Cards */
+  --component-radius: 8px !important;
+  --radius-xs: 2px !important;
+  --radius-sm: 4px !important;
+  --radius-md: 4px !important;
+  --radius-lg: 8px !important;
+  --radius-xl: 8px !important;
+  --radius-pill: 4px !important;
+  --radius-s: 4px !important;
+  --radius-m: 4px !important;
+  --radius-l: 8px !important;
+  --header-main-radius: 8px !important;
+  --header-radius: 8px !important;
+}
+
+/* Text + on-primary snaps prevent mid-ramp contrast collapse at d=41 */
+html[data-theme-style="win11"][data-theme="light"],
+[data-theme-style="win11"][data-theme="light"] {
+  --text: #1b1b1b;
+  --text-hi: #000000;
+  --dim: #505050;
+  --mute: #616161;
+  --on-primary: #ffffff;
+  --on-secondary: #ffffff;
+}
+html[data-theme-style="win11"][data-theme="dark"],
+[data-theme-style="win11"][data-theme="dark"] {
+  --text: #ffffff;
+  --text-hi: #ffffff;
+  --dim: #c5c5c5;
+  --mute: #9e9e9e;
+  --on-primary: #000000;
+  --on-secondary: #141414;
+}
+
+/* ── Windows 11 Mica Canvas & Typography ── */
+html[data-theme-style="win11"] body {
+  background-color: var(--win-mica) !important;
+  background-image:
+    radial-gradient(ellipse 80% 60% at 18% 0%, color-mix(in srgb, var(--primary) 10%, transparent) 0%, transparent 60%),
+    radial-gradient(ellipse 65% 55% at 88% 100%, color-mix(in srgb, hsl(calc(var(--ah) + 32) 60% 60%) 8%, transparent) 0%, transparent 60%) !important;
+  background-attachment: fixed !important;
+  color: var(--text) !important;
+}
+html[data-theme-style="win11"] :is(body, button, input, select, textarea, .btn, .m3-button, .action-btn) {
+  font-family: var(--font-body) !important;
+}
+html[data-theme-style="win11"] :is(h1, h2, h3, h4, .app-header-title, .brand-name, .jspl-brand-l1) {
+  font-family: var(--font-display) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.015em;
+}
+html[data-theme-style="win11"] :is(.eyebrow, .label, .lbl, .caption, thead th, .table-head, .jspl-brand-l2) {
+  font-family: var(--font-body) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
+}
+html[data-theme-style="win11"] :is(.num, .value, .val, .metric-value, .kpi-value, .sheet-sync-code, table .numeric, table [data-numeric]) {
+  font-family: var(--font-data) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── WinUI 3 Settings / Card Surfaces (8px corners, 1px CardStrokeColorDefault) ── */
+html[data-theme-style="win11"] body :is(
+  .card:not(.app-header),
+  .glass-card:not(.app-header),
+  .panel:not(.app-header),
+  .hero,
+  .slot,
+  .user-card,
+  .embed,
+  .banner,
+  .sms-blk,
+  .analysis-detail,
+  .pormap-panel,
+  .chartcard,
+  .coll-panel,
+  .pm-card,
+  .best-card,
+  .compat-card,
+  .target-card,
+  .upload-card,
+  .block,
+  .data-table-wrap,
+  .table-wrap,
+  .table-responsive,
+  .tw,
+  .app-side-panel
+) {
+  background: var(--win-card) !important;
+  border: 1px solid var(--win-card-stroke) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--shadow-xs) !important;
+  backdrop-filter: var(--win-acrylic-card-blur) !important;
+  -webkit-backdrop-filter: var(--win-acrylic-card-blur) !important;
+  background-image: var(--win-acrylic-noise) !important;
+}
+html[data-theme-style="win11"][data-theme="dark"] body :is(
+  .card:not(.app-header),
+  .glass-card:not(.app-header),
+  .panel:not(.app-header)
+) {
+  border-color: rgba(255, 255, 255, 0.065) !important;
+  border-top-color: rgba(255, 255, 255, 0.095) !important;
+}
+html[data-theme-style="win11"] body .card:not(.app-header):hover {
+  background: var(--win-card-hover) !important;
+  border-color: var(--win-ctrl-bevel) !important;
+}
+
+/* KPI Cards — clean WinUI 3 Settings / Task Manager tiles (8px corners) */
+html[data-theme-style="win11"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card) {
+  background: var(--win-card) !important;
+  border: 1px solid var(--win-card-stroke) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--shadow-xs) !important;
+  backdrop-filter: var(--win-acrylic-card-blur) !important;
+  -webkit-backdrop-filter: var(--win-acrylic-card-blur) !important;
+}
+html[data-theme-style="win11"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card):hover {
+  background: var(--win-card-hover) !important;
+}
+html[data-theme-style="win11"] :is(.kpi, .kcard, .kpi-card, .stat-card):is(.intent-warning, [data-intent="warning"], .warning) {
+  border-left: 3px solid var(--danger) !important;
+}
+html[data-theme-style="win11"] :is(.kpi, .kcard, .kpi-card, .stat-card):is(.intent-profit, [data-intent="profit"], .profit) {
+  border-left: 3px solid var(--success) !important;
+}
+html[data-theme-style="win11"] :is(.kpi, .kcard, .kpi-card, .stat-card) :is(.num, .val, .value, h3, h4) {
+  color: var(--text-hi) !important;
+  font-family: var(--font-display) !important;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600 !important;
+}
+html[data-theme-style="win11"] :is(.kpi, .kcard, .kpi-card, .stat-card):is(.intent-warning, [data-intent="warning"], .warning) :is(.num, .val, .value, h3, h4) {
+  color: var(--danger) !important;
+}
+html[data-theme-style="win11"] :is(.kpi, .kcard, .kpi-card, .stat-card):is(.intent-profit, [data-intent="profit"], .profit) :is(.num, .val, .value, h3, h4) {
+  color: var(--success) !important;
+}
+
+/* ── WinUI 3 Window Command Header (8px OverlayCornerRadius, hairline stroke) ── */
+html[data-theme-style="win11"] :is(.app-header, .top-bar) {
+  border: 1px solid var(--win-divider) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--shadow-xs) !important;
+}
+html[data-theme-style="win11"] .app-header :is(.top-l, .hdr-r, .h-actions, .top-right) > button,
+html[data-theme-style="win11"] .app-header .theme-menu > button,
+html[data-theme-style="win11"] .app-header .h-actions .dropdown-wrapper > button,
+html[data-theme-style="win11"] .app-header :is(.app-header-brand-row, .app-header-filter-actions, .app-header-actions) > button {
+  background: var(--win-ctrl-fill) !important;
+  color: var(--text-hi) !important;
+  border: 1px solid var(--win-ctrl-stroke) !important;
+  border-bottom-color: var(--win-ctrl-bevel) !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+html[data-theme-style="win11"][data-theme="dark"] .app-header :is(.top-l, .hdr-r, .h-actions, .top-right) > button,
+html[data-theme-style="win11"][data-theme="dark"] .app-header .theme-menu > button,
+html[data-theme-style="win11"][data-theme="dark"] .app-header .h-actions .dropdown-wrapper > button,
+html[data-theme-style="win11"][data-theme="dark"] .app-header :is(.app-header-brand-row, .app-header-filter-actions, .app-header-actions) > button {
+  border-top-color: var(--win-ctrl-bevel) !important;
+  border-bottom-color: var(--win-ctrl-stroke) !important;
+}
+html[data-theme-style="win11"] .app-header :is(.top-l, .hdr-r, .h-actions, .top-right) > button:hover,
+html[data-theme-style="win11"] .app-header .theme-menu > button:hover,
+html[data-theme-style="win11"] .app-header .h-actions .dropdown-wrapper > button:hover,
+html[data-theme-style="win11"] .app-header :is(.app-header-brand-row, .app-header-filter-actions, .app-header-actions) > button:hover {
+  background: var(--win-ctrl-hover) !important;
+}
+html[data-theme-style="win11"] .app-header :is(.add-btn:not(.home-btn), .upload-btn, .btn-primary) {
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.25) !important;
+}
+
+/* ── Signature WinUI 3 SelectorBar / NavigationView Tabs (3px Bottom Accent Bar) ── */
+html[data-theme-style="win11"] :is(.tab-bar, .tabs, .segmented-control, .ctrl-tabs, .view-tabs, .seg) {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid var(--win-divider) !important;
+  border-radius: 0 !important;
+  padding: 2px 0 !important;
+  gap: 4px !important;
+  box-shadow: none !important;
+}
+html[data-theme-style="win11"] :is(.tab-bar, .tabs, .segmented-control, .ctrl-tabs, .view-tabs, .seg) button {
+  background: transparent !important;
+  color: var(--dim) !important;
+  border: none !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
+  position: relative;
+}
+html[data-theme-style="win11"] :is(.tab-bar, .tabs, .segmented-control, .ctrl-tabs, .view-tabs, .seg) button:hover:not(.on):not(.active):not([aria-selected="true"]):not([aria-pressed="true"]) {
+  background: var(--win-subtle-hover) !important;
+  color: var(--text-hi) !important;
+}
+html[data-theme-style="win11"] :is(.tab-bar, .tabs, .segmented-control, .ctrl-tabs, .view-tabs, .seg) button:is(.on, .active, .act, [aria-selected="true"], [aria-pressed="true"]) {
+  background: var(--win-subtle-hover) !important;
+  color: var(--text-hi) !important;
+  font-weight: 600 !important;
+  box-shadow: inset 0 -3px 0 var(--primary) !important;
+}
+
+/* ── Native WinUI 3 Standard & Accent Buttons (4px ControlCornerRadius + bevel stroke) ── */
+html[data-theme-style="win11"] button:not([type=range]):not(.app-header .view-tabs button):not(.tab-bar button):not(.tabs button):not(.segmented-control button):not(.seg button):not(.theme-preset-btn),
+html[data-theme-style="win11"] .btn,
+html[data-theme-style="win11"] .m3-button,
+html[data-theme-style="win11"] .action-btn {
+  background: var(--win-ctrl-fill);
+  color: var(--text-hi);
+  border: 1px solid var(--win-ctrl-stroke);
+  border-bottom-color: var(--win-ctrl-bevel);
+  border-radius: 4px;
+  box-shadow: none;
+  font-weight: 500;
+}
+html[data-theme-style="win11"][data-theme="dark"] button:not([type=range]):not(.app-header .view-tabs button):not(.tab-bar button):not(.tabs button):not(.segmented-control button):not(.seg button):not(.theme-preset-btn),
+html[data-theme-style="win11"][data-theme="dark"] .btn,
+html[data-theme-style="win11"][data-theme="dark"] .m3-button,
+html[data-theme-style="win11"][data-theme="dark"] .action-btn {
+  border-top-color: var(--win-ctrl-bevel);
+  border-bottom-color: var(--win-ctrl-stroke);
+}
+html[data-theme-style="win11"] button:not([type=range]):not(:disabled):not(.app-header .view-tabs button):not(.tab-bar button):not(.tabs button):not(.seg button):hover {
+  background: var(--win-ctrl-hover);
+}
+html[data-theme-style="win11"] button:not([type=range]):not(:disabled):not(.app-header .view-tabs button):not(.tab-bar button):not(.tabs button):not(.seg button):active {
+  background: var(--win-ctrl-pressed);
+}
+html[data-theme-style="win11"] :is(.btn-primary, .primary, .m3-button-primary, #runBtn) {
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.28) !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+html[data-theme-style="win11"] :is(.btn-primary, .primary, .m3-button-primary, #runBtn):hover:not(:disabled) {
+  background: var(--primary-hover) !important;
+  color: var(--on-primary) !important;
+}
+
+/* ── WinUI 3 Theme Preset Grid (4px buttons inside 6px layer) ── */
+html[data-theme-style="win11"] .theme-preset-grid {
+  background: var(--win-layer) !important;
+  border: 1px solid var(--win-divider) !important;
+  border-radius: 6px !important;
+  padding: 4px !important;
+  gap: 4px !important;
+}
+html[data-theme-style="win11"] .theme-preset-btn {
+  border-radius: 4px !important;
+  background: var(--win-ctrl-fill) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--win-ctrl-stroke) !important;
+}
+html[data-theme-style="win11"] .theme-preset-btn.active {
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ── Signature WinUI 3 TextBox & ComboBox (4px + 2px Bottom Accent Focus Bar) ── */
+html[data-theme-style="win11"] input:not([type=checkbox]):not([type=radio]):not([type=range]),
+html[data-theme-style="win11"] select,
+html[data-theme-style="win11"] textarea,
+html[data-theme-style="win11"] .m3-field {
+  background: var(--win-ctrl-fill) !important;
+  border: 1px solid var(--win-ctrl-stroke) !important;
+  border-bottom: 1px solid var(--win-input-bottom) !important;
+  border-radius: 4px !important;
+  color: var(--text-hi) !important;
+  box-shadow: none !important;
+}
+html[data-theme-style="win11"] input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,
+html[data-theme-style="win11"] select:focus,
+html[data-theme-style="win11"] textarea:focus,
+html[data-theme-style="win11"] .m3-field:focus {
+  background: var(--win-card-solid) !important;
+  border-color: var(--win-ctrl-stroke) !important;
+  border-bottom: 2px solid var(--primary) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+html[data-theme-style="win11"] input:not([type=checkbox]):not([type=radio]):not([type=range]):focus-visible,
+html[data-theme-style="win11"] select:focus-visible,
+html[data-theme-style="win11"] textarea:focus-visible {
+  outline: 2px solid var(--primary) !important;
+  outline-offset: 2px !important;
+}
+html[data-theme-style="win11"] input::placeholder,
+html[data-theme-style="win11"] textarea::placeholder {
+  color: var(--mute);
+}
+
+/* ── WinUI 3 ListView / DataGrid Tables (8px outer frame, 3px left accent selection) ── */
+html[data-theme-style="win11"] :is(table, .data-table-wrap table, .table-wrap table) {
+  background: transparent !important;
+  border: none !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme-style="win11"] :is(table, .data-table-wrap table, .table-wrap table) thead th {
+  background: var(--win-layer) !important;
+  color: var(--dim) !important;
+  border: none !important;
+  border-bottom: 1px solid var(--win-divider) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  padding: 9px 12px !important;
+}
+html[data-theme-style="win11"] :is(table, .data-table-wrap table, .table-wrap table) tbody td {
+  background: transparent !important;
+  color: var(--text) !important;
+  border: none !important;
+  border-bottom: 1px solid var(--win-card-stroke) !important;
+  padding: 8px 12px !important;
+}
+html[data-theme-style="win11"] :is(table, .data-table-wrap table, .table-wrap table) tbody tr:last-child td {
+  border-bottom: none !important;
+}
+html[data-theme-style="win11"] :is(table, .data-table-wrap table, .table-wrap table) tbody tr:hover td {
+  background: var(--win-subtle-hover) !important;
+}
+html[data-theme-style="win11"] :is(table, .data-table-wrap table, .table-wrap table) tbody tr:is(.selected, .active, [aria-selected="true"], .row-selected) td {
+  background: var(--win-subtle-hover) !important;
+  color: var(--text-hi) !important;
+  font-weight: 600 !important;
+}
+html[data-theme-style="win11"] :is(table, .data-table-wrap table, .table-wrap table) tbody tr:is(.selected, .active, [aria-selected="true"], .row-selected) td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary) !important;
+}
+
+/* ── WinUI 3 InfoBadges, InfoBars & ProgressBar ── */
+html[data-theme-style="win11"] :is(.sap-badge, .status-chip, .kpi-status, .badge, .chip) {
+  border-radius: 4px;
+  border: 1px solid var(--win-ctrl-stroke);
+  background: var(--win-ctrl-fill);
+  color: var(--text-hi);
+  font-weight: 600;
+}
+html[data-theme-style="win11"] :is(.sap-badge, .status-chip, .kpi-status):is(.success, .ok, .good) { background: var(--success-bg); color: var(--success); border-color: color-mix(in srgb, var(--success) 25%, transparent); }
+html[data-theme-style="win11"] :is(.sap-badge, .status-chip, .kpi-status):is(.warning, .warn) { background: var(--warning-bg); color: var(--warning); border-color: color-mix(in srgb, var(--warning) 25%, transparent); }
+html[data-theme-style="win11"] :is(.sap-badge, .status-chip, .kpi-status):is(.danger, .err, .error, .bad) { background: var(--danger-bg); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 25%, transparent); }
+html[data-theme-style="win11"] :is(.alert-box, .alert) {
+  border-radius: 4px;
+  border: 1px solid var(--win-card-stroke);
+  background: var(--win-card-solid);
+  color: var(--text-hi);
+}
+html[data-theme-style="win11"] :is(.alert-box, .alert).success { background: var(--success-bg); color: var(--success); border-color: color-mix(in srgb, var(--success) 28%, transparent); }
+html[data-theme-style="win11"] :is(.alert-box, .alert).warning { background: var(--warning-bg); color: var(--warning); border-color: color-mix(in srgb, var(--warning) 28%, transparent); }
+html[data-theme-style="win11"] :is(.alert-box, .alert):is(.error, .danger) { background: var(--danger-bg); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 28%, transparent); }
+html[data-theme-style="win11"] :is(.sap-progress, .progress-bar, .progress, progress) {
+  height: 4px;
+  border-radius: 999px;
+  border: none;
+  background: var(--win-divider);
+  overflow: hidden;
+}
+html[data-theme-style="win11"] :is(.sap-progress, .progress-bar, .progress) :is(.fill, .bar, .value, [role=progressbar]) {
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+/* Reduced transparency fallback */
+html[data-theme-style="win11"][data-reduce-transparency="1"] :is(.glass-card, .panel, .card, .kpi, .kcard, .kpi-card) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--win-card-solid) !important;
+  background-image: none !important;
+}
+
+/* Native Windows 11 fast-decelerate reveal (honors prefers-reduced-motion) */
+@keyframes win11-drill-in {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme-style="win11"] :is(.app-header, .top-bar, .panel, .card, .glass-card, .kcard, .kpi-card, .data-table-wrap) {
+    animation: win11-drill-in 167ms var(--win-ease) backwards;
+  }
+  html[data-theme-style="win11"] :is(.panel, .card, .glass-card, .kcard, .kpi-card, .data-table-wrap):nth-child(2) {
+    animation-delay: 25ms;
+  }
+  html[data-theme-style="win11"] :is(.panel, .card, .glass-card, .kcard, .kpi-card, .data-table-wrap):nth-child(3) {
+    animation-delay: 50ms;
+  }
+  html[data-theme-style="win11"] body :is(button, a.btn, [role="button"], .switch-chip, .theme-opt) {
+    transition: background-color 83ms var(--win-ease), color 83ms var(--win-ease),
+      border-color 83ms var(--win-ease), scale 83ms var(--win-ease) !important;
+  }
+}
+/* Suppress cursor perimeter glow in Windows 11 (subtle Fluent reveal stays calm) */
+html[data-theme-style="win11"] body :is(.glow-edge, .glow-sheen, .glow-ripple) {
+  display: none !important;
 }
 
 
@@ -3272,6 +3821,7 @@ html[data-theme-style="neomorph"] :is(.app-header,.top-bar,.glass-card,.card,.pa
 html[data-theme-style="neomorph"] :is(.btn-primary,.primary,.m3-button-primary,#runBtn,.add-btn:not(.home-btn),.upload-btn),
 html[data-theme-style="neomorph"] :is(.sap-progress,.progress-bar,.progress) :is(.fill,.bar,.value,[role=progressbar]){
   background:var(--primary) !important;
+  color:var(--on-primary) !important;
 }
 html[data-theme-style="neomorph"] .app-header:focus-within{
   box-shadow:var(--shadow-lg) !important;
@@ -3389,14 +3939,14 @@ html[data-theme-style="neomorph"] :is(.num,.value,.val,.metric-value,.kpi-value,
 }
 
 /* Legacy inline typography follows the selected theme, without replacing icons. */
-html:is([data-theme-style="classic"],[data-theme-style="neomorph"]) :is([style*="Poppins"],[style*="Product Sans"],[style*="Nunito Sans"]){
+html:is([data-theme-style="classic"],[data-theme-style="neomorph"],[data-theme-style="win11"]) :is([style*="Poppins"],[style*="Product Sans"],[style*="Nunito Sans"]){
   font-family:var(--font-body)!important;
 }
-html:is([data-theme-style="classic"],[data-theme-style="neomorph"]) :is([style*="JetBrains Mono"],[style*="IBM Plex Mono"]){
+html:is([data-theme-style="classic"],[data-theme-style="neomorph"],[data-theme-style="win11"]) :is([style*="JetBrains Mono"],[style*="IBM Plex Mono"]){
   font-family:var(--font-data)!important;
   font-variant-numeric:tabular-nums;
 }
-html:is([data-theme-style="classic"],[data-theme-style="neomorph"]) :is(button,input,select,textarea):focus-visible{
+html:is([data-theme-style="classic"],[data-theme-style="neomorph"],[data-theme-style="win11"]) :is(button,input,select,textarea):focus-visible{
   outline:2px solid var(--primary)!important;
   outline-offset:3px;
 }
@@ -3460,7 +4010,7 @@ html body,html[data-theme-style][data-theme] body{background-image:none!importan
 html body::before,html body::after,html[data-theme-style][data-theme] body::before,html[data-theme-style][data-theme] body::after{background-image:none!important}
 html body :is(.glow-edge,.glow-sheen,.glow-ripple){display:none!important}
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
- html:not([data-theme-style="neomorph"]) body :is(.glow-edge,.glow-sheen){display:block!important;pointer-events:none}
+ html:not([data-theme-style="neomorph"]):not([data-theme-style="win11"]) body :is(.glow-edge,.glow-sheen){display:block!important;pointer-events:none}
 }
 html body :is(.header-enter,.card-enter,.intro-card-in){animation:none!important}
 html body :is(.card,.glass-card,.kpi-card,.stat-card,.kcard):not(.dragging):not([data-card-tilt]):not([style*="transform"]):hover{transform:none!important}
@@ -3526,21 +4076,38 @@ html body :is(button,[role="button"]):is(:disabled,[aria-disabled="true"]):activ
    Keep this contract after the preset rules. No blur on individual buttons. */
 :root {
   --overlay-solid:#202226;
-  --overlay-tint:86%;
+  --overlay-tint:66%;
   --overlay-fill:color-mix(in srgb,var(--overlay-solid) var(--overlay-tint),transparent);
-  --overlay-blur:blur(24px) saturate(125%);
-  --overlay-scrim:rgb(5 10 18 / .42);
+  --overlay-blur:blur(36px) saturate(185%) brightness(1.04);
+  --overlay-scrim:rgb(5 10 18 / .44);
   --overlay-radius:16px;
-  --overlay-shadow:0 16px 48px rgb(0 0 0 / .24),inset 0 1px 0 rgb(255 255 255 / .07);
+  --overlay-shadow:0 18px 50px rgb(0 0 0 / .30),inset 0 1px 0 rgb(255 255 255 / .12);
 }
-html[data-theme="light"] {--overlay-solid:#f8fafc;--overlay-tint:88%;--overlay-scrim:rgb(30 45 60 / .22)}
-html[data-theme-style="classic"] {--overlay-solid:#172a3e;--overlay-radius:4px;--overlay-shadow:0 8px 24px rgb(0 0 0 / .18)}
-html[data-theme-style="classic"][data-theme="light"] {--overlay-solid:#eef5fb}
+html[data-theme="light"] {--overlay-solid:#f8fafc;--overlay-tint:70%;--overlay-scrim:rgb(30 45 60 / .24);--overlay-shadow:0 16px 42px rgb(15 23 42 / .14),inset 0 1px 0 rgb(255 255 255 / .75)}
+html[data-theme-style="classic"] {--overlay-solid:color-mix(in srgb,#eef4fb,#162334 var(--td));--overlay-tint:78%;--overlay-blur:blur(28px) saturate(150%);--overlay-radius:2px;--overlay-shadow:0 10px 28px rgb(0 0 0 / .20)}
+html[data-theme-style="classic"][data-theme="light"] {--overlay-solid:#eef4fb;--overlay-tint:82%;--overlay-shadow:0 10px 28px rgb(15 35 60 / .12)}
 html[data-theme-style="neomorph"] {
-  --overlay-solid:#20262f;--overlay-radius:18px;
-  --overlay-shadow:7px 7px 18px var(--neo-shadow-dark),-5px -5px 14px var(--neo-shadow-light);
+  --overlay-solid:var(--neo-bg);--overlay-tint:72%;--overlay-blur:blur(30px) saturate(155%);--overlay-radius:22px;
+  --overlay-shadow:8px 8px 22px var(--neo-shadow-dark),-6px -6px 18px var(--neo-shadow-light),inset 1px 1px 0 var(--neo-bevel-light);
 }
-html[data-theme-style="neomorph"][data-theme="light"] {--overlay-solid:#e8eaed}
+html[data-theme-style="neomorph"][data-theme="light"] {--overlay-solid:var(--neo-bg);--overlay-tint:76%}
+html[data-theme-style="win11"] {
+  --overlay-solid:var(--win-flyout-solid);--overlay-tint:64%;--overlay-radius:8px;--overlay-blur:blur(44px) saturate(190%) brightness(1.06);
+  --overlay-shadow:0 12px 32px rgb(0 0 0 / .42),inset 0 1px 0 rgb(255 255 255 / .10);
+}
+html[data-theme-style="win11"][data-theme="light"] {
+  --overlay-solid:var(--win-flyout-solid);--overlay-tint:68%;
+  --overlay-shadow:0 10px 28px rgb(0 0 0 / .16),inset 0 1px 0 rgb(255 255 255 / .80);
+}
+/* Subtle Windows 11 Bloom wallpaper tint behind Mica canvas so Acrylic glass visibly refracts color depth */
+html[data-theme-style="win11"][data-theme] body {
+  background-image:
+    radial-gradient(ellipse 68% 58% at 14% 8%, color-mix(in srgb, var(--primary) 22%, transparent) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 52% at 86% 18%, color-mix(in srgb, hsl(calc(var(--ah) + 46) 76% 62%) 16%, transparent) 0%, transparent 62%),
+    radial-gradient(ellipse 64% 58% at 72% 92%, color-mix(in srgb, hsl(calc(var(--ah) - 28) 70% 56%) 15%, transparent) 0%, transparent 64%) !important;
+  background-attachment: fixed !important;
+}
+
 
 /* Explicit menu vocabulary includes portalled React filters, top-layer
    popovers and the account panel injected into embedded dashboard headers. */
@@ -3646,17 +4213,49 @@ html body :is(.app-header,.theme-panel,.user-panel,.dropdown-panel,.dd-menu,.fil
 }
 /* Reduced transparency is a first-class material, not an alpha-only change.
    The tokens also reach inline React blur declarations and native pickers. */
-html[data-reduce-transparency="1"] {
-  --overlay-tint:100%;--overlay-blur:none;--glass-blur:none;
+html[data-reduce-transparency="1"],
+html[data-reduce-transparency="1"][data-theme-style],
+html[data-reduce-transparency="1"][data-theme-style][data-theme] {
+  --overlay-tint:100%!important;--overlay-blur:none!important;--glass-blur:none!important;
+  --win-acrylic-blur:none!important;--win-acrylic-card-blur:none!important;--win-acrylic-noise:none!important;
 }
-html[data-reduce-transparency="1"] body :is(.overlay,.drawer-overlay,[data-overlay-backdrop]),
+html[data-reduce-transparency="1"] body :is(
+  .overlay,.drawer-overlay,[data-overlay-backdrop],
+  #hubFrameUserPanel,.theme-panel,.user-panel,.sheet-sync-panel,
+  .dropdown-panel,.dd-menu,.filterpop,.m3-popover,.portal-dropdown,
+  .select-items,.suggestions,.upload-panel,.year-options,
+  .column-filter-panel,.trace-filter-popover,.tooltip,.m3-tooltip,
+  .leaflet-popup-content-wrapper,.leaflet-tooltip,[data-overlay-surface],
+  dialog,.modal,.detail-drawer,.app-side-drawer,.rake-drill-panel,
+  .app-header,.top-bar,.flow-controls,.flow-toolbar,.toolbar,.fetch-status,.frame-pill > .pill,
+  .card,.glass-card,.panel,.kpi,.stat,.kcard,.kpi-card,.stat-card,
+  .best-card,.compat-card,.target-card,.upload-card,.block,
+  .data-table-wrap,.table-wrap,.table-responsive,.tw,.app-side-panel
+),
 html[data-reduce-transparency="1"] body dialog::backdrop {
-  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background-image:none!important;
 }
 @media (prefers-reduced-transparency:reduce) {
-  :root[data-theme] {--overlay-tint:100%;--overlay-blur:none;--glass-blur:none}
-  html body :is(.overlay,.drawer-overlay,[data-overlay-backdrop]),html body dialog::backdrop {
-    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  :root[data-theme],
+  :root[data-theme-style][data-theme] {
+    --overlay-tint:100%!important;--overlay-blur:none!important;--glass-blur:none!important;
+    --win-acrylic-blur:none!important;--win-acrylic-card-blur:none!important;--win-acrylic-noise:none!important;
+  }
+  html body :is(
+    .overlay,.drawer-overlay,[data-overlay-backdrop],
+    #hubFrameUserPanel,.theme-panel,.user-panel,.sheet-sync-panel,
+    .dropdown-panel,.dd-menu,.filterpop,.m3-popover,.portal-dropdown,
+    .select-items,.suggestions,.upload-panel,.year-options,
+    .column-filter-panel,.trace-filter-popover,.tooltip,.m3-tooltip,
+    .leaflet-popup-content-wrapper,.leaflet-tooltip,[data-overlay-surface],
+    dialog,.modal,.detail-drawer,.app-side-drawer,.rake-drill-panel,
+    .app-header,.top-bar,.flow-controls,.flow-toolbar,.toolbar,.fetch-status,.frame-pill > .pill,
+    .card,.glass-card,.panel,.kpi,.stat,.kcard,.kpi-card,.stat-card,
+    .best-card,.compat-card,.target-card,.upload-card,.block,
+    .data-table-wrap,.table-wrap,.table-responsive,.tw,.app-side-panel
+  ),
+  html body dialog::backdrop {
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background-image:none!important;
   }
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
@@ -3782,9 +4381,12 @@ html body .year-options label:hover {background:var(--primary-bg)}
 html body .app-header :not(.app-header) > :is(.glow-edge,.glow-sheen,.glow-ripple),
 html body .app-header > :is(.glow-sheen,.glow-ripple){display:none!important}
 html[data-theme-style] body .app-header{
-  background:color-mix(in srgb,var(--s1) 82%,transparent)!important;
-  backdrop-filter:blur(22px) saturate(135%)!important;
-  -webkit-backdrop-filter:blur(22px) saturate(135%)!important;
+  background:var(--overlay-fill)!important;
+  backdrop-filter:var(--overlay-blur)!important;
+  -webkit-backdrop-filter:var(--overlay-blur)!important;
+}
+html:not([data-reduce-transparency="1"])[data-theme-style="win11"][data-theme] body :is(.theme-panel,.user-panel,.dropdown-panel,.dd-menu,.filterpop,dialog,.modal,.app-header,.top-bar){
+  background-image:var(--win-acrylic-noise)!important;
 }
 
 /* ── Shared motion layer (all pages) ──

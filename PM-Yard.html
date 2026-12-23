@@ -112,10 +112,43 @@ html[data-theme-style="neomorph"] .btn:hover {
   box-shadow: var(--neo-glow-hover-btn);
 }
 
-html[data-theme-style="neomorph"] .panel,
-html[data-theme-style="neomorph"] .dropdown-panel {
+html[data-theme-style="neomorph"] body.page-pm :is(.panel, .dropdown-panel) {
   border: none !important;
-  box-shadow: var(--neo-glow-hover);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34), inset 1px 1px 0 var(--neo-bevel-light) !important;
+}
+html[data-theme-style="neomorph"] body.page-pm :is(header.app-header, .view-tabs, .toolbar) {
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34), inset 1px 1px 0 var(--neo-bevel-light) !important;
+}
+html[data-theme-style="neomorph"] body.page-pm .side-toggle-btn {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.30) !important;
+}
+html[data-theme-style="win11"] body.page-pm :is(.panel, .side-toggle-btn, .view-tabs, .toolbar, .dropdown-panel) {
+  background: color-mix(in srgb, var(--win-flyout-solid) 76%, transparent) !important;
+  background-image: var(--win-acrylic-noise) !important;
+  backdrop-filter: var(--win-acrylic-blur) !important;
+  -webkit-backdrop-filter: var(--win-acrylic-blur) !important;
+  border: 1px solid var(--win-divider) !important;
+}
+html[data-theme-style="win11"][data-theme="light"] body.page-pm :is(.panel, .side-toggle-btn, .view-tabs, .toolbar, .dropdown-panel, header.app-header) {
+  background: color-mix(in srgb, var(--win-flyout-solid) 86%, transparent) !important;
+}
+html[data-theme-style="win11"][data-reduce-transparency="1"] body.page-pm :is(.panel, .side-toggle-btn, .view-tabs, .toolbar, .dropdown-panel, header.app-header) {
+  background: var(--win-flyout-solid) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-theme-style="win11"] body.page-pm header.app-header .kpi-dashboard {
+  gap: 6px !important;
+  padding-inline: 6px !important;
+}
+html[data-theme-style="win11"] body.page-pm header.app-header .kpi-group {
+  padding-inline: 6px !important;
+  gap: 6px !important;
+}
+html[data-theme-style="win11"] body.page-pm header.app-header :is(.h-actions, .hdr-r) .btn {
+  padding-inline: 10px !important;
+  font-size: 11px !important;
 }
 
 .brand { 
@@ -199,7 +232,7 @@ html[data-theme-style="neomorph"] .dropdown-panel {
   to { opacity: 1; margin-top: 0; } 
 }
 .dropdown-panel.show { display: flex; }
-html[data-reduce-transparency="1"]:not([data-theme-style="classic"]):not([data-theme-style="neomorph"]) .dropdown-panel {
+html[data-reduce-transparency="1"]:not([data-theme-style="classic"]):not([data-theme-style="neomorph"]):not([data-theme-style="win11"]) .dropdown-panel {
   background:var(--bg)!important;
   backdrop-filter:none!important;
   -webkit-backdrop-filter:none!important;
@@ -552,7 +585,8 @@ aside.collapsed .left-toggle {
    cards. In this header they are compact readouts, so keep their surface
    completely flat in every preset; only their text receives hover feedback. */
 html[data-theme-style="classic"] .kpi-dashboard :is(.kpi-pill, .kpi-group),
-html[data-theme-style="neomorph"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
+html[data-theme-style="neomorph"] .kpi-dashboard :is(.kpi-pill, .kpi-group),
+html[data-theme-style="win11"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -814,15 +848,15 @@ html[data-theme-style="neomorph"] .ctab:hover {
 }
 
 /* PM Yard menus use a different density from dashboard cards. Keep a single
-   clear menu surface and quiet, readable controls in the two authored themes. */
+   clear menu surface and quiet, readable controls in all authored themes. */
 html[data-theme-style="classic"] .dropdown-panel {
-  /* Opaque by design: a HUD menu must never reveal the moving 3D yard. */
-  background: #172a3e !important;
+  /* Follows light/dark theme via shared --overlay-fill token. */
+  background: var(--overlay-fill, var(--s0)) !important;
   border: 1px solid var(--bdrHi) !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  backdrop-filter: var(--overlay-blur, none) !important;
+  -webkit-backdrop-filter: var(--overlay-blur, none) !important;
 }
 html[data-theme-style="classic"] .dropdown-panel :is(.dd-head, .ctrl-tabs) {
   background: var(--input-bg) !important;
@@ -834,16 +868,16 @@ html[data-theme-style="classic"] .dropdown-panel :is(.theme-opt, .upload-opt) {
 }
 
 html[data-theme-style="neomorph"] .dropdown-panel {
-  /* Use a solid canvas colour rather than a mixed/translucent surface. */
-  background: #20262f !important;
+  /* Follows light/dark & accent-tinted --neo-bg via --overlay-fill. */
+  background: var(--overlay-fill, var(--neo-bg)) !important;
   border: none !important;
-  border-radius: 18px !important;
-  box-shadow: 7px 7px 15px var(--neo-shadow-dark), -7px -7px 15px var(--neo-shadow-light) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  border-radius: 22px !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36), inset 1px 1px 0 var(--neo-bevel-light) !important;
+  backdrop-filter: var(--overlay-blur, none) !important;
+  -webkit-backdrop-filter: var(--overlay-blur, none) !important;
 }
 html[data-theme-style="neomorph"] .dropdown-panel:hover {
-  box-shadow: 7px 7px 15px var(--neo-shadow-dark), -7px -7px 15px var(--neo-shadow-light) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36), inset 1px 1px 0 var(--neo-bevel-light) !important;
   transform: none !important;
 }
 html[data-theme-style="neomorph"] .dropdown-panel :is(.dd-head, .ctrl-tabs) {
@@ -851,14 +885,14 @@ html[data-theme-style="neomorph"] .dropdown-panel :is(.dd-head, .ctrl-tabs) {
   box-shadow: none !important;
 }
 html[data-theme-style="neomorph"] .dropdown-panel :is(.theme-opt, .upload-opt) {
-  background: var(--neo-bg) !important;
+  background: var(--neo-surface-sunk, var(--neo-bg)) !important;
   border: none !important;
-  box-shadow: inset 1px 1px 3px var(--neo-shadow-dark), inset -1px -1px 3px var(--neo-shadow-light) !important;
+  box-shadow: var(--shadow-inset) !important;
   transform: none !important;
 }
 html[data-theme-style="neomorph"] .dropdown-panel :is(.theme-opt, .upload-opt):hover {
   color: var(--primary) !important;
-  box-shadow: inset 2px 2px 5px var(--neo-shadow-dark), inset -2px -2px 5px var(--neo-shadow-light) !important;
+  box-shadow: var(--shadow-inset) !important;
   transform: none !important;
 }
 html[data-theme-style="neomorph"] .dropdown-panel .ctab {
@@ -867,7 +901,35 @@ html[data-theme-style="neomorph"] .dropdown-panel .ctab {
 }
 html[data-theme-style="neomorph"] .dropdown-panel .ctab.on {
   color: var(--primary) !important;
-  box-shadow: inset 1px 1px 3px var(--neo-shadow-dark), inset -1px -1px 3px var(--neo-shadow-light) !important;
+  box-shadow: var(--shadow-inset) !important;
+}
+
+html[data-theme-style="win11"] .dropdown-panel {
+  background: var(--overlay-fill, var(--win-flyout-solid)) !important;
+  border: 1px solid var(--win-divider) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--overlay-shadow, var(--shadow-lg)) !important;
+  backdrop-filter: var(--overlay-blur, blur(30px) saturate(125%)) !important;
+  -webkit-backdrop-filter: var(--overlay-blur, blur(30px) saturate(125%)) !important;
+}
+html[data-theme-style="win11"] .dropdown-panel :is(.dd-head, .ctrl-tabs) {
+  background: transparent !important;
+  border-radius: 4px !important;
+}
+html[data-theme-style="win11"] .dropdown-panel :is(.theme-opt, .upload-opt) {
+  background: var(--win-ctrl-fill) !important;
+  border: 1px solid var(--win-ctrl-stroke) !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+html[data-theme-style="win11"] .dropdown-panel :is(.theme-opt, .upload-opt):hover {
+  background: var(--win-ctrl-hover) !important;
+}
+html[data-theme-style="win11"] .dropdown-panel .ctab.on {
+  background: var(--win-subtle-hover) !important;
+  color: var(--text-hi) !important;
+  box-shadow: inset 0 -2px 0 var(--primary) !important;
+  border-radius: 4px !important;
 }
 
 

@@ -26,21 +26,24 @@
   var THEME_KEY = "jspl-hub-theme";
   var ACCENT_KEY = "jspl-hub-accent";
   var STYLE_KEY = "jspl-hub-theme-style";
+  var STYLE_KEY_V2 = "jspl-hub-theme-style-v2";
 
   function read(key) {
     try { return localStorage.getItem(key); } catch (e) { return null; }
   }
 
   function storedStyle() {
-    var raw = read(STYLE_KEY);
-    if (raw === "classic" || raw === "neomorph") return raw;
+    var raw = read(STYLE_KEY_V2);
+    if (raw === "modern" || raw === "classic" || raw === "neomorph" || raw === "win11") return raw;
+    raw = read(STYLE_KEY);
+    if (raw === "classic" || raw === "neomorph" || raw === "win11") return raw;
     return "modern";
   }
 
   function applyStyle(style) {
     var el = document.documentElement;
     if (!el) return;
-    if (style === "classic" || style === "neomorph") {
+    if (style === "classic" || style === "neomorph" || style === "win11") {
       el.setAttribute("data-theme-style", style);
     } else {
       el.removeAttribute("data-theme-style");
@@ -153,6 +156,7 @@
     st.setProperty("--primary-rgb", hslToRgb(a.h, a.s, lit).join(","));
     var derived = d < DARK_THRESHOLD ? "light" : "dark";
     if (el.getAttribute("data-theme") !== derived) el.setAttribute("data-theme", derived);
+    el.removeAttribute("data-amoled");
     // A page with its own manager opts in here, so its React state stays the
     // source of truth and doesn't re-render the old theme over the top.
     if (typeof window.__hub_apply_theme === "function") {
@@ -204,9 +208,12 @@
     DEFAULT_ACCENT: DEFAULT_ACCENT,
     readStyle: function () { return storedStyle(); },
     setStyle: function (s) {
-      var st = (s === "classic" || s === "neomorph") ? s : "modern";
+      var st = (s === "classic" || s === "neomorph" || s === "win11") ? s : "modern";
       applyStyle(st);
-      try { localStorage.setItem(STYLE_KEY, st); } catch (e) {}
+      try { localStorage.setItem(STYLE_KEY_V2, st); } catch (e) {}
+      if (st !== "win11") {
+        try { localStorage.setItem(STYLE_KEY, st); } catch (e) {}
+      }
     }
   };
 
@@ -276,7 +283,7 @@
   //    (e.newValue === null), which resets this page to the defaults.
   window.addEventListener("storage", function (e) {
     if (!e || !e.key) return;
-    if (e.key === STYLE_KEY) {
+    if (e.key === STYLE_KEY || e.key === STYLE_KEY_V2) {
       applyStyle(storedStyle());
     }
     if (e.key === THEME_KEY || e.key === ACCENT_KEY) {

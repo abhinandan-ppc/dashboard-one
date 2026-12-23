@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" href="public/assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="public/css/theme.css?v=20261208-2"/>
+<link rel="stylesheet" href="public/css/theme.css?v=20261224-6"/>
 <script src="jspl-local-api.js"></script>
 <style>
 /* NOTE: most tokens now come from theme.css (linked in <head> above).
@@ -317,15 +317,22 @@ input { font: inherit; color: inherit; }
 .theme-panel-label { font-size: 11px; font-weight: 700; color: var(--tm); text-transform: uppercase; letter-spacing: 0.4px; }
 .theme-preset-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   background: var(--input-bg);
-  padding: 3px;
-  border-radius: var(--radius-pill);
-  border:  1px solid var(--glass-border);
+  padding: 4px;
+  border-radius: 16px;
+  border: 1px solid var(--glass-border);
+}
+html[data-theme-style="classic"] .theme-preset-grid {
+  border-radius: 0 !important;
 }
 html[data-theme-style="neomorph"] .theme-preset-grid {
-  border-radius: var(--component-radius, var(--radius-pill));
+  border-radius: 18px !important;
+  padding: 5px;
+}
+html[data-theme-style="win11"] .theme-preset-grid {
+  border-radius: 6px;
 }
 .theme-preset-btn {
   display: inline-flex;
@@ -355,13 +362,15 @@ html[data-theme-style="neomorph"] .theme-preset-grid {
 }
 
 html[data-theme-style="classic"] .theme-preset-btn,
-html[data-theme-style="neomorph"] .theme-preset-btn,
 html[data-theme-style="classic"] .theme-range::-webkit-slider-runnable-track,
 html[data-theme-style="classic"] .theme-range::-moz-range-track,
 html[data-theme-style="classic"] .theme-range::-webkit-slider-thumb,
 html[data-theme-style="classic"] .theme-range::-moz-range-thumb,
 html[data-theme-style="classic"] .theme-chip {
   border-radius: 0 !important;
+}
+html[data-theme-style="neomorph"] .theme-preset-btn {
+  border-radius: 13px !important;
 }
 
 /* Neomorph: remove borders and hover glow from the 4 header buttons.
@@ -419,32 +428,52 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: grab;
 }
 .theme-range:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-/* The track doubles as the legend: the range you are about to pick is visible,
-   so the sliders need no separate min/max captions. */
-/* White -> accent -> black, in the accent's CURRENT hue. Built from the live
-   --ah/--as/--al rather than a hard-coded blue, so dragging the hue slider
-   retints the darkness track in the same frame. The middle stops are a pale
-   accent (90% lightness), a mid one (46%) and a deep one (16%), which is what
-   gives the track its colour character; a straight white-to-black fade reads as
-   a plain brightness slider and hides which accent is selected. The final stop
-   is the AMOLED #000 that --bg now lands on, so the track previews the real
-   ramp. */
+/* Neutral tonal ramp with subtle hairline outline so both Light and Dark
+   stops remain crisp against any panel fill (no pale-grey -> cyan jump). */
 .theme-range--dark::-webkit-slider-runnable-track {
   background: linear-gradient(90deg,
-    #f0f4f8 0%,
-    hsl(var(--ah) calc(var(--as) * 0.30) 90%) 42%,
-    hsl(var(--ah) calc(var(--as) * 0.85) 46%) 68%,
-    hsl(var(--ah) calc(var(--as) * 0.90) 16%) 86%,
-    #000000 100%);
+    #ffffff 0%,
+    #d4dce6 24%,
+    #64748b 50%,
+    #2c333f 78%,
+    #161a21 100%);
+  box-shadow: inset 0 0 0 1px var(--bdrHi);
 }
 .theme-range--dark::-moz-range-track {
   background: linear-gradient(90deg,
-    #f0f4f8 0%,
-    hsl(var(--ah) calc(var(--as) * 0.30) 90%) 42%,
-    hsl(var(--ah) calc(var(--as) * 0.85) 46%) 68%,
-    hsl(var(--ah) calc(var(--as) * 0.90) 16%) 86%,
-    #000000 100%);
+    #ffffff 0%,
+    #d4dce6 24%,
+    #64748b 50%,
+    #2c333f 78%,
+    #161a21 100%);
+  box-shadow: inset 0 0 0 1px var(--bdrHi);
 }
+.theme-stops {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 2px;
+}
+.theme-stop-btn {
+  padding: 5px 8px;
+  min-height: 28px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid var(--bdr);
+  background: var(--input-bg);
+  color: var(--dim);
+  cursor: pointer;
+}
+.theme-stop-btn:hover { color: var(--text-hi); border-color: var(--primary); }
+.theme-stop-btn.active {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: transparent;
+}
+html[data-theme-style="classic"] .theme-stop-btn { border-radius: 0 !important; }
+html[data-theme-style="neomorph"] .theme-stop-btn { border-radius: 999px !important; }
+html[data-theme-style="win11"] .theme-stop-btn { border-radius: 4px !important; }
 .theme-range--hue::-webkit-slider-runnable-track {
   background: linear-gradient(90deg,#f00 0%,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00 100%);
 }
@@ -1390,6 +1419,29 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
   @keyframes neoBackdropOut { from{opacity:1;backdrop-filter:blur(18px) saturate(112%);-webkit-backdrop-filter:blur(18px) saturate(112%)} to{opacity:0;backdrop-filter:blur(0) saturate(100%);-webkit-backdrop-filter:blur(0) saturate(100%)} }
   @keyframes neoPartT { from{opacity:1;transform:translateY(0);backdrop-filter:blur(16px) saturate(106%);-webkit-backdrop-filter:blur(16px) saturate(106%)} to{opacity:0;transform:translateY(-6px);backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0)} }
   @keyframes neoPartB { from{opacity:1;transform:translateY(0);backdrop-filter:blur(16px) saturate(106%);-webkit-backdrop-filter:blur(16px) saturate(106%)} to{opacity:0;transform:translateY(6px);backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0)} }
+
+  /* Windows 11 Fluent 2 — native Mica reveal with fast-decelerate curve. */
+  .intro.intro--win11 { font-family:var(--font-body); background:var(--win-mica); }
+  .intro--win11 .intro-shutter { background:var(--win-mica) !important; }
+  .intro--win11 .intro-bloom { display:none; }
+  .intro--win11 .intro-lockup { padding:clamp(30px,5.5vw,60px) clamp(26px,6.5vw,68px); border-radius:8px; background:var(--win-card-solid); border:1px solid var(--win-divider); box-shadow:0 8px 24px rgb(0 0 0 / .18); }
+  .intro--win11 .intro-crest { border-radius:4px; padding:10px 18px; background:var(--win-ctrl-fill); border:1px solid var(--win-ctrl-stroke); box-shadow:none; }
+  .intro--win11 .intro-hero { font-family:var(--font-display); font-weight:600; letter-spacing:-.02em; text-transform:none; }
+  .intro--win11 .intro-eyebrow { letter-spacing:.06em; font-weight:600; color:var(--primary); }
+  .intro--win11 .intro-meter { gap:6px; width:min(240px,64vw); }
+  .intro--win11 .intro-meter > i { height:4px; border-radius:999px; background:var(--win-divider); }
+  .intro--win11 .intro-meter > i::before { border-radius:999px; background:var(--primary); }
+  .intro--win11 .intro-skip { border-radius:4px; background:var(--win-ctrl-fill); border:1px solid var(--win-ctrl-stroke); color:var(--text-hi); }
+  .intro--win11.is-active .intro-lockup { animation:win11Lockup .26s cubic-bezier(0,0,0,1) .04s both; }
+  .intro--win11.is-active .intro-crest { animation:win11Crest .22s cubic-bezier(0,0,0,1) .10s both; }
+  .intro--win11.is-active .intro-core { animation:win11Out .18s cubic-bezier(0,0,0,1) 1.50s both; }
+  .intro--win11.is-active .intro-shutter-t { animation:win11PartT .28s cubic-bezier(0,0,0,1) 1.68s both; }
+  .intro--win11.is-active .intro-shutter-b { animation:win11PartB .28s cubic-bezier(0,0,0,1) 1.68s both; }
+  @keyframes win11Lockup { 0%{opacity:0;transform:translateY(12px)} 100%{opacity:1;transform:none} }
+  @keyframes win11Crest { 0%{opacity:0;transform:scale(.96)} 100%{opacity:1;transform:scale(1)} }
+  @keyframes win11Out { to{opacity:0;transform:translateY(-4px)} }
+  @keyframes win11PartT { to{opacity:0;transform:translateY(-14px)} }
+  @keyframes win11PartB { to{opacity:0;transform:translateY(14px)} }
 }
 
 /* Hub cards settle in behind the header once the shutters clear. Transform-only
@@ -1516,6 +1568,10 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
                 <svg viewBox="0 0 24 24" aria-hidden="true" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>
                 <span>Neomorphism</span>
               </button>
+              <button type="button" class="theme-preset-btn" id="presetWin11Btn" data-style="win11" title="Windows 11 Fluent 2 — native Mica surfaces, 4px controls, and acrylic overlays">
+                <svg viewBox="0 0 24 24" aria-hidden="true" width="13" height="13" fill="currentColor"><path d="M3 3h8.5v8.5H3V3zm9.5 0H21v8.5h-8.5V3zM3 12.5h8.5V21H3v-8.5zm9.5 0H21V21h-8.5v-8.5z"/></svg>
+                <span>Windows 11</span>
+              </button>
             </div>
           </div>
           <div class="theme-field">
@@ -1523,7 +1579,11 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
             <div class="theme-slider-row">
               <input type="range" class="theme-range theme-range--dark" id="themeDarkness"
                 min="0" max="100" step="1" value="100" aria-label="Theme, light to dark">
-              <span class="theme-readout" id="themeReadout">Dark</span>
+              <span class="theme-readout" id="themeReadout">Dark 100%</span>
+            </div>
+            <div class="theme-stops" role="group" aria-label="Theme brightness quick options">
+              <button type="button" class="theme-stop-btn" id="themeStopLight" data-darkness="0">Light</button>
+              <button type="button" class="theme-stop-btn" id="themeStopDark" data-darkness="100">Dark</button>
             </div>
           </div>
           <div class="theme-field">
@@ -2735,9 +2795,21 @@ window.addEventListener('storage', function(e){
       } else {
         setAccent(readStoredAccent());
       }
+    } else if(e.key === (typeof STYLE_KEY_V2 !== 'undefined' ? STYLE_KEY_V2 : 'jspl-hub-theme-style-v2')){
+      if(typeof applyStyleOnly === 'function'){
+        if(e.newValue === null){
+          applyStyleOnly('modern');
+        } else if(e.newValue === 'modern' || e.newValue === 'classic' || e.newValue === 'neomorph' || e.newValue === 'win11'){
+          applyStyleOnly(e.newValue);
+        }
+      }
     } else if(e.key === (typeof STYLE_KEY !== 'undefined' ? STYLE_KEY : 'jspl-hub-theme-style')){
-      if(typeof setStyle === 'function'){
-        setStyle((e.newValue === 'classic' || e.newValue === 'neomorph') ? e.newValue : 'modern');
+      if(typeof applyStyleOnly === 'function'){
+        if(e.newValue === null){
+          applyStyleOnly('modern');
+        } else if(e.newValue === 'modern' || e.newValue === 'classic' || e.newValue === 'neomorph' || e.newValue === 'win11'){
+          applyStyleOnly(e.newValue);
+        }
       }
     }
   }catch(err){}
@@ -2747,6 +2819,7 @@ function themeSpinnerClass(){
   var style = document.documentElement.getAttribute('data-theme-style') || 'modern';
   if(style === 'classic') return 'classic-spinner';
   if(style === 'neomorph') return 'neomorph-spinner';
+  if(style === 'win11') return 'win11-spinner';
   return 'modern-spinner';
 }
 
@@ -3127,20 +3200,28 @@ function syncInjectedFrameHomeAccent(){
 var THEME_KEY = "jspl-hub-theme";
 var ACCENT_KEY = "jspl-hub-accent";
 var STYLE_KEY = "jspl-hub-theme-style";
+// Separate key avoids stale tabs (whose old storage handler coerces unknown
+// presets like "win11" to "modern" and echoes back) reverting selection.
+var STYLE_KEY_V2 = "jspl-hub-theme-style-v2";
+
+function isValidStyle(s){
+  return s === "modern" || s === "classic" || s === "neomorph" || s === "win11";
+}
 
 function readStoredStyle(){
   var s = null;
+  try{ s = localStorage.getItem(STYLE_KEY_V2); }catch(e){}
+  if(s === "classic" || s === "neomorph" || s === "win11" || s === "modern") return s;
   try{ s = localStorage.getItem(STYLE_KEY); }catch(e){}
-  if(s === "classic" || s === "neomorph") return s;
+  if(s === "classic" || s === "neomorph" || s === "win11") return s;
   return "modern";
 }
 
 var currentStyle = readStoredStyle();
 
-function setStyle(s){
-  currentStyle = (s === "classic" || s === "neomorph") ? s : "modern";
-  try{ localStorage.setItem(STYLE_KEY, currentStyle); }catch(e){}
-  if(currentStyle === "classic" || currentStyle === "neomorph"){
+function applyStyleOnly(s){
+  currentStyle = (s === "classic" || s === "neomorph" || s === "win11") ? s : "modern";
+  if(currentStyle === "classic" || currentStyle === "neomorph" || currentStyle === "win11"){
     root.setAttribute("data-theme-style", currentStyle);
   } else {
     root.removeAttribute("data-theme-style");
@@ -3149,14 +3230,27 @@ function setStyle(s){
   pushThemeToPages();
 }
 
+function setStyle(s){
+  currentStyle = (s === "classic" || s === "neomorph" || s === "win11") ? s : "modern";
+  try{ localStorage.setItem(STYLE_KEY_V2, currentStyle); }catch(e){}
+  // Only mirror presets understood by legacy tabs onto STYLE_KEY so an older
+  // open tab cannot coerce "win11" back to "modern" and ping-pong it here.
+  if(currentStyle !== "win11"){
+    try{ localStorage.setItem(STYLE_KEY, currentStyle); }catch(e){}
+  }
+  applyStyleOnly(currentStyle);
+}
+
 function syncStyleControls(){
   try{
     var modBtn = document.getElementById("presetModernBtn");
     var clsBtn = document.getElementById("presetClassicBtn");
     var neoBtn = document.getElementById("presetNeoBtn");
+    var winBtn = document.getElementById("presetWin11Btn");
     if(modBtn) modBtn.classList.toggle("active", currentStyle === "modern");
     if(clsBtn) clsBtn.classList.toggle("active", currentStyle === "classic");
     if(neoBtn) neoBtn.classList.toggle("active", currentStyle === "neomorph");
+    if(winBtn) winBtn.classList.toggle("active", currentStyle === "win11");
   }catch(e){}
 }
 
@@ -3285,7 +3379,7 @@ function applyThemeToDocument(doc){
     }
   }catch(e){}
   try{
-    if(currentStyle === "classic" || currentStyle === "neomorph"){
+    if(currentStyle === "classic" || currentStyle === "neomorph" || currentStyle === "win11"){
       el.setAttribute("data-theme-style", currentStyle);
     } else {
       el.removeAttribute("data-theme-style");
@@ -3300,6 +3394,7 @@ function applyThemeToDocument(doc){
     st.setProperty("--primary-rgb", hslToRgb(currentAccent.h, currentAccent.s,
       currentAccent.l * (currentDarkness < DARK_THRESHOLD ? 0.78 : 1.06)).join(","));
     el.setAttribute("data-theme", currentDarkness < DARK_THRESHOLD ? "light" : "dark");
+    el.removeAttribute("data-amoled");
   }catch(e){}
 }
 
@@ -3366,6 +3461,7 @@ function clearStoredTheme(){
     localStorage.removeItem(THEME_KEY);
     localStorage.removeItem(ACCENT_KEY);
     localStorage.removeItem(STYLE_KEY);
+    localStorage.removeItem(STYLE_KEY_V2);
   }catch(e){}
   try{
     setStyle("modern");
@@ -3403,6 +3499,7 @@ function applyThemeVars(darkness, accent){
   st.setProperty("--primary-rgb", hslToRgb(a.h, a.s, a.l * (d < DARK_THRESHOLD ? 0.78 : 1.06)).join(","));
   var derived = d < DARK_THRESHOLD ? "light" : "dark";
   if(root.getAttribute("data-theme") !== derived) root.setAttribute("data-theme", derived);
+  root.removeAttribute("data-amoled");
 }
 
 // Keeps the sliders showing the real current state, whichever path changed the
@@ -3422,6 +3519,10 @@ function syncThemeControls(){
     if(tEl) tEl.textContent = currentDarkness >= DARK_THRESHOLD
       ? "Dark " + Math.round(currentDarkness) + "%"
       : "Light " + Math.round(100 - currentDarkness) + "%";
+    var lightStop = document.getElementById("themeStopLight");
+    var darkStop = document.getElementById("themeStopDark");
+    if(lightStop) lightStop.classList.toggle("active", currentDarkness < DARK_THRESHOLD);
+    if(darkStop) darkStop.classList.toggle("active", currentDarkness >= DARK_THRESHOLD);
     if(aEl) aEl.textContent = Math.round(currentAccent.h) + "°";
     // The sat/light tracks are ramps at the current hue, so they can only be
     // written once the hue is known — hence setTrack() on every sync.
@@ -3539,9 +3640,11 @@ setStyle(readStoredStyle());
   var modBtn = document.getElementById("presetModernBtn");
   var clsBtn = document.getElementById("presetClassicBtn");
   var neoBtn = document.getElementById("presetNeoBtn");
+  var winBtn = document.getElementById("presetWin11Btn");
   if(modBtn) modBtn.addEventListener("click", function(){ setStyle("modern"); });
   if(clsBtn) clsBtn.addEventListener("click", function(){ setStyle("classic"); });
   if(neoBtn) neoBtn.addEventListener("click", function(){ setStyle("neomorph"); });
+  if(winBtn) winBtn.addEventListener("click", function(){ setStyle("win11"); });
 
   themeBtn.addEventListener("click", function(e){
     e.stopPropagation();
@@ -3557,6 +3660,11 @@ setStyle(readStoredStyle());
     el.addEventListener("input", function(){ apply(Number(el.value)); });
   };
   bindRange("themeDarkness", function(v){ setTheme(v); });
+  ["themeStopLight", "themeStopDark"].forEach(function(id){
+    var b = document.getElementById(id);
+    if(!b) return;
+    b.addEventListener("click", function(){ setTheme(Number(b.getAttribute("data-darkness"))); });
+  });
   bindRange("accentHue", function(v){ setAccent({ h: v, s: currentAccent.s, l: currentAccent.l }); });
   bindRange("accentSat", function(v){ setAccent({ h: currentAccent.h, s: v, l: currentAccent.l }); });
   bindRange("accentLight", function(v){ setAccent({ h: currentAccent.h, s: currentAccent.s, l: v }); });
@@ -4131,6 +4239,7 @@ function fetchAndCacheSegment(force){
   function startupTiming(style) {
     if (style === "classic") return { total: 2250, chrome: 1640 };
     if (style === "neomorph") return { total: 2600, chrome: 2040 };
+    if (style === "win11") return { total: 2050, chrome: 1680 };
     return { total: TOTAL_MS, chrome: CHROME_AT_MS };
   }
 
