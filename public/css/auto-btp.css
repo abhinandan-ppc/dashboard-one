@@ -328,20 +328,20 @@ html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-editor{bac
 html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-pc-row,html[data-theme-style="neomorph"] .auto-btp #scheduleDialog .schedule-empty{background:var(--neo-bg)}
 @media(max-width:520px){.auto-btp #scheduleDialog{padding:20px}.auto-btp #scheduleDialog .schedule-editor{padding:16px}.auto-btp #scheduleDialog .schedule-add-pc{flex-wrap:wrap}.auto-btp #scheduleDialog .schedule-add-pc select{flex-basis:100%}.auto-btp #scheduleDialog .schedule-dialog-actions button{flex:1 1 140px}}
 
-/* Shared mobile-header Layout B: identity on Row 1, connection status +
-   runtime left and hub navigation right on Row 2. */
+/* Compact, comfortable single-row mobile header: identity + status subline left, hub icons right. */
 @media(max-width:768px){
  html body.auto-btp .app-header .h-actions.mobile-header-controls{display:contents!important}
- html body.auto-btp .mobile-header .jspl-badge{min-height:36px;min-width:34px;justify-content:flex-start}
- html body.auto-btp .mobile-header .mobile-header-details{gap:2px 8px!important;flex-direction:row!important;flex-wrap:wrap!important;align-content:center!important}
+ html body.auto-btp .mobile-header .jspl-badge{min-height:24px;min-width:32px;justify-content:flex-start}
+ html body.auto-btp .mobile-header .mobile-header-details{display:flex!important;grid-column:1 / 3!important;grid-row:1!important;align-self:end!important;justify-self:start!important;gap:0 8px!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;margin:0 0 0 42px!important;padding:0!important;border:0!important}
  html body.auto-btp .mobile-header .header-pc-status{display:inline-flex!important;flex-direction:row!important;align-items:center!important;gap:4px!important;min-width:0;padding:0!important;border:0!important}
  html body.auto-btp .mobile-header .header-status-caption{display:none!important}
  html body.auto-btp .mobile-header #status,
  html body.auto-btp .mobile-header #runtime{font-size:11px!important;line-height:1.25!important;white-space:nowrap}
- html body.auto-btp .mobile-header #status{min-height:0!important;padding:0!important;border:0!important;background:transparent!important;gap:6px!important}
+ html body.auto-btp .mobile-header #status{min-height:0!important;padding:0!important;border:0!important;background:transparent!important;gap:5px!important}
  html body.auto-btp .mobile-header #status::before{width:7px!important;height:7px!important}
 }
 @media(max-width:359px){
+ html body.auto-btp .mobile-header .mobile-header-details{margin-left:38px!important}
  html body.auto-btp .mobile-header #status,
- html body.auto-btp .mobile-header #runtime{font-size:10px!important}
+ html body.auto-btp .mobile-header #runtime{font-size:10.5px!important}
 }

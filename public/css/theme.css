@@ -3691,98 +3691,104 @@ html body .year-options label:hover {background:var(--primary-bg)}
  html body .app-header #sheetSyncClub {margin-left:0!important}
 }
 
-/* One unified mobile header contract (<= 768px) across ALL standalone pages:
-   Row 1: Full-width identity ([Logo] + single-line Title — never squeezed).
-   Row 2: Left = page status/metadata (.mobile-header-details),
-          Right = hub navigation slot (#hubFrameHeaderSlot, 44x44 right-aligned).
-   Row 3+: Optional page actions (.mobile-header-controls), tabs, KPIs, dock.
-   Role classes keep desktop arrangements and React-owned nodes intact. */
+/* One compact, comfortable unified mobile header contract (<= 768px) across ALL pages:
+   Row 1 (~56-64px): Logo + comfortable 15px Title (wraps up to 2 lines instead of
+                     shrinking; optional real dynamic status tucked beneath it)
+                     + right-aligned 36x36 Hub icons.
+   Row 2 (only if page has interactive controls): common action/tab strip (36px, 12px text).
+   Generous margins & padding keep text airy while combining shared rows. */
 .page-admin .mobile-header-identity {display:contents}
 .mobile-meta-only {display:none}
+@media (min-width:769px) {
+  html body.page-grade .mobile-header > .top-right.mobile-meta-only {display:flex!important}
+}
 @media (max-width:768px) {
-  html body .app-header.mobile-header {
+  html body .app-header-shell {
+    padding-top:8px!important;
+    padding-bottom:0!important;
+  }
+  html body .app-header.mobile-header,
+  html body.page-order .glass-card.header-enter.mobile-header,
+  html body.page-rake .glass-card.header-enter.mobile-header {
     display:grid!important;
-    grid-template-columns:minmax(0,1fr) auto!important;
+    grid-template-columns:auto minmax(0,1fr) auto!important;
     align-items:center!important;
+    flex-direction:row!important;
     row-gap:8px!important;
-    column-gap:0!important;
+    column-gap:10px!important;
     padding:10px 12px!important;
     min-width:0;
     min-height:0!important;
   }
-  html body.page-order .glass-card.header-enter.mobile-header,
-  html body.page-rake .glass-card.header-enter.mobile-header {
-    display:grid!important;
-    grid-template-columns:minmax(0,1fr) auto!important;
-    flex-direction:row!important;
-    align-items:center!important;
-    min-height:0!important;
-    padding:10px 12px!important;
-    row-gap:8px!important;
-    column-gap:0!important;
-  }
-  /* Row 1: full-width brand + single-line title */
+  /* Hide redundant static captions so simple pages stay on one clean, airy row */
+  html body .mobile-header .mobile-meta-only {display:none!important}
+  /* Row 1 left: brand logo + comfortable 15px title (2-line clamp, zero shrinking) */
   html body .mobile-header .mobile-header-identity {
     display:flex!important;align-items:center!important;gap:10px!important;
-    grid-column:1 / -1!important;grid-row:1!important;
-    min-width:0;width:100%!important;max-width:100%!important;
+    grid-column:1 / 3!important;grid-row:1!important;
+    min-width:0;width:auto!important;max-width:100%!important;
     flex-wrap:nowrap!important;text-align:left!important;
   }
   html body .mobile-header .mobile-header-identity > :last-child {min-width:0;flex:1 1 auto!important}
   html body .mobile-header :is(.app-header-title,.page-copy,.truck-brand-copy,.tol-brand-copy,.title-block,.brand-text,.hd,.top-l > div:last-child) {min-width:0!important;flex:1 1 auto!important;text-align:left!important}
   html body .mobile-header :is(.jspl-divider,.top-divider,.jspl-brand-text,.brand-text p,.brand-name,.brand-site) {display:none!important}
   html body .mobile-header :is(.jspl-logo,.top-brand img) {
-    width:34px!important;height:22px!important;max-width:34px!important;max-height:22px!important;flex:0 0 34px!important;object-fit:contain!important;
+    width:32px!important;height:20px!important;max-width:32px!important;max-height:20px!important;flex:0 0 32px!important;object-fit:contain!important;
   }
   html body .mobile-header :is(.eyebrow,.subtitle,.page-copy .sub,.mobile-header-identity .sub),
   html body .mobile-header .app-header-title > div:first-child:not(:last-child),
   html body .mobile-header .title-block::after {display:none!important}
   html body .mobile-header :is(h1,h2,.app-header-title,.app-header-title > div:last-child,.brand-text h1,.hd h1,.title-block h2) {
-    font-size:16px!important;line-height:1.25!important;margin:0!important;
-    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
-    overflow-wrap:normal!important;
+    font-size:15px!important;line-height:1.22!important;margin:0!important;
+    white-space:normal!important;overflow:hidden!important;text-overflow:ellipsis!important;
+    display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    overflow-wrap:normal!important;word-break:normal!important;
   }
   html body .mobile-header .app-header-title > div {text-align:left!important}
   html body .mobile-header :is(.mobile-header-group,.mobile-header-navigation) {
     display:contents!important;
   }
-  /* Row 2 left: compact context / live status (continuous hairline top border) */
-  html body .mobile-header :is(.mobile-header-details,#fileBadge) {
-    grid-column:1!important;grid-row:2!important;
-    align-self:stretch!important;justify-self:stretch!important;
+  /* Dynamic status/details tuck comfortably under the title inside Row 1 */
+  html body .mobile-header :is(.mobile-header-details:not(.mobile-meta-only),#fileBadge) {
+    grid-column:1 / 3!important;grid-row:1!important;
+    align-self:end!important;justify-self:start!important;
     display:flex!important;align-items:center!important;justify-content:flex-start!important;
-    flex-wrap:wrap!important;gap:2px 8px!important;
-    min-width:0!important;width:auto!important;max-width:100%!important;
-    min-height:44px!important;
-    margin:0!important;padding:8px 10px 0 0!important;
-    border:0!important;border-top:1px solid var(--bdr)!important;
-    border-radius:0!important;background:transparent!important;box-shadow:none!important;
+    flex-wrap:nowrap!important;gap:0 6px!important;
+    min-width:0!important;width:auto!important;max-width:calc(100% - 42px)!important;
+    min-height:0!important;margin:0 0 0 42px!important;padding:0!important;
+    border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
     text-align:left!important;font-size:11px!important;line-height:1.25!important;
     color:var(--tm,var(--dim))!important;
-    overflow:hidden!important;
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
   }
-  html body .mobile-header :is(.mobile-header-details,#fileBadge) > div {
-    max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;
-    margin:0!important;
+  html body .mobile-header :is(.mobile-header-details:not(.mobile-meta-only),#fileBadge) > div {
+    display:inline!important;max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;margin:0!important;
   }
-  html body .mobile-header .mobile-meta-only {display:flex!important}
-  /* Row 2 right: shared hub controls (Home/Refresh/Theme/User), right-aligned, 44x44 */
+  html body .mobile-header:has(.mobile-header-details:not(.mobile-meta-only):not([style*="display:none"]):not([style*="display: none"]),#fileBadge:not([style*="display:none"]):not([style*="display: none"])) .mobile-header-identity {
+    align-items:flex-start!important;padding-bottom:18px!important;
+  }
+  html body .mobile-header:has(.mobile-header-details:not(.mobile-meta-only):not([style*="display:none"]):not([style*="display: none"]),#fileBadge:not([style*="display:none"]):not([style*="display: none"])) .mobile-header-identity .jspl-logo {
+    margin-top:4px!important;
+  }
+  html body .mobile-header :is(.mobile-header-details,#fileBadge)[style*="display:none"],
+  html body .mobile-header :is(.mobile-header-details,#fileBadge)[style*="display: none"] {display:none!important}
+  /* Row 1 right: comfortable 36x36 hub icons (Home/Refresh/Theme/User) */
   html body .mobile-header #hubFrameHeaderSlot:not(:empty) {
-    grid-column:2!important;grid-row:2!important;
-    align-self:stretch!important;justify-self:end!important;
+    grid-column:3!important;grid-row:1!important;
+    align-self:center!important;justify-self:end!important;
     display:flex!important;align-items:center!important;justify-content:flex-end!important;
-    width:auto!important;max-width:none!important;min-height:44px!important;
-    gap:4px!important;margin:0!important;padding:8px 0 0!important;
-    border:0!important;border-top:1px solid var(--bdr)!important;
+    width:auto!important;max-width:none!important;min-height:0!important;
+    gap:4px!important;margin:0!important;padding:0!important;border:0!important;
   }
   html body .mobile-header #hubFrameHeaderControls {gap:4px!important;flex-wrap:nowrap!important}
   html body .mobile-header #hubFrameHeaderSlot button {
-    width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
-    max-width:44px!important;max-height:44px!important;
+    width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;
+    max-width:36px!important;max-height:36px!important;
   }
-  /* Row 3+: optional page controls (scrollable, accessible >=44px, never clipped) */
+  html body .mobile-header #hubFrameHeaderSlot button svg {width:16px!important;height:16px!important}
+  /* Row 2: comfortable common action/tab strip (only when page has controls) */
   html body .mobile-header .mobile-header-controls {
-    grid-column:1 / -1!important;grid-row:3!important;
+    grid-column:1 / -1!important;grid-row:2!important;
     justify-self:stretch!important;align-self:center!important;
     display:flex!important;align-items:center!important;justify-content:flex-start!important;
     flex-wrap:nowrap!important;gap:6px!important;
@@ -3794,22 +3800,27 @@ html body .year-options label:hover {background:var(--primary-bg)}
   }
   html body .mobile-header .mobile-header-controls::-webkit-scrollbar {display:none}
   html body .mobile-header .mobile-header-controls > :is(button,a) {
-    width:auto!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+    width:auto!important;height:36px!important;min-width:36px!important;min-height:36px!important;
     padding:0 12px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
     font-size:12px!important;white-space:nowrap!important;flex-shrink:0!important;
   }
   html body .mobile-header .mobile-header-controls.view-tabs {padding:8px 0 0!important;border-radius:0!important;background:transparent!important}
-  html body .mobile-header .mobile-header-controls.view-tabs > button {min-width:max-content!important;padding:0 14px!important;font-size:12px!important}
+  html body .mobile-header .mobile-header-controls.view-tabs > button {min-width:max-content!important;padding:0 12px!important;font-size:12px!important}
   html body.page-sms-shell .mobile-header > .hdr-r:has(> button:only-child[style*="display: none"]) {display:none!important}
-  html body .mobile-header :is(.mobile-header-details,#fileBadge)[style*="display:none"],
-  html body .mobile-header :is(.mobile-header-details,#fileBadge)[style*="display: none"] {display:none!important}
 }
 @media (max-width:359px) {
   html body .app-header.mobile-header,
   html body.page-order .glass-card.header-enter.mobile-header,
-  html body.page-rake .glass-card.header-enter.mobile-header {padding:9px 10px!important}
-  html body .mobile-header :is(.mobile-header-details,#fileBadge) {font-size:10px!important;padding-right:6px!important}
+  html body.page-rake .glass-card.header-enter.mobile-header {padding:9px 10px!important;column-gap:8px!important}
+  html body .mobile-header :is(h1,h2,.app-header-title,.app-header-title > div:last-child,.brand-text h1,.hd h1,.title-block h2) {font-size:14px!important}
   html body .mobile-header #hubFrameHeaderControls {gap:3px!important}
+  html body .mobile-header #hubFrameHeaderSlot button {
+    width:33px!important;height:33px!important;min-width:33px!important;min-height:33px!important;
+    max-width:33px!important;max-height:33px!important;
+  }
+  html body .mobile-header #hubFrameHeaderSlot button svg {width:15px!important;height:15px!important}
+  html body .mobile-header :is(.mobile-header-details:not(.mobile-meta-only),#fileBadge) {font-size:10.5px!important;margin-left:38px!important;max-width:calc(100% - 38px)!important}
+  html body .mobile-header :is(.jspl-logo,.top-brand img) {width:30px!important;height:19px!important;max-width:30px!important;max-height:19px!important;flex:0 0 30px!important}
 }
 
 /* Header effects belong to the navigation surface, not its controls. */

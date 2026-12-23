@@ -30,15 +30,15 @@ test('every root HTML page is covered by the mobile-header audit', () => {
   for (const child of EMBEDDED_CHILD_PAGES) assert.ok(pages.includes(child), `${child} must be present`);
 });
 
-test('shared theme defines one unified mobile-header Layout B contract', async () => {
+test('shared theme defines one compact comfortable mobile-header contract', async () => {
   const theme = await read('public/css/theme.css');
-  assert.match(theme, /\.app-header\.mobile-header\s*\{[\s\S]*?display:\s*grid\s*!important/, 'header must switch to the shared mobile grid');
-  assert.match(theme, /\.mobile-header\s+\.mobile-header-identity\s*\{[\s\S]*?grid-column:\s*1\s*\/\s*-1!important;grid-row:\s*1!important/, 'identity owns the full first row');
-  assert.match(theme, /\.mobile-header\s+:is\(\.mobile-header-details,#fileBadge\)\s*\{[\s\S]*?grid-column:\s*1!important;grid-row:\s*2!important/, 'details sit left on the second row');
-  assert.match(theme, /\.mobile-header\s+#hubFrameHeaderSlot:not\(:empty\)\s*\{[\s\S]*?grid-column:\s*2!important;grid-row:\s*2!important/, 'shared hub navigation sits right on the second row');
-  assert.match(theme, /\.mobile-header\s+\.mobile-header-controls\s*\{[\s\S]*?grid-column:\s*1\s*\/\s*-1!important;grid-row:\s*3!important/, 'page actions span the third row');
-  assert.match(theme, /\.mobile-header\s+\.mobile-header-controls\s*>\s*:is\(button,a\)\s*\{[\s\S]*?min-width:\s*44px!important;min-height:\s*44px!important/, 'mobile page actions keep 44px touch targets');
-  assert.match(theme, /\.mobile-header\s+#hubFrameHeaderSlot\s+button\s*\{[\s\S]*?min-width:\s*44px!important;min-height:\s*44px!important/, 'shared navigation keeps 44px touch targets');
+  assert.match(theme, /\.app-header\.mobile-header[\s\S]*?display:\s*grid\s*!important/, 'header must switch to the shared mobile grid');
+  assert.match(theme, /\.mobile-header\s+\.mobile-header-identity\s*\{[\s\S]*?grid-column:\s*1\s*\/\s*3!important;grid-row:\s*1!important/, 'identity sits on the first row');
+  assert.match(theme, /\.mobile-header\s+#hubFrameHeaderSlot:not\(:empty\)\s*\{[\s\S]*?grid-column:\s*3!important;grid-row:\s*1!important/, 'shared hub navigation shares the first row on the right');
+  assert.match(theme, /\.mobile-header\s+:is\(\.mobile-header-details:not\(\.mobile-meta-only\),#fileBadge\)\s*\{[\s\S]*?grid-column:\s*1\s*\/\s*3!important;grid-row:\s*1!important/, 'dynamic status tucks beneath the title on row 1');
+  assert.match(theme, /\.mobile-header\s+\.mobile-header-controls\s*\{[\s\S]*?grid-column:\s*1\s*\/\s*-1!important;grid-row:\s*2!important/, 'page actions share row 2');
+  assert.match(theme, /\.mobile-header\s+\.mobile-header-controls\s*>\s*:is\(button,a\)\s*\{[\s\S]*?min-width:\s*36px!important;min-height:\s*36px!important/, 'mobile page actions keep comfortable 36px touch targets');
+  assert.match(theme, /\.mobile-header\s+#hubFrameHeaderSlot\s+button\s*\{[\s\S]*?min-width:\s*36px!important;min-height:\s*36px!important/, 'shared navigation keeps comfortable 36px touch targets');
 });
 
 for (const page of pages) {

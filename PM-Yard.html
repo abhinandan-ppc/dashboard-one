@@ -681,9 +681,9 @@ html[data-theme-style="neomorph"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
   .jspl-brand-text { display: flex; flex-direction: column; gap: 1px; }
   .jspl-divider { display: none; }
 
-  /* Row 3: action buttons (left-aligned strip under unified identity + hub rows) */
+  /* Row 2: comfortable action strip */
   .h-actions {
-    display: flex; gap: 4px; align-items: center; justify-content: flex-start;
+    display: flex; gap: 6px; align-items: center; justify-content: flex-start;
     padding: 8px 0 0; flex-shrink: 0; background: transparent; border: none; box-shadow: none;
     backdrop-filter: none; -webkit-backdrop-filter: none; margin-left: 0;
   }
@@ -699,12 +699,12 @@ html[data-theme-style="neomorph"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
 .btn:hover { background: var(--input-hover); transform: translateY(-1px); }
 .btn:active { transform: scale(0.96); box-shadow: none; } /* Shrinks slightly on click for a tactile feel */
 
-  /* Compact mobile action pills with accessible 44px height and clear labels. */
+  /* Comfortable mobile action pills with legible 11.5px text. */
   #btn-analysis, #btn-export, #btn-upload-dd, #btn-ctrl {
-    font-size: 9.5px !important; padding: 0 7px !important; width: auto !important; height: 44px !important;
-    min-height: 44px !important; min-width: 44px !important; justify-content: center; align-items: center; gap: 3px; position: relative;
+    font-size: 11.5px !important; padding: 0 10px !important; width: auto !important; height: 36px !important;
+    min-height: 36px !important; min-width: 36px !important; justify-content: center; align-items: center; gap: 5px; position: relative;
   }
-  .h-actions button > svg.ui-icon { margin: 0; width: 13px; height: 13px; }
+  .h-actions button > svg.ui-icon { margin: 0; width: 14px; height: 14px; }
   #btn-analysis .caret, #btn-upload-dd .caret { display: none !important; }
 
   /* Row 3: KPIs */
@@ -753,16 +753,15 @@ html[data-theme-style="neomorph"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
 }
 
 @media (max-width: 768px) {
-  /* Unified Layout B: identity Row 1, meta + hub nav Row 2,
-     action buttons Row 3, horizontal scrolling KPI strip Row 4. */
+  /* Ultra-compact: identity + hub Row 1, slim actions Row 2, compact KPI strip Row 3. */
   html body.page-pm header.mobile-header .h-actions {
-    grid-column: 1 / -1 !important; grid-row: 3 !important;
+    grid-column: 1 / -1 !important; grid-row: 2 !important;
     justify-self: stretch !important; width: 100% !important;
   }
   html body.page-pm header.mobile-header .dropdown-wrapper { flex-shrink: 0 !important; }
   html body.page-pm header.mobile-header .kpi-dashboard {
-    grid-column: 1 / -1 !important; grid-row: 4 !important;
-    width: 100% !important; margin: 0 !important; padding: 6px 0 0 !important;
+    grid-column: 1 / -1 !important; grid-row: 3 !important;
+    width: 100% !important; margin: 0 !important; padding: 5px 0 0 !important;
     border-top: 1px solid var(--bdr) !important;
     gap: 4px !important;
   }

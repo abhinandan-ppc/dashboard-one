@@ -838,44 +838,58 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   .frame-skeleton-inner { padding: 18px 12px; }
 }
 
-/* Unified Layout B mobile header (<= 768px) — matches all 13 tool pages:
-   Row 1: full-width brand + title.
-   Row 2: #sheetSyncClub left + Home/Refresh/Theme/User right (44x44). */
+/* Compact, comfortable single-row mobile header (<= 768px) — matches all tool pages:
+   Logo + full-width Dashboard One / compact sync indicator left,
+   36x36 Home/Refresh/Theme/Add(/User) circles right. */
 @media (max-width: 768px) {
   html body.page-hub .app-header.mobile-header {
     display: grid!important;
-    grid-template-columns: minmax(0, 1fr) auto!important;
+    grid-template-columns: minmax(0, 1fr) auto auto auto auto auto!important;
     align-items: center!important;
-    row-gap: 8px!important;
+    row-gap: 0!important;
     column-gap: 0!important;
     padding: 10px 12px!important;
   }
   html body.page-hub .mobile-header .mobile-header-identity {
-    grid-column: 1 / -1!important; grid-row: 1!important; width: 100%!important;
+    grid-column: 1!important; grid-row: 1!important;
+    width: auto!important; gap: 10px!important;
+    align-items: flex-start!important; padding-bottom: 18px!important;
   }
+  html body.page-hub .mobile-header .mobile-header-identity .jspl-logo { margin-top: 2px!important; }
   html body.page-hub .mobile-header .mobile-header-controls {
-    display: flex!important; flex-wrap: nowrap!important; align-items: center!important;
-    grid-column: 1 / -1!important; grid-row: 2!important; width: 100%!important;
-    justify-content: flex-end!important; gap: 4px!important;
-    margin: 0!important; padding: 8px 0 0!important;
-    border: 0!important; border-top: 1px solid var(--bdr)!important;
-    overflow-x: visible!important;
+    display: contents!important;
   }
-  html body.page-hub .mobile-header .mobile-header-controls > .sheet-sync-club {
-    margin-left: 0!important; margin-right: auto!important;
-    width: auto!important; min-width: 44px!important; height: 44px!important;
-    padding: 0 10px!important; flex-shrink: 0!important;
+  html body.page-hub .mobile-header #sheetSyncWidget { display: none!important; }
+  html body.page-hub .mobile-header #sheetSyncClub {
+    grid-column: 1!important; grid-row: 1!important;
+    align-self: end!important; justify-self: start!important;
+    margin: 0 0 0 42px!important; width: auto!important; height: 18px!important; min-height: 0!important; min-width: 0!important;
+    padding: 0!important; border: 0!important; background: transparent!important; box-shadow: none!important;
+    font-size: 11px!important; line-height: 1.2!important; color: var(--tm, var(--dim))!important;
   }
-  html body.page-hub .mobile-header .mobile-header-controls > :is(button, .theme-menu) {
-    flex-shrink: 0!important;
+  html body.page-hub .mobile-header #homeBtn { grid-column: 2!important; grid-row: 1!important; margin-left: 8px!important; }
+  html body.page-hub .mobile-header #resetBtn { grid-column: 3!important; grid-row: 1!important; margin-left: 4px!important; }
+  html body.page-hub .mobile-header #themeMenu { grid-column: 4!important; grid-row: 1!important; margin-left: 4px!important; }
+  html body.page-hub .mobile-header #addBtn { grid-column: 5!important; grid-row: 1!important; margin-left: 4px!important; }
+  html body.page-hub .mobile-header #userMenu { grid-column: 6!important; grid-row: 1!important; margin-left: 4px!important; }
+  html body.page-hub .mobile-header :is(.add-btn, .reset-link, .theme-toggle, .user-btn) {
+    width: 36px!important; height: 36px!important; min-width: 36px!important; min-height: 36px!important;
   }
-  html body.page-hub .mobile-header .mobile-header-controls :is(.add-btn, .reset-link, .theme-toggle, .user-btn) {
-    width: 44px!important; height: 44px!important; min-width: 44px!important; min-height: 44px!important;
+  html body.page-hub .mobile-header :is(.add-btn, .reset-link, .theme-toggle, .user-btn) svg {
+    width: 16px!important; height: 16px!important;
   }
 }
 @media (max-width: 359px) {
   html body.page-hub .app-header.mobile-header { padding: 9px 10px!important; }
-  html body.page-hub .mobile-header .mobile-header-controls { gap: 3px!important; }
+  html body.page-hub .mobile-header #sheetSyncClub { margin-left: 38px!important; font-size: 10.5px!important; }
+  html body.page-hub .mobile-header #homeBtn { margin-left: 6px!important; }
+  html body.page-hub .mobile-header :is(#resetBtn, #themeMenu, #addBtn, #userMenu) { margin-left: 3px!important; }
+  html body.page-hub .mobile-header :is(.add-btn, .reset-link, .theme-toggle, .user-btn) {
+    width: 33px!important; height: 33px!important; min-width: 33px!important; min-height: 33px!important;
+  }
+  html body.page-hub .mobile-header :is(.add-btn, .reset-link, .theme-toggle, .user-btn) svg {
+    width: 15px!important; height: 15px!important;
+  }
 }
 
 /* ════════════════════════════════════════════════════════════════════════
