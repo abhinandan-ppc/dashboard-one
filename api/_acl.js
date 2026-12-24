@@ -43,6 +43,12 @@ function cacheTtlMs() {
   return Number.isFinite(n) && n >= 0 ? n : DEFAULT_CACHE_TTL_MS;
 }
 
+function cfBlobConfig() {
+  const url = (process.env.BLOB_STORE_URL || '').replace(/\/+$/, '');
+  const token = process.env.BLOB_STORE_TOKEN || '';
+  return url && token ? { url, token } : null;
+}
+
 function blobToken() {
   const token = process.env.BLOB_READ_WRITE_TOKEN;
   if (!token) throw new Error('BLOB_READ_WRITE_TOKEN is not configured');
@@ -63,6 +69,42 @@ function isConflict(e) {
 // stored object moved on. Returns the new ETag, or null if the API didn't
 // report one (in which case the next write simply skips the check).
 async function blobPutJson(pathname, value, ifMatch) {
+  const cf = cfBlobConfig();
+  if (cf) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const headers = {
+        authorization: `Bearer ${cf.token}`,
+        'x-content-type': 'application/json',
+      };
+      if (ifMatch) headers['x-if-match'] = ifMatch;
+      const res = await fetch(`${cf.url}/${pathname}`, {
+        method: 'PUT',
+        body: JSON.stringify(value),
+        headers,
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        const err = new Error(`Blob write failed (${res.status}): ${text}`);
+        err.status = res.status;
+        try { err.code = JSON.parse(text)?.error?.code; } catch { /* not JSON */ }
+        throw err;
+      }
+      try {
+        const body = await res.json();
+        return body && body.etag ? body.etag : null;
+      } catch {
+        return null;
+      }
+    } catch (e) {
+      clearTimeout(timeout);
+      if (e.name === 'AbortError') throw new Error('Blob write timeout');
+      throw e;
+    }
+  }
   const token = blobToken();
   const storeId = storeIdFromToken(token);
   const requestId = `${storeId}:${Date.now()}:${Math.random().toString(16).slice(2)}`;
@@ -119,6 +161,26 @@ async function blobPutJson(pathname, value, ifMatch) {
 
 // Returns { data, etag }. data is null when the registry doesn't exist yet.
 async function blobGetJson(pathname) {
+  const cf = cfBlobConfig();
+  if (cf) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch(`${cf.url}/${pathname}`, {
+        headers: { authorization: `Bearer ${cf.token}` },
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      if (res.status === 404) return { data: null, etag: null };
+      if (!res.ok) throw new Error(`Blob read failed (${res.status})`);
+      return { data: await res.json(), etag: res.headers.get('etag') };
+    } catch (e) {
+      clearTimeout(timeout);
+      if (e.name === 'AbortError') throw new Error('Blob read timeout');
+      throw e;
+    }
+  }
   const token = blobToken();
   const storeId = storeIdFromToken(token);
   // The nonce defeats any CDN-cached copy of this private object. Without it a
