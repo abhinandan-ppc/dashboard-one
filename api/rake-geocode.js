@@ -92,7 +92,26 @@ function hasExhaustedQuota(data,providers){
 }
 const path = 'rake-geocode/v1.json';
 const reply = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+function cfBlobConfig() {
+  const url = (process.env.BLOB_STORE_URL || '').replace(/\/+$/, '');
+  const token = process.env.BLOB_STORE_TOKEN || '';
+  return url && token ? { url, token } : null;
+}
+function storeConfigured() {
+  return !!(cfBlobConfig() || process.env.BLOB_READ_WRITE_TOKEN);
+}
 async function readStore(token) {
+  const cf = cfBlobConfig();
+  if (cf) {
+    const r = await fetch(`${cf.url}/${path}`, {
+      headers: { authorization: `Bearer ${cf.token}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (r.status === 404) return { data: { entries: {}, day: '', month: '', daily: 0, monthly: 0 }, etag: null };
+    if (!r.ok || !r.headers.get('etag')) throw new Error('Shared location cache unavailable');
+    return { data: await r.json(), etag: r.headers.get('etag') };
+  }
   const id = token.split('_')[3];
   // Private Blob's supported origin-read flag. Random query strings and fetch
   // no-store do not bypass its CDN; stale ETags break conditional reservations.
@@ -106,6 +125,21 @@ async function readStore(token) {
   return { data: await r.json(), etag: r.headers.get('etag') };
 }
 async function writeStore(token, data, etag) {
+  const cf = cfBlobConfig();
+  if (cf) {
+    const r = await fetch(`${cf.url}/${path}`, {
+      method: 'PUT',
+      headers: {
+        authorization: `Bearer ${cf.token}`,
+        'x-content-type': 'application/json',
+        ...(etag ? { 'x-if-match': etag } : {}),
+      },
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) throw new Error('Shared cache busy; retry later');
+    return;
+  }
   const r = await fetch(`https://vercel.com/api/blob/?${new URLSearchParams({ pathname: path })}`, {
     method: 'PUT', headers: {
       authorization: `Bearer ${token}`, 'x-api-version': '12',
@@ -134,10 +168,11 @@ export default async function handler(req) {
     const {enabled:providers,missing:missingProviders}=providerConfig();
     const providerReady=providers.length>0;
     if(req.method==='GET'){
-      const status={ready:!!process.env.BLOB_READ_WRITE_TOKEN&&providerReady,cacheConfigured:!!process.env.BLOB_READ_WRITE_TOKEN,providerConfigured:providerReady,provider:providers[0]||'off',providers,missingProviders,dailyLimit:DAILY_LIMIT,monthlyLimit:MONTHLY_LIMIT};
+      const configured=storeConfigured();
+      const status={ready:configured&&providerReady,cacheConfigured:configured,providerConfigured:providerReady,provider:providers[0]||'off',providers,missingProviders,dailyLimit:DAILY_LIMIT,monthlyLimit:MONTHLY_LIMIT};
       // One shared-cache read per mapping pass, instead of a request per known
       // destination. Read-only: this never reserves credit or calls a provider.
-      if(new URL(req.url).searchParams.get('cache')==='1'&&process.env.BLOB_READ_WRITE_TOKEN){
+      if(new URL(req.url).searchParams.get('cache')==='1'&&configured){
         const {data}=await readStore(process.env.BLOB_READ_WRITE_TOKEN);
         return reply({...status,entries:data.entries||{},usage:initializeUsage(data),quotaExceeded:hasExhaustedQuota(data,providers)});
       }
@@ -149,7 +184,7 @@ export default async function handler(req) {
     if(!country||country.length>80)return reply({error:'Country required'},400);
     if (!city || city.length > 120 || state.length > 80) return reply({ error: 'Invalid city or state' }, 400);
     const token = process.env.BLOB_READ_WRITE_TOKEN;
-    if (!token) return reply({ error: 'Shared destination cache is not configured' }, 503);
+    if (!storeConfigured()) return reply({ error: 'Shared destination cache is not configured' }, 503);
     let { data, etag } = await readStore(token);
     const key = placeKey(city, state,country), cached = data.entries[key];
     if (cached && (!cached.retryAt || cached.retryAt > Date.now())) return reply(cached);

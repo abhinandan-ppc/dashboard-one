@@ -1,0 +1,25 @@
+{
+  "name": "dashboard-one-blob-store",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-24",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "BLOBS",
+      "id": "a9b63513aaa549d4a9d69f3dd2e164fb"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "STATE",
+      "database_name": "dashboard-one-state",
+      "database_id": "b0828d17-4d6d-4d89-832f-d655735711de"
+    }
+  ]
+}

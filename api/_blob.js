@@ -1,20 +1,36 @@
-// Minimal fetch-based Vercel Blob client (get/put) for Edge Functions.
-// The @vercel/blob SDK pulls in undici/node:* modules, which Edge can't bundle
-// (it broke every deployment) — same reason api/_acl.js talks to the REST API.
-const API = 'https://vercel.com/api/blob';
+// Minimal fetch-based blob client (get/put) for Edge Functions.
+// Prefers our Cloudflare Workers KV + D1 proxy (BLOB_STORE_URL + BLOB_STORE_TOKEN)
+// for unlimited free egress and strongly consistent state; falls back to the
+// Vercel Blob REST API when only BLOB_READ_WRITE_TOKEN is configured.
+const VERCEL_API = 'https://vercel.com/api/blob';
+
+function cfConfig() {
+  const url = (process.env.BLOB_STORE_URL || '').replace(/\/+$/, '');
+  const token = process.env.BLOB_STORE_TOKEN || '';
+  return url && token ? { url, token } : null;
+}
 
 function token() {
   const t = process.env.BLOB_READ_WRITE_TOKEN;
-  if (!t) throw new Error('BLOB_READ_WRITE_TOKEN is not configured');
+  if (!t) throw new Error('BLOB_STORE_URL/BLOB_STORE_TOKEN or BLOB_READ_WRITE_TOKEN is not configured');
   return t;
 }
 const storeId = (t) => t.split('_')[3] || '';
 
 // Private-store read. Resolves { body, headers } or null when missing.
 // Pass { fresh: true } for mutable config/index files that must bypass CDN
-// caching; leave false for daily fallback snapshots so repeat reads can hit
-// the edge cache instead of burning Blob origin operations/transfer.
+// caching; leave false for daily fallback snapshots.
 export async function get(pathname, { fresh = false } = {}) {
+  const cf = cfConfig();
+  if (cf) {
+    const res = await fetch(`${cf.url}/${pathname}`, {
+      headers: { authorization: `Bearer ${cf.token}` },
+      ...(fresh ? { cache: 'no-store' } : {}),
+    });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`Blob read failed (${res.status})`);
+    return { body: res.body, headers: res.headers };
+  }
   const t = token();
   const baseUrl = `https://${storeId(t)}.private.blob.vercel-storage.com/${pathname}`;
   const url = fresh ? `${baseUrl}?cache=0` : baseUrl;
@@ -29,9 +45,22 @@ export async function get(pathname, { fresh = false } = {}) {
 
 // Private-store overwrite.
 export async function put(pathname, body, { contentType = 'application/octet-stream', cacheControlMaxAge = '0' } = {}) {
+  const cf = cfConfig();
+  if (cf) {
+    const res = await fetch(`${cf.url}/${pathname}`, {
+      method: 'PUT',
+      body,
+      headers: {
+        authorization: `Bearer ${cf.token}`,
+        'x-content-type': contentType,
+      },
+    });
+    if (!res.ok) throw new Error(`Blob write failed (${res.status}): ${await res.text().catch(() => '')}`);
+    return res.json().catch(() => ({}));
+  }
   const t = token();
   const id = storeId(t);
-  const res = await fetch(`${API}/?${new URLSearchParams({ pathname })}`, {
+  const res = await fetch(`${VERCEL_API}/?${new URLSearchParams({ pathname })}`, {
     method: 'PUT',
     body,
     headers: {
