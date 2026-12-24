@@ -3450,6 +3450,52 @@ html[data-theme-style="win11"] .app-header :is(.add-btn:not(.home-btn), .upload-
   color: var(--on-primary) !important;
   border: 1px solid transparent !important;
 }
+/* ── Native WinUI 3 Header Utility Buttons (Home, Refresh, Theme, Account) ── */
+html[data-theme-style="win11"] #hubFrameHeaderSlot button,
+html[data-theme-style="win11"] #hubFrameHeaderControls button,
+html[data-theme-style="win11"] .app-header :is(#homeBtn, #resetBtn, #themeToggle, #addBtn, #userMenuBtn) {
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  border-width: 1px !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-theme-style="win11"] #hubFrameHeaderSlot button img,
+html[data-theme-style="win11"] #hubFrameHeaderControls button img,
+html[data-theme-style="win11"] .app-header #userMenuBtn img {
+  border-radius: 3px !important;
+}
+html[data-theme-style="win11"] #hubFrameHeaderSlot button:hover,
+html[data-theme-style="win11"] #hubFrameHeaderControls button:hover,
+html[data-theme-style="win11"] .app-header :is(#homeBtn, #resetBtn, #themeToggle, #addBtn, #userMenuBtn):hover {
+  transform: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+html[data-theme-style="win11"] #hubFrameHeaderControls button[data-variant="neutral"],
+html[data-theme-style="win11"] #hubFrameHeaderSlot button[data-variant="neutral"],
+html[data-theme-style="win11"] .app-header :is(#resetBtn, #themeToggle, #userMenuBtn) {
+  background: var(--win-ctrl-fill) !important;
+  color: var(--text-hi) !important;
+  border: 1px solid var(--win-ctrl-stroke) !important;
+}
+html[data-theme-style="win11"] #hubFrameHeaderControls button[data-variant="neutral"]:hover,
+html[data-theme-style="win11"] #hubFrameHeaderSlot button[data-variant="neutral"]:hover,
+html[data-theme-style="win11"] .app-header :is(#resetBtn, #themeToggle, #userMenuBtn):hover {
+  background: var(--win-ctrl-hover) !important;
+}
+html[data-theme-style="win11"] #hubFrameHeaderControls button[data-variant="home"],
+html[data-theme-style="win11"] #hubFrameHeaderSlot button[data-variant="home"],
+html[data-theme-style="win11"] .app-header :is(#homeBtn, #addBtn) {
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
+  border: 1px solid transparent !important;
+}
+html[data-theme-style="win11"] #hubFrameHeaderControls button[data-variant="home"]:hover,
+html[data-theme-style="win11"] #hubFrameHeaderSlot button[data-variant="home"]:hover,
+html[data-theme-style="win11"] .app-header :is(#homeBtn, #addBtn):hover {
+  background: var(--primary-hover) !important;
+}
 
 /* ── Signature WinUI 3 SelectorBar / NavigationView Tabs (3px Bottom Accent Bar) ── */
 html[data-theme-style="win11"] :is(.tab-bar, .tabs, .tabs-hdr, .segmented-control, .ctrl-tabs, .view-tabs, .gradeModeSwitch, .seg) {
