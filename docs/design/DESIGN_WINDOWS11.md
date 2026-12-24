@@ -22,7 +22,7 @@ Provide an unmistakably native Windows 11 desktop feel clearly distinct from Mod
   - `--win-acrylic-card-blur`: `blur(28px) saturate(165%) brightness(1.04)` (cards, panels, KPI tiles, table wraps, alerts, flow nodes, and inherited `--glass-blur` surfaces across all 16 pages)
   - `--win-acrylic-ctrl-blur`: `blur(18px) saturate(155%) brightness(1.03)` (buttons, inputs, selects, tabs, badges, chips, pills, and table headers)
   - `--win-acrylic-noise`: subtle `feTurbulence` SVG grain overlay (`opacity='0.032'`)
-  - Ambient Bloom tint: three fixed radial gradients derived from `--primary` and shifted `--ah` hues behind Mica
+  - Flat Mica background canvas (`background-image: none`, no radial Bloom gradient behind Mica)
 - **Directional elevation strokes**:
   - `--win-card-stroke`, `--win-divider`, `--win-ctrl-stroke`, `--win-ctrl-bevel` (bottom-weighted in light mode, top-edge lit in dark mode), `--win-input-bottom` (`ControlStrongStrokeColorDefault`).
 - **Typography**:

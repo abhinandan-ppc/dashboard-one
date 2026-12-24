@@ -684,7 +684,7 @@ body{font-family:var(--font-body)!important}
 button,input,select,textarea{font-family:var(--font-body);touch-action:manipulation}
 a{touch-action:manipulation}
 h1,h2,h3{font-family:var(--font-display)!important;text-wrap:balance}
-button,a,input,select,textarea{transition:color .22s var(--ease-standard),background-color .22s var(--ease-standard),border-color .22s var(--ease-standard),box-shadow .22s var(--ease-standard),transform .22s var(--ease-emphasized)}
+button,a,input,select,textarea{transition:color var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1)),background-color var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1)),border-color var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1)),box-shadow var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1)),transform var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1))}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 72%,white);outline-offset:3px}
 .m3-surface{background:linear-gradient(145deg,color-mix(in srgb,var(--glass) 92%,white 8%),var(--glass-card));border:1px solid var(--glass-border);box-shadow:var(--shadow-md),var(--shadow-inset);border-radius:var(--radius-lg)}
 .m3-field{min-height:var(--touch-target);background:var(--input-bg);color:var(--text);border:1px solid var(--bdr);border-radius:var(--radius-sm);padding:.65rem .8rem}
@@ -3667,22 +3667,22 @@ html[data-theme-style="win11"][data-reduce-transparency="1"] :is(.glass-card, .p
 
 /* Native Windows 11 fast-decelerate reveal (honors prefers-reduced-motion) */
 @keyframes win11-drill-in {
-  0% { opacity: 0; transform: translateY(10px); }
-  100% { opacity: 1; transform: translateY(0); }
+  0% { opacity: 0; transform: translate3d(0, 7px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @media (prefers-reduced-motion: no-preference) {
   html[data-theme-style="win11"] :is(.app-header, .top-bar, .panel, .card, .glass-card, .kcard, .kpi-card, .data-table-wrap) {
-    animation: win11-drill-in 167ms var(--win-ease) backwards;
+    animation: win11-drill-in 150ms cubic-bezier(.1, .9, .2, 1) backwards;
   }
   html[data-theme-style="win11"] :is(.panel, .card, .glass-card, .kcard, .kpi-card, .data-table-wrap):nth-child(2) {
-    animation-delay: 25ms;
+    animation-delay: 16ms;
   }
   html[data-theme-style="win11"] :is(.panel, .card, .glass-card, .kcard, .kpi-card, .data-table-wrap):nth-child(3) {
-    animation-delay: 50ms;
+    animation-delay: 32ms;
   }
   html[data-theme-style="win11"] body :is(button, a.btn, [role="button"], .switch-chip, .theme-opt) {
-    transition: background-color 83ms var(--win-ease), color 83ms var(--win-ease),
-      border-color 83ms var(--win-ease), scale 83ms var(--win-ease) !important;
+    transition: background-color 85ms cubic-bezier(.1, .9, .2, 1), color 85ms cubic-bezier(.1, .9, .2, 1),
+      border-color 85ms cubic-bezier(.1, .9, .2, 1), scale 85ms cubic-bezier(.1, .9, .2, 1) !important;
   }
 }
 /* Suppress cursor perimeter glow in Windows 11 (subtle Fluent reveal stays calm) */
@@ -3895,46 +3895,46 @@ html[data-theme-style="neomorph"] :is(button,a,input,select,textarea,[tabindex])
    directional rail. Neomorphism is tactile: surfaces settle into the canvas
    with a soft, spring-like scale response. Both avoid layout properties. */
 @keyframes classic-system-reveal{
-  from{opacity:0;transform:translateX(-8px)}
-  to{opacity:1;transform:translateX(0)}
+  from{opacity:0;transform:translate3d(-6px,0,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
 }
 @keyframes neo-surface-settle{
-  0%{opacity:0;transform:translateY(5px) scale(.982)}
-  62%{opacity:1;transform:translateY(-1px) scale(1.006)}
-  100%{opacity:1;transform:translateY(0) scale(1)}
+  0%{opacity:0;transform:translate3d(0,5px,0) scale(.986)}
+  68%{opacity:1;transform:translate3d(0,-1px,0) scale(1.004)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1)}
 }
 
 @media (prefers-reduced-motion:no-preference){
   html[data-theme-style="classic"] :is(.app-header,.top-bar,.panel,.card,.glass-card,.kcard,.kpi-card,.data-table-wrap){
-    animation:classic-system-reveal 220ms cubic-bezier(.2,.8,.2,1) both;
+    animation:classic-system-reveal 165ms cubic-bezier(.2,.8,.2,1) backwards;
   }
   html[data-theme-style="classic"] :is(.panel,.card,.glass-card,.kcard,.kpi-card,.data-table-wrap):nth-child(2){
-    animation-delay:35ms;
+    animation-delay:16ms;
   }
   html[data-theme-style="classic"] :is(.panel,.card,.glass-card,.kcard,.kpi-card,.data-table-wrap):nth-child(3){
-    animation-delay:70ms;
+    animation-delay:32ms;
   }
   html[data-theme-style="classic"] :is(button,.btn,.m3-button,.action-btn){
-    transition:color 140ms ease,background-color 140ms ease,border-color 140ms ease,transform 140ms ease !important;
+    transition:color 95ms cubic-bezier(.2,.8,.2,1),background-color 95ms cubic-bezier(.2,.8,.2,1),border-color 95ms cubic-bezier(.2,.8,.2,1),scale 95ms cubic-bezier(.2,.8,.2,1) !important;
   }
   html[data-theme-style="classic"] :is(button,.btn,.m3-button,.action-btn):active:not(:disabled){
-    scale:.96;
+    scale:.97;
   }
 
   html[data-theme-style="neomorph"] :is(.app-header,.top-bar,.panel,.card,.glass-card,.kcard,.kpi-card,.data-table-wrap){
-    animation:neo-surface-settle 360ms cubic-bezier(.22,1.35,.36,1) both;
+    animation:neo-surface-settle 230ms cubic-bezier(.22,1.18,.36,1) backwards;
   }
   html[data-theme-style="neomorph"] :is(.panel,.card,.glass-card,.kcard,.kpi-card,.data-table-wrap):nth-child(2){
-    animation-delay:45ms;
+    animation-delay:22ms;
   }
   html[data-theme-style="neomorph"] :is(.panel,.card,.glass-card,.kcard,.kpi-card,.data-table-wrap):nth-child(3){
-    animation-delay:90ms;
+    animation-delay:44ms;
   }
   html[data-theme-style="neomorph"] :is(button,.btn,.m3-button,.action-btn){
-    transition:box-shadow 180ms cubic-bezier(.22,1.2,.36,1),color 160ms ease,transform 180ms cubic-bezier(.22,1.2,.36,1) !important;
+    transition:box-shadow 135ms cubic-bezier(.22,1.14,.36,1),color 120ms cubic-bezier(.22,1,.36,1),scale 120ms cubic-bezier(.22,1.14,.36,1) !important;
   }
   html[data-theme-style="neomorph"] :is(button,.btn,.m3-button,.action-btn):active:not(:disabled){
-    scale:.96;
+    scale:.97;
   }
 }
 
@@ -4096,25 +4096,28 @@ button>svg.ui-icon:only-child{margin:0}
    looping decoration, layout animation, or additional JavaScript listeners. */
 @media (prefers-reduced-motion:no-preference){
   html[data-theme-style] body :is(button,a.btn,[role="button"],summary,.switch-chip,.theme-opt,.sw){
-    transition:color 140ms ease-out,background-color 140ms ease-out,
-      border-color 140ms ease-out,box-shadow 140ms ease-out,
-      scale 140ms cubic-bezier(.2,0,0,1),transform 140ms ease-out !important;
+    transition:color var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1)),
+      background-color var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1)),
+      border-color var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1)),
+      box-shadow var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1)),
+      scale var(--motion-fast,110ms) var(--ease-spring,cubic-bezier(.16,1,.3,1)),
+      transform var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1)) !important;
   }
   html body :is(button,a.btn,[role="button"]):not(:disabled):not([aria-disabled="true"]):not([role="tab"]):not([role="switch"]):not([data-motion="static"]):active{
-    scale:.96;
+    scale:.97;
   }
   /* Preserve the state owners' rotations; only interpolate their changes. */
   html body :is(.chev,.chevron,.caret),
   html body .upload-summary::after{
-    transition:transform 180ms cubic-bezier(.2,0,0,1),opacity 140ms ease-out !important;
+    transition:transform var(--motion-base,165ms) var(--ease-spring,cubic-bezier(.22,1,.36,1)),opacity var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1)) !important;
   }
   html body :is(.view-tabs,.chart-mode-switch,.tabs,.seg) button,
   html body :is(button[role="tab"],button[role="switch"],[data-motion="static"]){
     scale:none!important;
   }
   /* Yard's switch previously animated left, requiring layout on each frame. */
-  html body .sw{transition:background-color 140ms ease-out,border-color 140ms ease-out !important}
-  html body .sw .knob{left:2px;translate:0;transition:translate 180ms cubic-bezier(.2,0,0,1),background-color 140ms ease-out !important}
+  html body .sw{transition:background-color var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1)),border-color var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1)) !important}
+  html body .sw .knob{left:2px;translate:0;transition:translate var(--motion-base,165ms) var(--ease-spring,cubic-bezier(.22,1,.36,1)),background-color var(--motion-fast,110ms) var(--ease-out,cubic-bezier(.22,1,.36,1)) !important}
   html body .sw.on .knob{left:2px;translate:16px}
 }
 /* Keep disabled controls still, including the older theme-level press rules. */
@@ -4155,13 +4158,9 @@ html[data-theme-style="win11"][data-theme="light"] {
   --overlay-solid:var(--win-flyout-solid);--overlay-tint:68%;
   --overlay-shadow:0 10px 28px rgb(0 0 0 / .16),inset 0 1px 0 rgb(255 255 255 / .80);
 }
-/* Subtle Windows 11 Bloom wallpaper tint behind Mica canvas so Acrylic glass visibly refracts color depth */
+/* Clean solid Mica canvas in Windows 11 (no radial background gradient) */
 html[data-theme-style="win11"][data-theme] body {
-  background-image:
-    radial-gradient(ellipse 68% 58% at 14% 8%, color-mix(in srgb, var(--primary) 22%, transparent) 0%, transparent 62%),
-    radial-gradient(ellipse 56% 52% at 86% 18%, color-mix(in srgb, hsl(calc(var(--ah) + 46) 76% 62%) 16%, transparent) 0%, transparent 62%),
-    radial-gradient(ellipse 64% 58% at 72% 92%, color-mix(in srgb, hsl(calc(var(--ah) - 28) 70% 56%) 15%, transparent) 0%, transparent 64%) !important;
-  background-attachment: fixed !important;
+  background-image: none !important;
 }
 
 
@@ -4467,16 +4466,23 @@ html[data-theme-style="win11"] body.page-grade .hero>.panel:not(.app-header){
    One easing family and a short enter animation for everything that appears:
    backdrops fade, dialogs rise in, menus and disclosures reveal. Transform and opacity
    only (no layout properties); the reduced-motion rule above neutralises all of it. */
-:root{--ease-out:cubic-bezier(.22,1,.36,1);--ease-in-out:cubic-bezier(.45,0,.2,1);--motion-fast:140ms;--motion-base:220ms}
+:root{--ease-out:cubic-bezier(.22,1,.36,1);--ease-spring:cubic-bezier(.16,1,.3,1);--ease-in-out:cubic-bezier(.4,0,.2,1);--motion-fast:110ms;--motion-base:165ms;--motion-panel:185ms;--motion-dialog:210ms}
+html[data-theme-style="classic"]{--ease-out:cubic-bezier(.2,.8,.2,1);--ease-spring:cubic-bezier(.2,.8,.2,1);--motion-fast:90ms;--motion-base:140ms;--motion-panel:155ms;--motion-dialog:175ms}
+html[data-theme-style="neomorph"]{--ease-out:cubic-bezier(.22,1.14,.36,1);--ease-spring:cubic-bezier(.22,1.18,.36,1);--motion-fast:120ms;--motion-base:185ms;--motion-panel:210ms;--motion-dialog:230ms}
+html[data-theme-style="win11"]{--ease-out:cubic-bezier(.1,.9,.2,1);--ease-spring:cubic-bezier(.1,.9,.2,1);--motion-fast:85ms;--motion-base:140ms;--motion-panel:155ms;--motion-dialog:175ms}
 @keyframes motionBackdropIn{from{opacity:0}}
-@keyframes motionDialogIn{from{opacity:0;transform:translateY(12px) scale(.985)}}
-@keyframes motionReveal{from{opacity:0;transform:translateY(-4px)}}
-[data-overlay-backdrop],.rake-probable-backdrop,.total-map-backdrop,.rake-unplanned-backdrop,[class$="-backdrop"],[class*="-backdrop "]{animation:motionBackdropIn var(--motion-base) var(--ease-out) backwards}
-[role=dialog],dialog[open]{animation:motionDialogIn 280ms var(--ease-out) backwards}
-[role=menu],[role=listbox],.backup-column-filter-menu,.rake-simulator-filter-menu{animation:motionReveal var(--motion-base) var(--ease-out) backwards}
-details[open]>:not(summary){animation:motionReveal var(--motion-base) var(--ease-out) backwards}
-.rake-view-panel:not([hidden]){animation:motionReveal 240ms var(--ease-out) backwards}
-tbody tr{transition:background-color var(--motion-fast) ease}
+@keyframes motionDialogIn{from{opacity:0;transform:translate3d(0,8px,0) scale(.985)}}
+@keyframes motionReveal{from{opacity:0;transform:translate3d(0,-5px,0) scale(.99)}}
+@keyframes motionDrawerUp{from{opacity:0;transform:translate3d(0,18px,0)}}
+@media (prefers-reduced-motion:no-preference){
+  [data-overlay-backdrop],.rake-probable-backdrop,.total-map-backdrop,.rake-unplanned-backdrop,.page-overview-backdrop,[class$="-backdrop"],[class*="-backdrop "]{animation:motionBackdropIn var(--motion-base) var(--ease-out) backwards}
+  [role=dialog],dialog[open],.page-overview-modal{animation:motionDialogIn var(--motion-dialog) var(--ease-spring) backwards}
+  [role=menu],[role=listbox],.theme-panel.open,.user-panel.open,.dropdown-panel.open,.dd-menu:popover-open,.backup-column-filter-menu,.rake-simulator-filter-menu{animation:motionReveal var(--motion-panel) var(--ease-out) backwards}
+  .detail-drawer,.rake-drill-panel{animation:motionDrawerUp var(--motion-dialog) var(--ease-out) backwards}
+  details[open]>:not(summary){animation:motionReveal var(--motion-base) var(--ease-out) backwards}
+  .rake-view-panel:not([hidden]){animation:motionReveal var(--motion-panel) var(--ease-out) backwards}
+  tbody tr{transition:background-color var(--motion-fast) var(--ease-out)}
+}
 .probable-table-scroll,.table-wrap,.data-table-wrap,.tw{scroll-behavior:smooth}
 
 /* ── Shared mobile & responsive guardrails (<= 768px) ── */
