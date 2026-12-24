@@ -26,13 +26,9 @@ const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 export default async function handler(req) {
   const url = req ? new URL(req.url) : null;
   if (url && url.searchParams.get('blob') === '1') {
-    // Blob-only read: serve the last cron-synced snapshot, skip Google Sheets.
+    // Prefer the synced snapshot when explicitly requested; fall through to Google Sheets if unavailable.
     const fallback = await serveBlobFallback();
     if (fallback) return fallback;
-    return new Response(JSON.stringify({ error: 'ZSTK blob snapshot unavailable' }), {
-      status: 502,
-      headers: { 'Content-Type': 'application/json' },
-    });
   }
   try {
     await getSheetsAccessToken(SCOPE);

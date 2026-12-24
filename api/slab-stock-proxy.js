@@ -28,13 +28,9 @@ async function serveBlobFallback() {
 export default async function handler(req) {
   const url = req ? new URL(req.url) : null;
   if (url && url.searchParams.get('blob') === '1') {
-    // Blob-only read: serve the last cron-synced snapshot, skip Google Sheets.
+    // Prefer the synced snapshot when explicitly requested; fall through to Google Sheets if unavailable.
     const fallback = await serveBlobFallback();
     if (fallback) return fallback;
-    return new Response(JSON.stringify({ error: 'Slab Stock blob snapshot unavailable' }), {
-      status: 502,
-      headers: { 'Content-Type': 'application/json' },
-    });
   }
   let lastErr;
   for (let attempt = 0; attempt < 2; attempt++) {

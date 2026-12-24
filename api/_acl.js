@@ -9,8 +9,8 @@
 // Two properties matter for correctness here, and both are load-bearing:
 //
 //   1. Caching. The registry is read on every page load and every API call, so
-//      a per-instance copy with a short TTL (REGISTRY_CACHE_TTL_MS, default
-//      5s) keeps that off the Blob round-trip. Writes update the copy in the
+//      a per-instance copy with a 60s TTL (REGISTRY_CACHE_TTL_MS, default
+//      60000) keeps that off the Blob round-trip. Writes update the copy in the
 //      instance that made them, so an admin never sees their own change lag.
 //
 //   2. Conditional writes. A read-modify-write with no version check silently
@@ -33,12 +33,14 @@ const MAX_WRITE_ATTEMPTS = 6;
 let cacheTtlOverride = null;
 let cache = null; // { registry, etag, fetchedAt }
 
+const DEFAULT_CACHE_TTL_MS = 60000;
+
 function cacheTtlMs() {
   if (cacheTtlOverride !== null) return cacheTtlOverride;
   const raw = process.env.REGISTRY_CACHE_TTL_MS;
-  if (raw === undefined || raw === '') return 5000;
+  if (raw === undefined || raw === '') return DEFAULT_CACHE_TTL_MS;
   const n = Number(raw);
-  return Number.isFinite(n) && n >= 0 ? n : 5000;
+  return Number.isFinite(n) && n >= 0 ? n : DEFAULT_CACHE_TTL_MS;
 }
 
 function blobToken() {

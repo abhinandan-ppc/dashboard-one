@@ -32,10 +32,9 @@ async function serveBlobFallback() {
 export default async function handler(req) {
   const url = req ? new URL(req.url) : null;
   if (url && url.searchParams.get('blob') === '1') {
-    // Blob-only read: serve the last cron-synced snapshot, skip Google Sheets.
+    // Prefer the synced snapshot when explicitly requested; fall through to Google Sheets if unavailable.
     const fallback = await serveBlobFallback();
     if (fallback) return fallback;
-    return new Response('EBTP blob snapshot unavailable', { status: 502 });
   }
   let lastErr;
   const sheetUrl = `https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${encodeURIComponent(SHEET_NAME)}?valueRenderOption=UNFORMATTED_VALUE`;

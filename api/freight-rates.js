@@ -14,7 +14,7 @@ const reply = (obj, status = 200) => new Response(JSON.stringify(obj), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
 });
 const readJson = async (path, fb) => {
-  const res = await get(path);
+  const res = await get(path, { fresh: true });
   if (!res) return fb;
   try { return await new Response(res.body).json(); } catch { return fb; }
 };
