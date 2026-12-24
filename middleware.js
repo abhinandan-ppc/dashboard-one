@@ -101,6 +101,13 @@ export default async function middleware(req) {
     }
 
     const grantPath = CHILD_PAGE_PARENTS[path] || path;
+    const DEV_ONLY_PAGES = ['Plate-Mill-Orderbook-Studio.html', 'Plate-Tracker.html'];
+    if (DEV_ONLY_PAGES.includes(grantPath) && !DEV_HOSTS.includes(url.hostname)) {
+      return denyPage('Available on Dev only', 'This tool is currently only available on the dev deployment (pmppc-dev.vercel.app).', 403, {
+        codeLabel: 'Dev Only',
+        meta: `${email} → ${grantPath}`,
+      });
+    }
     const knownPage = KNOWN_PAGES.includes(grantPath);
     const allowed = !!(user && user.status === 'approved' && knownPage && (user.allPages || (user.pages || []).includes(grantPath)));
     if (!allowed) {
