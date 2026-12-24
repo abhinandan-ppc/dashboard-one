@@ -12,5 +12,5 @@ export function reserve(state, request, machines, now = Date.now()) {
   eligible.sort((a, b) => a.lastRun - b.lastRun || a.id.localeCompare(b.id));
   if (!eligible.length) throw new Error('No compatible PC is ready. Retry when one is available.');
   if (!Array.isArray(request.years) || !request.years.length || request.years.some(y => !Number.isInteger(y) || y < 2000 || y > 2100)) throw new Error('Invalid export years');
-  return { id:request.id,scope:request.scope,account:request.account,years:request.years,resume:!!request.resume,abandon:!!request.abandon,requestedBy:request.requestedBy, pcId: eligible[0].id, status: 'reserved', createdAt: now };
+  return { id:request.id,scope:request.scope,account:request.account,years:request.years,resume:!!request.resume,abandon:!!request.abandon,requestedBy:request.requestedBy, pcId: eligible[0].id, pcName: eligible[0].name, status: 'reserved', createdAt: now };
 }

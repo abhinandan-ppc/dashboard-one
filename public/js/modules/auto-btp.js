@@ -9,6 +9,7 @@ const $=s=>document.querySelector(s);
 
 let state={machines:[],history:[]},socket,selected,admin=false,pending=new Map();
 
+const runPc=run=>state.machines.find(p=>p.id===run?.pcId)?.name||run?.pcName||'Unknown PC';
 const finished=r=>!r||['completed','failed','stopped','missed'].includes(r.status);
 
 let pendingAccountUpdate=null;
@@ -81,7 +82,7 @@ async function verifyFailedOutcome(run){
   if(manifest?.run?.id!==run.id)return;
   if(workflowOutcome(run,manifest,cleanAutomationLog(log))!=='completed')return;
   verifiedManifests.set(run.id,{...manifest,workflowStatus:'completed'});
-  if(selected?.id===run.id){const current=[...$('#history').options].find(option=>option.value===run.id);if(current)current.textContent=`Current: ${statusLabel('completed')}`;if(run.error==='Workflow did not confirm successful completion')$('#activityTitle').textContent='Live output from the selected PC.';paintWorkflow(selected,lastStages.get(run.id)||selected.stage||0);renderAvailability()}
+  if(selected?.id===run.id){const current=[...$('#history').options].find(option=>option.value===run.id);if(current)current.textContent=`Current: ${statusLabel('completed')} · ${runPc(run)}`;if(run.error==='Workflow did not confirm successful completion')$('#activityTitle').textContent='Live output from the selected PC.';paintWorkflow(selected,lastStages.get(run.id)||selected.stage||0);renderAvailability()}
  }catch{/* Retain failure until the host confirms the saved output manifest. */}
  finally{verifyingOutcomes.delete(run.id)}
 }
@@ -97,9 +98,9 @@ function render(data){const previousRunId=state.run?.id,previousSelectedId=selec
 
  if(!accounts.options.length)option(accounts,'','No SAP users available');accounts.disabled=!accounts.value;if(!pc.options.length)option(pc,'','No enrolled PCs');pc.disabled=!state.machines.some(p=>!p.revoked);
 
- const history=$('#history'),choice=history.value;history.replaceChildren();if(!run||(run.status==='completed'&&!observedRuns.has(run.id)))option(history,'','New run');if(run)option(history,run.id,`Current: ${statusLabel(workflowOutcome(run,verifiedManifests.get(run.id))||run.status)}`);for(const r of state.history||[])if(r.id!==run?.id)option(history,r.id,`${new Date(r.createdAt).toLocaleString()} — ${statusLabel(workflowOutcome(r,verifiedManifests.get(r.id))||r.status)}`);if(revealOutputs||(run&&!finished(run)&&run.id!==previousRunId))history.value=run.id;else if([...history.options].some(o=>o.value===choice))history.value=choice;
+ const history=$('#history'),choice=history.value;history.replaceChildren();if(!run||(run.status==='completed'&&!observedRuns.has(run.id)))option(history,'','New run');if(run)option(history,run.id,`Current: ${statusLabel(workflowOutcome(run,verifiedManifests.get(run.id))||run.status)} · ${runPc(run)}`);for(const r of state.history||[])if(r.id!==run?.id)option(history,r.id,`${new Date(r.createdAt).toLocaleString()} — ${runPc(r)} — ${statusLabel(workflowOutcome(r,verifiedManifests.get(r.id))||r.status)}`);if(revealOutputs||(run&&!finished(run)&&run.id!==previousRunId))history.value=run.id;else if([...history.options].some(o=>o.value===choice))history.value=choice;
 
- if(!history.options.length)option(history,'','No runs yet');history.disabled=![...history.options].some(o=>o.value);$('#downloadRefresh').disabled=!history.value;selected=[run,...state.history||[]].find(r=>r?.id===history.value);if(!selected&&run&&!finished(run)){selected=run;history.value=run.id;}if(selected&&selected.id!==previousSelectedId){renderLogView(selected.id,logSnapshots.get(selected.id)||'');}if(selected?.id!==previousRunId)renderBatches('');if(!selected){paintWorkflow(null);$('#runtime').textContent='Runtime --';}else if(selected.id!==previousRunId||finished(selected)){paintWorkflow(selected,selected.stage||lastStages.get(selected.id)||0)}for(const el of document.querySelectorAll('[data-admin]'))el.hidden=!admin;
+ if(!history.options.length)option(history,'','No runs yet');setTimeout(()=>paintActivityPc(history.value));history.disabled=![...history.options].some(o=>o.value);$('#downloadRefresh').disabled=!history.value;selected=[run,...state.history||[]].find(r=>r?.id===history.value);if(!selected&&run&&!finished(run)){selected=run;history.value=run.id;}if(selected&&selected.id!==previousSelectedId){renderLogView(selected.id,logSnapshots.get(selected.id)||'');}if(selected?.id!==previousRunId)renderBatches('');if(!selected){paintWorkflow(null);$('#runtime').textContent='Runtime --';}else if(selected.id!==previousRunId||finished(selected)){paintWorkflow(selected,selected.stage||lastStages.get(selected.id)||0)}for(const el of document.querySelectorAll('[data-admin]'))el.hidden=!admin;
 
  $('#checkpoint').hidden=!run?.checkpoint||!finished(run);const origin=state.machines.find(p=>p.id===run?.pcId);$('#clear').disabled=!run?.checkpoint||!!origin?.checkpointClearing;$('#clear').textContent=origin?.checkpointClearing?'Clearing checkpoint…':'Clear checkpoint';$('#checkpointMessage').textContent=origin?.checkpointClearing?`Waiting for ${origin.name} to confirm checkpoint clearing${origin.connected?'':'; reconnect this PC to finish'}.`:`Resume on ${origin?.name||'the original PC'} or start afresh.`;$('#activityTitle').textContent=selected?.error||'Live output from the selected PC.';
  if(revealOutputs){revealedOutputs.add(run.id);$('#outputsPanel').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});guard(outputs);}
@@ -246,7 +247,9 @@ function renderMachines(){const root=$('#machines');root.replaceChildren();for(c
 
 $('#pc').onchange=()=>{noticeUntil=0;render(state);renderAvailability()};
 
+function paintActivityPc(runId){const label=$('#activityPc');if(!label)return;const run=[state.run,...(state.history||[])].find(r=>r?.id===runId);label.textContent=run?'Run on PC: '+runPc(run):''}
 function renderLogView(runId,text){
+ paintActivityPc(runId);
  const cleared=clearedLogs.get(runId);let visible=text;
  if(cleared){if(text.startsWith(cleared))visible=text.slice(cleared.length);else{const tail=cleared.slice(-200),index=text.lastIndexOf(tail);if(index>=0)visible=text.slice(index+tail.length)}}
  const output=$('#activityText');if(output.dataset.run===runId&&output.dataset.log===visible&&output.dataset.full===String($('#fullLog').checked))return;
