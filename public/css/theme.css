@@ -3376,6 +3376,16 @@ html[data-theme-style="win11"] body .card:not(.app-header):hover {
   background: var(--win-card-hover) !important;
   border-color: var(--win-ctrl-bevel) !important;
 }
+/* Expanding splash card scales 8-10x to cover the viewport; keep it flat
+   Mica with no tiled acrylic noise so the grain never magnifies into blotches. */
+html[data-theme-style="win11"] body .card.card-clone {
+  background: var(--win-mica) !important;
+  background-image: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
 
 /* KPI Cards — clean WinUI 3 Settings / Task Manager tiles (8px corners) */
 html[data-theme-style="win11"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card) {
