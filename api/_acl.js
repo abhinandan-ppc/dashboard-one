@@ -172,7 +172,17 @@ async function blobGetJson(pathname) {
         signal: controller.signal,
       });
       clearTimeout(timeout);
-      if (res.status === 404) return { data: null, etag: null };
+      if (res.status === 404) {
+        // Keep both stores active: if Cloudflare D1 doesn't have this key yet
+        // and Vercel Blob is configured, try reading from Vercel Blob.
+        if (process.env.BLOB_READ_WRITE_TOKEN) {
+          try {
+            const vb = await vercelBlobGetJson(pathname);
+            if (vb && vb.data !== null) return { data: vb.data, etag: null };
+          } catch { /* Vercel Blob blocked or unavailable */ }
+        }
+        return { data: null, etag: null };
+      }
       if (!res.ok) throw new Error(`Blob read failed (${res.status})`);
       return { data: await res.json(), etag: res.headers.get('etag') };
     } catch (e) {
@@ -181,6 +191,10 @@ async function blobGetJson(pathname) {
       throw e;
     }
   }
+  return vercelBlobGetJson(pathname);
+}
+
+async function vercelBlobGetJson(pathname) {
   const token = blobToken();
   const storeId = storeIdFromToken(token);
   // The nonce defeats any CDN-cached copy of this private object. Without it a
