@@ -3378,7 +3378,7 @@ html[data-theme-style="win11"] body .card:not(.app-header):hover {
 }
 /* Expanding splash card scales 8-10x to cover the viewport; keep it flat
    Mica with no tiled acrylic noise so the grain never magnifies into blotches. */
-html[data-theme-style="win11"] body .card.card-clone {
+html[data-theme-style="win11"] body .card-clone {
   background: var(--win-mica) !important;
   background-image: none !important;
   border: none !important;
