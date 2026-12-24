@@ -187,7 +187,7 @@ html body.page-rake .rake-predictor .rake-entry-toggle:focus{outline:none!import
 /* The rake row is the one surface. Neutralize the shared theme button skin so
    its disclosure control never reads as a second, inset card. */
 html body.page-rake .rake-predictor .rake-entry-toggle,
-html body.page-rake .rake-predictor .rake-entry-toggle:is(:hover,:focus-visible,:active){min-height:0!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important}
+html body.page-rake .rake-predictor .rake-entry-toggle:is(:hover,:focus-visible,:active){min-height:0!important;background:transparent!important;background-image:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .rake-entry-caret{color:var(--mute);font-size:11px;transition:transform .18s cubic-bezier(.2,0,0,1)}
 .rake-entry[data-expanded="true"] .rake-entry-caret{transform:rotate(180deg);color:var(--primary)}
 .rake-entry-body{overflow:hidden;animation:rakeEntryOpen .22s cubic-bezier(.2,0,0,1)}
@@ -230,7 +230,7 @@ html body.page-rake .rake-predictor .rake-siding-actions>button:is(:hover,:focus
 .rake-predictor .rake-siding-actions>button:hover,.rake-predictor .rake-details-button:hover{background:var(--s3)!important;color:var(--primary)!important}
 /* Integrated card footer: the card owns its outer corners and elevation. */
 html body.page-rake .rake-predictor .rake-entry .rake-details-button,
-html body.page-rake .rake-predictor .rake-entry .rake-details-button:is(:hover,:focus-visible,:active){border:0!important;border-top:1px solid var(--bdr)!important;border-radius:0!important;box-shadow:none!important;transform:none!important}
+html body.page-rake .rake-predictor .rake-entry .rake-details-button:is(:hover,:focus-visible,:active){border:0!important;border-top:1px solid var(--bdr)!important;border-radius:0!important;box-shadow:none!important;transform:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background-image:none!important}
 html body.page-rake .rake-predictor .rake-entry .rake-details-button:focus-visible{outline:2px solid var(--primary)!important;outline-offset:-4px}
 html body.page-rake .rake-predictor .rake-entry .rake-details-button[aria-expanded="true"]{color:var(--primary)!important;background:var(--primary-bg)!important}
 .rake-entry[data-selected="true"]{outline:2px solid var(--primary);outline-offset:2px}
@@ -241,12 +241,15 @@ html[data-theme-style="neomorph"] .rake-folder[data-stack-open="false"] .rake-en
 html[data-theme-style="neomorph"] .rake-progress{background:var(--neo-bg);box-shadow:var(--shadow-inset)}
 html[data-theme-style="neomorph"] .rake-predictor .rake-siding-actions>button,html[data-theme-style="neomorph"] .rake-predictor .rake-details-button{background:var(--neo-bg)!important}
 html[data-theme-style="neomorph"] .rake-siding-actions{background:var(--neo-bg);border:none;box-shadow:var(--shadow-sm)}
-html[data-theme-style="win11"] .rake-siding-card{background:var(--win-card);border:1px solid var(--win-card-stroke);border-radius:8px;box-shadow:var(--shadow-xs);backdrop-filter:var(--win-acrylic-card-blur);-webkit-backdrop-filter:var(--win-acrylic-card-blur);background-image:var(--win-acrylic-noise)}
-html[data-theme-style="win11"] .rake-entry{background:var(--win-layer)!important;border:1px solid var(--win-card-stroke)!important;border-radius:8px!important;box-shadow:none;backdrop-filter:var(--win-acrylic-card-blur)!important;-webkit-backdrop-filter:var(--win-acrylic-card-blur)!important;background-image:var(--win-acrylic-noise)!important}
+html[data-theme-style="win11"] .rake-siding-card{background:color-mix(in srgb,var(--win-card-solid) 68%,transparent);border:1px solid var(--win-card-stroke);border-radius:8px;box-shadow:var(--shadow-xs);backdrop-filter:var(--win-acrylic-card-blur);-webkit-backdrop-filter:var(--win-acrylic-card-blur);background-image:var(--win-acrylic-noise)}
+html[data-theme-style="win11"] .rake-entry{background:color-mix(in srgb,var(--win-card-solid) 88%,transparent)!important;border:1px solid var(--win-ctrl-bevel)!important;border-bottom-color:var(--win-card-stroke)!important;border-radius:8px!important;box-shadow:0 4px 12px rgb(0 0 0 / .24);backdrop-filter:var(--win-acrylic-card-blur)!important;-webkit-backdrop-filter:var(--win-acrylic-card-blur)!important;background-image:var(--win-acrylic-noise)!important}
+html[data-theme-style="win11"] .rake-folder[data-stack-open="false"] .rake-entry:not(:first-child){background:color-mix(in srgb,var(--win-flyout-solid) 80%,transparent)!important;border-color:var(--win-card-stroke)!important}
 html[data-theme-style="win11"] .rake-progress{background:var(--win-divider);border-radius:999px}
 html[data-theme-style="win11"] .rake-siding-actions{background:var(--win-ctrl-fill);border:1px solid var(--win-ctrl-stroke);border-radius:4px;box-shadow:none;backdrop-filter:var(--win-acrylic-ctrl-blur);-webkit-backdrop-filter:var(--win-acrylic-ctrl-blur)}
-html[data-theme-style="win11"] .rake-predictor .rake-siding-actions>button,html[data-theme-style="win11"] .rake-predictor .rake-details-button{background:transparent!important;color:var(--text-hi)!important}
+html[data-theme-style="win11"] .rake-predictor .rake-siding-actions>button,html[data-theme-style="win11"] .rake-predictor .rake-details-button{background:transparent!important;background-image:none!important;color:var(--text-hi)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 html[data-theme-style="win11"] .rake-predictor .rake-siding-actions>button:hover,html[data-theme-style="win11"] .rake-predictor .rake-details-button:hover{background:var(--win-subtle-hover)!important;color:var(--text-hi)!important}
+html[data-theme-style="win11"][data-reduce-transparency="1"] :is(.rake-siding-card,.rake-entry,.rake-marker,.rake-siding-actions,.rake-drill-panel){backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background-image:none!important}
+html[data-theme-style="win11"][data-reduce-transparency="1"] :is(.rake-siding-card,.rake-entry){background:var(--win-card-solid)!important}
 .rake-drill-heading{display:flex;gap:12px 18px;align-items:center;flex-wrap:wrap;padding:20px 24px;border-bottom:1px solid var(--bdr);background:var(--s1);flex-shrink:0;max-height:45dvh;overflow-y:auto}
 .rake-drill-panel{background:var(--bg)!important}
 html[data-theme-style="neomorph"] .rake-drill-panel{background:var(--neo-bg)!important}

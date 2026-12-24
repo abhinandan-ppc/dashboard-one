@@ -3479,7 +3479,7 @@ html[data-theme-style="win11"] :is(.tab-bar, .tabs, .segmented-control, .ctrl-ta
 }
 
 /* ── Native WinUI 3 Standard & Accent Buttons (4px ControlCornerRadius + bevel stroke) ── */
-html[data-theme-style="win11"] button:not([type=range]):not(.app-header .view-tabs button):not(.tab-bar button):not(.tabs button):not(.segmented-control button):not(.seg button):not(.theme-preset-btn),
+html[data-theme-style="win11"] button:not([type=range]):not(.app-header .view-tabs button):not(.tab-bar button):not(.tabs button):not(.tabs-hdr button):not(.ctrl-tabs button):not(.gradeModeSwitch button):not(.segmented-control button):not(.seg button):not(.theme-preset-btn):not(.rake-entry-toggle):not(.rake-details-button),
 html[data-theme-style="win11"] .btn,
 html[data-theme-style="win11"] .m3-button,
 html[data-theme-style="win11"] .action-btn {

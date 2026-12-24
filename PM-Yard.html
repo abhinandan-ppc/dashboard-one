@@ -122,17 +122,17 @@ html[data-theme-style="neomorph"] body.page-pm :is(header.app-header, .view-tabs
 html[data-theme-style="neomorph"] body.page-pm .side-toggle-btn {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.30) !important;
 }
-html[data-theme-style="win11"] body.page-pm :is(.panel, .side-toggle-btn, .view-tabs, .toolbar, .dropdown-panel) {
+html[data-theme-style="win11"] body.page-pm :is(.panel, .view-tabs, .toolbar, .dropdown-panel) {
   background: color-mix(in srgb, var(--win-flyout-solid) 76%, transparent) !important;
   background-image: var(--win-acrylic-noise) !important;
   backdrop-filter: var(--win-acrylic-blur) !important;
   -webkit-backdrop-filter: var(--win-acrylic-blur) !important;
   border: 1px solid var(--win-divider) !important;
 }
-html[data-theme-style="win11"][data-theme="light"] body.page-pm :is(.panel, .side-toggle-btn, .view-tabs, .toolbar, .dropdown-panel, header.app-header) {
+html[data-theme-style="win11"][data-theme="light"] body.page-pm :is(.panel, .view-tabs, .toolbar, .dropdown-panel, header.app-header) {
   background: color-mix(in srgb, var(--win-flyout-solid) 86%, transparent) !important;
 }
-html[data-theme-style="win11"][data-reduce-transparency="1"] body.page-pm :is(.panel, .side-toggle-btn, .view-tabs, .toolbar, .dropdown-panel, header.app-header) {
+html[data-theme-style="win11"][data-reduce-transparency="1"] body.page-pm :is(.panel, .view-tabs, .toolbar, .dropdown-panel, header.app-header) {
   background: var(--win-flyout-solid) !important;
   background-image: none !important;
   backdrop-filter: none !important;
@@ -344,26 +344,102 @@ aside.collapsed { transform: translateX(calc(-100% - 24px)); }
 .inspector.show { display: flex; }
 .inspector.collapsed { transform: translateX(calc(100% + 24px)); }
 
-/* SIDEBAR TOGGLE BUTTONS */
-.side-toggle-btn {
-  position: absolute; top: 12px; width: 32px; height: 32px; background: var(--glass-bg-solid); border: var(--glass-border-rule);
-  color: var(--tx); border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center;
-  font-size: 12px; z-index: 25; box-shadow: var(--glass-shadow); transition: all 0.3s cubic-bezier(0.2, 0, 0, 1);
+/* SIDEBAR TOGGLE BUTTONS (Left & Right Menus — consistent across all 4 themes) */
+body.page-pm .side-toggle-btn {
+  position: absolute !important;
+  top: 14px;
+  width: 32px;
+  height: 32px;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  background: var(--overlay-fill, var(--glass-bg-solid)) !important;
+  backdrop-filter: var(--overlay-blur, var(--glass-blur)) !important;
+  -webkit-backdrop-filter: var(--overlay-blur, var(--glass-blur)) !important;
+  border: 1px solid var(--bdrHi, var(--br)) !important;
+  color: var(--tx) !important;
+  border-radius: 50% !important;
+  cursor: pointer;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+  z-index: 30;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28) !important;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, width 0.25s cubic-bezier(0.2, 0, 0, 1), height 0.25s cubic-bezier(0.2, 0, 0, 1), right 0.25s cubic-bezier(0.2, 0, 0, 1), left 0.25s cubic-bezier(0.2, 0, 0, 1), border-radius 0.2s ease !important;
 }
-.side-toggle-btn:hover { background: var(--input-hover); transform: scale(1.1); color: var(--md-sys-color-secondary);}
+body.page-pm .side-toggle-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  flex-shrink: 0;
+  transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1);
+}
+body.page-pm .side-toggle-btn:hover {
+  background: var(--input-hover) !important;
+  border-color: var(--primary, var(--md-sys-color-secondary)) !important;
+  color: var(--primary, var(--md-sys-color-secondary)) !important;
+}
+body.page-pm .side-toggle-btn:focus-visible {
+  outline: 2px solid var(--primary, var(--md-sys-color-secondary)) !important;
+  outline-offset: 2px;
+}
 
 .left-toggle { right: -16px; }
-aside.collapsed .left-toggle { 
-    right: -70px; width: 48px; height: 48px; font-size: 18px; 
-    background: var(--md-sys-color-secondary); color: #fff; border-color: transparent;
-    box-shadow: 0 4px 16px rgba(14, 165, 233, 0.5);
+body.page-pm aside.collapsed .left-toggle {
+  right: -48px;
+  width: 40px;
+  height: 44px;
+  border-radius: 0 10px 10px 0 !important;
+  border-left: none !important;
+  background: color-mix(in srgb, var(--primary, var(--md-sys-color-secondary)) 90%, transparent) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: var(--on-primary, #fff) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32) !important;
 }
+body.page-pm aside.collapsed .left-toggle:hover {
+  background: var(--primary-hover, var(--primary, var(--md-sys-color-secondary))) !important;
+  color: var(--on-primary, #fff) !important;
+}
+body.page-pm aside.collapsed .left-toggle svg { transform: rotate(180deg); }
 
 .right-toggle { left: -16px; }
-.inspector.collapsed .right-toggle { 
-    left: -70px; width: 48px; height: 48px; font-size: 18px; 
-    background: var(--md-sys-color-secondary); color: #fff; border-color: transparent;
-    box-shadow: 0 4px 16px rgba(14, 165, 233, 0.5);
+body.page-pm .inspector.collapsed .right-toggle {
+  left: -48px;
+  width: 40px;
+  height: 44px;
+  border-radius: 10px 0 0 10px !important;
+  border-right: none !important;
+  background: color-mix(in srgb, var(--primary, var(--md-sys-color-secondary)) 90%, transparent) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: var(--on-primary, #fff) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32) !important;
+}
+body.page-pm .inspector.collapsed .right-toggle:hover {
+  background: var(--primary-hover, var(--primary, var(--md-sys-color-secondary))) !important;
+  color: var(--on-primary, #fff) !important;
+}
+body.page-pm .inspector.collapsed .right-toggle svg { transform: rotate(180deg); }
+
+/* Theme geometry for menu toggles */
+html[data-theme-style="classic"] body.page-pm .side-toggle-btn { border-radius: 0 !important; }
+html[data-theme-style="win11"] body.page-pm .side-toggle-btn { border-radius: 4px !important; }
+html[data-theme-style="win11"] body.page-pm aside.collapsed .left-toggle { border-radius: 0 6px 6px 0 !important; }
+html[data-theme-style="win11"] body.page-pm .inspector.collapsed .right-toggle { border-radius: 6px 0 0 6px !important; }
+html[data-theme-style="win11"] body.page-pm :is(aside, .inspector):not(.collapsed) .side-toggle-btn {
+  background: color-mix(in srgb, var(--win-flyout-solid) 86%, transparent) !important;
+  border-color: var(--win-ctrl-bevel) !important;
+}
+html[data-reduce-transparency="1"] body.page-pm .side-toggle-btn {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background-image: none !important;
+}
+html[data-reduce-transparency="1"] body.page-pm :is(aside, .inspector):not(.collapsed) .side-toggle-btn {
+  background: var(--overlay-solid, var(--glass-bg-solid)) !important;
+}
+html[data-reduce-transparency="1"] body.page-pm :is(aside, .inspector).collapsed .side-toggle-btn {
+  background: var(--primary, var(--md-sys-color-secondary)) !important;
 }
 
 /* ─── UI CONTROLS ─── */
@@ -781,8 +857,8 @@ html[data-theme-style="win11"] .kpi-dashboard :is(.kpi-pill, .kpi-group) {
   aside.collapsed { transform: translateX(calc(-100% - 10px)); }
   .inspector.collapsed { transform: translateX(calc(100% + 10px)); }
 
-  aside.collapsed .left-toggle { right: -44px; width: 44px; height: 56px; border-radius: 0 12px 12px 0; font-size: 18px; display: flex !important; z-index: 999; pointer-events: auto; }
-  .inspector.collapsed .right-toggle { left: -44px; width: 44px; height: 56px; border-radius: 12px 0 0 12px; font-size: 18px; display: flex !important; z-index: 999; pointer-events: auto; }
+  body.page-pm aside.collapsed .left-toggle { right: -42px; width: 44px; height: 48px; display: inline-flex !important; z-index: 999; pointer-events: auto; }
+  body.page-pm .inspector.collapsed .right-toggle { left: -42px; width: 44px; height: 48px; display: inline-flex !important; z-index: 999; pointer-events: auto; }
 
   .dropdown-panel { 
     position: fixed !important;
@@ -1263,7 +1339,7 @@ html[data-theme-style="win11"] .dropdown-panel .ctab.on {
 
 <!-- Left Sidebar (Collapsible) -->
 <aside class="panel" id="sidebar">
-  <button class="side-toggle-btn left-toggle" id="btn-toggle-left" onclick="toggleLeftSidebar()" title="Collapse / Expand Sidebar">◀</button>
+  <button type="button" class="side-toggle-btn left-toggle" id="btn-toggle-left" onclick="toggleLeftSidebar()" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse / Expand Sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>
   <div class="panel-head">
     <span>Filters &amp; Settings</span>
     <button onclick="clearAllGlobalFilters()" title="Reset all active filters" 
@@ -1408,7 +1484,7 @@ html[data-theme-style="win11"] .dropdown-panel .ctab.on {
 
 <!-- Right Inspector Panel (Collapsible) -->
 <div class="inspector panel" id="inspector">
-  <button class="side-toggle-btn right-toggle" id="btn-toggle-right" onclick="toggleRightInspector()" title="Collapse / Expand Panel">▶</button>
+  <button type="button" class="side-toggle-btn right-toggle" id="btn-toggle-right" onclick="toggleRightInspector()" aria-expanded="true" aria-label="Collapse inspector panel" title="Collapse / Expand Panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>
   <div class="insp-head">
     <div>
       <div class="insp-id" id="insp-id">—</div>
@@ -1431,14 +1507,6 @@ html[data-theme-style="win11"] .dropdown-panel .ctab.on {
 </div>
 <!-- Hover Tooltip -->
 <div class="tooltip" id="tooltip"></div>
-
-<!-- Footer Hint -->
-<div class="hint">
-  <span><b style="color:var(--md-sys-color-secondary)">Left drag</b> Orbit</span>
-  <span><b style="color:var(--md-sys-color-secondary)">Right drag</b> Pan</span>
-  <span><b style="color:var(--md-sys-color-secondary)">Scroll</b> Zoom</span>
-  <span><b style="color:var(--md-sys-color-secondary)">Click</b> Inspect Stack</span>
-</div>
 
 
 <script>
@@ -3252,15 +3320,17 @@ renderLegend();
 function toggleLeftSidebar() {
   const sidebar = document.getElementById('sidebar');
   const btn = document.getElementById('btn-toggle-left');
-  sidebar.classList.toggle('collapsed');
-  btn.textContent = sidebar.classList.contains('collapsed') ? '▶' : '◀';
+  const collapsed = sidebar.classList.toggle('collapsed');
+  btn.setAttribute('aria-expanded', String(!collapsed));
+  btn.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
 }
 
 function toggleRightInspector() {
   const insp = document.getElementById('inspector');
   const btn = document.getElementById('btn-toggle-right');
-  insp.classList.toggle('collapsed');
-  btn.textContent = insp.classList.contains('collapsed') ? '◀' : '▶';
+  const collapsed = insp.classList.toggle('collapsed');
+  btn.setAttribute('aria-expanded', String(!collapsed));
+  btn.setAttribute('aria-label', collapsed ? 'Expand inspector panel' : 'Collapse inspector panel');
 }
 
 // ─── Top Dropdown Menu Controls ────────────────────────────────────────────────
@@ -3325,7 +3395,11 @@ function openInspector(obj) {
   const insp = document.getElementById('inspector');
   insp.classList.add('show');
   insp.classList.remove('collapsed');
-  document.getElementById('btn-toggle-right').textContent = '▶';
+  const toggleBtn = document.getElementById('btn-toggle-right');
+  if (toggleBtn) {
+    toggleBtn.setAttribute('aria-expanded', 'true');
+    toggleBtn.setAttribute('aria-label', 'Collapse inspector panel');
+  }
 
   const body = document.getElementById('insp-body');
   body.innerHTML = '';
@@ -5662,7 +5736,11 @@ window.addEventListener('resize', () => {
 // Auto-collapse the left sidebar on mobile devices so it doesn't block the 3D view
 if (window.innerWidth <= 768) {
     document.getElementById('sidebar').classList.add('collapsed');
-    document.getElementById('btn-toggle-left').textContent = '▶';
+    const leftBtn = document.getElementById('btn-toggle-left');
+    if (leftBtn) {
+      leftBtn.setAttribute('aria-expanded', 'false');
+      leftBtn.setAttribute('aria-label', 'Expand sidebar');
+    }
 }
 
 camFromSph();
