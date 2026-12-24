@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" href="public/assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="public/css/theme.css?v=20261224-12"/>
+<link rel="stylesheet" href="public/css/theme.css?v=20261224-13"/>
 <script src="jspl-local-api.js"></script>
 <style>
 /* NOTE: most tokens now come from theme.css (linked in <head> above).
@@ -800,13 +800,15 @@ html[data-theme-style="neomorph"] :is(.google-btn, .google-acct-btn):hover {
   transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 }
 /* Card clone — the actual card element that expands fluidly into the splash */
-.card-clone {
+.card-clone,
+html[data-theme-style] body .card-clone {
   position: fixed;
   z-index: 10001;
   pointer-events: none;
   overflow: hidden;
-  border: none;
-  box-shadow: none;
+  border: none !important;
+  box-shadow: none !important;
+  background: var(--bg-color) !important;
   background-image: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -2899,9 +2901,12 @@ function expandCardToPage(card){
   if(!card) return;
   var rect = card.getBoundingClientRect();
 
-  // Clone the actual card so it looks like the card itself is expanding
-  var clone = card.cloneNode(true);
-  clone.className = 'card card-clone';
+  // Empty clone shell expanding cleanly from the card's rect to fill the screen.
+  // Omit the `.card` class and force a solid theme background inline so tiled
+  // acrylic noise/blur never magnifies 8-10x across the loading screen, even
+  // if a browser still holds a cached stylesheet.
+  var clone = document.createElement('div');
+  clone.className = 'card-clone';
   clone.style.left = rect.left + 'px';
   clone.style.top = rect.top + 'px';
   clone.style.width = rect.width + 'px';
@@ -2910,17 +2915,12 @@ function expandCardToPage(card){
   clone.style.transformOrigin = 'center center';
   clone.style.willChange = 'transform';
   clone.style.transition = 'none';
-  // In the clone, keep only the icon visible; hide name/path/actions
-  var cName = clone.querySelector('.card-name');
-  var cPath = clone.querySelector('.card-path');
-  var cActions = clone.querySelector('.card-actions');
-  if(cName) cName.style.display = 'none';
-  if(cPath) cPath.style.display = 'none';
-  if(cActions) cActions.style.display = 'none';
-  var cIcon = clone.querySelector('.icon-wrap');
-  if(cIcon){
-    cIcon.style.display = 'none';
-  }
+  clone.style.setProperty('background', 'var(--bg-color)', 'important');
+  clone.style.setProperty('background-image', 'none', 'important');
+  clone.style.setProperty('backdrop-filter', 'none', 'important');
+  clone.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
+  clone.style.setProperty('border', 'none', 'important');
+  clone.style.setProperty('box-shadow', 'none', 'important');
 
   // Hide the original card during the animation
   card.classList.add('source-card-hiding');
