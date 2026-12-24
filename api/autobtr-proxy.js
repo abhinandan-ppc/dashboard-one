@@ -29,10 +29,9 @@ async function serveBlobFallback() {
 export default async function handler(req) {
   const url = req ? new URL(req.url) : null;
   if (url && url.searchParams.get('blob') === '1') {
-    // Blob-only read: serve the last cron-synced snapshot, skip Drive API.
+    // Prefer the synced snapshot when explicitly requested; fall through to Drive if unavailable.
     const fallback = await serveBlobFallback();
     if (fallback) return fallback;
-    return new Response('AutoBTR blob snapshot unavailable', { status: 502 });
   }
 
   const requestUrl = `https://www.googleapis.com/drive/v3/files/${FILE_ID}?alt=media`;

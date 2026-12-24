@@ -4336,7 +4336,7 @@ function fetchAndCacheEBTP(force){
     fetchStatusShow('fetching', 'EBTP');
     fetchStatusLog('→ Requesting EBTP via service account…', 'EBTP');
     try{
-      var text = await tryApiProxy(!force);
+      var text = await tryApiProxy(false);
       if(!text || text.length < 50) throw new Error('empty');
       if(text.split('\n')[0].indexOf(',') === -1) throw new Error('not CSV');
       fetchStatusShow('parsing', 'EBTP');
@@ -4832,9 +4832,8 @@ function fetchAndCacheSegment(force){
       : src === 'slabstock' ? '/api/slab-stock-proxy'
       : src === 'heats' ? '/api/balance-heat-proxy'
       : '/api/autobtr-proxy';
-    // Auto (page-load) syncs read from the cron-synced blob snapshot instead of
-    // hitting Google/Drive APIs; only a manual refresh goes to the live source.
-    if(!force) endpoint += '?blob=1';
+    // Fetch live from Google Sheets/Drive via the service-account proxies;
+    // proxies automatically fall back to the Blob snapshot only if upstream fails.
     fetchStatusShow('fetching', label);
     fetchStatusLog('→ Requesting ' + label + '…', label);
     return fetch(dashboardApiUrl(endpoint), { cache: 'no-store' }).then(function(r){

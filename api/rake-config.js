@@ -11,7 +11,7 @@ const reply = (obj, status = 200) => new Response(JSON.stringify(obj), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
 });
 async function read() {
-  const res = await get(PATH);
+  const res = await get(PATH, { fresh: true });
   if (!res) return { dormant: [] };
   try { return await new Response(res.body).json(); } catch { return { dormant: [] }; }
 }

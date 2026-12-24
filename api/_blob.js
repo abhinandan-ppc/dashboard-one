@@ -11,11 +11,16 @@ function token() {
 const storeId = (t) => t.split('_')[3] || '';
 
 // Private-store read. Resolves { body, headers } or null when missing.
-export async function get(pathname) {
+// Pass { fresh: true } for mutable config/index files that must bypass CDN
+// caching; leave false for daily fallback snapshots so repeat reads can hit
+// the edge cache instead of burning Blob origin operations/transfer.
+export async function get(pathname, { fresh = false } = {}) {
   const t = token();
-  const res = await fetch(`https://${storeId(t)}.private.blob.vercel-storage.com/${pathname}?v=${Date.now().toString(36)}`, {
+  const baseUrl = `https://${storeId(t)}.private.blob.vercel-storage.com/${pathname}`;
+  const url = fresh ? `${baseUrl}?cache=0` : baseUrl;
+  const res = await fetch(url, {
     headers: { authorization: `Bearer ${t}` },
-    cache: 'no-store',
+    ...(fresh ? { cache: 'no-store' } : {}),
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Blob read failed (${res.status})`);
@@ -23,7 +28,7 @@ export async function get(pathname) {
 }
 
 // Private-store overwrite.
-export async function put(pathname, body, { contentType = 'application/octet-stream' } = {}) {
+export async function put(pathname, body, { contentType = 'application/octet-stream', cacheControlMaxAge = '0' } = {}) {
   const t = token();
   const id = storeId(t);
   const res = await fetch(`${API}/?${new URLSearchParams({ pathname })}`, {
@@ -39,7 +44,7 @@ export async function put(pathname, body, { contentType = 'application/octet-str
       'x-content-type': contentType,
       'x-add-random-suffix': '0',
       'x-allow-overwrite': '1',
-      'x-cache-control-max-age': '0',
+      'x-cache-control-max-age': String(cacheControlMaxAge),
     },
   });
   if (!res.ok) throw new Error(`Blob write failed (${res.status}): ${await res.text().catch(() => '')}`);

@@ -1,8 +1,9 @@
-# Vercel Hobby only allows daily crons, so this triggers the blob sync every 4 hours.
+# Blob snapshots are fallback-only (live reads go to Google Sheets/Drive directly).
+# Run once daily at 02:00 UTC (07:30 IST) to minimize Blob Advanced Operations.
 name: Sync sheets to blob
 on:
   schedule:
-    - cron: '0 */4 * * *'
+    - cron: '0 2 * * *'
   workflow_dispatch:
 jobs:
   sync:
