@@ -124,7 +124,9 @@ html[data-theme-style="neomorph"] body.page-pm .side-toggle-btn {
 }
 html[data-theme-style="win11"] body.page-pm :is(.panel, .view-tabs, .toolbar, .dropdown-panel) {
   background: color-mix(in srgb, var(--win-flyout-solid) 76%, transparent) !important;
-  background-image: var(--win-acrylic-noise) !important;
+  background-image: var(--win-acrylic-noise), var(--win-acrylic-sheen) !important;
+  background-size: 160px 160px, 100% 100% !important;
+  background-repeat: repeat, no-repeat !important;
   backdrop-filter: var(--win-acrylic-blur) !important;
   -webkit-backdrop-filter: var(--win-acrylic-blur) !important;
   border: 1px solid var(--win-divider) !important;

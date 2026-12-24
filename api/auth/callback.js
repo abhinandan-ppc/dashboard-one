@@ -8,8 +8,10 @@ function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
 
-function accessDeniedPage(email, allowedDomains) {
+function accessDeniedPage(email, allowedDomains, retryNext) {
   const domainList = allowedDomains.map(d => `<code>${esc(d)}</code>`).join(', ') || '(none configured)';
+  const safeNext = (typeof retryNext === 'string' && retryNext.startsWith('/') && !retryNext.startsWith('//')) ? retryNext : '/';
+  const retryHref = `/api/auth/login?next=${encodeURIComponent(safeNext)}`;
   const html = `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Access Denied</title>
@@ -31,7 +33,7 @@ function accessDeniedPage(email, allowedDomains) {
     <h1>Access Denied</h1>
     <p>The Google account <code>${esc(email || 'unknown')}</code> isn't part of an allowed organization.</p>
     <p>Only accounts on these domains can sign in: ${domainList}</p>
-    <a href="/">Back to sign-in</a>
+    <a href="${esc(retryHref)}">Use a different account</a>
   </div>
 </body></html>`;
   return new Response(html, { status: 403, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
@@ -136,7 +138,7 @@ export default async function handler(req) {
   const allowedDomains = (process.env.ALLOWED_DOMAIN || '').split(',').map(d => d.trim().toLowerCase()).filter(Boolean);
   const emailDomain = (claims.email || '').split('@')[1]?.toLowerCase();
   if (!claims.email_verified || !allowedDomains.includes(emailDomain)) {
-    return accessDeniedPage(claims.email, allowedDomains);
+    return accessDeniedPage(claims.email, allowedDomains, next);
   }
 
   const session = await createSession({

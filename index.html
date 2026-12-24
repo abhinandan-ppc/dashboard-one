@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" href="public/assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="public/css/theme.css?v=20261224-10"/>
+<link rel="stylesheet" href="public/css/theme.css?v=20261224-12"/>
 <script src="jspl-local-api.js"></script>
 <style>
 /* NOTE: most tokens now come from theme.css (linked in <head> above).
@@ -498,10 +498,43 @@ html[data-theme-style="win11"] .theme-stop-btn { border-radius: 4px !important; 
   display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
   padding: 12px 16px; border-radius: var(--radius-pill); background: #fff; color: #1f1f1f;
   font-weight: 700; font-size: 14px; text-decoration: none; border: 1px solid rgba(0,0,0,0.12);
-  box-shadow: 0 2px 6px rgba(0,0,0,0.08); transition: box-shadow 0.2s ease, transform 0.2s ease;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.08); transition: box-shadow var(--motion-fast, 110ms) var(--ease-out, ease), transform var(--motion-fast, 110ms) var(--ease-out, ease);
 }
 .google-btn:hover { box-shadow: 0 6px 16px rgba(0,0,0,0.14); transform: translateY(-1px); }
 .google-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+/* Remembered Google account pill (matches Google personalized sign-in button) */
+.google-acct-btn {
+  display: none; align-items: center; gap: 10px; width: 100%;
+  padding: 7px 14px 7px 8px; margin-bottom: 10px;
+  border-radius: 999px; background: #fff; color: #1f1f1f;
+  text-decoration: none; text-align: left;
+  border: 1px solid #dadce0;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  transition: background-color var(--motion-fast, 110ms) var(--ease-out, ease), box-shadow var(--motion-fast, 110ms) var(--ease-out, ease), transform var(--motion-fast, 110ms) var(--ease-out, ease);
+}
+.google-acct-btn.show { display: flex; }
+.google-acct-btn:hover { background: #f8fafc; box-shadow: 0 4px 12px rgba(0,0,0,0.12); transform: translateY(-1px); }
+.google-acct-avatar {
+  width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+  object-fit: cover; background: #0ea5e9; color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; overflow: hidden;
+}
+.google-acct-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.google-acct-meta { flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+.google-acct-title { font-size: 12.5px; font-weight: 600; color: #1f1f1f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.google-acct-email { font-size: 11px; color: #5f6368; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.google-acct-g { width: 18px; height: 18px; flex-shrink: 0; }
+.login-target-note {
+  display: none; margin: -10px 0 16px; padding: 6px 12px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 26%, transparent);
+}
+.login-target-note.show { display: inline-block; }
+html[data-theme-style="classic"] :is(.google-btn, .google-acct-btn, .login-target-note) { border-radius: 0 !important; }
+html[data-theme-style="win11"] :is(.google-btn, .google-acct-btn, .login-target-note) { border-radius: 4px !important; }
+html[data-theme-style="neomorph"] .google-acct-btn { box-shadow: 4px 4px 10px rgba(0,0,0,0.16), -2px -2px 6px rgba(255,255,255,0.6); border-color: transparent; }
 
 .stage { width: 100%; max-width: none; margin: 0; padding: calc(var(--frame-top, 88px) + 12px) var(--page-gutter) 60px; }
 .stage-hd { margin-bottom: 20px; }
@@ -1663,6 +1696,15 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
   <div class="login-box">
     <h2>Sign in to continue</h2>
     <p>Use your Jindal Steel Google account to access Dashboard One.</p>
+    <div class="login-target-note" id="loginTargetNote"></div>
+    <a class="google-acct-btn" id="googleAccountBtn" href="/api/auth/login?next=%2F">
+      <span class="google-acct-avatar" id="googleAccountAvatar" aria-hidden="true"></span>
+      <span class="google-acct-meta">
+        <span class="google-acct-title" id="googleAccountTitle">Sign in</span>
+        <span class="google-acct-email" id="googleAccountEmail"></span>
+      </span>
+      <svg class="google-acct-g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.6-6 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 5.5 29.6 3.5 24 3.5 12.7 3.5 3.5 12.7 3.5 24S12.7 44.5 24 44.5 44.5 35.3 44.5 24c0-1.2-.1-2.4-.3-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.9 19 13 24 13c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 7.5 29.6 5.5 24 5.5c-7.6 0-14.2 4.3-17.7 10.6z"/><path fill="#4CAF50" d="M24 44.5c5.5 0 10.4-1.9 14.1-5.1l-6.5-5.5c-2 1.5-4.6 2.4-7.6 2.4-5.3 0-9.7-3.4-11.3-8.1l-6.6 5.1C9.7 40.1 16.3 44.5 24 44.5z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.2 4.2-4 5.6l6.5 5.5C41.7 35.8 44.5 30.4 44.5 24c0-1.2-.1-2.4-.3-3.5z"/></svg>
+    </a>
     <a class="google-btn" id="googleLoginBtn" href="/api/auth/login?next=%2F">
       <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.6-6 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 5.5 29.6 3.5 24 3.5 12.7 3.5 3.5 12.7 3.5 24S12.7 44.5 24 44.5 44.5 35.3 44.5 24c0-1.2-.1-2.4-.3-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.9 19 13 24 13c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 7.5 29.6 5.5 24 5.5c-7.6 0-14.2 4.3-17.7 10.6z"/><path fill="#4CAF50" d="M24 44.5c5.5 0 10.4-1.9 14.1-5.1l-6.5-5.5c-2 1.5-4.6 2.4-7.6 2.4-5.3 0-9.7-3.4-11.3-8.1l-6.6 5.1C9.7 40.1 16.3 44.5 24 44.5z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.2 4.2-4 5.6l6.5 5.5C41.7 35.8 44.5 30.4 44.5 24c0-1.2-.1-2.4-.3-3.5z"/></svg>
       Continue with Google
@@ -3024,18 +3066,31 @@ window.addEventListener('popstate', function(e){
   }
 });
 
-// Restore iframe from URL on initial load
-(function(){
+// Initial hash-route restore is deferred until auth succeeds so an
+// unauthenticated visit to /#/Page.html never loads an iframe that redirects
+// to Google OAuth inside the frame (which Google blocks with HTTP 403).
+function restoreInitialRouteIfAllowed(u){
   var path = framePathFromUrl();
-  if(path && path.endsWith('.html')){
-    var item = items.find(function(i){ return i.path === path; });
-    if(item){
-      // defer to let DOM initialize
-      var title = history.state && history.state.title || item.name;
-      setTimeout(function(){ openInFrame(item.path, title, false); }, 0);
+  if(!path || !path.endsWith('.html')) return;
+  if(u && !u.admin){
+    var ok = !!u.allPages || (Array.isArray(u.pages) && u.pages.indexOf(path) !== -1);
+    if(!ok){
+      var msg = document.createElement('div');
+      msg.className = 'login-target-note show';
+      msg.style.margin = '12px auto';
+      msg.textContent = "You don't have access to " + path.replace(/\.html$/i, '') + ' yet.';
+      var hd = document.querySelector('.stage-hd');
+      if(hd && !document.getElementById('routeDeniedNote')){
+        msg.id = 'routeDeniedNote';
+        hd.appendChild(msg);
+      }
+      return;
     }
   }
-})();
+  var item = items.find(function(i){ return i.path === path; });
+  var title = (history.state && history.state.title) || (item && item.name) || path.replace(/\.html$/i, '').replace(/[-_]+/g, ' ');
+  setTimeout(function(){ openInFrame(path, title, false); }, 0);
+}
 
 // Open card actions (edit/delete) and normal card clicks (open in frame)
 grid.addEventListener("click", function(e){
@@ -3686,6 +3741,82 @@ setStyle(readStoredStyle());
   var adminLink = document.getElementById('adminLink');
   var pendingWrap = document.getElementById('pendingWrap');
 
+  var LAST_ACCOUNT_KEY = 'jspl-last-account-v1';
+  var googleLoginBtn = document.getElementById('googleLoginBtn');
+  var googleAccountBtn = document.getElementById('googleAccountBtn');
+  var googleAccountAvatar = document.getElementById('googleAccountAvatar');
+  var googleAccountTitle = document.getElementById('googleAccountTitle');
+  var googleAccountEmail = document.getElementById('googleAccountEmail');
+  var loginTargetNote = document.getElementById('loginTargetNote');
+
+  function currentLoginNext(){
+    var next = (location.pathname || '/') + (location.search || '') + (location.hash || '');
+    return next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  }
+  function saveLastAccount(u){
+    try{
+      if(!u || !u.email) return;
+      var rawName = String(u.name || u.email.split('@')[0] || '').trim();
+      var firstName = rawName.split(/\s+/)[0] || rawName;
+      localStorage.setItem(LAST_ACCOUNT_KEY, JSON.stringify({
+        email: String(u.email),
+        name: rawName,
+        firstName: firstName,
+        picture: u.picture ? String(u.picture) : ''
+      }));
+    }catch(e){}
+  }
+  function readLastAccount(){
+    try{
+      var raw = localStorage.getItem(LAST_ACCOUNT_KEY);
+      if(!raw) return null;
+      var obj = JSON.parse(raw);
+      return obj && obj.email ? obj : null;
+    }catch(e){ return null; }
+  }
+  function syncLoginLinks(){
+    var next = currentLoginNext();
+    var targetPath = framePathFromUrl();
+    if(loginTargetNote){
+      if(targetPath && targetPath.endsWith('.html')){
+        var matched = items.find(function(i){ return i.path === targetPath; });
+        var label = (matched && matched.name) || targetPath.replace(/\.html$/i, '').replace(/[-_]+/g, ' ');
+        loginTargetNote.textContent = 'Sign in to open ' + label;
+        loginTargetNote.classList.add('show');
+      } else {
+        loginTargetNote.classList.remove('show');
+      }
+    }
+    if(googleLoginBtn){
+      googleLoginBtn.href = '/api/auth/login?next=' + encodeURIComponent(next);
+    }
+    var last = readLastAccount();
+    if(googleAccountBtn && last){
+      googleAccountBtn.href = '/api/auth/login?next=' + encodeURIComponent(next) + '&login_hint=' + encodeURIComponent(last.email);
+      if(googleAccountTitle) googleAccountTitle.textContent = 'Sign in as ' + (last.firstName || last.name || last.email);
+      if(googleAccountEmail) googleAccountEmail.textContent = last.email;
+      if(googleAccountAvatar){
+        googleAccountAvatar.innerHTML = '';
+        var initial = (last.firstName || last.email || '?').charAt(0).toUpperCase();
+        if(last.picture){
+          var img = document.createElement('img');
+          img.src = last.picture;
+          img.alt = '';
+          img.referrerPolicy = 'no-referrer';
+          img.onerror = function(){ googleAccountAvatar.textContent = initial; };
+          googleAccountAvatar.appendChild(img);
+        } else {
+          googleAccountAvatar.textContent = initial;
+        }
+      }
+      googleAccountBtn.classList.add('show');
+    } else if(googleAccountBtn){
+      googleAccountBtn.classList.remove('show');
+    }
+  }
+  syncLoginLinks();
+  window.addEventListener('hashchange', syncLoginLinks);
+
   var isLocalDev = ['localhost', '127.0.0.1', '::1', ''].indexOf(location.hostname) !== -1
     || location.hostname.endsWith('.local')
     || location.protocol === 'file:';
@@ -3694,6 +3825,7 @@ setStyle(readStoredStyle());
     if(stageEl) stageEl.style.display = '';
     if(loginWrap) loginWrap.style.display = 'none';
     if(userMenu) userMenu.style.display = 'none';
+    restoreInitialRouteIfAllowed(null);
     setTimeout(function(){ try{ fetchAndCacheSegment(); }catch(e){} }, 0);
     return;
   }
@@ -3702,6 +3834,7 @@ setStyle(readStoredStyle());
     if(!r.ok) throw new Error('unauthenticated');
     return r.json();
   }).then(function(u){
+    saveLastAccount(u);
     var isAdminUser = !!u.admin;
     if(!isAdminUser && u.status !== 'approved'){
       if(stageEl) stageEl.style.display = 'none';
@@ -3727,8 +3860,10 @@ setStyle(readStoredStyle());
       saveItems(items);
       render();
     }
+    restoreInitialRouteIfAllowed(u);
     try{ fetchAndCacheSegment(); }catch(e){}
   }).catch(function(){
+    syncLoginLinks();
     if(stageEl) stageEl.style.display = 'none';
     if(pendingWrap) pendingWrap.style.display = 'none';
     if(loginWrap) loginWrap.style.display = 'flex';

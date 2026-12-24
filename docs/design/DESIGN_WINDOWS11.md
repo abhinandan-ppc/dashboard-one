@@ -21,7 +21,8 @@ Provide an unmistakably native Windows 11 desktop feel clearly distinct from Mod
   - `--win-acrylic-blur`: `blur(44px) saturate(190%) brightness(1.06)` (floating flyouts, menus, dialogs, headers, and `PM-Yard.html` side/nav chrome)
   - `--win-acrylic-card-blur`: `blur(28px) saturate(165%) brightness(1.04)` (cards, panels, KPI tiles, table wraps, alerts, flow nodes, and inherited `--glass-blur` surfaces across all 16 pages)
   - `--win-acrylic-ctrl-blur`: `blur(18px) saturate(155%) brightness(1.03)` (buttons, inputs, selects, tabs, badges, chips, pills, and table headers)
-  - `--win-acrylic-noise`: subtle `feTurbulence` SVG grain overlay (`opacity='0.032'`)
+  - `--win-acrylic-noise`: monochrome etched-glass `feTurbulence` SVG grain (`baseFrequency='0.88'`, `numOctaves='3'`, `opacity='0.115'` dark / `0.075` light, tiled `160px × 160px`)
+  - `--win-acrylic-sheen`: subtle top-edge frosted luminosity gradient paired with noise across overlays, headers, cards, and KPIs
   - Flat Mica background canvas (`background-image: none`, no radial Bloom gradient behind Mica)
 - **Directional elevation strokes**:
   - `--win-card-stroke`, `--win-divider`, `--win-ctrl-stroke`, `--win-ctrl-bevel` (bottom-weighted in light mode, top-edge lit in dark mode), `--win-input-bottom` (`ControlStrongStrokeColorDefault`).

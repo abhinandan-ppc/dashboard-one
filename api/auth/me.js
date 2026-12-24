@@ -25,6 +25,8 @@ export default async function handler(req) {
     domain: session.domain,
     admin,
     status: user ? user.status : (admin ? 'approved' : 'pending'),
+    allPages: !!(admin || user?.allPages),
+    pages: admin ? null : (Array.isArray(user?.pages) ? user.pages : []),
   }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },

@@ -7,7 +7,10 @@ export default async function handler(req) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const allowedDomains = (process.env.ALLOWED_DOMAIN || '').split(',').map(d => d.trim()).filter(Boolean);
   const redirectUri = `${url.origin}/api/auth/callback`;
-  const next = url.searchParams.get('next') || '/';
+  const rawNext = url.searchParams.get('next') || '/';
+  const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/';
+  const rawHint = (url.searchParams.get('login_hint') || '').trim();
+  const loginHint = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawHint) ? rawHint : '';
   // Signed (HMAC) so the callback can still validate it when the oauth_state
   // cookie is missing/overwritten (second tab, double click, blocked cookies).
   const state = await createSession({ t: 'oauth', next, n: crypto.randomUUID(), exp: Date.now() + 1000 * 60 * 30 });
@@ -18,7 +21,11 @@ export default async function handler(req) {
   authUrl.searchParams.set('response_type', 'code');
   authUrl.searchParams.set('scope', 'openid email profile');
   if (allowedDomains.length === 1) authUrl.searchParams.set('hd', allowedDomains[0]);
-  authUrl.searchParams.set('prompt', 'select_account');
+  if (loginHint) {
+    authUrl.searchParams.set('login_hint', loginHint);
+  } else {
+    authUrl.searchParams.set('prompt', 'select_account');
+  }
   authUrl.searchParams.set('state', state);
 
   // `Secure` must only be set on https — on plain http (local network / http
