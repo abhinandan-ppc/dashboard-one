@@ -3114,18 +3114,18 @@ html[data-theme-style="win11"],
   --win-subtle-hover: color-mix(in srgb, rgba(0, 0, 0, 0.042), rgba(255, 255, 255, 0.0605) var(--td));
   --win-flyout-solid: color-mix(in srgb, #fcfcfc, #2c2c2c var(--td));
 
-  /* WinUI 3 Acrylic & Mica blur tokens */
-  --win-acrylic-blur: blur(44px) saturate(190%) brightness(1.06);
-  --win-acrylic-card-blur: blur(28px) saturate(165%) brightness(1.04);
-  --win-acrylic-ctrl-blur: blur(18px) saturate(155%) brightness(1.03);
-  --win-acrylic-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.7' intercept='-0.35'/%3E%3CfeFuncG type='linear' slope='1.7' intercept='-0.35'/%3E%3CfeFuncB type='linear' slope='1.7' intercept='-0.35'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.115'/%3E%3C/svg%3E");
-  --win-acrylic-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.012) 45%, rgba(0, 0, 0, 0.035) 100%);
+  /* WinUI 3 flat Acrylic tokens (uniform frost + subtle grain, no 3D sheen) */
+  --win-acrylic-blur: blur(44px) saturate(165%);
+  --win-acrylic-card-blur: blur(28px) saturate(150%);
+  --win-acrylic-ctrl-blur: blur(18px) saturate(140%);
+  --win-acrylic-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.7' intercept='-0.35'/%3E%3CfeFuncG type='linear' slope='1.7' intercept='-0.35'/%3E%3CfeFuncB type='linear' slope='1.7' intercept='-0.35'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+  --win-acrylic-sheen: none;
 
-  /* WinUI 3 Elevation Strokes (top-edge lit in dark, bottom-edge weighted in light) */
-  --win-card-stroke: color-mix(in srgb, rgba(0, 0, 0, 0.065), rgba(255, 255, 255, 0.065) var(--td));
+  /* WinUI 3 Flat Hairline Strokes (no directional 3D bevel) */
+  --win-card-stroke: color-mix(in srgb, rgba(0, 0, 0, 0.065), rgba(255, 255, 255, 0.07) var(--td));
   --win-divider: color-mix(in srgb, rgba(0, 0, 0, 0.088), rgba(255, 255, 255, 0.084) var(--td));
-  --win-ctrl-stroke: color-mix(in srgb, rgba(0, 0, 0, 0.072), rgba(255, 255, 255, 0.070) var(--td));
-  --win-ctrl-bevel: color-mix(in srgb, rgba(0, 0, 0, 0.175), rgba(255, 255, 255, 0.105) var(--td));
+  --win-ctrl-stroke: color-mix(in srgb, rgba(0, 0, 0, 0.085), rgba(255, 255, 255, 0.085) var(--td));
+  --win-ctrl-bevel: color-mix(in srgb, rgba(0, 0, 0, 0.115), rgba(255, 255, 255, 0.115) var(--td));
   --win-input-bottom: color-mix(in srgb, rgba(0, 0, 0, 0.45), rgba(255, 255, 255, 0.54) var(--td));
 
   /* Shared surface mappings */
@@ -3358,20 +3358,19 @@ html[data-theme-style="win11"] body :is(
   background: var(--win-card) !important;
   border: 1px solid var(--win-card-stroke) !important;
   border-radius: 8px !important;
-  box-shadow: var(--shadow-xs) !important;
+  box-shadow: none !important;
   backdrop-filter: var(--win-acrylic-card-blur) !important;
   -webkit-backdrop-filter: var(--win-acrylic-card-blur) !important;
-  background-image: var(--win-acrylic-noise), var(--win-acrylic-sheen) !important;
-  background-size: 160px 160px, 100% 100% !important;
-  background-repeat: repeat, no-repeat !important;
+  background-image: var(--win-acrylic-noise) !important;
+  background-size: 160px 160px !important;
+  background-repeat: repeat !important;
 }
 html[data-theme-style="win11"][data-theme="dark"] body :is(
   .card:not(.app-header),
   .glass-card:not(.app-header),
   .panel:not(.app-header)
 ) {
-  border-color: rgba(255, 255, 255, 0.065) !important;
-  border-top-color: rgba(255, 255, 255, 0.095) !important;
+  border-color: var(--win-card-stroke) !important;
 }
 html[data-theme-style="win11"] body .card:not(.app-header):hover {
   background: var(--win-card-hover) !important;
@@ -3383,12 +3382,12 @@ html[data-theme-style="win11"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card) {
   background: var(--win-card) !important;
   border: 1px solid var(--win-card-stroke) !important;
   border-radius: 8px !important;
-  box-shadow: var(--shadow-xs) !important;
+  box-shadow: none !important;
   backdrop-filter: var(--win-acrylic-card-blur) !important;
   -webkit-backdrop-filter: var(--win-acrylic-card-blur) !important;
-  background-image: var(--win-acrylic-noise), var(--win-acrylic-sheen) !important;
-  background-size: 160px 160px, 100% 100% !important;
-  background-repeat: repeat, no-repeat !important;
+  background-image: var(--win-acrylic-noise) !important;
+  background-size: 160px 160px !important;
+  background-repeat: repeat !important;
 }
 html[data-theme-style="win11"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card):hover {
   background: var(--win-card-hover) !important;
@@ -3416,7 +3415,7 @@ html[data-theme-style="win11"] :is(.kpi, .kcard, .kpi-card, .stat-card):is(.inte
 html[data-theme-style="win11"] :is(.app-header, .top-bar) {
   border: 1px solid var(--win-divider) !important;
   border-radius: 8px !important;
-  box-shadow: var(--shadow-xs) !important;
+  box-shadow: none !important;
 }
 html[data-theme-style="win11"] .app-header :is(.top-l, .hdr-r, .h-actions, .top-right) > button,
 html[data-theme-style="win11"] .app-header .theme-menu > button,
@@ -3425,18 +3424,10 @@ html[data-theme-style="win11"] .app-header :is(.app-header-brand-row, .app-heade
   background: var(--win-ctrl-fill) !important;
   color: var(--text-hi) !important;
   border: 1px solid var(--win-ctrl-stroke) !important;
-  border-bottom-color: var(--win-ctrl-bevel) !important;
   border-radius: 4px !important;
   box-shadow: none !important;
   backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
   -webkit-backdrop-filter: var(--win-acrylic-ctrl-blur) !important;
-}
-html[data-theme-style="win11"][data-theme="dark"] .app-header :is(.top-l, .hdr-r, .h-actions, .top-right) > button,
-html[data-theme-style="win11"][data-theme="dark"] .app-header .theme-menu > button,
-html[data-theme-style="win11"][data-theme="dark"] .app-header .h-actions .dropdown-wrapper > button,
-html[data-theme-style="win11"][data-theme="dark"] .app-header :is(.app-header-brand-row, .app-header-filter-actions, .app-header-actions) > button {
-  border-top-color: var(--win-ctrl-bevel) !important;
-  border-bottom-color: var(--win-ctrl-stroke) !important;
 }
 html[data-theme-style="win11"] .app-header :is(.top-l, .hdr-r, .h-actions, .top-right) > button:hover,
 html[data-theme-style="win11"] .app-header .theme-menu > button:hover,
@@ -3447,8 +3438,7 @@ html[data-theme-style="win11"] .app-header :is(.app-header-brand-row, .app-heade
 html[data-theme-style="win11"] .app-header :is(.add-btn:not(.home-btn), .upload-btn, .btn-primary) {
   background: var(--primary) !important;
   color: var(--on-primary) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-bottom-color: rgba(0, 0, 0, 0.25) !important;
+  border: 1px solid transparent !important;
 }
 
 /* ── Signature WinUI 3 SelectorBar / NavigationView Tabs (3px Bottom Accent Bar) ── */
@@ -3491,19 +3481,11 @@ html[data-theme-style="win11"] .action-btn {
   background: var(--win-ctrl-fill);
   color: var(--text-hi);
   border: 1px solid var(--win-ctrl-stroke);
-  border-bottom-color: var(--win-ctrl-bevel);
   border-radius: 4px;
   box-shadow: none;
   font-weight: 500;
   backdrop-filter: var(--win-acrylic-ctrl-blur);
   -webkit-backdrop-filter: var(--win-acrylic-ctrl-blur);
-}
-html[data-theme-style="win11"][data-theme="dark"] button:not([type=range]):not(.app-header .view-tabs button):not(.tab-bar button):not(.tabs button):not(.segmented-control button):not(.seg button):not(.theme-preset-btn),
-html[data-theme-style="win11"][data-theme="dark"] .btn,
-html[data-theme-style="win11"][data-theme="dark"] .m3-button,
-html[data-theme-style="win11"][data-theme="dark"] .action-btn {
-  border-top-color: var(--win-ctrl-bevel);
-  border-bottom-color: var(--win-ctrl-stroke);
 }
 html[data-theme-style="win11"] button:not([type=range]):not(:disabled):not(.app-header .view-tabs button):not(.tab-bar button):not(.tabs button):not(.seg button):hover {
   background: var(--win-ctrl-hover);
@@ -3514,8 +3496,7 @@ html[data-theme-style="win11"] button:not([type=range]):not(:disabled):not(.app-
 html[data-theme-style="win11"] :is(.btn-primary, .primary, .m3-button-primary, #runBtn) {
   background: var(--primary) !important;
   color: var(--on-primary) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-bottom-color: rgba(0, 0, 0, 0.28) !important;
+  border: 1px solid transparent !important;
   border-radius: 4px !important;
   box-shadow: none !important;
 }
@@ -4156,14 +4137,14 @@ html[data-theme-style="neomorph"] {
 }
 html[data-theme-style="neomorph"][data-theme="light"] {--overlay-solid:var(--neo-bg);--overlay-tint:76%}
 html[data-theme-style="win11"] {
-  --overlay-solid:var(--win-flyout-solid);--overlay-tint:64%;--overlay-radius:8px;--overlay-blur:blur(44px) saturate(190%) brightness(1.06);
-  --overlay-shadow:0 12px 32px rgb(0 0 0 / .42),inset 0 1px 0 rgb(255 255 255 / .10);
+  --overlay-solid:var(--win-flyout-solid);--overlay-tint:72%;--overlay-radius:8px;--overlay-blur:blur(44px) saturate(165%);
+  --overlay-shadow:0 8px 24px rgb(0 0 0 / .32);
 }
 html[data-theme-style="win11"][data-theme="light"] {
-  --win-acrylic-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.6' intercept='-0.3'/%3E%3CfeFuncG type='linear' slope='1.6' intercept='-0.3'/%3E%3CfeFuncB type='linear' slope='1.6' intercept='-0.3'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.075'/%3E%3C/svg%3E");
-  --win-acrylic-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.08) 46%, rgba(15, 23, 42, 0.025) 100%);
-  --overlay-solid:var(--win-flyout-solid);--overlay-tint:68%;
-  --overlay-shadow:0 10px 28px rgb(0 0 0 / .16),inset 0 1px 0 rgb(255 255 255 / .80);
+  --win-acrylic-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.6' intercept='-0.3'/%3E%3CfeFuncG type='linear' slope='1.6' intercept='-0.3'/%3E%3CfeFuncB type='linear' slope='1.6' intercept='-0.3'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  --win-acrylic-sheen: none;
+  --overlay-solid:var(--win-flyout-solid);--overlay-tint:78%;
+  --overlay-shadow:0 8px 24px rgb(0 0 0 / .12);
 }
 /* Clean solid Mica canvas in Windows 11 (no radial background gradient) */
 html[data-theme-style="win11"][data-theme] body {
@@ -4463,9 +4444,9 @@ html[data-theme-style] body .app-header{
 }
 html:root[data-theme-style="win11"][data-theme]:not([data-reduce-transparency="1"]) body[class] :is(#hubFrameUserPanel,#themePanel,.theme-panel,.user-panel,.dropdown-panel,.dd-menu,.filterpop,dialog,.modal,.app-header,.top-bar,.detail-drawer,.app-side-drawer,.rake-drill-panel,.page-overview-modal,.fetch-status,.toast,.inspector,.compass,.side-toggle-btn,.view-tabs,.flow-toolbar,.flow-controls,.toolbar,.sheet-sync-panel),
 html[data-theme-style="win11"]:not([data-reduce-transparency="1"]) body :is(#hubFrameUserPanel,#themePanel,.theme-panel,.user-panel,.dropdown-panel,.dd-menu,.filterpop,dialog,.modal,.app-header,.top-bar,.detail-drawer,.app-side-drawer,.rake-drill-panel,.page-overview-modal,.fetch-status,.toast,.inspector,.compass,.side-toggle-btn,.view-tabs,.flow-toolbar,.flow-controls,.toolbar,.sheet-sync-panel){
-  background-image:var(--win-acrylic-noise),var(--win-acrylic-sheen)!important;
-  background-size:160px 160px,100% 100%!important;
-  background-repeat:repeat,no-repeat!important;
+  background-image:var(--win-acrylic-noise)!important;
+  background-size:160px 160px!important;
+  background-repeat:repeat!important;
 }
 html[data-theme-style="win11"] .frame-pill .panel,
 html[data-theme-style="win11"] body.page-grade .hero>.panel:not(.app-header){

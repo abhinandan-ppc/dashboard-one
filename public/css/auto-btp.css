@@ -31,7 +31,7 @@ body.auto-btp{margin:0;background:var(--bg);color:var(--text);font-size:14px}
 :root[data-theme-style="neomorph"] .auto-btp :is(input,select){background:var(--neo-bg);box-shadow:var(--shadow-inset)}
 :root[data-theme-style="neomorph"] .auto-btp button{background:var(--neo-bg);box-shadow:var(--shadow-sm)}
 :root[data-theme-style="neomorph"] .auto-btp :is(.group,.notice,.badge,#status){box-shadow:none;background:var(--neo-bg)}
-:root[data-theme-style="win11"] .auto-btp section{background:var(--win-card);border:1px solid var(--win-card-stroke);border-radius:8px;box-shadow:var(--shadow-xs);backdrop-filter:var(--win-acrylic-card-blur);-webkit-backdrop-filter:var(--win-acrylic-card-blur);background-image:var(--win-acrylic-noise)}
+:root[data-theme-style="win11"] .auto-btp section{background:var(--win-card);border:1px solid var(--win-card-stroke);border-radius:8px;box-shadow:none;backdrop-filter:var(--win-acrylic-card-blur);-webkit-backdrop-filter:var(--win-acrylic-card-blur);background-image:var(--win-acrylic-noise)}
 :root[data-theme-style="win11"] .auto-btp :is(input,select){background:var(--win-ctrl-fill);border:1px solid var(--win-ctrl-stroke);border-bottom:1px solid var(--win-input-bottom);border-radius:4px;backdrop-filter:var(--win-acrylic-ctrl-blur);-webkit-backdrop-filter:var(--win-acrylic-ctrl-blur)}
 :root[data-theme-style="win11"] .auto-btp button{border-radius:4px;backdrop-filter:var(--win-acrylic-ctrl-blur);-webkit-backdrop-filter:var(--win-acrylic-ctrl-blur)}
 :root[data-theme-style="win11"] .auto-btp :is(.group,.notice){background:var(--win-layer);border:1px solid var(--win-card-stroke);border-radius:8px;backdrop-filter:var(--win-acrylic-card-blur);-webkit-backdrop-filter:var(--win-acrylic-card-blur)}
