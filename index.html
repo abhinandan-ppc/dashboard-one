@@ -496,35 +496,57 @@ html[data-theme-style="win11"] .theme-stop-btn { border-radius: 4px !important; 
 .login-box p { font-size: 13px; color: var(--tm); margin-bottom: 24px; line-height: 1.5; }
 .google-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
-  padding: 12px 16px; border-radius: var(--radius-pill); background: #fff; color: #1f1f1f;
-  font-weight: 700; font-size: 14px; text-decoration: none; border: 1px solid rgba(0,0,0,0.12);
-  box-shadow: 0 2px 6px rgba(0,0,0,0.08); transition: box-shadow var(--motion-fast, 110ms) var(--ease-out, ease), transform var(--motion-fast, 110ms) var(--ease-out, ease);
+  padding: 12px 16px; border-radius: var(--radius-pill);
+  background: var(--s3, #202124); color: var(--text-hi, #e8eaed);
+  font-weight: 700; font-size: 14px; text-decoration: none;
+  border: 1px solid var(--bdrHi, rgba(255,255,255,0.18));
+  box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+  transition: background-color var(--motion-fast, 110ms) var(--ease-out, ease), border-color var(--motion-fast, 110ms) var(--ease-out, ease), box-shadow var(--motion-fast, 110ms) var(--ease-out, ease), transform var(--motion-fast, 110ms) var(--ease-out, ease);
 }
-.google-btn:hover { box-shadow: 0 6px 16px rgba(0,0,0,0.14); transform: translateY(-1px); }
+.google-btn:hover { background: var(--s4, #2c2d31); box-shadow: 0 6px 16px rgba(0,0,0,0.28); transform: translateY(-1px); }
 .google-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
 /* Remembered Google account pill (matches Google personalized sign-in button) */
 .google-acct-btn {
   display: none; align-items: center; gap: 10px; width: 100%;
   padding: 7px 14px 7px 8px; margin-bottom: 10px;
-  border-radius: 999px; background: #fff; color: #1f1f1f;
+  border-radius: 999px;
+  background: var(--s3, #202124); color: var(--text-hi, #e8eaed);
   text-decoration: none; text-align: left;
-  border: 1px solid #dadce0;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-  transition: background-color var(--motion-fast, 110ms) var(--ease-out, ease), box-shadow var(--motion-fast, 110ms) var(--ease-out, ease), transform var(--motion-fast, 110ms) var(--ease-out, ease);
+  border: 1px solid var(--bdrHi, rgba(255,255,255,0.18));
+  box-shadow: 0 1px 3px rgba(0,0,0,0.16);
+  transition: background-color var(--motion-fast, 110ms) var(--ease-out, ease), border-color var(--motion-fast, 110ms) var(--ease-out, ease), box-shadow var(--motion-fast, 110ms) var(--ease-out, ease), transform var(--motion-fast, 110ms) var(--ease-out, ease);
 }
 .google-acct-btn.show { display: flex; }
-.google-acct-btn:hover { background: #f8fafc; box-shadow: 0 4px 12px rgba(0,0,0,0.12); transform: translateY(-1px); }
+.google-acct-btn:hover { background: var(--s4, #2c2d31); box-shadow: 0 4px 12px rgba(0,0,0,0.24); transform: translateY(-1px); }
 .google-acct-avatar {
   width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
-  object-fit: cover; background: #0ea5e9; color: #fff;
+  object-fit: cover; background: var(--primary, #0ea5e9); color: var(--on-primary, #fff);
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 12px; font-weight: 700; overflow: hidden;
 }
 .google-acct-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .google-acct-meta { flex: 1 1 auto; min-width: 0; line-height: 1.25; }
-.google-acct-title { font-size: 12.5px; font-weight: 600; color: #1f1f1f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.google-acct-email { font-size: 11px; color: #5f6368; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.google-acct-title { font-size: 12.5px; font-weight: 600; color: var(--text-hi, #e8eaed); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.google-acct-email { font-size: 11px; color: var(--dim, #9aa0a6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .google-acct-g { width: 18px; height: 18px; flex-shrink: 0; }
+html[data-theme="light"] :is(.google-btn, .google-acct-btn) {
+  background: #ffffff; color: #1f1f1f;
+  border-color: #dadce0;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+}
+html[data-theme="light"] :is(.google-btn, .google-acct-btn):hover {
+  background: #f8fafc;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.12);
+}
+html[data-theme="light"] .google-acct-title { color: #1f1f1f; }
+html[data-theme="light"] .google-acct-email { color: #5f6368; }
+html[data-theme="dark"] :is(.google-btn, .google-acct-btn) {
+  background: var(--win-ctrl-fill, #202124); color: var(--text-hi, #e8eaed);
+  border-color: var(--win-ctrl-stroke, rgba(255,255,255,0.16));
+}
+html[data-theme="dark"] :is(.google-btn, .google-acct-btn):hover {
+  background: var(--win-ctrl-hover, #2c2d31);
+}
 .login-target-note {
   display: none; margin: -10px 0 16px; padding: 6px 12px; border-radius: 999px;
   font-size: 11.5px; font-weight: 600; color: var(--primary);
@@ -533,8 +555,13 @@ html[data-theme-style="win11"] .theme-stop-btn { border-radius: 4px !important; 
 }
 .login-target-note.show { display: inline-block; }
 html[data-theme-style="classic"] :is(.google-btn, .google-acct-btn, .login-target-note) { border-radius: 0 !important; }
-html[data-theme-style="win11"] :is(.google-btn, .google-acct-btn, .login-target-note) { border-radius: 4px !important; }
-html[data-theme-style="neomorph"] .google-acct-btn { box-shadow: 4px 4px 10px rgba(0,0,0,0.16), -2px -2px 6px rgba(255,255,255,0.6); border-color: transparent; }
+html[data-theme-style="win11"] :is(.google-btn, .google-acct-btn, .login-target-note) { border-radius: 4px !important; box-shadow: none !important; }
+html[data-theme-style="neomorph"] :is(.google-btn, .google-acct-btn) {
+  background: var(--neo-bg); border-color: transparent; box-shadow: var(--shadow-sm);
+}
+html[data-theme-style="neomorph"] :is(.google-btn, .google-acct-btn):hover {
+  background: var(--neo-bg); box-shadow: var(--neo-glow-hover-btn);
+}
 
 .stage { width: 100%; max-width: none; margin: 0; padding: calc(var(--frame-top, 88px) + 12px) var(--page-gutter) 60px; }
 .stage-hd { margin-bottom: 20px; }
