@@ -108,10 +108,25 @@ async function readStore(token) {
       cache: 'no-store',
       signal: AbortSignal.timeout(8000),
     });
-    if (r.status === 404) return { data: { entries: {}, day: '', month: '', daily: 0, monthly: 0 }, etag: null };
+    if (r.status === 404) {
+      // Keep both stores active: fall back to Vercel Blob if Cloudflare D1
+      // doesn't have the geocode dictionary yet.
+      if (token) {
+        try {
+          const vb = await readVercelStore(token);
+          if (vb && vb.data && Object.keys(vb.data.entries || {}).length) {
+            return { data: vb.data, etag: null };
+          }
+        } catch { /* Vercel Blob blocked or unavailable */ }
+      }
+      return { data: { entries: {}, day: '', month: '', daily: 0, monthly: 0 }, etag: null };
+    }
     if (!r.ok || !r.headers.get('etag')) throw new Error('Shared location cache unavailable');
     return { data: await r.json(), etag: r.headers.get('etag') };
   }
+  return readVercelStore(token);
+}
+async function readVercelStore(token) {
   const id = token.split('_')[3];
   // Private Blob's supported origin-read flag. Random query strings and fetch
   // no-store do not bypass its CDN; stale ETags break conditional reservations.
