@@ -13,6 +13,9 @@ const EMBEDDED_CHILD_PAGES = new Set([
   'SMS Heat Planner Daily.html',
   'SMS Heat Planner Monthly.html',
 ]);
+const SYSTEM_ERROR_PAGES = new Set([
+  '404.html',
+]);
 
 const pages = (await readdir(root))
   .filter((name) => name.endsWith('.html'))
@@ -42,6 +45,14 @@ test('shared theme defines one mobile-header role contract', async () => {
 });
 
 for (const page of pages) {
+  if (SYSTEM_ERROR_PAGES.has(page)) {
+    test(`${page} stays a standalone error page loading shared theme tokens`, async () => {
+      const html = await read(page);
+      assert.match(html, /rel=["']stylesheet["'][^>]*href=["'][^"']*theme\.css/, `${page} must load the shared theme stylesheet`);
+      assert.equal(appHeaderTags(html).length, 0, `${page} must stay a focused error card without an app header`);
+    });
+    continue;
+  }
   if (EMBEDDED_CHILD_PAGES.has(page)) {
     test(`${page} stays an embedded child without a standalone header`, async () => {
       const html = await read(page);

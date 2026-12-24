@@ -1,5 +1,6 @@
 import { verifySession, readCookie } from './api/_session.js';
 import { resolveAccess, DEV_HOSTS, CHILD_PAGE_PARENTS, KNOWN_PAGES } from './api/_acl.js';
+import { renderErrorPage } from './api/_error-page.js';
 
 // The root page and index.html render unauthenticated too — they show their
 // own login box and call /api/auth/me client-side. Every other page (the
@@ -24,34 +25,20 @@ export const config = {
   ],
 };
 
-function esc(s) {
-  return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] || c));
-}
-
-function denyPage(title, message, status) {
-  const html = `<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(title)}</title>
-<style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
-    font-family: 'DM Sans', system-ui, -apple-system, Segoe UI, sans-serif; background: #0f172a; color: #f8fafc; padding: 24px; }
-  .card { max-width: 420px; width: 100%; background: rgba(30,41,59,0.75); border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 22px; padding: 36px 32px; text-align: center; box-shadow: 0 10px 40px rgba(2,6,23,0.4); }
-  h1 { font-size: 19px; margin: 0 0 12px; color: #f87171; }
-  p { font-size: 13.5px; color: #94a3b8; line-height: 1.6; margin: 0 0 10px; }
-  a { display: inline-block; margin-top: 18px; padding: 10px 20px; border-radius: 999px; background: #8dcdff;
-    color: #00344f; font-weight: 700; font-size: 13px; text-decoration: none; }
-</style></head>
-<body>
-  <div class="card">
-    <h1>${esc(title)}</h1>
-    <p>${esc(message)}</p>
-    <a href="/">Back to hub</a>
-  </div>
-</body></html>`;
-  return new Response(html, { status: status || 403, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+function denyPage(title, message, status, opts = {}) {
+  const codeNum = status || 403;
+  return renderErrorPage({
+    status: codeNum,
+    code: `${codeNum} · ${opts.codeLabel || (codeNum >= 500 ? 'Server Error' : 'Access Restricted')}`,
+    tone: opts.tone || (codeNum >= 500 ? 'danger' : 'warning'),
+    icon: opts.icon || (codeNum >= 500 ? 'alert' : 'lock'),
+    title,
+    message,
+    meta: opts.meta || '',
+    detail: opts.detail || '',
+    primaryAction: opts.primaryAction || { label: 'Back to Dashboard One', href: '/' },
+    secondaryAction: opts.secondaryAction || null,
+  });
 }
 
 export default async function middleware(req) {
@@ -93,13 +80,23 @@ export default async function middleware(req) {
     if (admin) return; // admins (env-configured or promoted) have full access everywhere, including dev previews
 
     if (isAdminArea) {
-      return denyPage('Admins only', "This area is restricted to administrators.");
+      return denyPage('Admins only', 'This area is restricted to Dashboard One administrators.', 403, {
+        codeLabel: 'Admin Required',
+        tone: 'danger',
+        icon: 'shield',
+        meta: email,
+        secondaryAction: { label: 'Switch account', href: `/api/auth/login?next=${encodeURIComponent(url.pathname + url.search)}` },
+      });
     }
 
     if (DEV_HOSTS.includes(url.hostname)) {
       const devOk = !!(user && user.status === 'approved' && user.devAccess);
       if (!devOk) {
-        return denyPage('Preview access restricted', "You don't have access to this preview deployment yet. Ask the administrator to grant dev access.");
+        return denyPage('Preview access restricted', "You don't have access to this preview deployment yet. Ask the administrator to grant dev access.", 403, {
+          codeLabel: 'Preview Locked',
+          meta: email,
+          secondaryAction: { label: 'Switch account', href: `/api/auth/login?next=${encodeURIComponent(url.pathname + url.search)}` },
+        });
       }
     }
 
@@ -107,9 +104,16 @@ export default async function middleware(req) {
     const knownPage = KNOWN_PAGES.includes(grantPath);
     const allowed = !!(user && user.status === 'approved' && knownPage && (user.allPages || (user.pages || []).includes(grantPath)));
     if (!allowed) {
-      return denyPage('Access pending', "Your account is registered but doesn't have access to this page yet. Ask the administrator to approve it.");
+      return denyPage('Access pending', "Your account is registered, but it doesn't have access to this page yet. Ask the administrator to approve it.", 403, {
+        codeLabel: 'Access Needed',
+        meta: `${email} → ${grantPath}`,
+        secondaryAction: { label: 'Switch account', href: `/api/auth/login?next=${encodeURIComponent(url.pathname + url.search)}` },
+      });
     }
   } catch (e) {
-    return denyPage('Something went wrong', 'Unexpected error while checking access: ' + (e && e.message ? e.message : String(e)), 500);
+    return denyPage('Something went wrong', 'We hit an unexpected issue while checking access to this page.', 500, {
+      detail: e && e.message ? e.message : String(e),
+      secondaryAction: { label: 'Retry', href: url.pathname + url.search },
+    });
   }
 }

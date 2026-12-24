@@ -1,14 +1,29 @@
 import { createSession, redirectWithCookies } from '../_session.js';
+import { renderErrorPage } from '../_error-page.js';
 
 export const config = { runtime: 'edge' };
 
 export default async function handler(req) {
   const url = new URL(req.url);
   const clientId = process.env.GOOGLE_CLIENT_ID;
+  const sessionSecret = process.env.SESSION_SECRET;
   const allowedDomains = (process.env.ALLOWED_DOMAIN || '').split(',').map(d => d.trim()).filter(Boolean);
   const redirectUri = `${url.origin}/api/auth/callback`;
   const rawNext = url.searchParams.get('next') || '/';
   const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/';
+  if (!clientId || !sessionSecret) {
+    return renderErrorPage({
+      status: 503,
+      code: '503 · Sign-In Unavailable',
+      tone: 'warning',
+      icon: 'lock',
+      title: 'Google sign-in is not configured',
+      message: 'This environment is missing its Google OAuth or session configuration, so we stopped here instead of redirecting to a Google error page.',
+      detail: 'Ask the administrator to verify GOOGLE_CLIENT_ID and SESSION_SECRET on this deployment.',
+      primaryAction: { label: 'Back to Dashboard One', href: '/' },
+      secondaryAction: { label: 'Retry', href: `/api/auth/login?next=${encodeURIComponent(next)}` },
+    });
+  }
   const rawHint = (url.searchParams.get('login_hint') || '').trim();
   const loginHint = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawHint) ? rawHint : '';
   // Signed (HMAC) so the callback can still validate it when the oauth_state
