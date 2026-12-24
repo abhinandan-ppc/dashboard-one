@@ -9,28 +9,40 @@ Industrial planning, yard management and logistics dashboards for Jindal Steel A
 | Production | [pmppc.vercel.app](https://pmppc.vercel.app) | `main` |
 | Development | [pmppc-dev.vercel.app](https://pmppc-dev.vercel.app) | `dev` |
 
-Commit day-to-day work to `dev`. Review the development deployment before promoting it to production. Promote changes by merging `dev` into `main`; do not force-push or rewrite shared history. Pushing a connected branch triggers its configured Vercel deployment.
+Commit day-to-day work to `dev`. Review the development deployment before promoting it to production. **`Plate-Mill-Orderbook-Studio.html` and `Plate-Tracker.html` are intentionally kept off `main`** (`3965863` on `main`), so promote changes to `main` by cherry-picking commits onto `origin/main` rather than running a blind `dev` → `main` merge (and never merge `main` → `dev`, which would delete both pages from `dev`). Do not force-push or rewrite shared history. Pushing a connected branch triggers its configured Vercel deployment.
 
 ## Dashboards
 
-| Page | Purpose |
-| --- | --- |
-| `index.html` | Hub, authentication, shared theme controls and sheet synchronization |
-| `PM-Yard.html` | Yard visualization, inventory summaries and management controls |
-| `Rake-Planner.html` | Rake prediction, order details, planning and wagon loading |
-| `Truck-Dashboard.html` | Truck logistics and order tracking |
-| `Plate-Tracker.html` | Plate tracking and workbook-based stock views |
-| `Plate-Tagging-Tool.html` | Plate tagging and order/grade matching |
-| `Order-Status-Report.html` | Order status reporting |
-| `Grade-Clubbing-Matrix.html` | Grade compatibility and clubbing |
-| `SMS-Heat-Planner.html` | SMS heat planning |
-| `SMS Heat Planner Daily.html` | Daily heat planning |
-| `SMS Heat Planner Monthly.html` | Monthly heat planning |
-| `VDO-Generator.html` | VDO generation |
-| `admin.html` | Access administration |
+| Page | Purpose | Branch notes |
+| --- | --- | --- |
+| `index.html` | Hub, authentication, shared theme controls and sheet synchronization | Both branches |
+| `PM-Yard.html` | Yard visualization, inventory summaries and management controls | Both branches |
+| `Rake-Planner.html` | Rake prediction, order details, planning and wagon loading | Both branches |
+| `Truck-Dashboard.html` | Truck logistics and order tracking | Both branches |
+| `Plate-Mill-Orderbook-Studio.html` | 3D TPH Cloud, Orderbook, MOQ Std Map, TPH Pulse and Roll Coach | `dev` only (kept off `main`) |
+| `Plate-Tracker.html` | Plate tracking and workbook-based stock views | `dev` only (kept off `main`) |
+| `Plate-Tagging-Tool.html` | Plate tagging and order/grade matching | Both branches |
+| `Thickness-Tolerance.html` | Plate thickness tolerance lookup and batch calculator | Both branches |
+| `Auto-BTP.html` | Auto BTR / BTP scheduling and monitoring | Both branches |
+| `Order-Status-Report.html` | Order status reporting | Both branches |
+| `Grade-Clubbing-Matrix.html` | Grade compatibility and clubbing | Both branches |
+| `SMS-Heat-Planner.html` | SMS heat planning shell (hosts Daily and Monthly tabs) | Both branches |
+| `SMS Heat Planner Daily.html` | Daily heat planning (embedded tab) | Both branches |
+| `SMS Heat Planner Monthly.html` | Monthly heat planning (embedded tab) | Both branches |
+| `VDO-Generator.html` | VDO generation | Both branches |
+| `admin.html` | Access administration | Both branches |
+| `404.html` | Branded theme-aware 404 fallback page | Both branches |
 
 ## Latest interface updates
 
+- **Windows 11 (`win11`) Fluent 2 theme**: Added as the fourth theme preset alongside Modern Glass, Classic (SAP), and Neomorphism (`docs/design/DESIGN_WINDOWS11.md`). Uses flat native Mica surfaces (radial background gradient removed), uniform flat 1px hairline strokes (3D shaded acrylic sheen gradients, directional bevel borders, inset top rim highlights, and resting card drop shadows removed), `4px` control / `8px` card geometry, native flat `4px` Home/Refresh/Theme/User header buttons on both the Hub and embedded pages (synced live on theme-style switch), and a clean flat Mica splash background on expanding page loaders (no magnified noise tile).
+- **Theme brightness & blur**: Removed the Black (AMOLED) stop so Light (`0`) → Dark (`100`) is the full range across all 4 themes. Upgraded backdrop blur and GPU-composited per-theme motion tokens (`transform`/`opacity`/`scale`/`translate`) across cards, menus, dialogs, and controls.
+- **Custom branded error & redirect pages**: Replaced plain-text/default browser and Google error responses with theme-aware pages via `api/_error-page.js` and `404.html` covering `404`, `400` expired OAuth state, `401` token/claims errors, `403` cancelled/org-denied/pending/admin-only access, `405` browser sign-out confirmation (`POST`), and `503` sign-in unavailable.
+- **Deep-link Google login & themed sign-in pills**: Fixed Google OAuth `403` errors when opening deep links (e.g. `/#/Auto-BTP.html`) before signing in by deferring iframe navigation until auth succeeds and preserving the full `next` route. Added a one-click remembered Google account pill with avatar and `login_hint`. Both Google sign-in pills (`.google-acct-btn` and `.google-btn`) now automatically match dark and light modes across all 4 themes.
+- **SMS Heat Planner table alignment**: Removed the reserved right-side `scrollbar-gutter: stable` strip and `overflow-y: auto` on `.table-wrap` / `.table-responsive` in `SMS Heat Planner Daily.html` and `SMS Heat Planner Monthly.html` so table headers, row dividers, and the `TOTAL (Active)` footer sit flush to the rounded frame, with full `Remarks / Bottleneck Reason` visibility at `1440px`.
+- **MOQ Std Map & matrix redesign (`dev`)**: Redesigned `table.hm` and `table.mx` across all 4 themes in `Plate-Mill-Orderbook-Studio.html`.
+- **PM Yard & Rake Planner polish**: Refined PM Yard left/right menu expand/collapse SVG chevron tabs and removed the floating drag hint bar; fixed stacked `.rake-entry` card blur and toggle styling in Rake Planner.
+- **Cache busting**: `index.html` links `public/css/theme.css?v=20261224-14`.
 - Refreshing an open dashboard targets its configured sheet dependencies instead of refreshing every source.
 - Shared edge overscroll stretches the scrollable content and returns it to rest.
 - Rake Predictor separates regions into their own sections, with adaptive siding-card columns and larger rake names.
@@ -42,13 +54,13 @@ Commit day-to-day work to `dev`. Review the development deployment before promot
 - PM Yard inventory readouts remain flat instead of receiving generic card glow/tilt. Classic and Neomorph menus use opaque surfaces and theme-specific controls.
 - PM Yard's Modern (Glassmorphism) menus retain translucent backgrounds and backdrop blur; opaque overrides are scoped to Classic and Neomorph.
 
-Theme styling is shared through `theme.css` and initialized by `theme-boot.js`. Edge overscroll lives in `edge-stretch.js`. See `DESIGN-CONTEXT.md` and the theme-specific design documents before changing presentation.
+Theme styling is shared through `public/css/theme.css` and initialized by `public/js/theme-boot.js`. Edge overscroll lives in `edge-stretch.js`. See `DESIGN-CONTEXT.md` and the theme-specific design documents (`docs/design/DESIGN_*.md`) before changing presentation.
 
 ## Architecture
 
 The frontend consists of standalone HTML pages and shared JavaScript/CSS. Some pages, including Rake Planner, use browser-loaded React and Babel; there is no frontend build step.
 
-Server-side routes live in `api/`, with Google OAuth and session handling in `api/auth/` and `api/_session.js`. `middleware.js` protects routes, while the hub checks the session to show its sign-in/user menu. Access policies also depend on the configured domain and application permissions.
+Server-side routes live in `api/`, with Google OAuth and session handling in `api/auth/` and `api/_session.js`, and shared branded error/redirect HTML rendering in `api/_error-page.js`. `middleware.js` protects routes, while the hub checks the session to show its sign-in/user menu. Access policies also depend on the configured domain and application permissions.
 
 `package.json` requires Node.js 18 or newer and declares `@vercel/functions`. It currently defines no npm scripts.
 
@@ -203,8 +215,16 @@ database PC (`database/run-agent.cmd`, started by `run-gateway.cmd` at logon).
 
 ## Verification and repository scope
 
-Before release, check all three themes in light and dark modes at mobile and desktop widths. Exercise sheet refresh, Rake Predictor region layout, details search/close, combine selection, keyboard focus and PM Yard menus.
+Before release, check all four themes (`modern`, `classic`, `neomorph`, `win11`) in light and dark modes at mobile and desktop widths. Exercise sheet refresh, deep-link Google login, custom error/redirect pages, Rake Predictor region layout, details search/close, combine selection, keyboard focus, SMS Heat Planner table alignment and PM Yard menus.
 
-Local diagnostics and fixtures are intentionally ignored and are not shipped with this repository. The current checkout has no tracked CI workflow or npm test script; do not assume an automated deployment gate exists. The latest local Rake Predictor run passed 12 theme/viewport combinations. The broader responsive suite passed 65 of 66 checks, with an unresolved PM Yard KPI styling assertion.
+Run the tracked mobile-header contract test:
+
+```sh
+node --test test/mobile-header-audit.test.mjs
+```
+
+Current pass counts: **19/19** on `dev` (includes `Plate-Mill-Orderbook-Studio.html` and `Plate-Tracker.html`) and **17/17** on `main` (both pages intentionally excluded).
+
+Local diagnostics and fixtures are intentionally ignored and are not shipped with this repository. The current checkout has no tracked CI workflow or npm test script; do not assume an automated deployment gate exists.
 
 The repository tracks application runtime, API code, this README, the design-context documents and the skills lockfile. Keep `.env*`, service-account keys, production workbooks, local tools and screenshot artifacts out of commits. `skills-lock.json` records agent-skill sources; the installed `.agents/` directory remains local.
