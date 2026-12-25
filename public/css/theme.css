@@ -3099,20 +3099,25 @@ html[data-theme-style="win11"],
   /* WinUI 3 fast decelerate motion curve (zero bouncy overshoot) */
   --win-ease: cubic-bezier(0, 0, 0, 1);
 
-  /* Mica base & WinUI 3 Layer / Card Fills (light <-> dark ramp) */
+  /* Mica base & WinUI 3 Layer / Card Fills (crisp layered depth in light & dark) */
   --win-mica: color-mix(in srgb,
-    color-mix(in srgb, #e8ecf1 95%, hsl(var(--ah) min(var(--as), 48%) 90%)),
-    color-mix(in srgb, #202020 96%, hsl(var(--ah) min(var(--as), 36%) 15%)) var(--td)
+    color-mix(in srgb, #e5eaf1 94%, hsl(var(--ah) min(var(--as), 52%) 89%)),
+    color-mix(in srgb, #1c1d21 95%, hsl(var(--ah) min(var(--as), 38%) 16%)) var(--td)
   );
-  --win-layer: color-mix(in srgb, rgba(255, 255, 255, 0.62), rgba(58, 58, 58, 0.30) var(--td));
-  --win-card: color-mix(in srgb, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.052) var(--td));
-  --win-card-solid: color-mix(in srgb, #ffffff, #2b2b2b var(--td));
-  --win-card-hover: color-mix(in srgb, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.084) var(--td));
-  --win-ctrl-fill: color-mix(in srgb, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.0605) var(--td));
-  --win-ctrl-hover: color-mix(in srgb, rgba(244, 246, 249, 0.92), rgba(255, 255, 255, 0.0837) var(--td));
-  --win-ctrl-pressed: color-mix(in srgb, rgba(232, 236, 242, 0.90), rgba(255, 255, 255, 0.0326) var(--td));
-  --win-subtle-hover: color-mix(in srgb, rgba(0, 0, 0, 0.055), rgba(255, 255, 255, 0.0605) var(--td));
-  --win-flyout-solid: color-mix(in srgb, #fcfcfc, #2c2c2c var(--td));
+  --win-layer: color-mix(in srgb, rgba(244, 246, 250, 0.78), rgba(46, 48, 54, 0.48) var(--td));
+  --win-card: color-mix(in srgb, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.064) var(--td));
+  --win-card-solid: color-mix(in srgb, #ffffff, #292a2f var(--td));
+  --win-card-hover: color-mix(in srgb, #ffffff, rgba(255, 255, 255, 0.098) var(--td));
+  --win-ctrl-fill: color-mix(in srgb, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.072) var(--td));
+  --win-ctrl-hover: color-mix(in srgb, rgba(247, 249, 252, 0.98), rgba(255, 255, 255, 0.102) var(--td));
+  --win-ctrl-pressed: color-mix(in srgb, rgba(232, 237, 244, 0.96), rgba(255, 255, 255, 0.042) var(--td));
+  --win-subtle-hover: color-mix(in srgb, rgba(15, 23, 42, 0.055), rgba(255, 255, 255, 0.072) var(--td));
+  --win-flyout-solid: color-mix(in srgb, #fcfdfe, #2c2d32 var(--td));
+  --win-card-shadow: color-mix(in srgb,
+    0 2px 6px rgba(15, 23, 42, 0.05),
+    0 2px 8px rgba(0, 0, 0, 0.28) var(--td)
+  );
+  --win-card-hover-shadow: 0 6px 18px rgb(15 23 42 / calc(0.08 + 0.24 * var(--tdsn)));
 
   /* WinUI 3 flat Acrylic tokens (uniform frost + subtle grain, no 3D sheen) */
   --win-acrylic-blur: blur(44px) saturate(165%);
@@ -3218,11 +3223,11 @@ html[data-theme-style="win11"],
   --glass-bg-hover: var(--win-card-hover);
 
   /* Crisp minimal Fluent elevation shadows */
-  --shadow-xs: 0 1px 2px rgb(0 0 0 / calc(0.04 + 0.14 * var(--tdsn)));
-  --shadow-sm: 0 2px 4px rgb(0 0 0 / calc(0.05 + 0.18 * var(--tdsn)));
-  --shadow-md: 0 4px 10px rgb(0 0 0 / calc(0.08 + 0.22 * var(--tdsn)));
-  --shadow-lg: 0 8px 16px rgb(0 0 0 / calc(0.14 + 0.22 * var(--tdsn)));
-  --shadow-xl: 0 16px 32px rgb(0 0 0 / calc(0.18 + 0.26 * var(--tdsn)));
+  --shadow-xs: 0 1px 2px rgb(15 23 42 / calc(0.04 + 0.14 * var(--tdsn)));
+  --shadow-sm: 0 2px 6px rgb(15 23 42 / calc(0.06 + 0.18 * var(--tdsn)));
+  --shadow-md: 0 4px 12px rgb(15 23 42 / calc(0.09 + 0.22 * var(--tdsn)));
+  --shadow-lg: 0 10px 22px rgb(15 23 42 / calc(0.14 + 0.24 * var(--tdsn)));
+  --shadow-xl: 0 18px 38px rgb(15 23 42 / calc(0.18 + 0.28 * var(--tdsn)));
   --shadow-inset: none;
 
   --input-bg: var(--win-ctrl-fill);
@@ -3371,7 +3376,7 @@ html[data-theme-style="win11"] body :is(
   background: var(--win-card) !important;
   border: 1px solid var(--win-card-stroke) !important;
   border-radius: 8px !important;
-  box-shadow: none !important;
+  box-shadow: 0 1px 4px rgb(15 23 42 / calc(0.045 + 0.18 * var(--tdsn))) !important;
   backdrop-filter: var(--win-acrylic-card-blur) !important;
   -webkit-backdrop-filter: var(--win-acrylic-card-blur) !important;
   background-image: var(--win-acrylic-noise) !important;
@@ -3387,7 +3392,8 @@ html[data-theme-style="win11"][data-theme="dark"] body :is(
 }
 html[data-theme-style="win11"] body .card:not(.app-header):hover {
   background: var(--win-card-hover) !important;
-  border-color: var(--win-ctrl-bevel) !important;
+  border-color: color-mix(in srgb, var(--primary) 38%, var(--win-ctrl-bevel)) !important;
+  box-shadow: var(--win-card-hover-shadow) !important;
 }
 /* Expanding splash card scales 8-10x to cover the viewport; keep it flat
    Mica with no tiled acrylic noise so the grain never magnifies into blotches. */
@@ -3401,11 +3407,12 @@ html[data-theme-style="win11"] body .card-clone {
 }
 
 /* KPI Cards — clean WinUI 3 Settings / Task Manager tiles (8px corners) */
+/* Subtle Fluent 2 elevation on cards & KPI tiles */
 html[data-theme-style="win11"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card) {
   background: var(--win-card) !important;
   border: 1px solid var(--win-card-stroke) !important;
   border-radius: 8px !important;
-  box-shadow: none !important;
+  box-shadow: 0 1px 4px rgb(15 23 42 / calc(0.045 + 0.18 * var(--tdsn))) !important;
   backdrop-filter: var(--win-acrylic-card-blur) !important;
   -webkit-backdrop-filter: var(--win-acrylic-card-blur) !important;
   background-image: var(--win-acrylic-noise) !important;
@@ -3414,6 +3421,8 @@ html[data-theme-style="win11"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card) {
 }
 html[data-theme-style="win11"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card):hover {
   background: var(--win-card-hover) !important;
+  border-color: color-mix(in srgb, var(--primary) 32%, var(--win-ctrl-bevel)) !important;
+  box-shadow: var(--win-card-hover-shadow) !important;
 }
 html[data-theme-style="win11"] :is(.kpi, .kcard, .kpi-card, .stat-card):is(.intent-warning, [data-intent="warning"], .warning) {
   border-left: 3px solid var(--danger) !important;
@@ -3434,11 +3443,14 @@ html[data-theme-style="win11"] :is(.kpi, .kcard, .kpi-card, .stat-card):is(.inte
   color: var(--success) !important;
 }
 
-/* ── WinUI 3 Window Command Header (8px OverlayCornerRadius, hairline stroke) ── */
+/* ── WinUI 3 Window Command Header (8px OverlayCornerRadius, crisp layered acrylic) ── */
 html[data-theme-style="win11"] :is(.app-header, .top-bar) {
+  background: color-mix(in srgb, var(--win-flyout-solid) 92%, transparent) !important;
   border: 1px solid var(--win-divider) !important;
   border-radius: 8px !important;
-  box-shadow: none !important;
+  box-shadow: 0 2px 10px rgb(15 23 42 / calc(0.06 + 0.20 * var(--tdsn))) !important;
+  backdrop-filter: var(--win-acrylic-blur) !important;
+  -webkit-backdrop-filter: var(--win-acrylic-blur) !important;
 }
 html[data-theme-style="win11"] .app-header :is(.top-l, .hdr-r, .h-actions, .top-right) > button,
 html[data-theme-style="win11"] .app-header .theme-menu > button,
@@ -3565,9 +3577,11 @@ html[data-theme-style="win11"] button:not([type=range]):not(:disabled):not(.app-
 html[data-theme-style="win11"] :is(.btn-primary, .primary, .m3-button-primary, #runBtn) {
   background: var(--primary) !important;
   color: var(--on-primary) !important;
-  border: 1px solid transparent !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.26) !important;
   border-radius: 4px !important;
-  box-shadow: none !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12) !important;
+  font-weight: 600 !important;
 }
 html[data-theme-style="win11"] :is(.btn-primary, .primary, .m3-button-primary, #runBtn):hover:not(:disabled) {
   background: var(--primary-hover) !important;
