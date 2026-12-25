@@ -315,9 +315,7 @@ input { font: inherit; color: inherit; }
    whole panel, "Accent colour" read as a caption for the theme row. */
 .theme-field { display: flex; flex-direction: column; gap: 8px; }
 .theme-panel-label { font-size: 11px; font-weight: 700; color: var(--tm); text-transform: uppercase; letter-spacing: 0.4px; }
-.theme-preset-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.theme-preset-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   background: var(--input-bg);
   padding: 4px;
@@ -1621,11 +1619,7 @@ html[data-reduce-transparency="1"] .intro--carbon .intro-shutter{
                 <svg viewBox="0 0 24 24" aria-hidden="true" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
                 <span>Material 3</span>
               </button>
-              <button type="button" class="theme-preset-btn" id="presetClassicBtn" data-style="classic" title="Classic Enterprise Theme">
-                <svg viewBox="0 0 24 24" aria-hidden="true" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
-                <span>Classic</span>
-              </button>
-              <button type="button" class="theme-preset-btn" id="presetCarbonBtn" data-style="carbon" title="Carbon — flat architectural grid, 0px corners, crisp 1px borders">
+              <button type="button" class="theme-preset-btn" id="presetCarbonBtn" data-style="carbon" title="Carbon — Classic enterprise structure + sharp 0px flat grid">
                 <svg viewBox="0 0 24 24" aria-hidden="true" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
                 <span>Carbon</span>
               </button>
@@ -3327,22 +3321,24 @@ var STYLE_KEY = "jspl-hub-theme-style";
 var STYLE_KEY_V2 = "jspl-hub-theme-style-v2";
 
 function isValidStyle(s){
-  return s === "modern" || s === "classic" || s === "carbon" || s === "win11";
+  return s === "modern" || s === "carbon" || s === "win11";
 }
 
 function readStoredStyle(){
   var s = null;
   try{ s = localStorage.getItem(STYLE_KEY_V2); }catch(e){}
-  if(s === "classic" || s === "carbon" || s === "win11" || s === "modern") return s;
+  if(s === "classic" || s === "neomorph") return "carbon";
+  if(s === "carbon" || s === "win11" || s === "modern") return s;
   try{ s = localStorage.getItem(STYLE_KEY); }catch(e){}
-  if(s === "classic" || s === "carbon" || s === "win11") return s;
+  if(s === "classic" || s === "neomorph") return "carbon";
+  if(s === "carbon" || s === "win11") return s;
   return "modern";
 }
 
 var currentStyle = readStoredStyle();
 
 function applyStyleOnly(s){
-  currentStyle = (s === "classic" || s === "carbon" || s === "win11") ? s : "modern";
+  currentStyle = (s === "classic" || s === "neomorph") ? "carbon" : ((s === "carbon" || s === "win11") ? s : "modern");
   if(currentStyle === "classic" || currentStyle === "carbon" || currentStyle === "win11"){
     root.setAttribute("data-theme-style", currentStyle);
   } else {
@@ -3354,7 +3350,7 @@ function applyStyleOnly(s){
 }
 
 function setStyle(s){
-  currentStyle = (s === "classic" || s === "carbon" || s === "win11") ? s : "modern";
+  currentStyle = (s === "classic" || s === "neomorph") ? "carbon" : ((s === "carbon" || s === "win11") ? s : "modern");
   try{ localStorage.setItem(STYLE_KEY_V2, currentStyle); }catch(e){}
   // Only mirror presets understood by legacy tabs onto STYLE_KEY so an older
   // open tab cannot coerce "win11" back to "modern" and ping-pong it here.
