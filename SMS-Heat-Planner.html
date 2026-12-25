@@ -296,8 +296,9 @@ monthlyFrame.addEventListener('load', broadcastFrameTop);
 // format and the default; this page's legacy key is only a last-resort
 // fallback for a device that has never had a hub preference.
 (function initThemeFromHub(){
-  var resolved = window.jsplTheme.normalize(window.jsplTheme.read());
-  if (resolved === window.jsplTheme.DEFAULT_DARKNESS) {
+  var raw = window.jsplTheme.read();
+  var resolved = window.jsplTheme.normalize(raw);
+  if (raw === null) {
     try {
       var legacy = localStorage.getItem('smsPlannerTheme');
       if (legacy) resolved = window.jsplTheme.normalize(legacy);

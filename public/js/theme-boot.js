@@ -34,16 +34,19 @@
 
   function storedStyle() {
     var raw = read(STYLE_KEY_V2);
-    if (raw === "modern" || raw === "classic" || raw === "neomorph" || raw === "win11") return raw;
+    if (raw === "neomorph") return "carbon";
+    if (raw === "modern" || raw === "classic" || raw === "carbon" || raw === "win11") return raw;
     raw = read(STYLE_KEY);
-    if (raw === "classic" || raw === "neomorph" || raw === "win11") return raw;
+    if (raw === "neomorph") return "carbon";
+    if (raw === "classic" || raw === "carbon" || raw === "win11") return raw;
     return "modern";
   }
 
   function applyStyle(style) {
     var el = document.documentElement;
     if (!el) return;
-    if (style === "classic" || style === "neomorph" || style === "win11") {
+    if (style === "neomorph") style = "carbon";
+    if (style === "classic" || style === "carbon" || style === "win11") {
       el.setAttribute("data-theme-style", style);
     } else {
       el.removeAttribute("data-theme-style");
@@ -208,7 +211,7 @@
     DEFAULT_ACCENT: DEFAULT_ACCENT,
     readStyle: function () { return storedStyle(); },
     setStyle: function (s) {
-      var st = (s === "classic" || s === "neomorph" || s === "win11") ? s : "modern";
+      var st = (s === "neomorph") ? "carbon" : ((s === "classic" || s === "carbon" || s === "win11") ? s : "modern");
       applyStyle(st);
       try { localStorage.setItem(STYLE_KEY_V2, st); } catch (e) {}
       if (st !== "win11") {

@@ -127,7 +127,7 @@ html body .rake-map-recenter{position:absolute;right:16px;top:112px;z-index:1000
 }
 
 html[data-theme-style=classic] .total-map,html[data-theme-style=classic] .rake-probable{border:1px solid var(--bdrHi)}
-html[data-theme-style=neomorph] .total-map button,html[data-theme-style=neomorph] .rake-probable button{border-color:transparent;box-shadow:var(--shadow-sm)}
+html[data-theme-style=carbon] .total-map button,html[data-theme-style=carbon] .rake-probable button{border-color:transparent;box-shadow:var(--shadow-sm)}
 @media(max-width:850px){.total-map button,.rake-probable button{min-height:40px}.total-map header{gap:5px 12px}.total-map h3{font-size:16px}.rake-live-control{font-size:11px;padding:8px 10px}.rake-live-control>div{font-size:11px!important}.rake-probable{padding:14px;gap:10px}.probable-mapping .rake-map-attribution{margin-left:0}.total-map-tools{gap:8px;padding:10px}}
 
 /* Planning workspace: quiet surfaces, legible hierarchy and generous targets. */
@@ -354,7 +354,7 @@ html body .rake-probable .backup-save:not(:disabled){background:var(--primary-bg
 .page-rake .transport-stock tbody th{position:static;background:transparent;text-align:left!important;font-weight:600!important;color:var(--text);letter-spacing:0;text-transform:none}
 .page-rake .transport-stock tbody th{position:sticky;left:0;z-index:1;background:rgb(from var(--s1) r g b / 1)}
 .page-rake .transport-stock thead th:first-child{left:0;z-index:2}
-html[data-theme-style=neomorph] body .transport-stock tbody th{background:var(--neo-bg)!important}
+html[data-theme-style=carbon] body .transport-stock tbody th{background:var(--neo-bg)!important}
 .page-rake .transport-stock tbody td.stock-balance{font-weight:600!important;color:var(--text)}
 .stock-transport{color:var(--dim);font-size:11px!important}
 .stock-transport[data-odc=true]{color:var(--amber)}

@@ -1,6 +1,6 @@
 // Shared Edge-compatible branded HTML generator for Dashboard One error,
 // access-denied, and redirect-handoff pages. Loads the user's saved theme
-// (Modern Glass / Classic / Neomorph / Windows 11 + Light/Dark) when assets
+// (Modern Glass / Classic / Carbon / Windows 11 + Light/Dark) when assets
 // are reachable, and falls back gracefully to crisp inline styles if not.
 
 export function escHtml(value) {
@@ -182,8 +182,8 @@ ${safeRedirect && delaySec > 0 ? `<meta http-equiv="refresh" content="${delaySec
   html[data-theme-style="classic"] :is(.ep-card, .ep-icon, .ep-badge, .ep-meta, .ep-btn, .ep-progress) { border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
   html[data-theme-style="win11"] :is(.ep-card, .ep-icon) { border-radius: 8px !important; }
   html[data-theme-style="win11"] :is(.ep-badge, .ep-meta, .ep-btn) { border-radius: 4px !important; }
-  html[data-theme-style="neomorph"] .ep-card { border: none !important; border-radius: 24px !important; }
-  html[data-theme-style="neomorph"] .ep-icon { border: none !important; border-radius: 18px !important; }
+  html[data-theme-style="carbon"] .ep-card { border: none !important; border-radius: 24px !important; }
+  html[data-theme-style="carbon"] .ep-icon { border: none !important; border-radius: 18px !important; }
   @media (prefers-reduced-motion: reduce) {
     .ep-btn, .ep-progress > i { transition: none !important; animation: none !important; }
   }
