@@ -1,24 +1,18 @@
 import { verifySession, readCookie } from './_session.js';
 import { resolveAccess } from './_acl.js';
 import { get, put } from './_blob.js';
+import { jsonResponse as reply, sameOrigin } from './_http.js';
 export const config = { runtime: 'edge' };
 
 // Shared Rake Planner settings (separate from the access registry):
 //   dormant — sidings switched off by an admin; their orders re-route to the nearest active siding.
 // Anyone with Rake Planner access may read; only admins may write.
 const PATH = 'rake-config/v1.json';
-const reply = (obj, status = 200) => new Response(JSON.stringify(obj), {
-  status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-});
 async function read() {
   const res = await get(PATH, { fresh: true });
   if (!res) return { dormant: [] };
   try { return await new Response(res.body).json(); } catch { return { dormant: [] }; }
 }
-const sameOrigin = (req) => {
-  const o = req.headers.get('origin');
-  try { return !!o && new URL(o).host === req.headers.get('host'); } catch { return false; }
-};
 
 export default async function handler(req) {
   try {

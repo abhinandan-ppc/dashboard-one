@@ -19,6 +19,8 @@
 //      write carries the ETag it was based on (x-if-match); a mismatch fails
 //      the write and updateRegistry() re-reads, re-applies and retries.
 
+import { cfBlobConfig } from './_blob.js';
+
 const REGISTRY_PATH = 'acl/registry.json';
 const BLOB_API_URL = 'https://vercel.com/api/blob';
 const BLOB_API_VERSION = '12';
@@ -41,12 +43,6 @@ function cacheTtlMs() {
   if (raw === undefined || raw === '') return DEFAULT_CACHE_TTL_MS;
   const n = Number(raw);
   return Number.isFinite(n) && n >= 0 ? n : DEFAULT_CACHE_TTL_MS;
-}
-
-function cfBlobConfig() {
-  const url = (process.env.BLOB_STORE_URL || '').replace(/\/+$/, '');
-  const token = process.env.BLOB_STORE_TOKEN || '';
-  return url && token ? { url, token } : null;
 }
 
 function blobToken() {

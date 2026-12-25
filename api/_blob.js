@@ -4,7 +4,7 @@
 // Vercel Blob REST API when only BLOB_READ_WRITE_TOKEN is configured.
 const VERCEL_API = 'https://vercel.com/api/blob';
 
-function cfConfig() {
+export function cfBlobConfig() {
   const url = (process.env.BLOB_STORE_URL || '').replace(/\/+$/, '');
   const token = process.env.BLOB_STORE_TOKEN || '';
   return url && token ? { url, token } : null;
@@ -21,7 +21,7 @@ const storeId = (t) => t.split('_')[3] || '';
 // Pass { fresh: true } for mutable config/index files that must bypass CDN
 // caching; leave false for daily fallback snapshots.
 export async function get(pathname, { fresh = false } = {}) {
-  const cf = cfConfig();
+  const cf = cfBlobConfig();
   if (cf) {
     const res = await fetch(`${cf.url}/${pathname}`, {
       headers: { authorization: `Bearer ${cf.token}` },
@@ -47,7 +47,7 @@ export async function get(pathname, { fresh = false } = {}) {
 
 // Private-store overwrite.
 export async function put(pathname, body, { contentType = 'application/octet-stream', cacheControlMaxAge = '0' } = {}) {
-  const cf = cfConfig();
+  const cf = cfBlobConfig();
   if (cf) {
     const res = await fetch(`${cf.url}/${pathname}`, {
       method: 'PUT',

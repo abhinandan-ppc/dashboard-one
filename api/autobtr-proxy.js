@@ -1,10 +1,11 @@
 export const config = { runtime: 'edge' };
 
 import { fetchWithSheetsAuth } from './_sheets-sa.js';
-import { get } from './_blob.js';
-import { readCookie, verifySession } from './_session.js';
+import { maybeServeBlobQuery, requireProxySession, serveBlobSnapshot } from './_proxy.js';
+import { sleep } from './_http.js';
 
 const BLOB_PATH = 'sheets/autobtr.xlsx';
+const CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 // The AutoBTR workbook lives in Drive as a plain .xlsx, not a native Google
 // Sheet, so this reads it with the Drive API's binary export (alt=media)
@@ -12,30 +13,11 @@ const BLOB_PATH = 'sheets/autobtr.xlsx';
 const FILE_ID = '1mY8UlWqgTSZku0GYcrDRDzPb5XL7tf-v';
 const SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 
-function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-async function serveBlobFallback() {
-  const blob = await get(BLOB_PATH).catch(() => null);
-  if (!blob?.body) return null;
-  return new Response(blob.body, {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Cache-Control': 'no-store',
-      'X-Data-Source': 'blob',
-    },
-  });
-}
-
 export default async function handler(req) {
-  const session = await verifySession(readCookie(req, 'session'));
-  if (!session) return new Response('Sign in required', { status: 401, headers: { 'Cache-Control': 'no-store' } });
-  const url = req ? new URL(req.url) : null;
-  if (url && url.searchParams.get('blob') === '1') {
-    // Prefer the synced snapshot when explicitly requested; fall through to Drive if unavailable.
-    const fallback = await serveBlobFallback();
-    if (fallback) return fallback;
-  }
+  const { response } = await requireProxySession(req);
+  if (response) return response;
+  const cached = await maybeServeBlobQuery(req, BLOB_PATH, CONTENT_TYPE);
+  if (cached) return cached;
 
   const requestUrl = `https://www.googleapis.com/drive/v3/files/${FILE_ID}?alt=media`;
 
@@ -62,7 +44,7 @@ export default async function handler(req) {
     }
   }
   // Drive API failed — fall back to the cron-synced blob snapshot.
-  const fallback = await serveBlobFallback();
+  const fallback = await serveBlobSnapshot(BLOB_PATH, CONTENT_TYPE);
   if (fallback) return fallback;
   return new Response((lastErr && lastErr.message) || 'AutoBTR fetch failed', { status: 502 });
 }

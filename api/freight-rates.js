@@ -1,6 +1,7 @@
 import { verifySession, readCookie } from './_session.js';
 import { resolveAccess } from './_acl.js';
 import { get, put } from './_blob.js';
+import { jsonResponse as reply, sameOrigin } from './_http.js';
 export const config = { runtime: 'edge' };
 
 // Monthly rail-freight tables (parsed client-side from "Rail Freight.xlsx").
@@ -10,17 +11,10 @@ export const config = { runtime: 'edge' };
 // POST (admin, same-origin): { effective:'YYYY-MM-DD', rates } uploads a month; { activate:'YYYY-MM-DD' } switches the active month.
 // With no explicit activation the active month is the latest effective date on or before today.
 const IDX = 'freight/index.json';
-const reply = (obj, status = 200) => new Response(JSON.stringify(obj), {
-  status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-});
 const readJson = async (path, fb) => {
   const res = await get(path, { fresh: true });
   if (!res) return fb;
   try { return await new Response(res.body).json(); } catch { return fb; }
-};
-const sameOrigin = (req) => {
-  const o = req.headers.get('origin');
-  try { return !!o && new URL(o).host === req.headers.get('host'); } catch { return false; }
 };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const num = (v) => v == null || (typeof v === 'number' && Number.isFinite(v));
