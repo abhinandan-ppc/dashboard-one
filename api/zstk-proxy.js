@@ -31,8 +31,15 @@ export default async function handler(req) {
     if (fallback) return fallback;
   }
   try {
-    await getSheetsAccessToken(SCOPE);
-    const values = await fetchZstkValues();
+    // Guard against Vercel Edge's 25s initial-response limit (seen in production logs):
+    // if live Sheets takes longer than 18s, fall back cleanly to the Cloudflare KV snapshot.
+    const values = await Promise.race([
+      (async () => {
+        await getSheetsAccessToken(SCOPE);
+        return fetchZstkValues();
+      })(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('ZSTK live fetch timeout')), 18000)),
+    ]);
     const json = JSON.stringify({ values });
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
     // No manual gzip: a hand-set Content-Encoding broke the body on Vercel (HTTP 200, unparseable).
