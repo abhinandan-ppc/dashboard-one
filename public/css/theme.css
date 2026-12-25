@@ -3274,6 +3274,16 @@ html[data-theme-style="win11"][data-theme="light"],
   --rose: var(--danger);
   --accent-2: var(--success);
 }
+/* Ensure inline pastel dark-mode text colors stay WCAG AA readable across all light modes */
+html[data-theme="light"] :is([style*="color:#facc15"], [style*="color: #facc15"], [style*="color: rgb(250, 204, 21)"], [style*="color:#f5a623"], [style*="color: #f5a623"], [style*="color: rgb(245, 166, 35)"]) {
+  color: var(--warning, #8a5100) !important;
+}
+html[data-theme="light"] :is([style*="color:#94a3b8"], [style*="color: #94a3b8"], [style*="color: rgb(148, 163, 184)"]) {
+  color: var(--dim, #3e434a) !important;
+}
+html[data-theme="light"] :is([style*="color:#f97316"], [style*="color: #f97316"], [style*="color: rgb(249, 115, 22)"]) {
+  color: var(--orange, #9a3f06) !important;
+}
 html[data-theme-style="win11"][data-theme="dark"],
 [data-theme-style="win11"][data-theme="dark"] {
   --text: #ffffff;
