@@ -68,7 +68,7 @@ export default async function middleware(req) {
     }
 
     const email = session.email;
-    const isAdminArea = path === 'admin.html' || path.startsWith('api/admin/');
+    const isAdminArea = path === 'admin.html' || path === 'admin' || path.startsWith('api/admin/');
 
     let admin = false, user = null;
     try {
@@ -100,7 +100,17 @@ export default async function middleware(req) {
       }
     }
 
-    const grantPath = CHILD_PAGE_PARENTS[path] || path;
+    const normalizedPath = (!path.includes('.') && (KNOWN_PAGES.includes(`${path}.html`) || CHILD_PAGE_PARENTS[`${path}.html`]))
+      ? `${path}.html`
+      : path;
+    const grantPath = CHILD_PAGE_PARENTS[normalizedPath] || normalizedPath;
+    const DEV_ONLY_PAGES = ['Plate-Mill-Orderbook-Studio.html', 'Plate-Tracker.html'];
+    if (DEV_ONLY_PAGES.includes(grantPath) && !DEV_HOSTS.includes(url.hostname)) {
+      return denyPage('Available on Dev only', 'This tool is currently only available on the dev deployment (pmppc-dev.vercel.app).', 403, {
+        codeLabel: 'Dev Only',
+        meta: `${email} → ${grantPath}`,
+      });
+    }
     const knownPage = KNOWN_PAGES.includes(grantPath);
     const allowed = !!(user && user.status === 'approved' && knownPage && (user.allPages || (user.pages || []).includes(grantPath)));
     if (!allowed) {
