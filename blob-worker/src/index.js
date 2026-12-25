@@ -4,6 +4,21 @@
 
 const STATE_PREFIXES = ['acl/', 'rake-geocode/', 'rake-config/'];
 const STATE_EXACT = new Set(['freight/index.json']);
+const CHUNK_PREFIX = '__chunk/';
+// Workers KV single-value limit is 25 MiB (26,214,400 bytes).
+// Auto-chunk anything above 16 MiB so files like autobtr.xlsx can grow safely up to ~100 MiB.
+const CHUNK_SIZE = 16 * 1024 * 1024;
+
+function chunkKey(key, index) {
+  return `${CHUNK_PREFIX}${key}/${index}`;
+}
+
+async function deleteChunks(env, key, count) {
+  if (!count || count <= 0) return;
+  const tasks = [];
+  for (let i = 0; i < count; i++) tasks.push(env.BLOBS.delete(chunkKey(key, i)));
+  await Promise.all(tasks);
+}
 
 function isStateKey(key) {
   if (STATE_EXACT.has(key)) return true;
@@ -60,7 +75,9 @@ export default {
       ]);
       return json({
         state: stateRows.results || [],
-        blobs: (kvList.keys || []).map((k) => ({ key: k.name, ...(k.metadata || {}) })),
+        blobs: (kvList.keys || [])
+          .filter((k) => !k.name.startsWith(CHUNK_PREFIX))
+          .map((k) => ({ key: k.name, ...(k.metadata || {}) })),
       });
     }
 
@@ -119,7 +136,7 @@ export default {
       return json({ error: { code: 'method_not_allowed' } }, 405);
     }
 
-    // Large snapshots / binary files in Workers KV
+    // Large snapshots / binary files in Workers KV (with transparent auto-chunking > 16 MiB)
     if (req.method === 'GET') {
       const { value, metadata } = await env.BLOBS.getWithMetadata(key, { type: 'stream' });
       if (!value) return new Response(null, { status: 404 });
@@ -128,6 +145,34 @@ export default {
         'cache-control': 'no-store',
       };
       if (metadata && metadata.etag) headers.etag = metadata.etag;
+      if (metadata && metadata.size != null) headers['content-length'] = String(metadata.size);
+
+      if (metadata && metadata.chunked && metadata.chunks > 0) {
+        // Cancel the unused manifest stream before opening chunk streams.
+        try { await value.cancel(); } catch { /* ignore */ }
+        const count = Number(metadata.chunks);
+        const stream = new ReadableStream({
+          async start(controller) {
+            try {
+              for (let i = 0; i < count; i++) {
+                const part = await env.BLOBS.get(chunkKey(key, i), { type: 'stream' });
+                if (!part) throw new Error(`Missing chunk ${i} for ${key}`);
+                const reader = part.getReader();
+                while (true) {
+                  const { done, value: chunk } = await reader.read();
+                  if (done) break;
+                  controller.enqueue(chunk);
+                }
+              }
+              controller.close();
+            } catch (err) {
+              controller.error(err);
+            }
+          },
+        });
+        return new Response(stream, { status: 200, headers });
+      }
+
       return new Response(value, { status: 200, headers });
     }
 
@@ -135,19 +180,56 @@ export default {
       const buf = await req.arrayBuffer();
       const contentType = req.headers.get('x-content-type') || req.headers.get('content-type') || 'application/octet-stream';
       const newEtag = makeEtag();
+      const prev = await env.BLOBS.getWithMetadata(key, { type: 'stream' });
+      if (prev && prev.value) { try { await prev.value.cancel(); } catch { /* ignore */ } }
+      const prevChunks = (prev && prev.metadata && prev.metadata.chunked && Number(prev.metadata.chunks)) || 0;
+
+      if (buf.byteLength > CHUNK_SIZE) {
+        const bytes = new Uint8Array(buf);
+        const totalChunks = Math.ceil(bytes.byteLength / CHUNK_SIZE);
+        for (let i = 0; i < totalChunks; i++) {
+          const start = i * CHUNK_SIZE;
+          const end = Math.min(bytes.byteLength, start + CHUNK_SIZE);
+          await env.BLOBS.put(chunkKey(key, i), bytes.subarray(start, end));
+        }
+        await env.BLOBS.put(key, 'chunked', {
+          metadata: {
+            contentType,
+            etag: newEtag,
+            size: bytes.byteLength,
+            chunked: true,
+            chunks: totalChunks,
+            updatedAt: Date.now(),
+          },
+        });
+        if (prevChunks > totalChunks) {
+          for (let i = totalChunks; i < prevChunks; i++) {
+            await env.BLOBS.delete(chunkKey(key, i));
+          }
+        }
+        return json({ pathname: key, etag: newEtag, size: bytes.byteLength, chunked: true, chunks: totalChunks }, 200);
+      }
+
       await env.BLOBS.put(key, buf, {
         metadata: {
           contentType,
           etag: newEtag,
           size: buf.byteLength,
+          chunked: false,
+          chunks: 0,
           updatedAt: Date.now(),
         },
       });
-      return json({ pathname: key, etag: newEtag, size: buf.byteLength }, 200);
+      if (prevChunks > 0) await deleteChunks(env, key, prevChunks);
+      return json({ pathname: key, etag: newEtag, size: buf.byteLength, chunked: false }, 200);
     }
 
     if (req.method === 'DELETE') {
+      const prev = await env.BLOBS.getWithMetadata(key, { type: 'stream' });
+      if (prev && prev.value) { try { await prev.value.cancel(); } catch { /* ignore */ } }
+      const prevChunks = (prev && prev.metadata && prev.metadata.chunked && Number(prev.metadata.chunks)) || 0;
       await env.BLOBS.delete(key);
+      if (prevChunks > 0) await deleteChunks(env, key, prevChunks);
       return json({ deleted: key }, 200);
     }
 
