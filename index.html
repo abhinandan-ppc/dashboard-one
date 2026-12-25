@@ -949,802 +949,735 @@ html[data-theme-style] body .card-clone {
 }
 
 /* ════════════════════════════════════════════════════════════════════════
-   MOTION INTRO — the hub's one-time branded reveal, built as kinetic
-   typography. The brand line is set in LIVE type, one <span> per glyph, so
-   each letter can carry its own transform while its word collapses tracking
-   into place — a flat bitmap cannot be animated per character, and (being
-   dark slate) is all but invisible on the dark surface anyway.
-   Timeline (delays are absolute; TOTAL_MS in the IIFE must match the last
-   keyframe's end so the node is torn down just after the last frame lands):
-      0.00s  a soft bloom opens behind the lockup, then the framing
-             hairlines draw out from the centre
-      0.04s  crest rises out of a soft blur onto its plate
-      0.10s  "Angul · Plate Mill" — glyphs cascade in
-      0.30s  JINDAL — glyphs rise and wipe open
-      0.50s  STEEL — same cascade, offset, in the accent colour
-      0.86s  accent rule draws L→R between the word and the sub
-      0.98s  "Dashboard One" — tighter cascade
-      1.12s  five meter segments fill in sequence, 62ms apart
-      1.72s  the bloom breathes back out
-      1.80s  core defocuses out. It now begins while the meter is still
-             filling, so the lockup is never left sitting static before it
-             leaves — the old build stalled dead between the last segment
-             (~1.8s) and the exit starting at 1.84s.
-      2.05s  shutters part + seam flash  → ends 2.60s
-   Glyph delays and durations are driven from CASCADE in the runtime IIFE so
-   the cascade is defined in exactly one place; the CSS only supplies curves.
-
-   All animation is scoped to `.intro.is-active`, so the markup can sit in a
-   <template> and the styles cost nothing until it is actually cloned in.
-   Opacity is animated ONLY on the overlay's own elements — never on the page
-   underneath. See the header-entrance note above: fading an element whose
-   subtree carries a backdrop-filter permanently breaks that blur, and the
-   hub header/card stack is full of them. The reveal is a transform-only
-   shutter for exactly that reason.
+   MOTION INTRO SYSTEM (v12-Clean — Refined, Border-Free, Clutter-Free)
+   Restores the beloved centered v12 architecture with zero unwanted pills,
+   boxes, or stray borders. Pure GPU compositor + ultra-subtle canvas ambience.
+   Exact untouched original PNG logo (.intro-logo, 128px, filter: none).
    ════════════════════════════════════════════════════════════════════════ */
+
 .intro {
-  position: fixed; inset: 0; z-index: 2000; overflow: hidden;
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  overflow: hidden;
   pointer-events: none;
-  font-family: 'Poppins', system-ui, sans-serif;
+  color: var(--tx);
+  font-family: var(--font-body, 'Poppins', system-ui, sans-serif);
+  -webkit-font-smoothing: antialiased;
 }
 .intro.is-active { pointer-events: auto; }
 
-/* Opaque cover. Two halves that part vertically to hand the hub back. */
 .intro-shutter {
-  position: absolute; left: 0; width: 100%; height: 50.4%;
+  position: absolute;
   background: var(--bg);
   will-change: transform;
+  backface-visibility: hidden;
 }
-.intro-shutter-t {
-  top: 0;
-  background:
-    radial-gradient(ellipse 70% 60% at 50% 100%, rgba(var(--primary-rgb), .16), transparent 62%),
-    var(--bg);
+.intro-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  will-change: opacity;
 }
-.intro-shutter-b {
-  bottom: 0;
-  background:
-    radial-gradient(ellipse 70% 60% at 50% 0%, rgba(var(--primary-rgb), .16), transparent 62%),
-    var(--bg);
-}
-/* The line of light that flashes along the seam as the halves part. `filter` is
-   in the will-change list because kSeam now defocuses it on the way out. */
 .intro-seam {
-  position: absolute; left: 0; top: 50%; width: 100%; height: 2px; margin-top: -1px;
-  background: linear-gradient(90deg, transparent, rgba(var(--primary-rgb), .95), transparent);
-  opacity: 0; transform: scaleX(.15);
-  will-change: transform, opacity, filter;
+  position: absolute;
+  z-index: 5;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
+.intro-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  transition: transform .18s cubic-bezier(.22,1,.36,1);
+}
+.intro-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 78% 72% at 50% 50%, transparent 50%, color-mix(in srgb, var(--tx) 6%, transparent) 100%);
+  opacity: 0;
+  will-change: opacity;
+}
+.intro-band,
+.intro-horizon,
+.intro-corner,
+.intro-coord,
+.intro-scan-beam,
+.intro-jaw,
+.intro-crest-ring,
+.intro-tag,
+.intro-track,
+.intro-segs { display: none; }
 
 .intro-core {
-  position: absolute; inset: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 24px; text-align: center;
-  will-change: transform, opacity, filter;
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(28px, 6vw, 72px);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
 }
-/* Two hairlines that frame the lockup, drawn out from the centre. */
-.intro-rail {
-  position: absolute; left: 50%; width: min(560px, 84vw); margin-left: calc(min(560px, 84vw) / -2);
-  height: 1px; transform: scaleX(0);
-  background: linear-gradient(90deg, transparent, var(--br) 16%, var(--br) 84%, transparent);
+.intro-composition {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: min(920px, 100%);
+  text-align: center;
+  will-change: transform, opacity;
 }
-.intro-rail-t { top: 24%; }
-.intro-rail-b { bottom: 24%; }
-/* A soft accent bloom behind the lockup. It gives the whole reveal a light
-   source to grow from instead of type materialising out of flat black, and
-   the slow breath on the way out is what stops the lockup looking frozen
-   while the last meter segments are still filling. Radial-gradient only:
-   no filter, so it costs one paint and never blurs a large area. */
-.intro-bloom {
-  position: absolute; left: 50%; top: 46%;
-  width: min(720px, 128vw); height: min(520px, 92vh);
-  transform: translate(-50%, -50%) scale(.72);
-  background: radial-gradient(ellipse at center, rgba(var(--primary-rgb), .20) 0%, rgba(var(--primary-rgb), .07) 38%, transparent 68%);
-  opacity: 0; will-change: transform, opacity;
+.intro-crest-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
 }
-.intro-lockup {
-  display: flex; flex-direction: column; align-items: center;
-  max-width: 100%;
+/* Self-drawing SVG perimeter tightly framing the crest (0deg upright) */
+.intro-crest-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
 }
-/* The crest keeps its light steel plate: the bitmap's own wordmark is dark
-   slate and vanishes on the dark surface, so a plate reads correctly in BOTH
-   themes without needing a per-theme filter swap. */
+.intro-svg-rect {
+  display: none;
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.6;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  vector-effect: non-scaling-stroke;
+  will-change: stroke-dashoffset, opacity;
+}
 .intro-crest {
-  position: relative; display: block; margin-bottom: clamp(16px, 2.6vw, 24px);
-  padding: 10px 16px; border-radius: 10px;
-  background: linear-gradient(158deg, #fbfdff 0%, #e2e8f0 100%);
-  /* The plate is near-white, so on the light theme it needs an edge of its own
-     or the crest reads as a floating mark. Invisible against the dark theme. */
-  border: 1px solid rgba(15, 23, 42, .1);
-  box-shadow: 0 14px 34px rgba(2, 6, 23, .42), inset 0 1px 0 rgba(255, 255, 255, .95);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #f5f7fa;
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  padding: 12px 20px;
+  will-change: transform, opacity, clip-path;
+  backface-visibility: hidden;
 }
-[data-theme="light"] .intro-crest {
-  box-shadow: 0 12px 28px rgba(15, 23, 42, .16), inset 0 1px 0 rgba(255, 255, 255, .9);
+.intro-logo-box {
+  position: relative;
+  width: clamp(82px, 16vw, 128px);
+  display: block;
 }
-.intro-logo-box { position: relative; display: block; width: clamp(56px, 14vw, 104px); }
-.intro-logo { display: block; width: 100%; height: auto; }
-/* The rule sits between the word and the sub, so it reads as a typographic
-   divider rather than a flourish above the lockup. */
-.intro-rule {
-  display: block; width: min(240px, 58vw); height: 2px; border-radius: 2px;
-  margin: clamp(16px, 2.6vw, 24px) 0 clamp(14px, 2.4vw, 20px);
-  background: linear-gradient(90deg, transparent, rgba(var(--primary-rgb), .95) 20%, rgba(var(--primary-rgb), .95) 80%, transparent);
-  box-shadow: 0 0 18px rgba(var(--primary-rgb), .55);
-  transform: scaleX(0); transform-origin: left center;
-}
-.intro-eyebrow {
-  margin-bottom: clamp(12px, 2.2vw, 20px);
-  font-size: clamp(9px, 1.9vw, 11px); font-weight: 700;
-  letter-spacing: .32em; text-transform: uppercase; color: var(--tm);
-  text-indent: .32em;            /* absorb the trailing tracking */
-}
-.intro-hero {
-  font-size: clamp(36px, 11.5vw, 92px); font-weight: 800; line-height: .95;
-  letter-spacing: .04em; text-transform: uppercase; color: var(--tx);
-  text-indent: .04em; white-space: nowrap;
-}
-.intro-hero-2 { color: var(--primary); margin-top: -.06em; }
-/* Every glyph is its own inline-block so it can be transformed on its own. */
-.intro-ch { display: inline-block; will-change: transform, opacity; }
-.intro-sub {
-  font-size: clamp(10px, 2.2vw, 12px); font-weight: 600;
-  letter-spacing: .3em; text-transform: uppercase; color: var(--tm);
-  text-indent: .3em;
-}
-/* Segmented rather than one bar: five beats that fill in sequence land far
-   more crisply than a single continuous sweep, and each one is a plain
-   transform on a pseudo-element (no layout, no paint). */
-.intro-meter {
-  display: flex; gap: 5px; width: min(240px, 62vw);
-  margin-top: clamp(18px, 3vw, 28px);
-}
-.intro-meter > i {
-  position: relative; flex: 1; height: 2px; border-radius: 2px;
-  background: var(--br); overflow: hidden;
-}
-.intro-meter > i::before {
-  content: ""; position: absolute; inset: 0; border-radius: 2px;
-  background: rgba(var(--primary-rgb), .95);
-  transform: scaleX(0); transform-origin: left center;
-}
-.intro-skip {
-  position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
-  min-height: 44px; padding: 0 20px; border-radius: var(--radius-pill);
-  background: var(--glass-hi); color: var(--tm); border: 1px solid var(--bdr);
-  font-family: inherit; font-size: 11.5px; font-weight: 700;
-  letter-spacing: .16em; text-transform: uppercase; cursor: pointer;
-  opacity: 0; pointer-events: none;
-  transition: opacity .25s ease, transform .2s var(--ease-emphasized), color .2s ease;
-}
-.intro.is-active .intro-skip { pointer-events: auto; }
-.intro-skip:hover { color: var(--tx); transform: translateY(-2px); }
-
-/* ── Beats (only while the intro is actually running) ──
-   The hero words carry TWO animations each: the tracking collapse and the
-   focus-pull, which have to be separate because the tracking curve and the
-   blur curve want different easing. Glyph timings are not listed here — they
-   are written per span by kineticize() from the CASCADE table in the IIFE. */
-.intro.is-active .intro-ch         { animation-name: kChar; animation-timing-function: cubic-bezier(.16,1,.3,1); animation-fill-mode: both; }
-.intro.is-active .intro-rail-t     { animation: kRail .50s cubic-bezier(.22,1,.36,1) both; }
-.intro.is-active .intro-rail-b     { animation: kRail .50s cubic-bezier(.22,1,.36,1) .06s both; }
-.intro.is-active .intro-bloom      { animation: kBloom 1.72s cubic-bezier(.33,0,.2,1) both; }
-.intro.is-active .intro-crest      { animation: kCrest .68s cubic-bezier(.16,1,.3,1) .04s both; }
-.intro.is-active .intro-hero-1     { animation: kTrack .62s cubic-bezier(.16,1,.3,1) .30s both, kFocus .62s cubic-bezier(.2,0,.2,1) .30s both; }
-.intro.is-active .intro-hero-2     { animation: kTrack .62s cubic-bezier(.16,1,.3,1) .50s both, kFocus .62s cubic-bezier(.2,0,.2,1) .50s both; }
-.intro.is-active .intro-rule       { animation: kRule .50s cubic-bezier(.22,1,.36,1) .86s both; }
-/* Five segments, 62ms apart, each 300ms: the last one now lands at 1.53s,
-   leaving a clear 270ms of the core exit already in flight before it fires. */
-.intro.is-active .intro-meter > i::before { animation: kFill .30s cubic-bezier(.4,0,.2,1) both; }
-.intro.is-active .intro-meter > i:nth-child(1)::before { animation-delay: 1.12s; }
-.intro.is-active .intro-meter > i:nth-child(2)::before { animation-delay: 1.182s; }
-.intro.is-active .intro-meter > i:nth-child(3)::before { animation-delay: 1.244s; }
-.intro.is-active .intro-meter > i:nth-child(4)::before { animation-delay: 1.306s; }
-.intro.is-active .intro-meter > i:nth-child(5)::before { animation-delay: 1.368s; }
-.intro.is-active .intro-skip       { animation: kSkip .35s ease .55s both; }
-/* Exit overlaps the meter instead of queueing behind it, and the longer 340ms
-   ramp (was 300ms) with a gentler end state keeps the lockup from visibly
-   snapping out from under the reader. */
-.intro.is-active .intro-core       { animation: kOut .34s cubic-bezier(.4,0,.6,1) 1.80s both; }
-.intro.is-active .intro-seam       { animation: kSeam .55s ease 2.05s both; }
-.intro.is-active .intro-shutter-t  { animation: kPart  .55s cubic-bezier(.76,0,.24,1) 2.05s both; }
-.intro.is-active .intro-shutter-b  { animation: kPartB .55s cubic-bezier(.76,0,.24,1) 2.05s both; }
-
-/* The signature beat. A glyph rises out of its own baseline and is revealed
-   by a clip that opens upward, so it reads as being *set* rather than faded
-   in. The rotation is gone: at a 30ms per-glyph step a 4deg tilt made the
-   word read as a wobble rather than a settle, and it fought the tracking
-   collapse running on the parent. transform + clip-path + opacity only, and
-   the per-glyph blur is deliberately NOT here (41 simultaneously blurring
-   spans would be the one genuinely expensive thing in this animation). */
-@keyframes kChar {
-  0%   { opacity: 0; transform: translateY(.42em); clip-path: inset(0 0 100% 0) }
-  55%  { opacity: 1 }
-  100% { opacity: 1; transform: none; clip-path: inset(0 0 -.24em 0) }
-}
-/* Tracking collapses from loose to tight as the word lands: the other half
-   of the kinetic-typography read, and what live type can do that the bitmap
-   never could. */
-@keyframes kTrack { from { letter-spacing: .17em } to { letter-spacing: .04em } }
-/* A short focus-pull so each word resolves as a unit once its glyphs arrive.
-   Held longer past the halfway mark (was 60%) so the last glyphs to land do
-   not resolve out of focus while the first ones are already sharp. */
-@keyframes kFocus {
-  0%   { filter: blur(9px) }
-  75%, 100% { filter: blur(0) }
-}
-@keyframes kRail  { from { transform: scaleX(0) } to { transform: scaleX(1) } }
-@keyframes kRule  { from { transform: scaleX(0) } to { transform: scaleX(1) } }
-@keyframes kFill  { from { transform: scaleX(0) } to { transform: scaleX(1) } }
-/* The bloom opens with the type and eases back out on its own, so there is
-   always something in motion. The final scale is very slightly under 1, which
-   reads as the light receding rather than the element being switched off. */
-@keyframes kBloom {
-  0%   { opacity: 0; transform: translate(-50%, -50%) scale(.72) }
-  18%  { opacity: 1 }
-  62%  { opacity: 1; transform: translate(-50%, -50%) scale(1.04) }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(.92) }
-}
-/* The crest joins the kinetic cascade instead of getting its own entrance.
-   It used to arrive on a separate timeline via a "shimmer" — a white bar
-   masked to the logo and swept with translateX(-115%) -> 115%. Two problems:
-   it travelled against a 100px-wide element, so it started ~115px off to the
-   left and read as a bright rectangle sliding in from the edge of the screen
-   rather than a highlight on the mark; and a hard-edged bar crossing a
-   rounded plate is not motion typography, it is a wipe. The lockup is one
-   typographic object, so the crest now resolves in the same language as the
-   words: a soft focus-pull up out of blur with a slight settle, timed to land
-   just ahead of the eyebrow so the whole block assembles in one gesture. */
-@keyframes kCrest {
-  0%   { opacity: 0; transform: translateY(-10px) scale(.94); filter: blur(8px) }
-  60%  { opacity: 1 }
-  100% { opacity: 1; transform: none; filter: blur(0) }
-}
-@keyframes kSkip { from { opacity: 0; transform: translateY(8px) } to { opacity: .85; transform: none } }
-/* Unified exit: the whole lockup defocuses and drifts up as one object. The
-   end state stays closer to neutral (was scale 1.03 / blur 7px) so the exit
-   reads as a soft dissolve instead of a jump-cut away from the reader. */
-@keyframes kOut  { from { opacity: 1; transform: none; filter: blur(0) } to { opacity: 0; transform: translateY(-8px) scale(1.015); filter: blur(5px) } }
-/* The seam flash. It has to leave the same way the lockup does, or it reads as
-   a hard accent rule hanging in mid-air while the type dissolves around it:
-   kSeam used to hold a crisp `scaleX(1)` from 22% to 100% and only fade, so the
-   sharpest thing on screen was the last thing still resolvable. The flash itself
-   is unchanged (that part is correct and reads as light escaping the seam), but
-   the release now widens and defocuses it: the line opens out past the viewport
-   and blurs away in sympathy with kOut, so nothing on screen stays crisp after
-   the shutter has begun to move. scaleY is animated too so the 2px rule has
-   some vertical mass to disperse rather than thinning as it goes. */
-@keyframes kSeam {
-  0%   { opacity: 0; transform: scaleX(.15) scaleY(1); filter: blur(0) }
-  22%  { opacity: 1; transform: scaleX(1) scaleY(1); filter: blur(0) }
-  60%  { opacity: .85; transform: scaleX(1.5) scaleY(2.4); filter: blur(2px) }
-  100% { opacity: 0; transform: scaleX(2.4) scaleY(5); filter: blur(9px) }
-}
-@keyframes kPart  { from { transform: translateY(0) } to { transform: translateY(-101%) } }
-@keyframes kPartB { from { transform: translateY(0) } to { transform: translateY(101%) } }
-
-/* ══════════════════════════════════════════════════════════════════════════
-   INTRO TYPOGRAPHY v3 — KINETIC MOTION & LOGO CHOREOGRAPHY
-   1. Material 3 (.intro--modern): Elastic crest pop, sheen sweep, opposing
-                                   kinetic wordmark + 3D glyph flip
-   2. Carbon (.intro--carbon):     CAD center-slit plate, corner ticks,
-                                   dual-axis rails, shear type + cursor
-   3. Fluent (.intro--win11):      3D perspective crest settle, glass sheen,
-                                   connected aperture type + selector bar
-   Note: The logo bitmap (.intro-logo) is kept 100% untouched (original
-   colors, proportions, and steel plate backing) — only motion transforms
-   and container accents are animated. GPU-composited only.
-   ══════════════════════════════════════════════════════════════════════════ */
-
-/* Shared safe logo defaults */
 .intro-logo {
   display: block;
   width: 100%;
   height: auto;
+  filter: none !important;
   transform-origin: center center;
+  will-change: transform, opacity, clip-path;
+  backface-visibility: hidden;
+}
+.intro-crest-scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   will-change: transform, opacity;
 }
-.intro-crest {
-  position: relative;
-  overflow: hidden;
-  will-change: transform, opacity, clip-path;
+.intro-type {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
-.intro-hero {
-  perspective: 520px;
-  will-change: transform, opacity, clip-path;
+.intro-eyebrow {
+  font-size: clamp(10px, 1.8vw, 11.5px);
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--primary);
+  white-space: nowrap;
+  margin-bottom: 14px;
+  background: none !important;
+  border: 0 !important;
+  padding: 0 !important;
+  will-change: transform, opacity;
 }
+.intro-wordmark {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  column-gap: clamp(16px, 2.5vw, 28px);
+  line-height: 1.02;
+}
+.intro-word {
+  display: inline-block;
+  white-space: nowrap;
+  perspective: 640px;
+  will-change: transform, opacity, clip-path;
+  backface-visibility: hidden;
+}
+.intro-word-1 { color: var(--tx); }
+.intro-word-2 { color: var(--primary); }
 .intro-ch {
   display: inline-block;
-  transform-origin: center 75%;
+  transform-origin: 50% 85%;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
-
-/* ── 1. Material 3 (Modern) — Elastic Kinetic Stage & Specular Sheen ── */
-.intro.intro--modern {
-  font-family: var(--font-body);
-  background: var(--bg);
-}
-.intro--modern .intro-shutter {
-  background: var(--bg) !important;
-}
-.intro--modern .intro-bloom {
-  width: min(680px, 112vw);
-  height: min(440px, 72dvh);
-  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--primary) 18%, transparent) 0%, transparent 70%);
-  filter: blur(28px);
-}
-.intro--modern .intro-rail,
-.intro--modern .intro-seam { display: none; }
-.intro--modern .intro-lockup {
+.intro-axis {
   position: relative;
-  padding: clamp(28px, 5vw, 52px) clamp(24px, 6vw, 60px);
-  border-radius: 24px;
-  background: color-mix(in srgb, var(--s0, var(--bg)) 86%, transparent);
-  border: 1px solid var(--bdr);
-  gap: 8px;
-  overflow: hidden;
-}
-.intro--modern .intro-crest {
-  border-radius: 16px;
-  padding: 10px 18px;
-  margin-bottom: 10px;
-  background: #f4f6f9;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
-}
-.intro--modern .intro-crest::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(112deg, transparent 22%, rgba(255, 255, 255, 0.72) 48%, transparent 74%);
-  transform: translate3d(-120%, 0, 0);
-  pointer-events: none;
-}
-.intro--modern .intro-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  color: var(--primary);
-  margin-bottom: 4px;
-}
-.intro--modern .intro-eyebrow::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--primary);
-  opacity: 0;
-}
-.intro--modern .intro-hero {
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-.intro--modern .intro-hero-2 { margin-top: 2px; }
-.intro--modern .intro-rule {
-  width: 64px;
+  overflow: visible;
+  width: min(168px, 46vw);
   height: 3px;
-  margin: 14px 0 10px;
-  border-radius: 999px;
-  background: var(--primary);
-  transform-origin: center;
-}
-.intro--modern .intro-meter {
-  width: min(210px, 58vw);
-  gap: 6px;
-  margin-top: 18px;
-}
-.intro--modern .intro-meter > i {
-  height: 3px;
-  border-radius: 999px;
+  margin: 18px 0 14px;
   background: color-mix(in srgb, var(--primary) 18%, transparent);
 }
-.intro--modern .intro-meter > i::before {
-  border-radius: 999px;
-  background: var(--primary);
-}
-.intro--modern .intro-skip {
-  border-radius: 999px;
-  border: 1px solid var(--bdr);
-  background: var(--s0, var(--bg));
-  color: var(--text);
-}
-
-/* ── 2. Carbon — CAD Crosshair, Mechanical Plate & Shear Type ── */
-.intro.intro--carbon {
-  font-family: var(--font-body);
-  background: var(--carbon-bg, #161616);
-}
-.intro--carbon .intro-shutter,
-.intro--carbon .intro-shutter-t,
-.intro--carbon .intro-shutter-b {
-  background: var(--carbon-bg, #161616) !important;
-}
-.intro--carbon .intro-bloom,
-.intro--carbon .intro-seam { display: none; }
-.intro--carbon .intro-rail {
-  height: 1px;
-  background: var(--carbon-border-strong, #6f6f6f);
-  opacity: 0.7;
-  transform-origin: center;
-}
-.intro--carbon .intro-core { padding: 24px; }
-.intro--carbon .intro-lockup {
+.intro-axis-fill {
   position: relative;
-  min-width: min(440px, 88vw);
-  padding: clamp(28px, 5vw, 52px) clamp(26px, 6vw, 60px);
-  border-radius: 0 !important;
-  background: var(--carbon-layer, #262626);
-  border: 1px solid var(--carbon-border-strong, #6f6f6f);
-  border-top: 3px solid var(--primary);
-  box-shadow: none !important;
-  gap: 6px;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary);
+  transform: scaleX(0);
+  overflow: hidden;
+  will-change: transform;
 }
-/* Corner registration marks */
-.intro--carbon .intro-lockup::before,
-.intro--carbon .intro-lockup::after {
-  content: "";
+.intro-axis-glint {
   position: absolute;
-  width: 14px;
-  height: 14px;
-  border: 0 solid var(--primary);
-  pointer-events: none;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.88), transparent);
+  transform: translate3d(-120%, 0, 0);
+  will-change: transform;
+}
+.intro-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.intro-sub {
+  font-size: clamp(10px, 1.9vw, 12px);
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--tm);
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+.intro-progress {
+  margin-top: clamp(24px, 3.6vw, 34px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  max-width: 100%;
+}
+.intro-pct {
+  min-width: 38px;
+  text-align: left;
+  font-family: var(--font-data, 'IBM Plex Mono', monospace);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+  opacity: 0;
+  will-change: opacity, transform;
+}
+.intro-skip {
+  position: absolute;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 6;
+  min-height: 36px;
+  padding: 0 16px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 0;
+  color: var(--tm);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--tx) 18%, transparent);
+  transition: transform .18s cubic-bezier(.22,1,.36,1), border-color .18s ease, color .18s ease;
+}
+.intro-skip:hover { transform: translate3d(0, -1px, 0); border-color: var(--primary); color: var(--primary); }
+
+/* ════════════════════════════════════════════════════════════════════════
+   1. MATERIAL 3 (.intro--modern) — Clean Keynote Lockup (ZERO Pills/Boxes)
+   ════════════════════════════════════════════════════════════════════════ */
+.intro--modern .intro-shutter { left: 0; width: 100%; height: 50.3%; background: var(--bg); }
+.intro--modern .intro-shutter-a { top: 0; }
+.intro--modern .intro-shutter-b { bottom: 0; }
+.intro--modern .intro-seam {
+  left: 0; top: 50%; width: 100%; height: 3px; margin-top: -1.5px;
+  background: linear-gradient(90deg, transparent 6%, var(--primary) 26%, var(--primary) 74%, transparent 94%);
+}
+.intro--modern .intro-band {
+  display: block;
+  position: absolute;
+  left: -10%;
+  width: 260%;
+  white-space: nowrap;
+  font-family: var(--font-display, 'Poppins', sans-serif);
+  font-size: clamp(44px, 10.5vw, 136px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--tx) 4.2%, transparent);
+  user-select: none;
+  will-change: transform, opacity;
+}
+.intro--modern .intro-band-t { top: 2%; }
+.intro--modern .intro-band-b { bottom: 2%; }
+.intro--modern .intro-horizon {
+  display: block;
+  position: absolute;
+  top: 50%;
+  width: clamp(32px, 8vw, 110px);
+  height: 1.5px;
   opacity: 0;
 }
-.intro--carbon .intro-lockup::before {
-  left: -1px;
-  bottom: -1px;
-  border-left-width: 2px;
-  border-bottom-width: 2px;
+.intro--modern .intro-horizon-l { left: clamp(20px, 4vw, 52px); transform-origin: left center; background: linear-gradient(90deg, transparent, var(--primary)); }
+.intro--modern .intro-horizon-r { right: clamp(20px, 4vw, 52px); transform-origin: right center; background: linear-gradient(270deg, transparent, var(--primary)); }
+.intro--modern .intro-svg-rect-m3 { display: block; }
+.intro--modern .intro-crest-ring {
+  display: block;
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  border: 1.5px solid color-mix(in srgb, var(--primary) 42%, transparent);
+  opacity: 0;
+  pointer-events: none;
 }
-.intro--carbon .intro-lockup::after {
-  right: -1px;
-  bottom: -1px;
-  border-right-width: 2px;
-  border-bottom-width: 2px;
+.intro--modern .intro-crest {
+  border-radius: 18px;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--primary) 12%, rgba(15, 23, 42, 0.14));
 }
-.intro--carbon .intro-crest {
-  margin-bottom: 14px;
-  padding: 10px 16px;
-  border-radius: 0 !important;
-  background: #f4f4f4;
-  border: 1px solid #c6c6c6;
-  box-shadow: none !important;
+.intro--modern .intro-crest-scan {
+  background: linear-gradient(112deg, transparent 22%, rgba(255, 255, 255, 0.80) 50%, transparent 78%);
+  transform: translate3d(-140%, 0, 0);
 }
-.intro--carbon .intro-crest::after {
+.intro--modern .intro-word {
+  font-family: var(--font-display, 'Poppins', sans-serif);
+  font-size: clamp(44px, 11vw, 96px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.intro--modern .intro-axis { border-radius: 999px; }
+.intro--modern .intro-axis-fill { border-radius: 999px; transform-origin: center; }
+.intro--modern .intro-axis::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -34px;
+  right: -34px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--primary) 16%, transparent 28%, transparent 72%, var(--primary) 84%, transparent);
+  opacity: 0;
+  transform: scaleX(.2);
+}
+.intro--modern .intro-track {
+  display: block;
+  position: relative;
+  width: min(220px, 56vw);
+  max-width: calc(100vw - 118px);
+  height: 3.5px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--tx) 12%, transparent);
+}
+.intro--modern .intro-fill {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transform-origin: left center;
+  transform: scaleX(0);
+  overflow: hidden;
+}
+.intro--modern .intro-fill::after {
   content: "";
   position: absolute;
   inset: 0;
-  border: 2px solid var(--primary);
-  opacity: 0;
-  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.82), transparent);
+  transform: translate3d(-120%, 0, 0);
 }
-.intro--carbon .intro-logo-box { width: clamp(56px, 10vw, 86px); }
-.intro--carbon .intro-eyebrow {
-  font-family: var(--font-data, monospace);
+.intro--modern .intro-skip { border-radius: 999px; }
+
+/* ════════════════════════════════════════════════════════════════════════
+   2. CARBON (.intro--carbon) — Clean 0px Industrial Lockup
+   ════════════════════════════════════════════════════════════════════════ */
+.intro--carbon { font-family: var(--font-body, 'IBM Plex Sans', system-ui, sans-serif); }
+.intro--carbon .intro-shutter { top: 0; height: 100%; width: 50.3%; background: var(--carbon-bg); }
+.intro--carbon .intro-shutter-a { left: 0; }
+.intro--carbon .intro-shutter-b { right: 0; }
+.intro--carbon .intro-seam { top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: var(--primary); }
+.intro--carbon .intro-vignette { background: radial-gradient(ellipse 84% 78% at 45% 50%, transparent 48%, rgba(0,0,0,.22) 100%); }
+[data-theme="light"] .intro--carbon .intro-vignette { background: radial-gradient(ellipse 84% 78% at 45% 50%, transparent 52%, rgba(15,23,42,.06) 100%); }
+.intro--carbon .intro-scan-beam {
+  display: block;
+  position: absolute;
+  left: 0; right: 0; top: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 60%, transparent) 24%, var(--primary) 50%, color-mix(in srgb, var(--primary) 60%, transparent) 76%, transparent);
+  opacity: 0;
+}
+.intro--carbon .intro-corner {
+  display: block;
+  position: absolute;
+  width: 20px; height: 20px;
+  border: 0 solid var(--carbon-border-strong);
+}
+.intro--carbon .intro-corner-tl { top: 20px; left: 20px; border-top-width: 2px; border-left-width: 2px; border-color: var(--primary); }
+.intro--carbon .intro-corner-tr { top: 20px; right: 20px; border-top-width: 2px; border-right-width: 2px; }
+.intro--carbon .intro-corner-bl { bottom: 20px; left: 20px; border-bottom-width: 2px; border-left-width: 2px; }
+.intro--carbon .intro-corner-br { bottom: 20px; right: 20px; border-bottom-width: 2px; border-right-width: 2px; border-color: var(--primary); }
+.intro--carbon .intro-coord {
+  display: block;
+  position: absolute;
+  font-family: var(--font-data, 'IBM Plex Mono', monospace);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--primary);
+  color: var(--tm);
 }
-.intro--carbon .intro-hero {
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.08;
-  text-transform: uppercase;
-  font-variant-numeric: tabular-nums;
-}
-.intro--carbon .intro-hero-2 { margin-top: 2px; }
-.intro--carbon .intro-rule {
-  width: 100%;
-  height: 1px;
-  margin: 16px 0 12px;
-  border-radius: 0 !important;
-  background: var(--primary);
-  transform-origin: left center;
-}
-.intro--carbon .intro-sub {
-  display: inline-flex;
+.intro--carbon .intro-coord-t { top: 24px; left: 52px; }
+.intro--carbon .intro-coord-b { bottom: 24px; left: 52px; color: var(--primary); display: inline-flex; align-items: center; gap: 8px; }
+.intro--carbon .intro-coord-b::before { content: ""; width: 6px; height: 6px; background: var(--primary); display: inline-block; }
+.intro--carbon .intro-core { align-items: flex-start; padding-left: clamp(32px, 9vw, 132px); padding-right: clamp(28px, 6vw, 80px); }
+.intro--carbon .intro-composition {
+  flex-direction: row;
   align-items: center;
-  gap: 6px;
-  font-family: var(--font-data, monospace);
-  font-size: 11px;
+  gap: clamp(26px, 4vw, 52px);
+  padding-left: clamp(18px, 2.5vw, 30px);
+  border-left: 3px solid var(--primary);
+  text-align: left;
+  width: min(880px, 100%);
+}
+.intro--carbon .intro-crest-wrap { padding: 10px 14px; margin-bottom: 0; }
+.intro--carbon .intro-svg-rect-cb { display: block; stroke-width: 1.5; }
+.intro--carbon .intro-jaw {
+  display: block;
+  position: absolute;
+  top: 2px; bottom: 2px; width: 7px;
+  border: 2px solid var(--primary);
+  pointer-events: none;
+}
+.intro--carbon .intro-jaw-l { left: 0; border-right: 0; }
+.intro--carbon .intro-jaw-r { right: 0; border-left: 0; }
+.intro--carbon .intro-crest { border-radius: 0 !important; background: #f4f4f4; border: 1px solid #8d8d8d; box-shadow: none !important; }
+.intro--carbon .intro-crest-scan { left: 0; right: 0; top: 0; bottom: auto; height: 2px; background: var(--primary); opacity: 0; }
+.intro--carbon .intro-type { align-items: flex-start; flex: 1; min-width: 0; }
+.intro--carbon .intro-eyebrow { font-family: var(--font-data, 'IBM Plex Mono', monospace); letter-spacing: 0.16em; margin-bottom: 12px; }
+.intro--carbon .intro-wordmark { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; line-height: 0.94; }
+.intro--carbon .intro-word { font-family: var(--font-display, 'IBM Plex Sans', sans-serif); font-size: clamp(40px, 9.6vw, 88px); font-weight: 700; text-transform: uppercase; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.intro--carbon .intro-axis { width: min(360px, 72vw); height: 2px; margin: 18px 0 12px; background: var(--carbon-border); overflow: hidden; }
+.intro--carbon .intro-axis::after {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 28px, color-mix(in srgb, var(--tx) 42%, transparent) 28px 29px);
+  opacity: 0.35; pointer-events: none;
+}
+.intro--carbon .intro-axis-fill { transform-origin: left center; }
+.intro--carbon .intro-meta { width: min(360px, 72vw); justify-content: space-between; }
+.intro--carbon .intro-sub { font-family: var(--font-data, 'IBM Plex Mono', monospace); letter-spacing: 0.14em; }
+.intro--carbon .intro-tag {
+  display: inline-block;
+  font-family: var(--font-data, 'IBM Plex Mono', monospace);
+  font-size: 10px;
+  font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--dim);
-}
-.intro--carbon .intro-sub::after {
-  content: "";
-  width: 6px;
-  height: 11px;
-  background: var(--primary);
-  opacity: 0;
-}
-.intro--carbon .intro-meter {
-  width: min(240px, 64vw);
-  gap: 4px;
-  margin-top: 18px;
-}
-.intro--carbon .intro-meter > i {
-  flex: 1;
-  height: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--primary);
+  color: var(--primary);
   border-radius: 0 !important;
-  background: var(--carbon-border, #393939);
 }
-.intro--carbon .intro-meter > i::before {
-  border-radius: 0 !important;
-  background: var(--primary);
-}
+.intro--carbon .intro-progress { padding-left: clamp(21px, 2.5vw + 3px, 33px); justify-content: flex-start; }
+.intro--carbon .intro-segs { display: flex; gap: 6px; width: min(360px, 72vw); max-width: calc(100vw - 118px); }
+.intro--carbon .intro-segs > i { position: relative; flex: 1; height: 5px; background: var(--carbon-border); overflow: hidden; }
+.intro--carbon .intro-segs > i::before { content: ""; position: absolute; inset: 0; background: var(--primary); transform: scaleX(0); transform-origin: left center; }
 .intro--carbon .intro-skip {
+  right: max(38px, calc(env(safe-area-inset-right) + 20px));
+  bottom: max(38px, calc(env(safe-area-inset-bottom) + 20px));
   border-radius: 0 !important;
-  background: var(--carbon-layer, #262626);
-  border: 1px solid var(--carbon-border-strong, #6f6f6f);
-  color: var(--text-hi);
-  box-shadow: none !important;
-  font-family: var(--font-data, monospace);
-  font-size: 11px;
-  letter-spacing: 0.08em;
+  font-family: var(--font-data, 'IBM Plex Mono', monospace);
+  border-color: var(--carbon-border-strong);
 }
 
-/* ── 3. Fluent (Win11) — Connected Acrylic Depth & Glass Sheen ── */
-.intro.intro--win11 {
-  font-family: var(--font-body);
-  background: var(--win-mica);
+/* ════════════════════════════════════════════════════════════════════════
+   3. FLUENT (.intro--win11) — Serene Open Borderless Mica Lockup (ZERO Boxes)
+   ════════════════════════════════════════════════════════════════════════ */
+.intro--win11 { font-family: var(--font-body, 'Segoe UI Variable', system-ui, sans-serif); }
+.intro--win11 .intro-shutter { left: 0; width: 100%; height: 50.3%; background: var(--win-mica); }
+.intro--win11 .intro-shutter-a { top: 0; }
+.intro--win11 .intro-shutter-b { bottom: 0; }
+.intro--win11 .intro-seam {
+  left: 12%; right: 12%; top: 50%; height: 2px; margin-top: -1px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
 }
-.intro--win11 .intro-shutter {
-  background: var(--win-mica) !important;
+/* Pure open composition — NO heavy outer rectangle border box! */
+.intro--win11 .intro-composition {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  gap: 0;
 }
-.intro--win11 .intro-bloom,
-.intro--win11 .intro-rail,
-.intro--win11 .intro-seam { display: none; }
-.intro--win11 .intro-lockup {
-  position: relative;
-  padding: clamp(30px, 5.5vw, 56px) clamp(26px, 6.5vw, 64px);
-  border-radius: 8px;
-  background: var(--win-card-solid);
-  border: 1px solid var(--win-divider);
-  box-shadow: 0 14px 36px rgb(15 23 42 / calc(0.10 + 0.24 * var(--tdsn, 0)));
-  gap: 6px;
-  perspective: 720px;
+.intro--win11 .intro-svg-rect-fl { display: block; stroke-width: 1.6; }
+.intro--win11 .intro-crest-ring {
+  display: block;
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--primary) 38%, transparent);
+  opacity: 0;
+  pointer-events: none;
 }
 .intro--win11 .intro-crest {
-  border-radius: 6px;
-  padding: 10px 18px;
-  margin-bottom: 12px;
+  border-radius: 12px;
   background: #f6f8fa;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
-  transform-origin: center bottom;
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--primary) 14%, rgba(15, 23, 42, 0.14));
 }
-.intro--win11 .intro-crest::after {
+.intro--win11 .intro-crest-scan {
+  background: linear-gradient(125deg, transparent 24%, rgba(255,255,255,.88) 50%, transparent 76%);
+  transform: translate3d(-145%, 0, 0);
+}
+.intro--win11 .intro-eyebrow { font-weight: 600; letter-spacing: 0.20em; }
+.intro--win11 .intro-word {
+  font-family: var(--font-display, 'Segoe UI Variable Display', 'Segoe UI', sans-serif);
+  font-size: clamp(42px, 10.2vw, 90px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.intro--win11 .intro-axis { border-radius: 999px; width: min(148px, 42vw); height: 3px; }
+.intro--win11 .intro-axis-fill { border-radius: 999px; transform-origin: center; }
+.intro--win11 .intro-axis::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -34px;
+  right: -34px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--primary) 16%, transparent 28%, transparent 72%, var(--primary) 84%, transparent);
+  opacity: 0;
+  transform: scaleX(.2);
+}
+.intro--win11 .intro-track {
+  display: block;
+  position: relative;
+  width: min(224px, 56vw);
+  max-width: calc(100vw - 118px);
+  height: 3.5px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--tx) 12%, transparent);
+}
+.intro--win11 .intro-fill {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transform-origin: left center;
+  transform: scaleX(0);
+  overflow: hidden;
+}
+.intro--win11 .intro-fill::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(125deg, transparent 28%, rgba(255, 255, 255, 0.78) 50%, transparent 72%);
-  transform: translate3d(-125%, 0, 0);
-  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.82), transparent);
+  transform: translate3d(-120%, 0, 0);
 }
-.intro--win11 .intro-eyebrow {
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  font-weight: 600;
-  color: var(--primary);
-}
-.intro--win11 .intro-hero {
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
-  text-transform: none;
-}
-.intro--win11 .intro-rule {
-  width: 72px;
-  height: 3px;
-  margin: 14px 0 10px;
-  border-radius: 999px;
-  background: var(--primary);
-  transform-origin: center;
-}
-.intro--win11 .intro-meter {
-  gap: 5px;
-  width: min(220px, 60vw);
-  margin-top: 18px;
-}
-.intro--win11 .intro-meter > i {
-  height: 3px;
-  border-radius: 999px;
-  background: var(--win-divider);
-}
-.intro--win11 .intro-meter > i::before {
-  border-radius: 999px;
-  background: var(--primary);
-}
-.intro--win11 .intro-skip {
-  border-radius: 4px;
-  background: var(--win-ctrl-fill);
-  border: 1px solid var(--win-ctrl-stroke);
-  color: var(--text-hi);
+.intro--win11 .intro-skip { border-radius: 6px; }
+
+@media (max-width: 680px) {
+  .intro--modern .intro-horizon { display: none; }
+  .intro--carbon .intro-core { padding-left: 24px; padding-right: 20px; }
+  .intro--carbon .intro-composition { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .intro--carbon .intro-coord-b { display: none; }
 }
 
-@media (max-width: 520px) {
-  .intro--carbon .intro-lockup,
-  .intro--modern .intro-lockup,
-  .intro--win11 .intro-lockup {
-    min-width: 0;
-    width: min(100%, 360px);
-    padding: 28px 20px;
-  }
-}
-
+/* ════════════════════════════════════════════════════════════════════════
+   CHOREOGRAPHY — v12-Clean Silky GPU Curves (No steps(), No reflow)
+   ════════════════════════════════════════════════════════════════════════ */
 @media (prefers-reduced-motion: no-preference) {
-  /* ── 1. Material 3 Kinetic Choreography ── */
-  .intro--modern.is-active .intro-lockup { animation: m3CardIn .50s cubic-bezier(.05,.7,.1,1) .02s both; }
-  .intro--modern.is-active .intro-crest { animation: m3CrestPop .54s cubic-bezier(.22,1.28,.36,1) .07s both; }
-  .intro--modern.is-active .intro-crest::after { animation: m3Sheen .68s cubic-bezier(.2,0,0,1) .46s both; }
-  .intro--modern.is-active .intro-logo { animation: m3LogoSettle .50s cubic-bezier(.05,.7,.1,1) .12s both; }
-  .intro--modern.is-active .intro-eyebrow { animation: m3MaskUp .42s cubic-bezier(.05,.7,.1,1) .18s both; }
-  .intro--modern.is-active .intro-eyebrow::before { animation: m3DotPulse .9s cubic-bezier(.2,0,0,1) .32s both; }
-  .intro--modern.is-active .intro-hero-1 { animation: m3SlideL .56s cubic-bezier(.05,.7,.1,1) .20s both; }
-  .intro--modern.is-active .intro-hero-2 { animation: m3SlideR .56s cubic-bezier(.05,.7,.1,1) .30s both; }
-  .intro--modern.is-active .intro-rule { animation: m3RuleSpring .50s cubic-bezier(.22,1.3,.36,1) .44s both; }
-  .intro--modern.is-active .intro-sub { animation: m3MaskUp .40s cubic-bezier(.05,.7,.1,1) .52s both; }
-  .intro--modern.is-active .intro-ch { animation: m3CharFlip .44s cubic-bezier(.05,.7,.1,1) both; }
-  .intro--modern.is-active .intro-meter > i::before { animation: m3Bar .30s cubic-bezier(.2,0,0,1) both; }
-  .intro--modern.is-active .intro-core { animation: m3FadeOut .30s cubic-bezier(.3,0,.8,.15) 1.48s both; }
-  .intro--modern.is-active .intro-shutter-t { animation: m3PartT .40s cubic-bezier(.2,0,0,1) 1.58s both; }
-  .intro--modern.is-active .intro-shutter-b { animation: m3PartB .40s cubic-bezier(.2,0,0,1) 1.58s both; }
+  .intro.is-active .intro-skip { animation: introSkipIn .36s cubic-bezier(.22,1,.36,1) .48s both; }
+  .intro.is-active .intro-vignette { animation: vigIn 2.20s cubic-bezier(.22,1,.36,1) both; }
+  .intro.is-active .intro-pct { animation: pctIn .36s cubic-bezier(.22,1,.36,1) .28s both; }
+  .intro.is-active .intro-canvas { animation: cvOut .40s ease 1.92s both; }
 
-  @keyframes m3CardIn { from{opacity:0;transform:translate3d(0,22px,0) scale(.96)} to{opacity:1;transform:none} }
-  @keyframes m3CrestPop {
-    0%{opacity:0;transform:translate3d(0,-14px,0) scale(.84)}
-    62%{opacity:1;transform:translate3d(0,2px,0) scale(1.04)}
-    100%{opacity:1;transform:none}
-  }
-  @keyframes m3LogoSettle {
-    0%{opacity:0;transform:scale(.92)}
-    65%{opacity:1;transform:scale(1.02)}
-    100%{opacity:1;transform:none}
-  }
-  @keyframes m3Sheen { from{transform:translate3d(-120%,0,0)} to{transform:translate3d(130%,0,0)} }
-  @keyframes m3MaskUp { from{opacity:0;clip-path:inset(0 0 100% 0);transform:translate3d(0,12px,0)} to{opacity:1;clip-path:inset(-12% 0 -12% 0);transform:none} }
-  @keyframes m3DotPulse {
-    0%{opacity:0;transform:scale(.2)}
-    45%{opacity:1;transform:scale(1.35)}
-    100%{opacity:1;transform:scale(1)}
-  }
-  @keyframes m3SlideL {
-    from{opacity:0;clip-path:inset(0 100% 0 0);transform:translate3d(-24px,12px,0);letter-spacing:.10em}
-    to{opacity:1;clip-path:inset(-15% -10% -18% -10%);transform:none;letter-spacing:-.02em}
-  }
-  @keyframes m3SlideR {
-    from{opacity:0;clip-path:inset(0 0 0 100%);transform:translate3d(24px,12px,0);letter-spacing:.10em}
-    to{opacity:1;clip-path:inset(-15% -10% -18% -10%);transform:none;letter-spacing:-.02em}
-  }
-  @keyframes m3CharFlip {
-    0%{opacity:0;transform:translate3d(0,.42em,0) rotateX(34deg)}
-    65%{opacity:1;transform:translate3d(0,-.04em,0) rotateX(-4deg)}
-    100%{opacity:1;transform:none}
-  }
-  @keyframes m3RuleSpring {
-    0%{opacity:0;transform:scaleX(0)}
-    65%{opacity:1;transform:scaleX(1.16)}
-    100%{opacity:1;transform:scaleX(1)}
-  }
-  @keyframes m3Bar { from{transform:scaleX(0);transform-origin:left} to{transform:scaleX(1);transform-origin:left} }
-  @keyframes m3FadeOut { to{opacity:0;transform:translate3d(0,-12px,0) scale(1.02)} }
-  @keyframes m3PartT { to{opacity:0;transform:translate3d(0,-24px,0)} }
-  @keyframes m3PartB { to{opacity:0;transform:translate3d(0,24px,0)} }
+  @keyframes introSkipIn { from{opacity:0;transform:translate3d(0,8px,0)} to{opacity:.88;transform:none} }
+  @keyframes vigIn { 0%{opacity:0} 20%{opacity:1} 82%{opacity:1} 100%{opacity:0} }
+  @keyframes pctIn { from{opacity:0;transform:translate3d(-6px,0,0)} to{opacity:.92;transform:none} }
+  @keyframes cvOut { to{opacity:0} }
+  @keyframes svgDraw { 0%{stroke-dashoffset:100;opacity:0} 12%{opacity:1} 72%{stroke-dashoffset:0;opacity:1} 100%{stroke-dashoffset:0;opacity:.30} }
+  @keyframes glintPass { from{transform:translate3d(-140%,0,0)} to{transform:translate3d(150%,0,0)} }
+  @keyframes axisFlare { 0%{opacity:0;transform:scaleX(.15)} 35%{opacity:.85;transform:scaleX(1.08)} 100%{opacity:0;transform:scaleX(1.30)} }
+  @keyframes steelGlint { 0%{filter:brightness(1)} 42%{filter:brightness(1.36)} 100%{filter:brightness(1)} }
+  @keyframes wordRipple { 0%{transform:translate3d(0,0,0) scale(1)} 45%{transform:translate3d(0,-4px,0) scale(1.04)} 100%{transform:translate3d(0,0,0) scale(1)} }
+  @keyframes crestBreath { 0%,100%{transform:translate3d(0,0,0) scale(1)} 50%{transform:translate3d(0,-2px,0) scale(1.016)} }
+  @keyframes scaleBarX { from{transform:scaleX(0)} to{transform:scaleX(1)} }
 
-  /* ── 2. Carbon CAD Precision Choreography ── */
-  .intro--carbon.is-active .intro-lockup { animation: cbFrameIn .34s cubic-bezier(.2,0,.38,.9) .02s both; }
-  .intro--carbon.is-active .intro-lockup::before,
-  .intro--carbon.is-active .intro-lockup::after { animation: cbTicks .28s steps(2,end) .26s both; }
-  .intro--carbon.is-active .intro-rail-t,
-  .intro--carbon.is-active .intro-rail-b { animation: cbRailDraw .46s cubic-bezier(.2,0,.38,.9) .06s both; }
-  .intro--carbon.is-active .intro-crest { animation: cbCrestDraft .40s cubic-bezier(.2,0,.38,.9) .08s both; }
-  .intro--carbon.is-active .intro-crest::after { animation: cbCrestBorder .36s linear .36s both; }
-  .intro--carbon.is-active .intro-logo { animation: cbLogoLock .34s cubic-bezier(.2,0,.38,.9) .14s both; }
-  .intro--carbon.is-active .intro-eyebrow { animation: cbShearL .30s cubic-bezier(.2,0,.38,.9) .18s both; }
-  .intro--carbon.is-active .intro-hero-1 { animation: cbShearL .40s cubic-bezier(.2,0,.38,.9) .22s both; }
-  .intro--carbon.is-active .intro-hero-2 { animation: cbShearR .40s cubic-bezier(.2,0,.38,.9) .32s both; }
-  .intro--carbon.is-active .intro-rule { animation: cbRulePlot .42s cubic-bezier(.2,0,.38,.9) .44s both; }
-  .intro--carbon.is-active .intro-sub { animation: cbShearL .28s cubic-bezier(.2,0,.38,.9) .52s both; }
-  .intro--carbon.is-active .intro-sub::after { animation: cbCursor .72s steps(2,end) .70s 2 both; }
-  .intro--carbon.is-active .intro-ch { animation: cbCharSnap .24s cubic-bezier(.2,0,.38,.9) both; }
-  .intro--carbon.is-active .intro-meter > i::before { animation: cbBar .22s linear both; }
-  .intro--carbon.is-active .intro-core { animation: cbOut .24s cubic-bezier(.4,.14,.3,1) 1.46s both; }
-  .intro--carbon.is-active .intro-shutter-t { animation: cbCurtainT .30s cubic-bezier(.4,.14,.3,1) 1.56s both; }
-  .intro--carbon.is-active .intro-shutter-b { animation: cbCurtainB .30s cubic-bezier(.4,.14,.3,1) 1.56s both; }
+  /* ── 1. Material 3 (2.66s total) ── */
+  .intro--modern.is-active .intro-band-t { animation: m3BandL 2.60s cubic-bezier(.22,1,.36,1) both; }
+  .intro--modern.is-active .intro-band-b { animation: m3BandR 2.60s cubic-bezier(.22,1,.36,1) both; }
+  .intro--modern.is-active .intro-horizon-l { animation: m3HorL 1.60s cubic-bezier(.16,1,.3,1) .28s both; }
+  .intro--modern.is-active .intro-horizon-r { animation: m3HorR 1.60s cubic-bezier(.16,1,.3,1) .28s both; }
+  .intro--modern.is-active .intro-svg-rect-m3 { animation: svgDraw .92s cubic-bezier(.16,1,.3,1) .14s both; }
+  .intro--modern.is-active .intro-crest-ring { animation: ringEcho 1.20s cubic-bezier(.16,1,.3,1) .36s both; }
+  .intro--modern.is-active .intro-crest { animation: m3Squircle .60s cubic-bezier(.16,1.18,.3,1) .06s both, crestBreath 1.40s cubic-bezier(.45,0,.55,1) .72s none; }
+  .intro--modern.is-active .intro-logo { animation: lgSpring .62s cubic-bezier(.16,1.18,.3,1) .14s both; }
+  .intro--modern.is-active .intro-crest-scan { animation: glintPass .84s cubic-bezier(.22,1,.36,1) .54s both; }
+  .intro--modern.is-active .intro-eyebrow { animation: fadeUp .46s cubic-bezier(.16,1,.3,1) .18s both; }
+  .intro--modern.is-active .intro-word-1 { animation: slideL .58s cubic-bezier(.16,1,.3,1) .24s both; }
+  .intro--modern.is-active .intro-word-2 { animation: slideR .58s cubic-bezier(.16,1,.3,1) .34s both, steelGlint .72s cubic-bezier(.22,1,.36,1) .98s both; }
+  .intro--modern.is-active .intro-word-1 .intro-ch { animation-name: liftUp; animation-timing-function: cubic-bezier(.16,1.12,.3,1); animation-fill-mode: both; }
+  .intro--modern.is-active .intro-word-2 .intro-ch {
+    animation-name: liftUp, wordRipple;
+    animation-duration: .48s, .42s;
+    animation-timing-function: cubic-bezier(.16,1.12,.3,1), cubic-bezier(.22,1,.36,1);
+    animation-fill-mode: both, none;
+    animation-delay: calc(340ms + var(--ci,0) * 36ms), calc(1060ms + var(--ci,0) * 55ms) !important;
+  }
+  .intro--modern.is-active .intro-axis-fill { animation: axisGrow .52s cubic-bezier(.16,1.16,.3,1) .60s both; }
+  .intro--modern.is-active .intro-axis-glint { animation: glintPass .66s cubic-bezier(.22,1,.36,1) .92s both; }
+  .intro--modern.is-active .intro-axis::before { animation: axisFlare .76s cubic-bezier(.16,1,.3,1) .80s both; }
+  .intro--modern.is-active .intro-sub { animation: fadeUp .46s cubic-bezier(.16,1,.3,1) .66s both; }
+  .intro--modern.is-active .intro-fill { animation: scaleBarX 1.44s cubic-bezier(.24,.9,.2,1) .26s both; }
+  .intro--modern.is-active .intro-fill::after { animation: glintPass .80s cubic-bezier(.22,1,.36,1) .88s both; }
+  .intro--modern.is-active .intro-core { animation: coreUp .38s cubic-bezier(.7,0,.84,0) 1.94s both; }
+  .intro--modern.is-active .intro-seam { animation: seamH .46s cubic-bezier(.16,1,.3,1) 2.06s both; }
+  .intro--modern.is-active .intro-shutter-a { animation: partT .54s cubic-bezier(.83,0,.17,1) 2.06s both; }
+  .intro--modern.is-active .intro-shutter-b { animation: partB .54s cubic-bezier(.83,0,.17,1) 2.06s both; }
 
-  @keyframes cbFrameIn { from{opacity:0;transform:translate3d(0,10px,0)} to{opacity:1;transform:none} }
-  @keyframes cbTicks { from{opacity:0;transform:scale(.5)} to{opacity:1;transform:none} }
-  @keyframes cbRailDraw { from{transform:scaleX(0)} to{transform:scaleX(1)} }
-  @keyframes cbCrestDraft {
-    0%{opacity:0;clip-path:inset(48% 50% 48% 50%)}
-    45%{opacity:1;clip-path:inset(48% 0 48% 0)}
-    100%{opacity:1;clip-path:inset(0 0 0 0)}
+  /* ── 2. Carbon (2.56s total) ── */
+  .intro--carbon.is-active .intro-scan-beam { animation: cbScanBeam 1.65s cubic-bezier(.22,1,.36,1) .14s both; }
+  .intro--carbon.is-active .intro-corner-tl { animation: cbEdgeTL .46s cubic-bezier(.19,1,.22,1) .04s both; }
+  .intro--carbon.is-active .intro-corner-tr { animation: cbEdgeTR .46s cubic-bezier(.19,1,.22,1) .04s both; }
+  .intro--carbon.is-active .intro-corner-bl { animation: cbEdgeBL .46s cubic-bezier(.19,1,.22,1) .04s both; }
+  .intro--carbon.is-active .intro-corner-br { animation: cbEdgeBR .46s cubic-bezier(.19,1,.22,1) .04s both; }
+  .intro--carbon.is-active .intro-coord { animation: cbFadeL .40s cubic-bezier(.19,1,.22,1) .12s both; }
+  .intro--carbon.is-active .intro-coord-b::before { animation: cbDot 1.0s ease-in-out .22s 2 both; }
+  .intro--carbon.is-active .intro-jaw-l { animation: cbJawL .52s cubic-bezier(.19,1,.22,1) .08s both; }
+  .intro--carbon.is-active .intro-jaw-r { animation: cbJawR .52s cubic-bezier(.19,1,.22,1) .08s both; }
+  .intro--carbon.is-active .intro-svg-rect-cb { animation: svgDraw .74s cubic-bezier(.19,1,.22,1) .16s both; }
+  .intro--carbon.is-active .intro-crest { animation: cbClamp .44s cubic-bezier(.19,1,.22,1) .12s both; }
+  .intro--carbon.is-active .intro-logo { animation: cbLaserImg .60s cubic-bezier(.22,1,.36,1) .34s both; }
+  .intro--carbon.is-active .intro-crest-scan { animation: cbLaserBar .62s cubic-bezier(.22,1,.36,1) .32s both; }
+  .intro--carbon.is-active .intro-eyebrow { animation: cbFadeL .38s cubic-bezier(.19,1,.22,1) .16s both; }
+  .intro--carbon.is-active .intro-word-1 { animation: cbShearL .52s cubic-bezier(.19,1,.22,1) .22s both; }
+  .intro--carbon.is-active .intro-word-2 { animation: cbShearR .52s cubic-bezier(.19,1,.22,1) .34s both, steelGlint .64s cubic-bezier(.22,1,.36,1) .94s both; }
+  .intro--carbon.is-active .intro-word-1 .intro-ch { animation-name: cbFlap; animation-timing-function: cubic-bezier(.19,1,.22,1); animation-fill-mode: both; }
+  .intro--carbon.is-active .intro-word-2 .intro-ch {
+    animation-name: cbFlap, wordRipple;
+    animation-duration: .38s, .38s;
+    animation-timing-function: cubic-bezier(.19,1,.22,1), cubic-bezier(.19,1,.22,1);
+    animation-fill-mode: both, none;
+    animation-delay: calc(360ms + (4 - var(--ci,0)) * 28ms), calc(1020ms + var(--ci,0) * 48ms) !important;
   }
-  @keyframes cbCrestBorder {
-    0%{opacity:0;transform:scale(1.06)}
-    35%{opacity:1;transform:scale(1)}
-    100%{opacity:0;transform:scale(1)}
-  }
-  @keyframes cbLogoLock {
-    0%{opacity:0;transform:translate3d(-8px,0,0) scale(.96)}
-    100%{opacity:1;transform:none}
-  }
-  @keyframes cbShearL {
-    from{opacity:0;clip-path:inset(0 100% 0 0);transform:translate3d(-16px,0,0)}
-    to{opacity:1;clip-path:inset(-12% -6% -12% -6%);transform:none}
-  }
-  @keyframes cbShearR {
-    from{opacity:0;clip-path:inset(0 0 0 100%);transform:translate3d(16px,0,0)}
-    to{opacity:1;clip-path:inset(-12% -6% -12% -6%);transform:none}
-  }
-  @keyframes cbCharSnap {
-    0%{opacity:0;transform:translate3d(-10px,0,0)}
-    100%{opacity:1;transform:none}
-  }
-  @keyframes cbRulePlot { from{transform:scaleX(0)} to{transform:scaleX(1)} }
-  @keyframes cbCursor { 0%,49%{opacity:1} 50%,100%{opacity:0} }
-  @keyframes cbBar { from{transform:scaleX(0);transform-origin:left} to{transform:scaleX(1);transform-origin:left} }
-  @keyframes cbOut { to{opacity:0;transform:translate3d(0,-6px,0)} }
-  @keyframes cbCurtainT { to{opacity:0;transform:translate3d(-28px,0,0)} }
-  @keyframes cbCurtainB { to{opacity:0;transform:translate3d(28px,0,0)} }
+  .intro--carbon.is-active .intro-axis-fill { animation: scaleBarX .46s cubic-bezier(.19,1,.22,1) .52s both; }
+  .intro--carbon.is-active .intro-axis-glint { animation: glintPass .64s cubic-bezier(.22,1,.36,1) .86s both; }
+  .intro--carbon.is-active .intro-sub { animation: cbFadeL .36s cubic-bezier(.19,1,.22,1) .56s both; }
+  .intro--carbon.is-active .intro-tag { animation: cbFadeL .40s cubic-bezier(.19,1,.22,1) .62s both; }
+  .intro--carbon.is-active .intro-segs > i::before { animation: scaleBarX .28s cubic-bezier(.19,1,.22,1) both; }
+  .intro--carbon.is-active .intro-segs > i:nth-child(1)::before { animation-delay: .64s; }
+  .intro--carbon.is-active .intro-segs > i:nth-child(2)::before { animation-delay: .76s; }
+  .intro--carbon.is-active .intro-segs > i:nth-child(3)::before { animation-delay: .88s; }
+  .intro--carbon.is-active .intro-segs > i:nth-child(4)::before { animation-delay: 1.00s; }
+  .intro--carbon.is-active .intro-core { animation: cbOut .32s cubic-bezier(.7,0,.84,0) 1.88s both; }
+  .intro--carbon.is-active .intro-seam { animation: seamV .44s cubic-bezier(.19,1,.22,1) 2.00s both; }
+  .intro--carbon.is-active .intro-shutter-a { animation: doorL .52s cubic-bezier(.83,0,.17,1) 2.00s both; }
+  .intro--carbon.is-active .intro-shutter-b { animation: doorR .52s cubic-bezier(.83,0,.17,1) 2.00s both; }
 
-  /* ── 3. Fluent (Win11) Connected Depth Choreography ── */
-  .intro--win11.is-active .intro-lockup { animation: flDrillIn .40s cubic-bezier(.1,.9,.2,1) .03s both; }
-  .intro--win11.is-active .intro-crest { animation: flCrestPlane .46s cubic-bezier(.1,.9,.2,1) .08s both; }
-  .intro--win11.is-active .intro-crest::after { animation: flSheen .62s cubic-bezier(.1,.9,.2,1) .38s both; }
-  .intro--win11.is-active .intro-logo { animation: flLogoArrive .40s cubic-bezier(.1,.9,.2,1) .12s both; }
-  .intro--win11.is-active .intro-eyebrow { animation: flRise .30s cubic-bezier(.1,.9,.2,1) .16s both; }
-  .intro--win11.is-active .intro-hero-1 { animation: flWord1 .42s cubic-bezier(.1,.9,.2,1) .18s both; }
-  .intro--win11.is-active .intro-hero-2 { animation: flWord2 .42s cubic-bezier(.1,.9,.2,1) .27s both; }
-  .intro--win11.is-active .intro-rule { animation: flSelector .38s cubic-bezier(.1,.9,.2,1) .36s both; }
-  .intro--win11.is-active .intro-sub { animation: flRise .30s cubic-bezier(.1,.9,.2,1) .42s both; }
-  .intro--win11.is-active .intro-ch { animation: flCharDrift .32s cubic-bezier(.1,.9,.2,1) both; }
-  .intro--win11.is-active .intro-meter > i::before { animation: flBar .26s cubic-bezier(.1,.9,.2,1) both; }
-  .intro--win11.is-active .intro-core { animation: flOut .24s cubic-bezier(.7,0,.84,0) 1.28s both; }
-  .intro--win11.is-active .intro-shutter-t { animation: flPartT .28s cubic-bezier(.1,.9,.2,1) 1.36s both; will-change:transform,opacity; }
-  .intro--win11.is-active .intro-shutter-b { animation: flPartB .28s cubic-bezier(.1,.9,.2,1) 1.36s both; will-change:transform,opacity; }
+  /* ── 3. Fluent (2.58s total — pure borderless open Mica lockup) ── */
+  .intro--win11.is-active .intro-svg-rect-fl { animation: svgDraw .96s cubic-bezier(.08,.92,.16,1) .16s both; }
+  .intro--win11.is-active .intro-crest-ring { animation: ringEcho 1.18s cubic-bezier(.16,1,.3,1) .40s both; }
+  .intro--win11.is-active .intro-crest { animation: flCrest .64s cubic-bezier(.08,.92,.16,1) .08s both; }
+  .intro--win11.is-active .intro-logo { animation: lgFluent .66s cubic-bezier(.08,.92,.16,1) .16s both; }
+  .intro--win11.is-active .intro-crest-scan { animation: glintPass .88s cubic-bezier(.22,1,.36,1) .56s both; }
+  .intro--win11.is-active .intro-eyebrow { animation: fadeDown .44s cubic-bezier(.08,.92,.16,1) .18s both; }
+  .intro--win11.is-active .intro-word-1 { animation: slideL .60s cubic-bezier(.08,.92,.16,1) .22s both; }
+  .intro--win11.is-active .intro-word-2 { animation: slideR .60s cubic-bezier(.08,.92,.16,1) .32s both, steelGlint .74s cubic-bezier(.22,1,.36,1) .96s both; }
+  .intro--win11.is-active .intro-word-1 .intro-ch { animation-name: liftUp; animation-timing-function: cubic-bezier(.08,.92,.16,1); animation-fill-mode: both; }
+  .intro--win11.is-active .intro-word-2 .intro-ch {
+    animation-name: liftUp, wordRipple;
+    animation-duration: .50s, .46s;
+    animation-timing-function: cubic-bezier(.08,.92,.16,1), cubic-bezier(.16,1,.3,1);
+    animation-fill-mode: both, none;
+    animation-delay: calc(320ms + var(--ci,0) * 32ms), calc(1020ms + var(--ci,0) * 58ms) !important;
+  }
+  .intro--win11.is-active .intro-axis-fill { animation: axisGrow .50s cubic-bezier(.08,.92,.16,1) .56s both; }
+  .intro--win11.is-active .intro-axis-glint { animation: glintPass .70s cubic-bezier(.22,1,.36,1) .90s both; }
+  .intro--win11.is-active .intro-axis::before { animation: axisFlare .78s cubic-bezier(.08,.92,.16,1) .76s both; }
+  .intro--win11.is-active .intro-sub { animation: fadeUp .44s cubic-bezier(.08,.92,.16,1) .62s both; }
+  .intro--win11.is-active .intro-fill { animation: scaleBarX 1.38s cubic-bezier(.20,.88,.16,1) .24s both; }
+  .intro--win11.is-active .intro-fill::after { animation: glintPass .85s cubic-bezier(.22,1,.36,1) .70s both; }
+  .intro--win11.is-active .intro-core { animation: flOut .36s cubic-bezier(.7,0,.84,0) 1.90s both; }
+  .intro--win11.is-active .intro-seam { animation: seamH .46s cubic-bezier(.16,1,.3,1) 2.02s both; }
+  .intro--win11.is-active .intro-shutter-a { animation: partT .52s cubic-bezier(.83,0,.17,1) 2.02s both; }
+  .intro--win11.is-active .intro-shutter-b { animation: partB .52s cubic-bezier(.83,0,.17,1) 2.02s both; }
 
-  @keyframes flDrillIn { from{opacity:0;transform:translate3d(0,16px,0) scale(.975)} to{opacity:1;transform:none} }
-  @keyframes flCrestPlane {
-    0%{opacity:0;transform:translate3d(0,16px,0) rotateX(22deg) scale(.90)}
-    100%{opacity:1;transform:translate3d(0,0,0) rotateX(0deg) scale(1)}
-  }
-  @keyframes flLogoArrive {
-    0%{opacity:0;transform:translate3d(0,6px,0) scale(.95)}
-    100%{opacity:1;transform:none}
-  }
-  @keyframes flSheen { from{transform:translate3d(-125%,0,0)} to{transform:translate3d(130%,0,0)} }
-  @keyframes flRise { from{opacity:0;transform:translate3d(0,10px,0)} to{opacity:1;transform:none} }
-  @keyframes flWord1 {
-    from{opacity:0;clip-path:inset(0 0 100% 0);transform:translate3d(-14px,12px,0)}
-    to{opacity:1;clip-path:inset(-14% -8% -16% -8%);transform:none}
-  }
-  @keyframes flWord2 {
-    from{opacity:0;clip-path:inset(0 0 100% 0);transform:translate3d(14px,12px,0)}
-    to{opacity:1;clip-path:inset(-14% -8% -16% -8%);transform:none}
-  }
-  @keyframes flCharDrift {
-    0%{opacity:0;transform:translate3d(0,10px,0) scale(.96)}
-    100%{opacity:1;transform:none}
-  }
-  @keyframes flSelector {
-    0%{opacity:0;transform:scaleX(0)}
-    72%{opacity:1;transform:scaleX(1.08)}
-    100%{opacity:1;transform:scaleX(1)}
-  }
-  @keyframes flBar { from{transform:scaleX(0);transform-origin:left} to{transform:scaleX(1);transform-origin:left} }
-  @keyframes flOut { to{opacity:0;transform:scale(1.035)} }
-  @keyframes flPartT { to{opacity:0;transform:translate3d(0,-16px,0)} }
-  @keyframes flPartB { to{opacity:0;transform:translate3d(0,16px,0)} }
+  @keyframes m3BandL { 0%{opacity:0;transform:translate3d(8%,0,0)} 14%{opacity:1} 84%{opacity:1} 100%{opacity:0;transform:translate3d(-22%,0,0)} }
+  @keyframes m3BandR { 0%{opacity:0;transform:translate3d(-22%,0,0)} 14%{opacity:1} 84%{opacity:1} 100%{opacity:0;transform:translate3d(8%,0,0)} }
+  @keyframes m3HorL { 0%{opacity:0;transform:scaleX(0)} 28%{opacity:.75;transform:scaleX(1)} 80%{opacity:.5;transform:scaleX(1) translate3d(12px,0,0)} 100%{opacity:0;transform:scaleX(.2) translate3d(28px,0,0)} }
+  @keyframes m3HorR { 0%{opacity:0;transform:scaleX(0)} 28%{opacity:.75;transform:scaleX(1)} 80%{opacity:.5;transform:scaleX(1) translate3d(-12px,0,0)} 100%{opacity:0;transform:scaleX(.2) translate3d(-28px,0,0)} }
+  @keyframes ringEcho { 0%{opacity:0;transform:scale(.88)} 32%{opacity:.6;transform:scale(1.03)} 100%{opacity:0;transform:scale(1.30)} }
+  @keyframes m3Squircle { 0%{opacity:0;transform:translate3d(0,-18px,0) scale(.82)} 64%{opacity:1;transform:translate3d(0,2px,0) scale(1.03)} 100%{opacity:1;transform:none} }
+  @keyframes lgSpring { 0%{opacity:0;transform:translate3d(0,10px,0) scale(.85)} 62%{opacity:1;transform:translate3d(0,-1px,0) scale(1.03)} 100%{opacity:1;transform:none} }
+  @keyframes flCrest { 0%{opacity:0;transform:translate3d(0,18px,0) scale(.90)} 100%{opacity:1;transform:none} }
+  @keyframes lgFluent { 0%{opacity:0;clip-path:inset(14% 0 0 0);transform:translate3d(0,10px,0) scale(.91)} 100%{opacity:1;clip-path:inset(0 0 0 0);transform:none} }
+  @keyframes fadeUp { from{opacity:0;transform:translate3d(0,12px,0)} to{opacity:1;transform:none} }
+  @keyframes fadeDown { from{opacity:0;transform:translate3d(0,-10px,0)} to{opacity:1;transform:none} }
+  @keyframes slideL { from{transform:translate3d(-20px,0,0)} to{transform:none} }
+  @keyframes slideR { from{transform:translate3d(20px,0,0)} to{transform:none} }
+  @keyframes liftUp { 0%{opacity:0;clip-path:inset(0 0 100% 0);transform:translate3d(calc(var(--rel,0) * 8px), .46em, 0)} 100%{opacity:1;clip-path:inset(-18% -12% -20% -12%);transform:none} }
+  @keyframes axisGrow { 0%{transform:scaleX(0)} 64%{transform:scaleX(1.10)} 100%{transform:scaleX(1)} }
+  @keyframes coreUp { to{opacity:0;transform:translate3d(0,-18px,0) scale(1.04)} }
+  @keyframes flOut { to{opacity:0;transform:translate3d(0,-10px,0) scale(1.05)} }
+  @keyframes seamH { 0%{opacity:0;transform:scaleX(.08)} 35%{opacity:1;transform:scaleX(1)} 100%{opacity:0;transform:scaleX(1.32)} }
+  @keyframes seamV { 0%{opacity:0;transform:scaleY(.08)} 35%{opacity:1;transform:scaleY(1)} 100%{opacity:0;transform:scaleY(1.24)} }
+  @keyframes partT { to{transform:translate3d(0,-102%,0)} }
+  @keyframes partB { to{transform:translate3d(0,102%,0)} }
+  @keyframes doorL { to{transform:translate3d(-102%,0,0)} }
+  @keyframes doorR { to{transform:translate3d(102%,0,0)} }
+  @keyframes cbScanBeam { 0%{opacity:0;transform:translate3d(0,0,0)} 12%{opacity:.26} 86%{opacity:.20} 100%{opacity:0;transform:translate3d(0,100vh,0)} }
+  @keyframes cbEdgeTL { from{opacity:0;transform:translate3d(-16px,-16px,0)} to{opacity:1;transform:none} }
+  @keyframes cbEdgeTR { from{opacity:0;transform:translate3d(16px,-16px,0)} to{opacity:1;transform:none} }
+  @keyframes cbEdgeBL { from{opacity:0;transform:translate3d(-16px,16px,0)} to{opacity:1;transform:none} }
+  @keyframes cbEdgeBR { from{opacity:0;transform:translate3d(16px,16px,0)} to{opacity:1;transform:none} }
+  @keyframes cbFadeL { from{opacity:0;transform:translate3d(-16px,0,0)} to{opacity:1;transform:none} }
+  @keyframes cbDot { 0%,100%{opacity:1} 50%{opacity:.25} }
+  @keyframes cbJawL { from{opacity:0;transform:translate3d(-34px,0,0)} to{opacity:1;transform:none} }
+  @keyframes cbJawR { from{opacity:0;transform:translate3d(34px,0,0)} to{opacity:1;transform:none} }
+  @keyframes cbClamp { from{opacity:0;clip-path:inset(0 50% 0 50%)} to{opacity:1;clip-path:inset(0 0 0 0)} }
+  @keyframes cbLaserImg { from{clip-path:inset(0 0 100% 0)} to{clip-path:inset(0 0 0% 0)} }
+  @keyframes cbLaserBar { 0%{opacity:0;transform:translate3d(0,-2px,0)} 10%,90%{opacity:1} 100%{opacity:0;transform:translate3d(0,74px,0)} }
+  @keyframes cbShearL { from{opacity:0;clip-path:inset(0 100% 0 0);transform:translate3d(-32px,0,0)} to{opacity:1;clip-path:inset(-16% -8% -16% -8%);transform:none} }
+  @keyframes cbShearR { from{opacity:0;clip-path:inset(0 0 0 100%);transform:translate3d(32px,0,0)} to{opacity:1;clip-path:inset(-16% -8% -16% -8%);transform:none} }
+  @keyframes cbFlap { from{opacity:0;transform:rotateX(72deg) translate3d(0,-5px,0)} to{opacity:1;transform:none} }
+  @keyframes cbOut { to{opacity:0;transform:translate3d(-14px,0,0)} }
 }
 
 /* Hub cards settle in behind the header once the shutters clear. Transform-only
@@ -1755,11 +1688,11 @@ html[data-theme-style] body .card-clone {
    reorder these same cards — freezing a drag for ~0.9s. `backwards` only holds
    the from-state during the stagger delay and releases the moment each card
    lands, so the reflow transform takes over immediately. */
-@keyframes introCardIn { from { transform: translate3d(0, 10px, 0) } to { transform: translate3d(0, 0, 0) } }
+@keyframes introCardIn { from { transform: translate3d(0, 18px, 0) scale(.975) } to { transform: translate3d(0, 0, 0) scale(1) } }
 .intro-card-in {
   /* Duration + stagger step are mirrored by CARD_DUR_MS / CARD_STAGGER_MS in
      the runtime IIFE, which times this to land as the shutters part. */
-  animation: introCardIn .26s cubic-bezier(.22,1,.36,1) backwards;
+  animation: introCardIn .34s cubic-bezier(.16,1,.3,1) backwards;
   animation-delay: calc(var(--intro-i, 0) * 22ms);
 }
 </style>
@@ -1775,35 +1708,58 @@ html[data-theme-style] body .card-clone {
      base64 are never duplicated. -->
 <template id="intro-tpl">
   <div id="intro" class="intro" aria-hidden="true">
-    <div class="intro-shutter intro-shutter-t"></div>
+    <div class="intro-shutter intro-shutter-a"></div>
     <div class="intro-shutter intro-shutter-b"></div>
+    <canvas class="intro-canvas" aria-hidden="true"></canvas>
     <div class="intro-seam"></div>
-    <!-- Behind the lockup: a soft accent glow the type appears to be lit by.
-         Sits above the shutters (so the reveal shows it) but below .intro-core,
-         which carries its own opacity animation. -->
-    <div class="intro-bloom"></div>
+    <div class="intro-stage" aria-hidden="true">
+      <span class="intro-vignette"></span>
+      <div class="intro-band intro-band-t"><span>Jindal Steel &middot; Angul Plate Mill &middot; Dashboard One &middot; Jindal Steel &middot; Angul Plate Mill &middot; </span></div>
+      <div class="intro-band intro-band-b"><span>Dashboard One &middot; Angul Plate Mill &middot; Jindal Steel &middot; Dashboard One &middot; Angul Plate Mill &middot; </span></div>
+      <span class="intro-horizon intro-horizon-l"></span>
+      <span class="intro-horizon intro-horizon-r"></span>
+      <span class="intro-scan-beam"></span>
+      <span class="intro-corner intro-corner-tl"></span>
+      <span class="intro-corner intro-corner-tr"></span>
+      <span class="intro-corner intro-corner-bl"></span>
+      <span class="intro-corner intro-corner-br"></span>
+      <span class="intro-coord intro-coord-t">PM-01 // ANGUL</span>
+      <span class="intro-coord intro-coord-b">SYS.INIT</span>
+    </div>
     <div class="intro-core">
-      <span class="intro-rail intro-rail-t"></span>
-      <span class="intro-rail intro-rail-b"></span>
-      <div class="intro-lockup">
-        <!-- The logo bitmap's own "JINDAL" wordmark is dark slate, which all but
-             vanishes on the dark surface, so the crest is presented on a light
-             steel plate. That reads correctly in BOTH themes without needing a
-             per-theme filter swap. The bitmap supplies the crest only — the
-             wordmark below is live type, because a flat image cannot be
-             animated one character at a time. -->
-        <div class="intro-crest">
-          <div class="intro-logo-box">
-            <img class="intro-logo" alt="" decoding="async">
+      <div class="intro-composition">
+        <div class="intro-crest-wrap">
+          <span class="intro-crest-ring"></span>
+          <svg class="intro-crest-svg" viewBox="0 0 184 96" preserveAspectRatio="none" aria-hidden="true">
+            <rect class="intro-svg-rect intro-svg-rect-m3" x="1.5" y="1.5" width="181" height="93" rx="22" pathLength="100"/>
+            <rect class="intro-svg-rect intro-svg-rect-cb" x="1.5" y="1.5" width="181" height="93" rx="0" pathLength="100"/>
+            <rect class="intro-svg-rect intro-svg-rect-fl" x="1.5" y="1.5" width="181" height="93" rx="16" pathLength="100"/>
+          </svg>
+          <span class="intro-jaw intro-jaw-l"></span>
+          <span class="intro-jaw intro-jaw-r"></span>
+          <div class="intro-crest">
+            <div class="intro-logo-box"><img class="intro-logo" alt="" decoding="async"></div>
+            <span class="intro-crest-scan"></span>
           </div>
         </div>
-        <div class="intro-eyebrow">Angul &middot; Plate Mill</div>
-        <div class="intro-hero intro-hero-1">Jindal</div>
-        <div class="intro-hero intro-hero-2">Steel</div>
-        <span class="intro-rule"></span>
-        <div class="intro-sub">Dashboard One</div>
+        <div class="intro-type">
+          <div class="intro-eyebrow">Angul &middot; Plate Mill</div>
+          <div class="intro-wordmark">
+            <span class="intro-word intro-word-1">Jindal</span>
+            <span class="intro-word intro-word-2">Steel</span>
+          </div>
+          <div class="intro-axis"><span class="intro-axis-fill"><i class="intro-axis-glint"></i></span></div>
+          <div class="intro-meta">
+            <span class="intro-sub">Dashboard One</span>
+            <span class="intro-tag">Ready</span>
+          </div>
+        </div>
       </div>
-      <div class="intro-meter"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="intro-progress">
+        <span class="intro-track"><i class="intro-fill"></i></span>
+        <span class="intro-segs"><i></i><i></i><i></i><i></i></span>
+        <span class="intro-pct" aria-hidden="true">00%</span>
+      </div>
     </div>
     <button class="intro-skip" type="button" aria-label="Skip startup animation">Skip</button>
   </div>
@@ -4666,52 +4622,39 @@ function fetchAndCacheSegment(force){
   "use strict";
 
   var SESSION_KEY = "jspl-intro-seen";
-  // Must match the last keyframe's end in the CSS (2.05s delay + .55s run),
-  // plus a beat of slack so the overlay is never torn off mid-frame.
-  var TOTAL_MS = 2120;
-  var CHROME_AT_MS = 1620;
   var CARD_STAGGER_MS = 22;
-  var CARD_DUR_MS = 260;
+  var CARD_DUR_MS = 340;
 
-  function startupTiming(style) {
-    if (style === "classic") return { total: 1740, chrome: 1320 };
-    if (style === "carbon") return { total: 2050, chrome: 1600 };
-    if (style === "win11") return { total: 1660, chrome: 1340 };
-    return { total: TOTAL_MS, chrome: CHROME_AT_MS };
+  var THEME_CONFIG = {
+    modern: { total: 2660, chrome: 2060, cascade: [[".intro-word-1", 240, 32, 480, false], [".intro-word-2", 340, 36, 480, false]] },
+    carbon: { total: 2560, chrome: 2000, cascade: [[".intro-word-1", 220, 26, 380, false], [".intro-word-2", 360, 28, 380, true]] },
+    win11:  { total: 2580, chrome: 2020, cascade: [[".intro-word-1", 220, 30, 500, false], [".intro-word-2", 320, 32, 500, false]] }
+  };
+
+  function resolveStyle() {
+    var raw = document.documentElement.getAttribute("data-theme-style") || "modern";
+    if (raw === "classic") return "carbon";
+    return THEME_CONFIG[raw] ? raw : "modern";
   }
 
-  /* Kinetic cascade, as [selector, base delay, per-glyph step, duration] in ms.
-     This is the single source of truth for the choreography - the CSS only
-     supplies the curves, so retiming the sequence means editing this table
-     rather than hunting through the stylesheet. Times must stay clear of the
-     1.80s core exit, or the type is still landing as the shutters start to
-     part. Spaces are preserved as text nodes and still consume an index, so
-     a gap widens at the same rate as the letters around it. */
-  var CASCADE = [
-    [".intro-eyebrow", 60, 12, 340],
-    [".intro-hero-1", 180, 22, 420],
-    [".intro-hero-2", 340, 24, 420],
-    [".intro-sub",     680, 12, 320]
-  ];
-
-  /* Splits each cascade host into one inline-block span per glyph and writes
-     that glyph's own delay/duration inline. Runs on the freshly cloned node
-     every replay, and is a no-op-safe no-op if a host is ever missing — the
-     CSS keyframe only applies to .intro-ch, so a host that failed to split
-     would simply stay legible instead of collapsing to nothing. */
-  function kineticize(root) {
-    CASCADE.forEach(function (row) {
+  function kineticize(root, cascade) {
+    cascade.forEach(function (row) {
       var host = root.querySelector(row[0]);
       if (!host) return;
-      var base = row[1], step = row[2], dur = row[3];
+      var base = row[1], step = row[2], dur = row[3], rev = !!row[4];
+      var chars = Array.prototype.slice.call(host.textContent);
+      var total = chars.length, mid = (total - 1) / 2;
       var frag = document.createDocumentFragment();
-      Array.prototype.forEach.call(host.textContent, function (ch, i) {
+      chars.forEach(function (ch, i) {
         if (ch === " ") { frag.appendChild(document.createTextNode(" ")); return; }
+        var order = rev ? (total - 1 - i) : i;
         var span = document.createElement("span");
         span.className = "intro-ch";
+        span.style.setProperty("--ci", i);
+        span.style.setProperty("--rel", (i - mid).toFixed(2));
         span.textContent = ch;
         span.style.animationDuration = dur + "ms";
-        span.style.animationDelay = (base + i * step) + "ms";
+        span.style.animationDelay = (base + order * step) + "ms";
         frag.appendChild(span);
       });
       host.textContent = "";
@@ -4719,21 +4662,91 @@ function fetchAndCacheSegment(force){
     });
   }
 
+  function readColorRGB(varName, fallback) {
+    try {
+      var p = document.createElement("span");
+      p.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;color:var(" + varName + "," + fallback + ")";
+      document.body.appendChild(p);
+      var cs = getComputedStyle(p).color || fallback;
+      document.body.removeChild(p);
+      var m = cs.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+      return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [14, 165, 233];
+    } catch (e) { return [14, 165, 233]; }
+  }
+
+  /* Restrained, clutter-free ambient canvas backdrop (zero pills, zero boxes) */
+  function createStageRenderer(canvas, style, durationMs) {
+    if (!canvas || !canvas.getContext) return null;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    var w = 0, h = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    function resize() {
+      w = window.innerWidth || 1280; h = window.innerHeight || 720;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    var pRGB = readColorRGB("--primary", "#0284c7");
+    var tRGB = readColorRGB("--tx", "#0f172a");
+    var rgba = function (c, a) { return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a.toFixed(3) + ")"; };
+
+    return {
+      resize: resize,
+      draw: function (elapsedMs, px, py) {
+        var t = Math.min(1, Math.max(0, elapsedMs / durationMs));
+        ctx.clearRect(0, 0, w, h);
+        if (style === "modern") {
+          var cx = w * 0.5 + px * 8, cy = h * 0.5 + py * 6;
+          var maxR = Math.hypot(w, h) * 0.54;
+          for (var k = 0; k < 3; k++) {
+            var rp = t * 1.35 - k * 0.24;
+            if (rp <= 0 || rp > 1.1) continue;
+            var e = 1 - Math.pow(1 - Math.min(1, rp), 3);
+            ctx.beginPath();
+            ctx.arc(cx, cy, 60 + e * maxR, 0, Math.PI * 2);
+            ctx.strokeStyle = rgba(pRGB, (1 - Math.min(1, rp)) * 0.14);
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+        } else if (style === "carbon") {
+          var step = 48, panX = (elapsedMs * 0.012) % step;
+          ctx.beginPath();
+          for (var gx = -step + panX; gx < w + step; gx += step) { ctx.moveTo(gx, 0); ctx.lineTo(gx, h); }
+          for (var gy = 0; gy < h; gy += step) { ctx.moveTo(0, gy); ctx.lineTo(w, gy); }
+          ctx.strokeStyle = rgba(tRGB, 0.05); ctx.lineWidth = 1; ctx.stroke();
+        } else {
+          /* Fluent: serene Mica ambient radial blooms + 3 whisper-soft silk waves */
+          var g1 = ctx.createRadialGradient(w * 0.24 + px * 10, h * 0.26 + py * 8, 20, w * 0.24, h * 0.26, Math.max(w, h) * 0.52);
+          g1.addColorStop(0, rgba(pRGB, 0.15 * Math.min(1, t * 3))); g1.addColorStop(1, rgba(pRGB, 0));
+          ctx.fillStyle = g1; ctx.fillRect(0, 0, w, h);
+
+          var g2 = ctx.createRadialGradient(w * 0.76 - px * 10, h * 0.74 - py * 8, 20, w * 0.76, h * 0.74, Math.max(w, h) * 0.50);
+          g2.addColorStop(0, rgba(pRGB, 0.12 * Math.min(1, t * 3))); g2.addColorStop(1, rgba(pRGB, 0));
+          ctx.fillStyle = g2; ctx.fillRect(0, 0, w, h);
+
+          var midY = h * 0.5, ph = elapsedMs * 0.001, fade = Math.min(1, t * 2.5);
+          for (var s = 0; s < 3; s++) {
+            var off = (s - 1) * 42;
+            ctx.beginPath();
+            ctx.moveTo(0, midY + off + Math.sin(ph + s) * 20);
+            ctx.bezierCurveTo(w * 0.30, midY - Math.cos(ph + s) * 34, w * 0.70, midY + Math.sin(ph * 1.1 + s) * 34, w, midY - off + Math.cos(ph + s) * 18);
+            ctx.strokeStyle = rgba(pRGB, (s === 1 ? 0.14 : 0.07) * fade);
+            ctx.lineWidth = s === 1 ? 1.5 : 1;
+            ctx.stroke();
+          }
+        }
+      }
+    };
+  }
+
   var tpl = document.getElementById("intro-tpl");
   var headerLogo = document.querySelector(".jspl-logo");
   if (!tpl || !headerLogo) return;
-
   var logoSrc = headerLogo.currentSrc || headerLogo.src || "";
   if (!logoSrc) return;
 
   var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-
-  var node = null;      // the live overlay, while it is running
-  var timers = [];      // per-run timers, cleared on settle
-  var offs = [];        // per-run listeners, removed on settle
-  var running = false;
-  var chromeDone = false;
-  var stripTimer = 0;
+  var node = null, timers = [], offs = [], running = false, chromeDone = false, stripTimer = 0, rafId = 0;
 
   function bind(target, type, fn, opts) {
     target.addEventListener(type, fn, opts);
@@ -4743,137 +4756,93 @@ function fetchAndCacheSegment(force){
   function settleChrome(animateCards) {
     if (chromeDone) return;
     chromeDone = true;
-
-    /* Replay the header's own entrance so it lands as the shutters part. It
-       already ran once behind the overlay while the page was loading. The
-       forced reflow is what makes the restart actually take. */
     var bar = document.querySelector(".top-bar");
-    if (bar) {
-      bar.classList.remove("header-enter");
-      void bar.offsetWidth;
-      bar.classList.add("header-enter");
-    }
-    // Transform-only, staggered. This timer is deliberately NOT pushed onto
-    // `timers`: settle() clears that array, and it would cancel the strip
-    // exactly when it is most needed.
+    if (bar) { bar.classList.remove("header-enter"); void bar.offsetWidth; bar.classList.add("header-enter"); }
     var cards = document.querySelectorAll("#grid .card");
-    if (!animateCards) {
-      // Skipped early, so the stagger never got to run. Staging it in now would
-      // leave every card mid-animation for ~0.6s, and a running animation
-      // outranks the inline transform a drag writes — so the grid would look
-      // alive but feel dead to the pointer. Someone who pressed Skip wants
-      // control immediately, so the cards are simply left settled.
-      stripTimer && clearTimeout(stripTimer);
-      stripTimer = 0;
-      return;
-    }
-    Array.prototype.forEach.call(cards, function (card, i) {
-      card.style.setProperty("--intro-i", i);
-      card.classList.add("intro-card-in");
-    });
+    if (!animateCards) { stripTimer && clearTimeout(stripTimer); stripTimer = 0; return; }
+    Array.prototype.forEach.call(cards, function (card, i) { card.style.setProperty("--intro-i", i); card.classList.add("intro-card-in"); });
     clearTimeout(stripTimer);
     stripTimer = setTimeout(function () {
-      Array.prototype.forEach.call(cards, function (card) {
-        card.classList.remove("intro-card-in");
-        card.style.removeProperty("--intro-i");
-      });
+      Array.prototype.forEach.call(cards, function (card) { card.classList.remove("intro-card-in"); card.style.removeProperty("--intro-i"); });
     }, cards.length * CARD_STAGGER_MS + CARD_DUR_MS + 80);
   }
 
   function settle() {
     if (!running) return;
     running = false;
-    timers.forEach(clearTimeout);
-    timers = [];
-    offs.forEach(function (off) { try { off(); } catch (e) {} });
-    offs = [];
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    timers.forEach(clearTimeout); timers = [];
+    offs.forEach(function (off) { try { off(); } catch (e) {} }); offs = [];
     if (node && node.parentNode) node.parentNode.removeChild(node);
     node = null;
-    // Skipping early means the scheduled chrome beat never fired, so run it now
-    // to keep the reveal intact — but without the card stagger, so the grid is
-    // draggable the instant it is handed over.
     if (!reduce) settleChrome(false);
   }
 
   function run() {
     if (running) return;
-    running = true;
-    chromeDone = false;
-
-    var style = document.documentElement.getAttribute("data-theme-style") || "modern";
-    var timing = startupTiming(style);
+    running = true; chromeDone = false;
+    var style = resolveStyle();
+    var cfg = THEME_CONFIG[style];
     node = tpl.content.firstElementChild.cloneNode(true);
-    node.classList.add("intro--" + style);
-    node.classList.add("is-active");
+    node.classList.add("intro--" + style, "is-active");
     var img = node.querySelector(".intro-logo");
     if (img) img.src = logoSrc;
-    // Split the type into per-glyph spans on the fresh clone, before the
-    // node is in the document — so nothing is ever seen half-split.
-    kineticize(node);
+    kineticize(node, cfg.cascade);
     document.body.appendChild(node);
 
-    // Failsafe: the teardown is timer-driven rather than animationend-driven so
-    // the hub can never be left sitting behind a dead overlay.
-    timers.push(setTimeout(settle, timing.total));
-    if (!reduce) timers.push(setTimeout(function () { settleChrome(true); }, timing.chrome));
+    var canvas = node.querySelector(".intro-canvas");
+    var renderer = (!reduce) ? createStageRenderer(canvas, style, cfg.total) : null;
+    var pctEl = node.querySelector(".intro-pct");
+    var coordBottom = node.querySelector(".intro-coord-b");
+    var stageEl = node.querySelector(".intro-stage");
+    var startTs = (window.performance && performance.now) ? performance.now() : Date.now();
+    var countDur = Math.max(900, cfg.chrome - 560);
+    var ptrX = 0, ptrY = 0;
 
-    // Any interaction skips. The overlay stops the click from reaching the page
-    // underneath, so stopping propagation here is what keeps a skip-click from
-    // also activating whatever happens to sit behind it.
+    if (renderer) bind(window, "resize", renderer.resize);
+    if (!reduce) {
+      bind(document, "pointermove", function (ev) {
+        ptrX = ((ev.clientX / (window.innerWidth || 1)) - 0.5) * 2;
+        ptrY = ((ev.clientY / (window.innerHeight || 1)) - 0.5) * 2;
+        if (stageEl) stageEl.style.transform = "translate3d(" + (-ptrX * 5).toFixed(1) + "px," + (-ptrY * 3.5).toFixed(1) + "px,0)";
+      }, { passive: true });
+    }
+
+    function frame(now) {
+      if (!running || !node) return;
+      var elapsed = Math.max(0, now - startTs);
+      if (renderer) renderer.draw(elapsed, ptrX, ptrY);
+      var t = Math.min(1, Math.max(0, (elapsed - 240) / countDur));
+      var val = Math.round((1 - Math.pow(1 - t, 3)) * 100);
+      var txt = (val < 10 ? "0" : "") + val + "%";
+      if (pctEl) pctEl.textContent = txt;
+      if (coordBottom && style === "carbon") coordBottom.textContent = val >= 100 ? "SYS.READY" : "SYS.INIT " + txt;
+      if (elapsed < cfg.total) rafId = requestAnimationFrame(frame); else rafId = 0;
+    }
+    if (!reduce) rafId = requestAnimationFrame(frame);
+
+    timers.push(setTimeout(settle, cfg.total));
+    if (!reduce) timers.push(setTimeout(function () { settleChrome(true); }, cfg.chrome));
     bind(node, "click", function (e) { e.stopPropagation(); settle(); });
-    bind(document, "keydown", function (e) {
-      if (e.key === "Escape" || e.key === "Enter" || e.key === " " || e.key === "Spacebar") settle();
-    });
-    // Swallow wheel/touch scrolling for the couple of seconds the intro is up,
-    // rather than locking <html> overflow — that would perturb the document
-    // metrics the responsive browser audit reads.
+    bind(document, "keydown", function (e) { if (e.key === "Escape" || e.key === "Enter" || e.key === " " || e.key === "Spacebar") settle(); });
     bind(document, "wheel", function (e) { e.preventDefault(); }, { passive: false });
     bind(document, "touchmove", function (e) { e.preventDefault(); }, { passive: false });
   }
 
-  // A deep link to /Some-Page.html restores straight into the in-frame view, so
-  // a homepage intro would be in the wrong place entirely. The hub's own
-  // document must be excluded: it is served as /index.html on static hosts, and
-  // the restore IIFE above only opens a frame when the path matches a known
-  // item — which "index.html" never does.
   var selfPath = (window.location.pathname || "").replace(/^\/+/, "");
   var isDeepLink = /\.html$/i.test(selfPath) && selfPath.toLowerCase() !== "index.html";
+  function seen() { try { return sessionStorage.getItem(SESSION_KEY) === "1"; } catch (e) { return false; } }
+  function markSeen() { try { sessionStorage.setItem(SESSION_KEY, "1"); } catch (e) {} }
 
-  function seen() {
-    try { return sessionStorage.getItem(SESSION_KEY) === "1"; } catch (e) { return false; }
-  }
-  function markSeen() {
-    try { sessionStorage.setItem(SESSION_KEY, "1"); } catch (e) {}
-  }
+  if (!reduce && !isDeepLink && !seen()) { markSeen(); run(); }
 
-  if (!reduce && !isDeepLink && !seen()) {
-    markSeen();
-    run();
-  }
-
-  // Replay affordance. These listeners are intentionally NOT registered through
-  // bind(), so settle() does not tear them down — they must outlive every run.
   headerLogo.setAttribute("title", "Replay intro");
   headerLogo.setAttribute("role", "button");
   headerLogo.setAttribute("tabindex", "0");
   headerLogo.style.cursor = "pointer";
-  headerLogo.addEventListener("click", function (e) {
-    e.preventDefault();
-    e.stopPropagation();
-    run();
-  });
+  headerLogo.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); run(); });
   headerLogo.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
-      e.preventDefault();
-      /* stopPropagation is load-bearing here, not defensive tidiness. run()
-         binds a document-level keydown that settles on Enter/Space, and a
-         listener added to a node already in the propagation path still fires
-         for that SAME event — so without this the replay starts and instantly
-         self-skips, and Enter/Space appear to do nothing. The click handler
-         above needs it for the mirror-image reason. */
-      e.stopPropagation();
-      run();
-    }
+    if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") { e.preventDefault(); e.stopPropagation(); run(); }
   });
 })();
 </script>
