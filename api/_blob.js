@@ -25,6 +25,7 @@ export async function get(pathname, { fresh = false } = {}) {
   if (cf) {
     const res = await fetch(`${cf.url}/${pathname}`, {
       headers: { authorization: `Bearer ${cf.token}` },
+      signal: AbortSignal.timeout(15000),
       ...(fresh ? { cache: 'no-store' } : {}),
     });
     if (res.status === 404) return null;
@@ -36,6 +37,7 @@ export async function get(pathname, { fresh = false } = {}) {
   const url = fresh ? `${baseUrl}?cache=0` : baseUrl;
   const res = await fetch(url, {
     headers: { authorization: `Bearer ${t}` },
+    signal: AbortSignal.timeout(15000),
     ...(fresh ? { cache: 'no-store' } : {}),
   });
   if (res.status === 404) return null;
@@ -54,6 +56,7 @@ export async function put(pathname, body, { contentType = 'application/octet-str
         authorization: `Bearer ${cf.token}`,
         'x-content-type': contentType,
       },
+      signal: AbortSignal.timeout(25000),
     });
     if (!res.ok) throw new Error(`Blob write failed (${res.status}): ${await res.text().catch(() => '')}`);
     return res.json().catch(() => ({}));
