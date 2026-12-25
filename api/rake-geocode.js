@@ -109,16 +109,6 @@ async function readStore(token) {
       signal: AbortSignal.timeout(8000),
     });
     if (r.status === 404) {
-      // Keep both stores active: fall back to Vercel Blob if Cloudflare D1
-      // doesn't have the geocode dictionary yet.
-      if (token) {
-        try {
-          const vb = await readVercelStore(token);
-          if (vb && vb.data && Object.keys(vb.data.entries || {}).length) {
-            return { data: vb.data, etag: null };
-          }
-        } catch { /* Vercel Blob blocked or unavailable */ }
-      }
       return { data: { entries: {}, day: '', month: '', daily: 0, monthly: 0 }, etag: null };
     }
     if (!r.ok || !r.headers.get('etag')) throw new Error('Shared location cache unavailable');
