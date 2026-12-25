@@ -3101,17 +3101,17 @@ html[data-theme-style="win11"],
 
   /* Mica base & WinUI 3 Layer / Card Fills (light <-> dark ramp) */
   --win-mica: color-mix(in srgb,
-    color-mix(in srgb, #f3f3f3 95%, hsl(var(--ah) min(var(--as), 55%) 92%)),
+    color-mix(in srgb, #e8ecf1 95%, hsl(var(--ah) min(var(--as), 48%) 90%)),
     color-mix(in srgb, #202020 96%, hsl(var(--ah) min(var(--as), 36%) 15%)) var(--td)
   );
-  --win-layer: color-mix(in srgb, rgba(255, 255, 255, 0.52), rgba(58, 58, 58, 0.30) var(--td));
-  --win-card: color-mix(in srgb, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.052) var(--td));
-  --win-card-solid: color-mix(in srgb, #fbfbfb, #2b2b2b var(--td));
-  --win-card-hover: color-mix(in srgb, rgba(255, 255, 255, 0.90), rgba(255, 255, 255, 0.084) var(--td));
-  --win-ctrl-fill: color-mix(in srgb, rgba(255, 255, 255, 0.70), rgba(255, 255, 255, 0.0605) var(--td));
-  --win-ctrl-hover: color-mix(in srgb, rgba(249, 249, 249, 0.55), rgba(255, 255, 255, 0.0837) var(--td));
-  --win-ctrl-pressed: color-mix(in srgb, rgba(249, 249, 249, 0.35), rgba(255, 255, 255, 0.0326) var(--td));
-  --win-subtle-hover: color-mix(in srgb, rgba(0, 0, 0, 0.042), rgba(255, 255, 255, 0.0605) var(--td));
+  --win-layer: color-mix(in srgb, rgba(255, 255, 255, 0.62), rgba(58, 58, 58, 0.30) var(--td));
+  --win-card: color-mix(in srgb, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.052) var(--td));
+  --win-card-solid: color-mix(in srgb, #ffffff, #2b2b2b var(--td));
+  --win-card-hover: color-mix(in srgb, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.084) var(--td));
+  --win-ctrl-fill: color-mix(in srgb, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.0605) var(--td));
+  --win-ctrl-hover: color-mix(in srgb, rgba(244, 246, 249, 0.92), rgba(255, 255, 255, 0.0837) var(--td));
+  --win-ctrl-pressed: color-mix(in srgb, rgba(232, 236, 242, 0.90), rgba(255, 255, 255, 0.0326) var(--td));
+  --win-subtle-hover: color-mix(in srgb, rgba(0, 0, 0, 0.055), rgba(255, 255, 255, 0.0605) var(--td));
   --win-flyout-solid: color-mix(in srgb, #fcfcfc, #2c2c2c var(--td));
 
   /* WinUI 3 flat Acrylic tokens (uniform frost + subtle grain, no 3D sheen) */
@@ -3121,12 +3121,12 @@ html[data-theme-style="win11"],
   --win-acrylic-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.7' intercept='-0.35'/%3E%3CfeFuncG type='linear' slope='1.7' intercept='-0.35'/%3E%3CfeFuncB type='linear' slope='1.7' intercept='-0.35'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
   --win-acrylic-sheen: none;
 
-  /* WinUI 3 Flat Hairline Strokes (no directional 3D bevel) */
-  --win-card-stroke: color-mix(in srgb, rgba(0, 0, 0, 0.065), rgba(255, 255, 255, 0.07) var(--td));
-  --win-divider: color-mix(in srgb, rgba(0, 0, 0, 0.088), rgba(255, 255, 255, 0.084) var(--td));
-  --win-ctrl-stroke: color-mix(in srgb, rgba(0, 0, 0, 0.085), rgba(255, 255, 255, 0.085) var(--td));
-  --win-ctrl-bevel: color-mix(in srgb, rgba(0, 0, 0, 0.115), rgba(255, 255, 255, 0.115) var(--td));
-  --win-input-bottom: color-mix(in srgb, rgba(0, 0, 0, 0.45), rgba(255, 255, 255, 0.54) var(--td));
+  /* WinUI 3 Flat Hairline Strokes (crisp separation in light & dark) */
+  --win-card-stroke: color-mix(in srgb, rgba(0, 0, 0, 0.115), rgba(255, 255, 255, 0.07) var(--td));
+  --win-divider: color-mix(in srgb, rgba(0, 0, 0, 0.13), rgba(255, 255, 255, 0.084) var(--td));
+  --win-ctrl-stroke: color-mix(in srgb, rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.085) var(--td));
+  --win-ctrl-bevel: color-mix(in srgb, rgba(0, 0, 0, 0.18), rgba(255, 255, 255, 0.115) var(--td));
+  --win-input-bottom: color-mix(in srgb, rgba(0, 0, 0, 0.48), rgba(255, 255, 255, 0.54) var(--td));
 
   /* Shared surface mappings */
   --bg: var(--win-mica);
@@ -3246,15 +3246,28 @@ html[data-theme-style="win11"],
   --header-radius: 8px !important;
 }
 
-/* Text + on-primary snaps prevent mid-ramp contrast collapse at d=41 */
+/* Text + semantic + on-primary snaps prevent light-mode white-on-white or low-contrast collapse */
+html[data-theme-style="win11"]:not([data-theme="dark"]),
 html[data-theme-style="win11"][data-theme="light"],
 [data-theme-style="win11"][data-theme="light"] {
   --text: #1b1b1b;
   --text-hi: #000000;
-  --dim: #505050;
-  --mute: #616161;
+  --dim: #3e434a;
+  --mute: #57606a;
   --on-primary: #ffffff;
   --on-secondary: #ffffff;
+  --success: #0b6a0b;
+  --success-bg: #dff6dd;
+  --warning: #8a5100;
+  --warning-bg: #fff4ce;
+  --danger: #a4262c;
+  --danger-bg: #fde7e9;
+  --violet: #4b47b5;
+  --orange: #9a3f06;
+  --amber: var(--warning);
+  --green: var(--success);
+  --rose: var(--danger);
+  --accent-2: var(--success);
 }
 html[data-theme-style="win11"][data-theme="dark"],
 [data-theme-style="win11"][data-theme="dark"] {

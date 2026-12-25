@@ -970,6 +970,15 @@
       background: rgba(3, 12, 27, 0.29);
       border: 1px solid rgba(157, 190, 255, 0.1);
     }
+    [data-theme="light"] .compat-row {
+      background: color-mix(in srgb, var(--s2) 92%, #e8ecf1);
+      border-color: rgba(0, 0, 0, 0.12);
+    }
+    [data-theme="light"] .compat-target,
+    [data-theme="light"] .compat-range-head strong,
+    [data-theme="light"] .compat-count {
+      color: var(--success);
+    }
 
     .compat-target {
       color: var(--accent-2);
@@ -1526,6 +1535,15 @@
     .page-grade .cad-arrow.top { border-bottom-color: var(--success); }
     .page-grade .cad-arrow.bottom { border-top-color: var(--success); }
     .page-grade .cad-measure { color: var(--success); }
+    [data-theme="light"] .page-grade .cad-drawing {
+      background-color: color-mix(in srgb, var(--s2) 90%, #eef2f6);
+      border-color: color-mix(in srgb, var(--primary) 30%, rgba(0, 0, 0, 0.12));
+    }
+    [data-theme="light"] .page-grade .cad-measure {
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--success);
+      border: 1px solid color-mix(in srgb, var(--success) 35%, transparent);
+    }
 
     .page-grade .field input {
       background: var(--input-bg);

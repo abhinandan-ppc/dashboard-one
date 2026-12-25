@@ -59,7 +59,7 @@ export async function fetchZstkValues() {
   // 2) Only those columns, as columns, then transpose back to rows.
   // Google serves one batchGet's ranges serially and caps reads at 60/min, so split the
   // columns across a few parallel batchGets: ~5 reads per sync, a fraction of the time.
-  const GROUPS = 4;
+  const GROUPS = 8;
   const groups = Array.from({ length: GROUPS }, (_, g) => idx.filter((_, k) => k % GROUPS === g)).filter((x) => x.length);
   const parts = await Promise.all(groups.map((g) => withRetries(async () => {
     const q = g.map((i) => `ranges=${encodeURIComponent(`${SHEET}!${colLetter(i)}:${colLetter(i)}`)}`).join('&');

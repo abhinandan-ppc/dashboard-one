@@ -4837,7 +4837,9 @@ function fetchAndCacheSegment(force){
       : src === 'heats' ? '/api/balance-heat-proxy'
       : '/api/autobtr-proxy';
     // Fetch live from Google Sheets/Drive via the service-account proxies;
-    // proxies automatically fall back to the Blob snapshot only if upstream fails.
+    // ZSTK uses the zero-egress Cloudflare KV snapshot on auto-load because its
+    // live Sheets query can exceed 20s (manual refresh still hits Google live).
+    if(!force && src === 'zstk') endpoint += '?blob=1';
     fetchStatusShow('fetching', label);
     fetchStatusLog('→ Requesting ' + label + '…', label);
     return fetch(dashboardApiUrl(endpoint), { cache: 'no-store' }).then(function(r){
