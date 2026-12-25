@@ -2,6 +2,7 @@ export const config = { runtime: 'edge' };
 
 import { fetchWithSheetsAuth } from './_sheets-sa.js';
 import { get } from './_blob.js';
+import { readCookie, verifySession } from './_session.js';
 
 const BLOB_PATH = 'sheets/autobtr.xlsx';
 
@@ -27,6 +28,8 @@ async function serveBlobFallback() {
 }
 
 export default async function handler(req) {
+  const session = await verifySession(readCookie(req, 'session'));
+  if (!session) return new Response('Sign in required', { status: 401, headers: { 'Cache-Control': 'no-store' } });
   const url = req ? new URL(req.url) : null;
   if (url && url.searchParams.get('blob') === '1') {
     // Prefer the synced snapshot when explicitly requested; fall through to Drive if unavailable.

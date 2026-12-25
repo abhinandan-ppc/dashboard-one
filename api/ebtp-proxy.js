@@ -2,6 +2,7 @@ export const config = { runtime: 'edge' };
 
 import { fetchWithSheetsAuth, valuesToCsv } from './_sheets-sa.js';
 import { get } from './_blob.js';
+import { readCookie, verifySession } from './_session.js';
 
 // Private sheet (service-account shared, not published-to-web) — replaces the
 // old publish-to-web CSV export. Downstream (index.html's fetchAndCacheEBTP)
@@ -30,6 +31,8 @@ async function serveBlobFallback() {
 }
 
 export default async function handler(req) {
+  const session = await verifySession(readCookie(req, 'session'));
+  if (!session) return new Response('Sign in required', { status: 401, headers: { 'Cache-Control': 'no-store' } });
   const url = req ? new URL(req.url) : null;
   if (url && url.searchParams.get('blob') === '1') {
     // Prefer the synced snapshot when explicitly requested; fall through to Google Sheets if unavailable.

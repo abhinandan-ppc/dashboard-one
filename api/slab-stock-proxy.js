@@ -2,6 +2,7 @@ export const config = { runtime: 'edge' };
 
 import { fetchWithSheetsAuth } from './_sheets-sa.js';
 import { get } from './_blob.js';
+import { readCookie, verifySession } from './_session.js';
 
 const SPREADSHEET_ID = '1fYUhWU6mOetaY3Z6yC5pdbCuF_Nvkm0xWKHuIOgvU0o';
 const SHEET_ID = 0;
@@ -26,6 +27,8 @@ async function serveBlobFallback() {
 }
 
 export default async function handler(req) {
+  const session = await verifySession(readCookie(req, 'session'));
+  if (!session) return new Response(JSON.stringify({ error: 'Sign in required' }), { status: 401, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
   const url = req ? new URL(req.url) : null;
   if (url && url.searchParams.get('blob') === '1') {
     // Prefer the synced snapshot when explicitly requested; fall through to Google Sheets if unavailable.
