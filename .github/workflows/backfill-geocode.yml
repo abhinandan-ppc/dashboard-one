@@ -1,0 +1,139 @@
+name: One-time geocode backfill
+on:
+  workflow_dispatch:
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Backfill EBTP cities into Cloudflare D1
+        env:
+          BLOB_STORE_URL: ${{ secrets.BLOB_STORE_URL }}
+          BLOB_STORE_TOKEN: ${{ secrets.BLOB_STORE_TOKEN }}
+        run: |
+          node --input-type=module <<'EOF'
+          const cfUrl = process.env.BLOB_STORE_URL.replace(/\/+$/, '');
+          const cfTok = process.env.BLOB_STORE_TOKEN;
+          const auth = { authorization: `Bearer ${cfTok}` };
+
+          const norm = (v) => String(v || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          const stateAlias = (v) => ({ orissa: 'odisha', chattisgarh: 'chhattisgarh', nrthrhinewestfalia: 'northrhinewestfalia', harju: 'harjucounty' }[norm(v)] || norm(v));
+          const placeKey = (city, state = '', country = 'India') => [city, state, country].map((v) => String(v).trim().replace(/\s+/g, ' ').toLowerCase()).join('|');
+
+          function parseCsvLine(line) {
+            const out = []; let cur = ''; let inQ = false;
+            for (let i = 0; i < line.length; i++) {
+              const ch = line[i];
+              if (inQ) {
+                if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+                else if (ch === '"') inQ = false;
+                else cur += ch;
+              } else {
+                if (ch === '"') inQ = true;
+                else if (ch === ',') { out.push(cur); cur = ''; }
+                else cur += ch;
+              }
+            }
+            out.push(cur);
+            return out;
+          }
+
+          const rgGet = await fetch(`${cfUrl}/rake-geocode/v1.json`, { headers: auth });
+          const etag = rgGet.headers.get('etag');
+          const rg = rgGet.ok ? await rgGet.json() : { entries: {}, day: '', month: '', daily: 0, monthly: 0 };
+          rg.entries = rg.entries || {};
+          console.log('START_ENTRIES:', Object.keys(rg.entries).length);
+
+          const csvText = await (await fetch(`${cfUrl}/sheets/ebtp.csv`, { headers: auth })).text();
+          const lines = csvText.split(/\r?\n/).filter(Boolean);
+          const header = parseCsvLine(lines[0]).map((h) => h.trim());
+          const cityIdx = header.findIndex((h) => /^ship to party city$/i.test(h));
+          const stateIdx = header.findIndex((h) => /^region name$/i.test(h));
+          console.log('CSV_ROWS:', lines.length - 1, 'COLS:', { cityIdx, stateIdx });
+
+          const places = new Map();
+          for (let i = 1; i < lines.length; i++) {
+            const row = parseCsvLine(lines[i]);
+            const city = String(row[cityIdx] || '').trim();
+            const state = stateIdx >= 0 ? String(row[stateIdx] || '').trim() : '';
+            if (!city || city === '#') continue;
+            const k = placeKey(city, state, 'India');
+            if (!places.has(k) && !rg.entries[k]) {
+              places.set(k, { city, state, country: 'India' });
+            }
+          }
+          console.log('UNIQUE_MISSING:', places.size);
+
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          let added = 0, missed = 0, errors = 0, checked = 0;
+
+          for (const [k, place] of places) {
+            checked++;
+            const { city, state, country } = place;
+            const params = new URLSearchParams({
+              q: [city, state, country].filter(Boolean).join(', '),
+              lang: 'en',
+              limit: '5',
+              layer: 'city',
+            });
+            try {
+              const r = await fetch(`https://photon.komoot.io/api/?${params}`, {
+                headers: { 'User-Agent': 'Dashboard-One-RakePlanner/1.0 (https://pmppc.vercel.app)' },
+                signal: AbortSignal.timeout(8000),
+              });
+              if (!r.ok) {
+                errors++;
+                if (r.status === 429) { console.log('RATE_LIMITED at', checked); break; }
+                continue;
+              }
+              const body = await r.json();
+              const features = Array.isArray(body.features) ? body.features : [];
+              const exact = features.filter((f) => {
+                const p = f.properties || {};
+                const c = f.geometry?.coordinates;
+                return Array.isArray(c) && c.length >= 2 && Number.isFinite(c[0]) && Number.isFinite(c[1])
+                  && norm(p.name) === norm(city)
+                  && ['city', 'town', 'village', 'hamlet', 'suburb'].includes(p.osm_value)
+                  && (!state || !p.state || stateAlias(p.state) === stateAlias(state));
+              });
+              const urban = exact.filter((f) => ['city', 'town'].includes(f.properties.osm_value));
+              const best = (urban.length ? urban : exact)[0];
+              if (best) {
+                const c = best.geometry.coordinates;
+                const p = best.properties;
+                rg.entries[k] = {
+                  lat: c[1],
+                  lng: c[0],
+                  city: p.name || city,
+                  state: p.state || state,
+                  source: 'Photon / OpenStreetMap',
+                  checkedAt: Date.now(),
+                };
+                added++;
+              } else {
+                missed++;
+              }
+            } catch {
+              errors++;
+            }
+            await sleep(200);
+            if (checked % 50 === 0) {
+              console.log(`progress: ${checked}/${places.size} added=${added} missed=${missed} errors=${errors}`);
+            }
+          }
+
+          console.log(`RESULT: added=${added} missed=${missed} errors=${errors} total=${Object.keys(rg.entries).length}`);
+          if (added > 0) {
+            const putRes = await fetch(`${cfUrl}/rake-geocode/v1.json`, {
+              method: 'PUT',
+              headers: {
+                ...auth,
+                'x-content-type': 'application/json',
+                ...(etag ? { 'x-if-match': etag } : {}),
+              },
+              body: JSON.stringify(rg),
+            });
+            console.log('D1_PUT:', putRes.status, await putRes.text());
+            if (!putRes.ok) process.exit(1);
+          }
+          EOF
