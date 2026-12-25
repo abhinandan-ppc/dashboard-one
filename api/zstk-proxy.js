@@ -3,6 +3,7 @@ export const config = { runtime: 'edge' };
 import { fetchWithSheetsAuth, getSheetsAccessToken } from './_sheets-sa.js';
 import { get } from './_blob.js';
 import { fetchZstkValues } from './_zstk-columns.js';
+import { readCookie, verifySession } from './_session.js';
 
 const BLOB_PATH = 'sheets/zstk.json';
 
@@ -24,6 +25,8 @@ async function serveBlobFallback() {
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 
 export default async function handler(req) {
+  const session = await verifySession(readCookie(req, 'session'));
+  if (!session) return new Response(JSON.stringify({ error: 'Sign in required' }), { status: 401, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
   const url = req ? new URL(req.url) : null;
   if (url && url.searchParams.get('blob') === '1') {
     // Prefer the synced snapshot when explicitly requested; fall through to Google Sheets if unavailable.

@@ -1,6 +1,7 @@
 export const config = { runtime: 'edge' };
 
 import { fetchWithSheetsAuth } from './_sheets-sa.js';
+import { readCookie, verifySession } from './_session.js';
 
 // Truck Dashboard database: four .xlsx files in one Drive folder, picked by
 // file-name tag (newest wins per tag). Same service account as the other
@@ -117,6 +118,8 @@ function buildIndex(files) {
 }
 
 export default async function handler(req) {
+  const session = await verifySession(readCookie(req, 'session'));
+  if (!session) return json({ error: 'Sign in required' }, 401);
   const url = new URL(req.url);
   const kind = (url.searchParams.get('kind') || '').toLowerCase();
 
