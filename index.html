@@ -1223,14 +1223,42 @@ html[data-theme-style] body .card-clone {
 @keyframes kPartB { from { transform: translateY(0) } to { transform: translateY(101%) } }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   INTRO TYPOGRAPHY v2 — DISTINCT, CONTEMPORARY MOTION PER THEME
-   1. Material 3 (.intro--modern): Emphasized baseline mask + tracking settle
-   2. Carbon (.intro--carbon):     Sharp 0px blueprint shutter wipe + grid frame
-   3. Fluent (.intro--win11):      WinUI 3 connected drill-in + expanding bar
-   GPU-composited only (transform, opacity, clip-path). Zero bloat.
+   INTRO TYPOGRAPHY v3 — KINETIC MOTION & LOGO CHOREOGRAPHY
+   1. Material 3 (.intro--modern): Elastic crest pop, sheen sweep, opposing
+                                   kinetic wordmark + 3D glyph flip
+   2. Carbon (.intro--carbon):     CAD center-slit plate, corner ticks,
+                                   dual-axis rails, shear type + cursor
+   3. Fluent (.intro--win11):      3D perspective crest settle, glass sheen,
+                                   connected aperture type + selector bar
+   Note: The logo bitmap (.intro-logo) is kept 100% untouched (original
+   colors, proportions, and steel plate backing) — only motion transforms
+   and container accents are animated. GPU-composited only.
    ══════════════════════════════════════════════════════════════════════════ */
 
-/* ── 1. Material 3 (Modern) — Kinetic Editorial Baseline Reveal ── */
+/* Shared safe logo defaults */
+.intro-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+.intro-crest {
+  position: relative;
+  overflow: hidden;
+  will-change: transform, opacity, clip-path;
+}
+.intro-hero {
+  perspective: 520px;
+  will-change: transform, opacity, clip-path;
+}
+.intro-ch {
+  display: inline-block;
+  transform-origin: center 75%;
+  will-change: transform, opacity;
+}
+
+/* ── 1. Material 3 (Modern) — Elastic Kinetic Stage & Specular Sheen ── */
 .intro.intro--modern {
   font-family: var(--font-body);
   background: var(--bg);
@@ -1239,19 +1267,21 @@ html[data-theme-style] body .card-clone {
   background: var(--bg) !important;
 }
 .intro--modern .intro-bloom {
-  width: min(640px, 110vw);
-  height: min(420px, 70dvh);
-  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--primary) 16%, transparent) 0%, transparent 70%);
+  width: min(680px, 112vw);
+  height: min(440px, 72dvh);
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--primary) 18%, transparent) 0%, transparent 70%);
   filter: blur(28px);
 }
 .intro--modern .intro-rail,
 .intro--modern .intro-seam { display: none; }
 .intro--modern .intro-lockup {
+  position: relative;
   padding: clamp(28px, 5vw, 52px) clamp(24px, 6vw, 60px);
   border-radius: 24px;
-  background: color-mix(in srgb, var(--s0, var(--bg)) 82%, transparent);
+  background: color-mix(in srgb, var(--s0, var(--bg)) 86%, transparent);
   border: 1px solid var(--bdr);
   gap: 8px;
+  overflow: hidden;
 }
 .intro--modern .intro-crest {
   border-radius: 16px;
@@ -1259,25 +1289,43 @@ html[data-theme-style] body .card-clone {
   margin-bottom: 10px;
   background: #f4f6f9;
   border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: none;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+.intro--modern .intro-crest::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 22%, rgba(255, 255, 255, 0.72) 48%, transparent 74%);
+  transform: translate3d(-120%, 0, 0);
+  pointer-events: none;
 }
 .intro--modern .intro-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.16em;
   color: var(--primary);
   margin-bottom: 4px;
 }
+.intro--modern .intro-eyebrow::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  opacity: 0;
+}
 .intro--modern .intro-hero {
   font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: 1.12;
-  overflow: hidden;
+  line-height: 1.1;
 }
 .intro--modern .intro-hero-2 { margin-top: 2px; }
 .intro--modern .intro-rule {
-  width: 56px;
+  width: 64px;
   height: 3px;
   margin: 14px 0 10px;
   border-radius: 999px;
@@ -1285,7 +1333,7 @@ html[data-theme-style] body .card-clone {
   transform-origin: center;
 }
 .intro--modern .intro-meter {
-  width: min(200px, 56vw);
+  width: min(210px, 58vw);
   gap: 6px;
   margin-top: 18px;
 }
@@ -1305,7 +1353,7 @@ html[data-theme-style] body .card-clone {
   color: var(--text);
 }
 
-/* ── 2. Carbon — Sharp Architectural Blueprint Wipe (0px, zero blur) ── */
+/* ── 2. Carbon — CAD Crosshair, Mechanical Plate & Shear Type ── */
 .intro.intro--carbon {
   font-family: var(--font-body);
   background: var(--carbon-bg, #161616);
@@ -1319,11 +1367,13 @@ html[data-theme-style] body .card-clone {
 .intro--carbon .intro-seam { display: none; }
 .intro--carbon .intro-rail {
   height: 1px;
-  background: var(--carbon-border, #393939);
-  opacity: 0.9;
+  background: var(--carbon-border-strong, #6f6f6f);
+  opacity: 0.7;
+  transform-origin: center;
 }
 .intro--carbon .intro-core { padding: 24px; }
 .intro--carbon .intro-lockup {
+  position: relative;
   min-width: min(440px, 88vw);
   padding: clamp(28px, 5vw, 52px) clamp(26px, 6vw, 60px);
   border-radius: 0 !important;
@@ -1333,6 +1383,29 @@ html[data-theme-style] body .card-clone {
   box-shadow: none !important;
   gap: 6px;
 }
+/* Corner registration marks */
+.intro--carbon .intro-lockup::before,
+.intro--carbon .intro-lockup::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 0 solid var(--primary);
+  pointer-events: none;
+  opacity: 0;
+}
+.intro--carbon .intro-lockup::before {
+  left: -1px;
+  bottom: -1px;
+  border-left-width: 2px;
+  border-bottom-width: 2px;
+}
+.intro--carbon .intro-lockup::after {
+  right: -1px;
+  bottom: -1px;
+  border-right-width: 2px;
+  border-bottom-width: 2px;
+}
 .intro--carbon .intro-crest {
   margin-bottom: 14px;
   padding: 10px 16px;
@@ -1341,12 +1414,20 @@ html[data-theme-style] body .card-clone {
   border: 1px solid #c6c6c6;
   box-shadow: none !important;
 }
+.intro--carbon .intro-crest::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--primary);
+  opacity: 0;
+  pointer-events: none;
+}
 .intro--carbon .intro-logo-box { width: clamp(56px, 10vw, 86px); }
 .intro--carbon .intro-eyebrow {
   font-family: var(--font-data, monospace);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--primary);
 }
@@ -1354,7 +1435,7 @@ html[data-theme-style] body .card-clone {
   font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: -0.025em;
-  line-height: 1.1;
+  line-height: 1.08;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
 }
@@ -1364,15 +1445,25 @@ html[data-theme-style] body .card-clone {
   height: 1px;
   margin: 16px 0 12px;
   border-radius: 0 !important;
-  background: var(--carbon-border-strong, #6f6f6f);
+  background: var(--primary);
   transform-origin: left center;
 }
 .intro--carbon .intro-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-data, monospace);
   font-size: 11px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--dim);
+}
+.intro--carbon .intro-sub::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  background: var(--primary);
+  opacity: 0;
 }
 .intro--carbon .intro-meter {
   width: min(240px, 64vw);
@@ -1400,7 +1491,7 @@ html[data-theme-style] body .card-clone {
   letter-spacing: 0.08em;
 }
 
-/* ── 3. Fluent (Win11) — Connected Drill-In & SelectorBar Accent ── */
+/* ── 3. Fluent (Win11) — Connected Acrylic Depth & Glass Sheen ── */
 .intro.intro--win11 {
   font-family: var(--font-body);
   background: var(--win-mica);
@@ -1412,24 +1503,35 @@ html[data-theme-style] body .card-clone {
 .intro--win11 .intro-rail,
 .intro--win11 .intro-seam { display: none; }
 .intro--win11 .intro-lockup {
+  position: relative;
   padding: clamp(30px, 5.5vw, 56px) clamp(26px, 6.5vw, 64px);
   border-radius: 8px;
   background: var(--win-card-solid);
   border: 1px solid var(--win-divider);
-  box-shadow: 0 12px 32px rgb(15 23 42 / calc(0.10 + 0.24 * var(--tdsn, 0)));
+  box-shadow: 0 14px 36px rgb(15 23 42 / calc(0.10 + 0.24 * var(--tdsn, 0)));
   gap: 6px;
+  perspective: 720px;
 }
 .intro--win11 .intro-crest {
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 10px 18px;
   margin-bottom: 12px;
   background: #f6f8fa;
   border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: none;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  transform-origin: center bottom;
+}
+.intro--win11 .intro-crest::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(125deg, transparent 28%, rgba(255, 255, 255, 0.78) 50%, transparent 72%);
+  transform: translate3d(-125%, 0, 0);
+  pointer-events: none;
 }
 .intro--win11 .intro-eyebrow {
   font-size: 11px;
-  letter-spacing: 0.10em;
+  letter-spacing: 0.12em;
   font-weight: 600;
   color: var(--primary);
 }
@@ -1437,11 +1539,11 @@ html[data-theme-style] body .card-clone {
   font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: -0.025em;
-  line-height: 1.12;
+  line-height: 1.1;
   text-transform: none;
 }
 .intro--win11 .intro-rule {
-  width: 64px;
+  width: 72px;
   height: 3px;
   margin: 14px 0 10px;
   border-radius: 999px;
@@ -1480,76 +1582,169 @@ html[data-theme-style] body .card-clone {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Material 3 Emphasized Motion */
-  .intro--modern.is-active .intro-lockup { animation: m3CardIn .48s cubic-bezier(.05,.7,.1,1) .02s both; }
-  .intro--modern.is-active .intro-crest { animation: m3MaskUp .46s cubic-bezier(.05,.7,.1,1) .08s both; }
-  .intro--modern.is-active .intro-eyebrow { animation: m3MaskUp .40s cubic-bezier(.05,.7,.1,1) .14s both; }
-  .intro--modern.is-active .intro-hero-1 { animation: m3TypeReveal .52s cubic-bezier(.05,.7,.1,1) .18s both; }
-  .intro--modern.is-active .intro-hero-2 { animation: m3TypeReveal .52s cubic-bezier(.05,.7,.1,1) .28s both; }
-  .intro--modern.is-active .intro-rule { animation: m3Rule .44s cubic-bezier(.05,.7,.1,1) .36s both; }
-  .intro--modern.is-active .intro-sub { animation: m3MaskUp .38s cubic-bezier(.05,.7,.1,1) .42s both; }
-  .intro--modern.is-active .intro-ch { animation: m3Char .40s cubic-bezier(.05,.7,.1,1) both; }
+  /* ── 1. Material 3 Kinetic Choreography ── */
+  .intro--modern.is-active .intro-lockup { animation: m3CardIn .50s cubic-bezier(.05,.7,.1,1) .02s both; }
+  .intro--modern.is-active .intro-crest { animation: m3CrestPop .54s cubic-bezier(.22,1.28,.36,1) .07s both; }
+  .intro--modern.is-active .intro-crest::after { animation: m3Sheen .68s cubic-bezier(.2,0,0,1) .46s both; }
+  .intro--modern.is-active .intro-logo { animation: m3LogoSettle .50s cubic-bezier(.05,.7,.1,1) .12s both; }
+  .intro--modern.is-active .intro-eyebrow { animation: m3MaskUp .42s cubic-bezier(.05,.7,.1,1) .18s both; }
+  .intro--modern.is-active .intro-eyebrow::before { animation: m3DotPulse .9s cubic-bezier(.2,0,0,1) .32s both; }
+  .intro--modern.is-active .intro-hero-1 { animation: m3SlideL .56s cubic-bezier(.05,.7,.1,1) .20s both; }
+  .intro--modern.is-active .intro-hero-2 { animation: m3SlideR .56s cubic-bezier(.05,.7,.1,1) .30s both; }
+  .intro--modern.is-active .intro-rule { animation: m3RuleSpring .50s cubic-bezier(.22,1.3,.36,1) .44s both; }
+  .intro--modern.is-active .intro-sub { animation: m3MaskUp .40s cubic-bezier(.05,.7,.1,1) .52s both; }
+  .intro--modern.is-active .intro-ch { animation: m3CharFlip .44s cubic-bezier(.05,.7,.1,1) both; }
   .intro--modern.is-active .intro-meter > i::before { animation: m3Bar .30s cubic-bezier(.2,0,0,1) both; }
-  .intro--modern.is-active .intro-core { animation: m3FadeOut .28s cubic-bezier(.3,0,.8,.15) 1.46s both; }
-  .intro--modern.is-active .intro-shutter-t { animation: m3PartT .38s cubic-bezier(.2,0,0,1) 1.56s both; }
-  .intro--modern.is-active .intro-shutter-b { animation: m3PartB .38s cubic-bezier(.2,0,0,1) 1.56s both; }
+  .intro--modern.is-active .intro-core { animation: m3FadeOut .30s cubic-bezier(.3,0,.8,.15) 1.48s both; }
+  .intro--modern.is-active .intro-shutter-t { animation: m3PartT .40s cubic-bezier(.2,0,0,1) 1.58s both; }
+  .intro--modern.is-active .intro-shutter-b { animation: m3PartB .40s cubic-bezier(.2,0,0,1) 1.58s both; }
 
-  @keyframes m3CardIn { from{opacity:0;transform:translate3d(0,18px,0) scale(.97)} to{opacity:1;transform:none} }
-  @keyframes m3MaskUp { from{opacity:0;clip-path:inset(0 0 100% 0);transform:translate3d(0,10px,0)} to{opacity:1;clip-path:inset(0 0 0 0);transform:none} }
-  @keyframes m3TypeReveal { from{opacity:0;clip-path:inset(0 0 100% 0);transform:translate3d(0,14px,0);letter-spacing:.08em} to{opacity:1;clip-path:inset(0 0 0 0);transform:none;letter-spacing:-.02em} }
-  @keyframes m3Char { from{opacity:0;transform:translate3d(0,10px,0)} to{opacity:1;transform:none} }
-  @keyframes m3Rule { from{opacity:0;transform:scaleX(0)} to{opacity:1;transform:scaleX(1)} }
+  @keyframes m3CardIn { from{opacity:0;transform:translate3d(0,22px,0) scale(.96)} to{opacity:1;transform:none} }
+  @keyframes m3CrestPop {
+    0%{opacity:0;transform:translate3d(0,-14px,0) scale(.84)}
+    62%{opacity:1;transform:translate3d(0,2px,0) scale(1.04)}
+    100%{opacity:1;transform:none}
+  }
+  @keyframes m3LogoSettle {
+    0%{opacity:0;transform:scale(.92)}
+    65%{opacity:1;transform:scale(1.02)}
+    100%{opacity:1;transform:none}
+  }
+  @keyframes m3Sheen { from{transform:translate3d(-120%,0,0)} to{transform:translate3d(130%,0,0)} }
+  @keyframes m3MaskUp { from{opacity:0;clip-path:inset(0 0 100% 0);transform:translate3d(0,12px,0)} to{opacity:1;clip-path:inset(-12% 0 -12% 0);transform:none} }
+  @keyframes m3DotPulse {
+    0%{opacity:0;transform:scale(.2)}
+    45%{opacity:1;transform:scale(1.35)}
+    100%{opacity:1;transform:scale(1)}
+  }
+  @keyframes m3SlideL {
+    from{opacity:0;clip-path:inset(0 100% 0 0);transform:translate3d(-24px,12px,0);letter-spacing:.10em}
+    to{opacity:1;clip-path:inset(-15% -10% -18% -10%);transform:none;letter-spacing:-.02em}
+  }
+  @keyframes m3SlideR {
+    from{opacity:0;clip-path:inset(0 0 0 100%);transform:translate3d(24px,12px,0);letter-spacing:.10em}
+    to{opacity:1;clip-path:inset(-15% -10% -18% -10%);transform:none;letter-spacing:-.02em}
+  }
+  @keyframes m3CharFlip {
+    0%{opacity:0;transform:translate3d(0,.42em,0) rotateX(34deg)}
+    65%{opacity:1;transform:translate3d(0,-.04em,0) rotateX(-4deg)}
+    100%{opacity:1;transform:none}
+  }
+  @keyframes m3RuleSpring {
+    0%{opacity:0;transform:scaleX(0)}
+    65%{opacity:1;transform:scaleX(1.16)}
+    100%{opacity:1;transform:scaleX(1)}
+  }
   @keyframes m3Bar { from{transform:scaleX(0);transform-origin:left} to{transform:scaleX(1);transform-origin:left} }
-  @keyframes m3FadeOut { to{opacity:0;transform:translate3d(0,-10px,0) scale(1.015)} }
-  @keyframes m3PartT { to{opacity:0;transform:translate3d(0,-20px,0)} }
-  @keyframes m3PartB { to{opacity:0;transform:translate3d(0,20px,0)} }
+  @keyframes m3FadeOut { to{opacity:0;transform:translate3d(0,-12px,0) scale(1.02)} }
+  @keyframes m3PartT { to{opacity:0;transform:translate3d(0,-24px,0)} }
+  @keyframes m3PartB { to{opacity:0;transform:translate3d(0,24px,0)} }
 
-  /* Carbon Productive Architectural Wipe */
-  .intro--carbon.is-active .intro-lockup { animation: cbFrameIn .32s cubic-bezier(.2,0,.38,.9) .02s both; }
-  .intro--carbon.is-active .intro-crest { animation: cbWipeX .34s cubic-bezier(.2,0,.38,.9) .08s both; }
-  .intro--carbon.is-active .intro-eyebrow { animation: cbWipeX .30s cubic-bezier(.2,0,.38,.9) .14s both; }
-  .intro--carbon.is-active .intro-hero-1 { animation: cbWipeX .38s cubic-bezier(.2,0,.38,.9) .18s both; }
-  .intro--carbon.is-active .intro-hero-2 { animation: cbWipeX .38s cubic-bezier(.2,0,.38,.9) .28s both; }
-  .intro--carbon.is-active .intro-rule { animation: cbRule .36s cubic-bezier(.2,0,.38,.9) .36s both; }
-  .intro--carbon.is-active .intro-sub { animation: cbWipeX .28s cubic-bezier(.2,0,.38,.9) .42s both; }
-  .intro--carbon.is-active .intro-ch { animation: cbChar .24s cubic-bezier(.2,0,.38,.9) both; }
+  /* ── 2. Carbon CAD Precision Choreography ── */
+  .intro--carbon.is-active .intro-lockup { animation: cbFrameIn .34s cubic-bezier(.2,0,.38,.9) .02s both; }
+  .intro--carbon.is-active .intro-lockup::before,
+  .intro--carbon.is-active .intro-lockup::after { animation: cbTicks .28s steps(2,end) .26s both; }
+  .intro--carbon.is-active .intro-rail-t,
+  .intro--carbon.is-active .intro-rail-b { animation: cbRailDraw .46s cubic-bezier(.2,0,.38,.9) .06s both; }
+  .intro--carbon.is-active .intro-crest { animation: cbCrestDraft .40s cubic-bezier(.2,0,.38,.9) .08s both; }
+  .intro--carbon.is-active .intro-crest::after { animation: cbCrestBorder .36s linear .36s both; }
+  .intro--carbon.is-active .intro-logo { animation: cbLogoLock .34s cubic-bezier(.2,0,.38,.9) .14s both; }
+  .intro--carbon.is-active .intro-eyebrow { animation: cbShearL .30s cubic-bezier(.2,0,.38,.9) .18s both; }
+  .intro--carbon.is-active .intro-hero-1 { animation: cbShearL .40s cubic-bezier(.2,0,.38,.9) .22s both; }
+  .intro--carbon.is-active .intro-hero-2 { animation: cbShearR .40s cubic-bezier(.2,0,.38,.9) .32s both; }
+  .intro--carbon.is-active .intro-rule { animation: cbRulePlot .42s cubic-bezier(.2,0,.38,.9) .44s both; }
+  .intro--carbon.is-active .intro-sub { animation: cbShearL .28s cubic-bezier(.2,0,.38,.9) .52s both; }
+  .intro--carbon.is-active .intro-sub::after { animation: cbCursor .72s steps(2,end) .70s 2 both; }
+  .intro--carbon.is-active .intro-ch { animation: cbCharSnap .24s cubic-bezier(.2,0,.38,.9) both; }
   .intro--carbon.is-active .intro-meter > i::before { animation: cbBar .22s linear both; }
-  .intro--carbon.is-active .intro-core { animation: cbOut .24s cubic-bezier(.4,.14,.3,1) 1.44s both; }
-  .intro--carbon.is-active .intro-shutter-t { animation: cbCurtainT .30s cubic-bezier(.4,.14,.3,1) 1.54s both; }
-  .intro--carbon.is-active .intro-shutter-b { animation: cbCurtainB .30s cubic-bezier(.4,.14,.3,1) 1.54s both; }
+  .intro--carbon.is-active .intro-core { animation: cbOut .24s cubic-bezier(.4,.14,.3,1) 1.46s both; }
+  .intro--carbon.is-active .intro-shutter-t { animation: cbCurtainT .30s cubic-bezier(.4,.14,.3,1) 1.56s both; }
+  .intro--carbon.is-active .intro-shutter-b { animation: cbCurtainB .30s cubic-bezier(.4,.14,.3,1) 1.56s both; }
 
-  @keyframes cbFrameIn { from{opacity:0;transform:translate3d(0,8px,0)} to{opacity:1;transform:none} }
-  @keyframes cbWipeX { from{opacity:0;clip-path:inset(0 100% 0 0);transform:translate3d(-6px,0,0)} to{opacity:1;clip-path:inset(0 0 0 0);transform:none} }
-  @keyframes cbChar { from{opacity:0;transform:translate3d(-4px,0,0)} to{opacity:1;transform:none} }
-  @keyframes cbRule { from{transform:scaleX(0)} to{transform:scaleX(1)} }
+  @keyframes cbFrameIn { from{opacity:0;transform:translate3d(0,10px,0)} to{opacity:1;transform:none} }
+  @keyframes cbTicks { from{opacity:0;transform:scale(.5)} to{opacity:1;transform:none} }
+  @keyframes cbRailDraw { from{transform:scaleX(0)} to{transform:scaleX(1)} }
+  @keyframes cbCrestDraft {
+    0%{opacity:0;clip-path:inset(48% 50% 48% 50%)}
+    45%{opacity:1;clip-path:inset(48% 0 48% 0)}
+    100%{opacity:1;clip-path:inset(0 0 0 0)}
+  }
+  @keyframes cbCrestBorder {
+    0%{opacity:0;transform:scale(1.06)}
+    35%{opacity:1;transform:scale(1)}
+    100%{opacity:0;transform:scale(1)}
+  }
+  @keyframes cbLogoLock {
+    0%{opacity:0;transform:translate3d(-8px,0,0) scale(.96)}
+    100%{opacity:1;transform:none}
+  }
+  @keyframes cbShearL {
+    from{opacity:0;clip-path:inset(0 100% 0 0);transform:translate3d(-16px,0,0)}
+    to{opacity:1;clip-path:inset(-12% -6% -12% -6%);transform:none}
+  }
+  @keyframes cbShearR {
+    from{opacity:0;clip-path:inset(0 0 0 100%);transform:translate3d(16px,0,0)}
+    to{opacity:1;clip-path:inset(-12% -6% -12% -6%);transform:none}
+  }
+  @keyframes cbCharSnap {
+    0%{opacity:0;transform:translate3d(-10px,0,0)}
+    100%{opacity:1;transform:none}
+  }
+  @keyframes cbRulePlot { from{transform:scaleX(0)} to{transform:scaleX(1)} }
+  @keyframes cbCursor { 0%,49%{opacity:1} 50%,100%{opacity:0} }
   @keyframes cbBar { from{transform:scaleX(0);transform-origin:left} to{transform:scaleX(1);transform-origin:left} }
   @keyframes cbOut { to{opacity:0;transform:translate3d(0,-6px,0)} }
-  @keyframes cbCurtainT { to{opacity:0;transform:translate3d(-16px,0,0)} }
-  @keyframes cbCurtainB { to{opacity:0;transform:translate3d(16px,0,0)} }
+  @keyframes cbCurtainT { to{opacity:0;transform:translate3d(-28px,0,0)} }
+  @keyframes cbCurtainB { to{opacity:0;transform:translate3d(28px,0,0)} }
 
-  /* Fluent (Win11) Connected Drill-In */
-  .intro--win11.is-active .intro-lockup { animation: flDrillIn .38s cubic-bezier(.1,.9,.2,1) .03s both; }
-  .intro--win11.is-active .intro-crest { animation: flRise .32s cubic-bezier(.1,.9,.2,1) .09s both; }
-  .intro--win11.is-active .intro-eyebrow { animation: flRise .28s cubic-bezier(.1,.9,.2,1) .14s both; }
-  .intro--win11.is-active .intro-hero-1 { animation: flTypeIn .36s cubic-bezier(.1,.9,.2,1) .17s both; }
-  .intro--win11.is-active .intro-hero-2 { animation: flTypeIn .36s cubic-bezier(.1,.9,.2,1) .26s both; }
-  .intro--win11.is-active .intro-rule { animation: flSelector .36s cubic-bezier(.1,.9,.2,1) .34s both; }
-  .intro--win11.is-active .intro-sub { animation: flRise .28s cubic-bezier(.1,.9,.2,1) .40s both; }
-  .intro--win11.is-active .intro-ch { animation: flChar .28s cubic-bezier(.1,.9,.2,1) both; }
+  /* ── 3. Fluent (Win11) Connected Depth Choreography ── */
+  .intro--win11.is-active .intro-lockup { animation: flDrillIn .40s cubic-bezier(.1,.9,.2,1) .03s both; }
+  .intro--win11.is-active .intro-crest { animation: flCrestPlane .46s cubic-bezier(.1,.9,.2,1) .08s both; }
+  .intro--win11.is-active .intro-crest::after { animation: flSheen .62s cubic-bezier(.1,.9,.2,1) .38s both; }
+  .intro--win11.is-active .intro-logo { animation: flLogoArrive .40s cubic-bezier(.1,.9,.2,1) .12s both; }
+  .intro--win11.is-active .intro-eyebrow { animation: flRise .30s cubic-bezier(.1,.9,.2,1) .16s both; }
+  .intro--win11.is-active .intro-hero-1 { animation: flWord1 .42s cubic-bezier(.1,.9,.2,1) .18s both; }
+  .intro--win11.is-active .intro-hero-2 { animation: flWord2 .42s cubic-bezier(.1,.9,.2,1) .27s both; }
+  .intro--win11.is-active .intro-rule { animation: flSelector .38s cubic-bezier(.1,.9,.2,1) .36s both; }
+  .intro--win11.is-active .intro-sub { animation: flRise .30s cubic-bezier(.1,.9,.2,1) .42s both; }
+  .intro--win11.is-active .intro-ch { animation: flCharDrift .32s cubic-bezier(.1,.9,.2,1) both; }
   .intro--win11.is-active .intro-meter > i::before { animation: flBar .26s cubic-bezier(.1,.9,.2,1) both; }
-  .intro--win11.is-active .intro-core { animation: flOut .22s cubic-bezier(.7,0,.84,0) 1.26s both; }
+  .intro--win11.is-active .intro-core { animation: flOut .24s cubic-bezier(.7,0,.84,0) 1.28s both; }
   .intro--win11.is-active .intro-shutter-t { animation: flPartT .28s cubic-bezier(.1,.9,.2,1) 1.36s both; will-change:transform,opacity; }
   .intro--win11.is-active .intro-shutter-b { animation: flPartB .28s cubic-bezier(.1,.9,.2,1) 1.36s both; will-change:transform,opacity; }
 
-  @keyframes flDrillIn { from{opacity:0;transform:translate3d(0,14px,0) scale(.985)} to{opacity:1;transform:none} }
-  @keyframes flRise { from{opacity:0;transform:translate3d(0,8px,0)} to{opacity:1;transform:none} }
-  @keyframes flTypeIn { from{opacity:0;clip-path:inset(0 0 100% 0);transform:translate3d(0,10px,0)} to{opacity:1;clip-path:inset(0 0 0 0);transform:none} }
-  @keyframes flChar { from{opacity:0;transform:translate3d(0,6px,0)} to{opacity:1;transform:none} }
-  @keyframes flSelector { from{opacity:0;transform:scaleX(0)} to{opacity:1;transform:scaleX(1)} }
+  @keyframes flDrillIn { from{opacity:0;transform:translate3d(0,16px,0) scale(.975)} to{opacity:1;transform:none} }
+  @keyframes flCrestPlane {
+    0%{opacity:0;transform:translate3d(0,16px,0) rotateX(22deg) scale(.90)}
+    100%{opacity:1;transform:translate3d(0,0,0) rotateX(0deg) scale(1)}
+  }
+  @keyframes flLogoArrive {
+    0%{opacity:0;transform:translate3d(0,6px,0) scale(.95)}
+    100%{opacity:1;transform:none}
+  }
+  @keyframes flSheen { from{transform:translate3d(-125%,0,0)} to{transform:translate3d(130%,0,0)} }
+  @keyframes flRise { from{opacity:0;transform:translate3d(0,10px,0)} to{opacity:1;transform:none} }
+  @keyframes flWord1 {
+    from{opacity:0;clip-path:inset(0 0 100% 0);transform:translate3d(-14px,12px,0)}
+    to{opacity:1;clip-path:inset(-14% -8% -16% -8%);transform:none}
+  }
+  @keyframes flWord2 {
+    from{opacity:0;clip-path:inset(0 0 100% 0);transform:translate3d(14px,12px,0)}
+    to{opacity:1;clip-path:inset(-14% -8% -16% -8%);transform:none}
+  }
+  @keyframes flCharDrift {
+    0%{opacity:0;transform:translate3d(0,10px,0) scale(.96)}
+    100%{opacity:1;transform:none}
+  }
+  @keyframes flSelector {
+    0%{opacity:0;transform:scaleX(0)}
+    72%{opacity:1;transform:scaleX(1.08)}
+    100%{opacity:1;transform:scaleX(1)}
+  }
   @keyframes flBar { from{transform:scaleX(0);transform-origin:left} to{transform:scaleX(1);transform-origin:left} }
-  @keyframes flOut { to{opacity:0;transform:scale(1.02)} }
-  @keyframes flPartT { to{opacity:0;transform:translate3d(0,-14px,0)} }
-  @keyframes flPartB { to{opacity:0;transform:translate3d(0,14px,0)} }
+  @keyframes flOut { to{opacity:0;transform:scale(1.035)} }
+  @keyframes flPartT { to{opacity:0;transform:translate3d(0,-16px,0)} }
+  @keyframes flPartB { to{opacity:0;transform:translate3d(0,16px,0)} }
 }
 
 /* Hub cards settle in behind the header once the shutters clear. Transform-only
