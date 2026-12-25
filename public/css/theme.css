@@ -3294,12 +3294,11 @@ html[data-theme-style="win11"][data-theme="dark"],
   --on-secondary: #141414;
 }
 
-/* ── Windows 11 Mica Canvas & Typography ── */
+/* ── Windows 11 Mica Canvas & Typography (clean neutral surface, no rainbow glow) ── */
 html[data-theme-style="win11"] body {
   background-color: var(--win-mica) !important;
   background-image:
-    radial-gradient(ellipse 80% 60% at 18% 0%, color-mix(in srgb, var(--primary) 10%, transparent) 0%, transparent 60%),
-    radial-gradient(ellipse 65% 55% at 88% 100%, color-mix(in srgb, hsl(calc(var(--ah) + 32) 60% 60%) 8%, transparent) 0%, transparent 60%) !important;
+    radial-gradient(ellipse 90% 55% at 50% 0%, color-mix(in srgb, var(--primary) 5%, transparent) 0%, transparent 65%) !important;
   background-attachment: fixed !important;
   color: var(--text) !important;
 }
@@ -4632,3 +4631,91 @@ html[data-theme-style="win11"]{--ease-out:cubic-bezier(.1,.9,.2,1);--ease-spring
 .page-overview-item-title{font-family:var(--font-heading,'Poppins',system-ui,sans-serif);font-weight:700;font-size:13px;color:var(--tx,var(--text));margin-bottom:3px}
 .page-overview-item-desc{font-size:12px;color:var(--tm,var(--dim));line-height:1.55}
 .page-overview-footer{font-size:11px;color:var(--tm,var(--mute));text-align:center;margin-top:4px}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   UNIFIED INDUSTRIAL PALETTE (ALL 4 THEMES: Modern, Classic, Neomorph, Win11)
+   Keeps status & text colors restrained, consistent, and WCAG AA readable —
+   eliminating neon/rainbow variation and excessive background glows.
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-theme="light"],
+html[data-theme-style][data-theme="light"],
+[data-theme="light"] {
+  --text: #0f172a;
+  --text-hi: #020617;
+  --dim: #475569;
+  --mute: #64748b;
+  --tx: var(--text);
+  --tm: var(--dim);
+
+  --success: #166534;
+  --success-bg: #dcfce7;
+  --warning: #92400e;
+  --warning-bg: #fef3c7;
+  --danger: #991b1b;
+  --danger-bg: #fee2e2;
+  --orange: #9a3412;
+  --orange-bg: #ffedd5;
+  --violet: #475569;
+  --violet-bg: #e2e8f0;
+
+  --green: var(--success);
+  --green-bg: var(--success-bg);
+  --amber: var(--warning);
+  --amber-bg: var(--warning-bg);
+  --rose: var(--danger);
+  --rose-bg: var(--danger-bg);
+  --accent-2: var(--success);
+  --on-primary: #ffffff;
+  --on-secondary: #ffffff;
+}
+
+html[data-theme="dark"],
+html[data-theme-style][data-theme="dark"],
+[data-theme="dark"] {
+  --text: #e6edf3;
+  --text-hi: #f8fafc;
+  --dim: #9fb0c3;
+  --mute: #7b8ea3;
+  --tx: var(--text);
+  --tm: var(--dim);
+
+  --success: #52b788;
+  --success-bg: rgba(82, 183, 136, 0.16);
+  --warning: #d99b4e;
+  --warning-bg: rgba(217, 155, 78, 0.16);
+  --danger: #e06c75;
+  --danger-bg: rgba(224, 108, 117, 0.16);
+  --orange: #d4845a;
+  --orange-bg: rgba(212, 132, 90, 0.16);
+  --violet: #94a3b8;
+  --violet-bg: rgba(148, 163, 184, 0.16);
+
+  --green: var(--success);
+  --green-bg: var(--success-bg);
+  --amber: var(--warning);
+  --amber-bg: var(--warning-bg);
+  --rose: var(--danger);
+  --rose-bg: var(--danger-bg);
+  --accent-2: var(--success);
+}
+
+/* Remove flashy secondary-hue background glows across all themes */
+html body {
+  background-image: none;
+}
+html[data-theme-style="classic"][data-theme="dark"] body {
+  background-image: linear-gradient(180deg, #101620 0%, #141c28 100%) !important;
+}
+/* Also keep inline purple/pastel text muted in light mode */
+html[data-theme="light"] :is([style*="color:#a78bfa"], [style*="color: #a78bfa"], [style*="color: rgb(167, 139, 250)"], [style*="color:#8b5cf6"], [style*="color: #8b5cf6"]) {
+  color: var(--violet) !important;
+}
+html[data-theme="light"] :is([style*="color:#4ade80"], [style*="color: #4ade80"], [style*="color: rgb(74, 222, 128)"], [style*="color:#22c55e"], [style*="color: #22c55e"]) {
+  color: var(--success) !important;
+}
+html[data-theme="light"] :is([style*="color:#f87171"], [style*="color: #f87171"], [style*="color: rgb(248, 113, 113)"]) {
+  color: var(--danger) !important;
+}
+html[data-theme="light"] :is([style*="color:#38bdf8"], [style*="color: #38bdf8"], [style*="color: rgb(56, 189, 248)"], [style*="color:#22d3ee"], [style*="color: #22d3ee"]) {
+  color: var(--primary) !important;
+}
