@@ -140,7 +140,7 @@ body.file-dragging .upload-summary{outline:2px solid var(--primary)}
 .slot{position:relative;border:1.5px dashed var(--bdrHi);border-radius:var(--radius-md);background:var(--input-bg);padding:11px 13px;min-height:0;display:flex;flex-direction:column;gap:4px;transition:border-color .2s,background-color .2s}
 .slot.drag{border-color:var(--sky);background:var(--sky-bg)}
 .slot.ok{border-style:solid;border-color:var(--green)}
-.slot.err{border-color:#f87171}
+.slot.err{border-color:var(--danger,#dc2626)}
 .slotTrigger{cursor:pointer;display:flex;flex-direction:column;gap:5px;flex:1}
 .slot h3{font-size:13px;font-weight:800;display:flex;align-items:center;gap:7px;letter-spacing:.01em}
 .slot h3 .dot{width:8px;height:8px;border-radius:50%;background:var(--bdrHi);flex-shrink:0}
@@ -385,7 +385,7 @@ table.data tbody tr.sel{background:var(--sky-bg)}
 button.stage-marker{cursor:pointer}button.stage-marker:hover{border-color:currentColor;filter:brightness(1.12)}button.stage-marker:active{transform:scale(.96)}button.stage-marker:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .stage-marker.casting{background:rgba(125,211,252,.2);color:#7dd3fc}
 .stage-marker.rolling{background:rgba(165,180,252,.2);color:#a5b4fc}
-.stage-marker.finishing{background:rgba(110,231,183,.2);color:#6ee7b7}
+.stage-marker.finishing{background:var(--success-bg);color:var(--success)}
 .stage-marker.dispatch{background:rgba(252,211,77,.2);color:#fcd34d}
 .stage-marker.none{background:var(--input-bg);color:var(--tm)}
 .empty-msg{color:var(--tm);font-size:12.5px;font-weight:700;padding:26px 8px;text-align:center;background:var(--input-bg);border-radius:var(--radius-s);border:1px dashed var(--bdr);margin-top:12px}
@@ -724,7 +724,7 @@ button.stage-marker{cursor:pointer}button.stage-marker:hover{border-color:curren
 .lineage-card-batch>span{color:var(--tm);font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 .lineage-card-batch>strong{overflow:hidden;font-family:var(--mono);font-size:11px;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
 .lineage-node-card.plate .lineage-card-batch{border-color:color-mix(in srgb,#6ee7b7 38%,var(--glass-border));background:rgba(110,231,183,.1)}
-.lineage-node-card.plate .lineage-card-batch>strong{color:#6ee7b7}
+.lineage-node-card.plate .lineage-card-batch>strong{color:var(--success)}
 .lineage-node-card.dispatch .lineage-card-batch{border-color:color-mix(in srgb,#fcd34d 38%,var(--glass-border));background:rgba(252,211,77,.1)}
 .lineage-node-card.dispatch .lineage-card-batch>strong{color:#fcd34d}
 .lineage-card-meta{min-width:0;overflow:hidden;color:var(--tm);font-size:11px;font-weight:600;line-height:1.4;text-overflow:ellipsis}
