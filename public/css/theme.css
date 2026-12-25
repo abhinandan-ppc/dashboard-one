@@ -3010,7 +3010,7 @@ html[data-theme-style="win11"],
   --bg: var(--win-mica);
   --bg-color: var(--win-mica);
   --s0: var(--win-card-solid);
-  --s1: var(--win-card);
+  --s1: var(--win-card-solid);
   --s2: var(--win-layer);
   --s3: var(--win-ctrl-fill);
   --s4: var(--win-ctrl-hover);

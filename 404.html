@@ -38,7 +38,7 @@
   .ep-icon {
     width: 58px; height: 58px; margin: 0 auto 18px;
     display: grid; place-items: center; border-radius: 16px;
-    color: #38bdf8; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.34);
+    color: var(--primary, #0067c0); background: var(--primary-bg, rgba(0, 103, 192, 0.12)); border: 1px solid color-mix(in srgb, var(--primary, #0067c0) 34%, transparent);
   }
   .ep-icon svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .ep-badge {
@@ -46,7 +46,7 @@
     padding: 3px 10px; margin-bottom: 12px;
     font-family: var(--font-data, ui-monospace, SFMono-Regular, Consolas, monospace);
     font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
-    border-radius: 999px; color: #38bdf8; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.34);
+    border-radius: 999px; color: var(--primary, #0067c0); background: var(--primary-bg, rgba(0, 103, 192, 0.12)); border: 1px solid color-mix(in srgb, var(--primary, #0067c0) 34%, transparent);
   }
   h1.ep-title {
     margin: 0 0 10px; font-size: 22px; line-height: 1.25;
