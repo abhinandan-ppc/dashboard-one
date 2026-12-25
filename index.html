@@ -327,7 +327,7 @@ input { font: inherit; color: inherit; }
 html[data-theme-style="classic"] .theme-preset-grid {
   border-radius: 0 !important;
 }
-html[data-theme-style="neomorph"] .theme-preset-grid {
+html[data-theme-style="carbon"] .theme-preset-grid {
   border-radius: 18px !important;
   padding: 5px;
 }
@@ -369,7 +369,7 @@ html[data-theme-style="classic"] .theme-range::-moz-range-thumb,
 html[data-theme-style="classic"] .theme-chip {
   border-radius: 0 !important;
 }
-html[data-theme-style="neomorph"] .theme-preset-btn {
+html[data-theme-style="carbon"] .theme-preset-btn {
   border-radius: 13px !important;
 }
 
@@ -377,20 +377,20 @@ html[data-theme-style="neomorph"] .theme-preset-btn {
    Neomorph uses soft dual shadows for elevation — never borders or
    circular halos. Base: no border, no shadow, neo surface fill.
    Hover: subtle background lift only — no box-shadow glow, no edge. */
-html[data-theme-style="neomorph"] .home-btn,
-html[data-theme-style="neomorph"] .reset-link,
-html[data-theme-style="neomorph"] .theme-toggle,
-html[data-theme-style="neomorph"] .user-btn {
+html[data-theme-style="carbon"] .home-btn,
+html[data-theme-style="carbon"] .reset-link,
+html[data-theme-style="carbon"] .theme-toggle,
+html[data-theme-style="carbon"] .user-btn {
   border: none;
   box-shadow: none;
   background: var(--neo-bg, var(--input-bg));
   color: var(--neo-text, var(--tx));
 }
 
-html[data-theme-style="neomorph"] .home-btn:hover,
-html[data-theme-style="neomorph"] .reset-link:hover,
-html[data-theme-style="neomorph"] .theme-toggle:hover,
-html[data-theme-style="neomorph"] .user-btn:hover {
+html[data-theme-style="carbon"] .home-btn:hover,
+html[data-theme-style="carbon"] .reset-link:hover,
+html[data-theme-style="carbon"] .theme-toggle:hover,
+html[data-theme-style="carbon"] .user-btn:hover {
   box-shadow: none;
   border-color: transparent;
   background: color-mix(in srgb, var(--neo-bg, var(--input-bg)) 85%, var(--tx) 15%);
@@ -472,7 +472,7 @@ html[data-theme-style="neomorph"] .user-btn:hover {
   border-color: transparent;
 }
 html[data-theme-style="classic"] .theme-stop-btn { border-radius: 0 !important; }
-html[data-theme-style="neomorph"] .theme-stop-btn { border-radius: 999px !important; }
+html[data-theme-style="carbon"] .theme-stop-btn { border-radius: 999px !important; }
 html[data-theme-style="win11"] .theme-stop-btn { border-radius: 4px !important; }
 .theme-range--hue::-webkit-slider-runnable-track {
   background: linear-gradient(90deg,#f00 0%,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00 100%);
@@ -556,11 +556,11 @@ html[data-theme="dark"] :is(.google-btn, .google-acct-btn):hover {
 .login-target-note.show { display: inline-block; }
 html[data-theme-style="classic"] :is(.google-btn, .google-acct-btn, .login-target-note) { border-radius: 0 !important; }
 html[data-theme-style="win11"] :is(.google-btn, .google-acct-btn, .login-target-note) { border-radius: 4px !important; box-shadow: none !important; }
-html[data-theme-style="neomorph"] :is(.google-btn, .google-acct-btn) {
-  background: var(--neo-bg); border-color: transparent; box-shadow: var(--shadow-sm);
+html[data-theme-style="carbon"] :is(.google-btn, .google-acct-btn) {
+  background: var(--carbon-bg); border-color: transparent; box-shadow: var(--shadow-sm);
 }
-html[data-theme-style="neomorph"] :is(.google-btn, .google-acct-btn):hover {
-  background: var(--neo-bg); box-shadow: var(--neo-glow-hover-btn);
+html[data-theme-style="carbon"] :is(.google-btn, .google-acct-btn):hover {
+  background: var(--carbon-bg); box-shadow: var(--neo-glow-hover-btn);
 }
 
 .stage { width: 100%; max-width: none; margin: 0; padding: calc(var(--frame-top, 88px) + 12px) var(--page-gutter) 60px; }
@@ -852,7 +852,7 @@ html[data-theme-style] body .card-clone {
 
 .icon-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .icon-opt {
-  aspect-ratio: 1; border-radius: var(--radius-m); border: 1px solid var(--br);
+  width: 100%; height: 36px; min-width: 0; padding: 0; border-radius: var(--radius-m); border: 1px solid var(--br);
   background: var(--input-bg); display: flex; align-items: center; justify-content: center;
   color: var(--tm); transition: all 0.15s;
 }
@@ -1272,31 +1272,31 @@ html[data-theme-style] body .card-clone {
 
 /* Neomorphism: a tactile material wake-up. A single soft canvas presents a
    pressed-in frame; the lockup rises, settles once, then gently dissolves. */
-.intro.intro--neomorph { font-family:var(--font-body); background:var(--neo-bg); }
-.intro--neomorph .intro-shutter { background:var(--neo-bg); }
-.intro--neomorph .intro-shutter-t,.intro--neomorph .intro-shutter-b { background:var(--neo-bg); }
-.intro--neomorph .intro-bloom,.intro--neomorph .intro-rail,.intro--neomorph .intro-seam { display:none; }
-.intro--neomorph .intro-core { padding:24px; }
-.intro--neomorph .intro-lockup { min-width:min(430px,88vw); padding:clamp(30px,6vw,62px) clamp(26px,7vw,74px); border-radius:30px; background:var(--neo-bg); box-shadow:8px 8px 18px var(--neo-shadow-dark),-8px -8px 18px var(--neo-shadow-light); }
-.intro--neomorph .intro-crest { margin-bottom:20px; padding:10px 16px; border:0; border-radius:18px; background:var(--neo-bg); box-shadow:5px 5px 11px var(--neo-shadow-dark),-5px -5px 11px var(--neo-shadow-light); }
-.intro--neomorph .intro-logo-box { width:clamp(58px,11vw,92px); }
-.intro--neomorph .intro-eyebrow { font-weight:700; letter-spacing:.12em; text-indent:.12em; text-transform:none; }
-.intro--neomorph .intro-hero { font-family:var(--font-display); font-weight:700; letter-spacing:-.015em; text-indent:0; text-transform:none; }
-.intro--neomorph .intro-hero-2 { margin-top:-.02em; }
-.intro--neomorph .intro-rule { width:92px; height:8px; margin:20px 0 18px; border-radius:999px; background:var(--neo-bg); box-shadow:inset 2px 2px 5px var(--neo-shadow-dark),inset -2px -2px 5px var(--neo-shadow-light); }
-.intro--neomorph .intro-sub { letter-spacing:.1em; text-indent:.1em; text-transform:none; }
-.intro--neomorph .intro-meter { width:132px; justify-content:center; gap:10px; }
-.intro--neomorph .intro-meter > i { flex:0 0 8px; height:8px; border-radius:50%; background:var(--neo-bg); box-shadow:inset 2px 2px 4px var(--neo-shadow-dark),inset -2px -2px 4px var(--neo-shadow-light); }
-.intro--neomorph .intro-meter > i::before { border-radius:50%; background:var(--primary); }
-.intro--neomorph .intro-skip { border:0; border-radius:14px; background:var(--neo-bg); box-shadow:3px 3px 7px var(--neo-shadow-dark),-3px -3px 7px var(--neo-shadow-light); font-family:var(--font-body); letter-spacing:.02em; text-transform:none; }
-.intro--neomorph.is-active .intro-ch { animation-name:neoChar; }
-.intro--neomorph.is-active .intro-crest { animation:neoInsetRelease .55s cubic-bezier(.22,1.3,.36,1) .04s both; }
-.intro--neomorph.is-active .intro-hero-1 { animation:neoWord .56s cubic-bezier(.22,1.3,.36,1) .24s both; }
-.intro--neomorph.is-active .intro-hero-2 { animation:neoWord .56s cubic-bezier(.22,1.3,.36,1) .42s both; }
-.intro--neomorph.is-active .intro-rule { animation:neoRule .42s cubic-bezier(.22,1.2,.36,1) .70s both; }
-.intro--neomorph.is-active .intro-core { animation:neoOut .34s ease 1.72s both; }
-.intro--neomorph.is-active .intro-shutter-t { animation:neoPartT .48s ease 2.04s both; }
-.intro--neomorph.is-active .intro-shutter-b { animation:neoPartB .48s ease 2.04s both; }
+.intro.intro--carbon { font-family:var(--font-body); background:var(--carbon-bg); }
+.intro--carbon .intro-shutter { background:var(--carbon-bg); }
+.intro--carbon .intro-shutter-t,.intro--carbon .intro-shutter-b { background:var(--carbon-bg); }
+.intro--carbon .intro-bloom,.intro--carbon .intro-rail,.intro--carbon .intro-seam { display:none; }
+.intro--carbon .intro-core { padding:24px; }
+.intro--carbon .intro-lockup { min-width:min(430px,88vw); padding:clamp(30px,6vw,62px) clamp(26px,7vw,74px); border-radius:30px; background:var(--carbon-bg); box-shadow:8px 8px 18px var(--neo-shadow-dark),-8px -8px 18px var(--neo-shadow-light); }
+.intro--carbon .intro-crest { margin-bottom:20px; padding:10px 16px; border:0; border-radius:18px; background:var(--carbon-bg); box-shadow:5px 5px 11px var(--neo-shadow-dark),-5px -5px 11px var(--neo-shadow-light); }
+.intro--carbon .intro-logo-box { width:clamp(58px,11vw,92px); }
+.intro--carbon .intro-eyebrow { font-weight:700; letter-spacing:.12em; text-indent:.12em; text-transform:none; }
+.intro--carbon .intro-hero { font-family:var(--font-display); font-weight:700; letter-spacing:-.015em; text-indent:0; text-transform:none; }
+.intro--carbon .intro-hero-2 { margin-top:-.02em; }
+.intro--carbon .intro-rule { width:92px; height:8px; margin:20px 0 18px; border-radius:999px; background:var(--carbon-bg); box-shadow:inset 2px 2px 5px var(--neo-shadow-dark),inset -2px -2px 5px var(--neo-shadow-light); }
+.intro--carbon .intro-sub { letter-spacing:.1em; text-indent:.1em; text-transform:none; }
+.intro--carbon .intro-meter { width:132px; justify-content:center; gap:10px; }
+.intro--carbon .intro-meter > i { flex:0 0 8px; height:8px; border-radius:50%; background:var(--carbon-bg); box-shadow:inset 2px 2px 4px var(--neo-shadow-dark),inset -2px -2px 4px var(--neo-shadow-light); }
+.intro--carbon .intro-meter > i::before { border-radius:50%; background:var(--primary); }
+.intro--carbon .intro-skip { border:0; border-radius:14px; background:var(--carbon-bg); box-shadow:3px 3px 7px var(--neo-shadow-dark),-3px -3px 7px var(--neo-shadow-light); font-family:var(--font-body); letter-spacing:.02em; text-transform:none; }
+.intro--carbon.is-active .intro-ch { animation-name:neoChar; }
+.intro--carbon.is-active .intro-crest { animation:neoInsetRelease .55s cubic-bezier(.22,1.3,.36,1) .04s both; }
+.intro--carbon.is-active .intro-hero-1 { animation:neoWord .56s cubic-bezier(.22,1.3,.36,1) .24s both; }
+.intro--carbon.is-active .intro-hero-2 { animation:neoWord .56s cubic-bezier(.22,1.3,.36,1) .42s both; }
+.intro--carbon.is-active .intro-rule { animation:neoRule .42s cubic-bezier(.22,1.2,.36,1) .70s both; }
+.intro--carbon.is-active .intro-core { animation:neoOut .34s ease 1.72s both; }
+.intro--carbon.is-active .intro-shutter-t { animation:neoPartT .48s ease 2.04s both; }
+.intro--carbon.is-active .intro-shutter-b { animation:neoPartB .48s ease 2.04s both; }
 @keyframes neoChar { 0%{opacity:0;transform:translateY(10px) scale(.88)} 70%{opacity:1;transform:translateY(-1px) scale(1.02)} 100%{opacity:1;transform:none} }
 @keyframes neoInsetRelease { from{opacity:0;transform:scale(.86)} to{opacity:1;transform:none} }
 @keyframes neoWord { from{opacity:0;transform:translateY(12px) scale(.95)} to{opacity:1;transform:none} }
@@ -1361,23 +1361,23 @@ html[data-theme-style] body .card-clone {
 /* Neo: make the soft card feel like a quiet object in a generous canvas.
    The larger insets, separated display lines, and delayed dot rhythm remove
    the crowded centre-stack while retaining the tactile sequence. */
-.intro--neomorph .intro-core { padding:clamp(30px,6vw,82px); }
-.intro--neomorph .intro-lockup { min-width:min(470px,90vw); padding:clamp(38px,7vw,78px) clamp(32px,8vw,88px); }
-.intro--neomorph .intro-shutter{ background:var(--neo-bg) !important; }
-.intro--neomorph .intro-crest { margin-bottom:clamp(28px,4.4vw,44px); }
-.intro--neomorph .intro-eyebrow { margin-bottom:clamp(20px,3.4vw,32px); }
-.intro--neomorph .intro-hero { line-height:1.22; }
-.intro--neomorph .intro-hero-2 { margin-top:.12em; }
-.intro--neomorph .intro-rule { margin:clamp(28px,4.6vw,44px) 0 clamp(24px,3.8vw,34px); }
-.intro--neomorph .intro-meter { margin-top:clamp(32px,5vw,50px); gap:13px; }
-.intro--neomorph .intro-meter > i { flex-basis:9px; height:9px; }
-.intro--neomorph.is-active .intro-meter > i::before { animation-duration:.38s; }
+.intro--carbon .intro-core { padding:clamp(30px,6vw,82px); }
+.intro--carbon .intro-lockup { min-width:min(470px,90vw); padding:clamp(38px,7vw,78px) clamp(32px,8vw,88px); }
+.intro--carbon .intro-shutter{ background:var(--carbon-bg) !important; }
+.intro--carbon .intro-crest { margin-bottom:clamp(28px,4.4vw,44px); }
+.intro--carbon .intro-eyebrow { margin-bottom:clamp(20px,3.4vw,32px); }
+.intro--carbon .intro-hero { line-height:1.22; }
+.intro--carbon .intro-hero-2 { margin-top:.12em; }
+.intro--carbon .intro-rule { margin:clamp(28px,4.6vw,44px) 0 clamp(24px,3.8vw,34px); }
+.intro--carbon .intro-meter { margin-top:clamp(32px,5vw,50px); gap:13px; }
+.intro--carbon .intro-meter > i { flex-basis:9px; height:9px; }
+.intro--carbon.is-active .intro-meter > i::before { animation-duration:.38s; }
 
 @media (max-width:560px){
   .intro--classic .intro-core { padding-left:28px; }
   .intro--classic .intro-rail { left:28px; width:calc(100vw - 56px); }
-  .intro--neomorph .intro-lockup { min-width:0; width:min(100%,390px); padding:32px 24px; border-radius:24px; }
-  .intro--neomorph .intro-meter { margin-top:28px; }
+  .intro--carbon .intro-lockup { min-width:0; width:min(100%,390px); padding:32px 24px; border-radius:24px; }
+  .intro--carbon .intro-meter { margin-top:28px; }
 }
 html[data-reduce-transparency="1"] .intro,
 html[data-reduce-transparency="1"] .intro-shutter{
@@ -1385,9 +1385,9 @@ html[data-reduce-transparency="1"] .intro-shutter{
   -webkit-backdrop-filter:none !important;
   background:var(--bg) !important;
 }
-html[data-reduce-transparency="1"] .intro--neomorph,
-html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
-  background:var(--neo-bg) !important;
+html[data-reduce-transparency="1"] .intro--carbon,
+html[data-reduce-transparency="1"] .intro--carbon .intro-shutter{
+  background:var(--carbon-bg) !important;
 }
 
 /* A final, theme-owned choreography layer. The shared template keeps the
@@ -1453,14 +1453,14 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
   @keyframes classicPartB { from{transform:translate3d(0,0,0);opacity:1} to{transform:translate3d(101%,0,0);opacity:.2} }
 
   /* Neo — silky damped soft-object lift (no per-frame blur animation). */
-  .intro--neomorph.is-active .intro-lockup { animation:neoCardLift .52s cubic-bezier(.22,1.18,.36,1) .04s both; }
-  .intro--neomorph.is-active .intro-crest { animation:neoBadgeLift .46s cubic-bezier(.22,1.22,.36,1) .12s both; }
-  .intro--neomorph.is-active .intro-meter > i::before { animation-name:neoDot; animation-duration:.32s; }
-  .intro--neomorph.is-active { animation:neoBackdropOut .34s cubic-bezier(.22,1,.36,1) 1.60s both; }
-  .intro--neomorph.is-active .intro-shutter-t { animation:neoPartT .34s cubic-bezier(.22,1,.36,1) 1.60s both; will-change:transform,opacity; }
-  .intro--neomorph.is-active .intro-shutter-b { animation:neoPartB .34s cubic-bezier(.22,1,.36,1) 1.60s both; will-change:transform,opacity; }
-  .intro--neomorph .intro-crest::after { content:""; position:absolute; inset:5px; border-radius:14px; box-shadow:inset 0 1px 0 rgb(255 255 255 / .36); opacity:0; pointer-events:none; }
-  .intro--neomorph.is-active .intro-crest::after { animation:neoSpecular .40s ease .20s both; }
+  .intro--carbon.is-active .intro-lockup { animation:neoCardLift .52s cubic-bezier(.22,1.18,.36,1) .04s both; }
+  .intro--carbon.is-active .intro-crest { animation:neoBadgeLift .46s cubic-bezier(.22,1.22,.36,1) .12s both; }
+  .intro--carbon.is-active .intro-meter > i::before { animation-name:neoDot; animation-duration:.32s; }
+  .intro--carbon.is-active { animation:neoBackdropOut .34s cubic-bezier(.22,1,.36,1) 1.60s both; }
+  .intro--carbon.is-active .intro-shutter-t { animation:neoPartT .34s cubic-bezier(.22,1,.36,1) 1.60s both; will-change:transform,opacity; }
+  .intro--carbon.is-active .intro-shutter-b { animation:neoPartB .34s cubic-bezier(.22,1,.36,1) 1.60s both; will-change:transform,opacity; }
+  .intro--carbon .intro-crest::after { content:""; position:absolute; inset:5px; border-radius:14px; box-shadow:inset 0 1px 0 rgb(255 255 255 / .36); opacity:0; pointer-events:none; }
+  .intro--carbon.is-active .intro-crest::after { animation:neoSpecular .40s ease .20s both; }
   @keyframes neoCardLift {
     0%{opacity:0;transform:translate3d(0,16px,0) scale(.92)}
     68%{opacity:1;transform:translate3d(0,-2px,0) scale(1.01)}
@@ -1625,9 +1625,9 @@ html[data-reduce-transparency="1"] .intro--neomorph .intro-shutter{
                 <svg viewBox="0 0 24 24" aria-hidden="true" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
                 <span>Classic</span>
               </button>
-              <button type="button" class="theme-preset-btn" id="presetNeoBtn" data-style="neomorph" title="Neomorphism Soft UI — extruded tactile surfaces">
-                <svg viewBox="0 0 24 24" aria-hidden="true" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>
-                <span>Neomorphism</span>
+              <button type="button" class="theme-preset-btn" id="presetCarbonBtn" data-style="carbon" title="Carbon — flat architectural grid, 0px corners, crisp 1px borders">
+                <svg viewBox="0 0 24 24" aria-hidden="true" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+                <span>Carbon</span>
               </button>
               <button type="button" class="theme-preset-btn" id="presetWin11Btn" data-style="win11" title="Fluent — native Mica surfaces, 4px controls, and acrylic overlays">
                 <svg viewBox="0 0 24 24" aria-hidden="true" width="13" height="13" fill="currentColor"><path d="M3 3h8.5v8.5H3V3zm9.5 0H21v8.5h-8.5V3zM3 12.5h8.5V21H3v-8.5zm9.5 0H21V21h-8.5v-8.5z"/></svg>
@@ -2898,7 +2898,7 @@ window.addEventListener('storage', function(e){
       if(typeof applyStyleOnly === 'function'){
         if(e.newValue === null){
           applyStyleOnly('modern');
-        } else if(e.newValue === 'modern' || e.newValue === 'classic' || e.newValue === 'neomorph' || e.newValue === 'win11'){
+        } else if(e.newValue === 'modern' || e.newValue === 'classic' || e.newValue === 'carbon' || e.newValue === 'win11'){
           applyStyleOnly(e.newValue);
         }
       }
@@ -2906,7 +2906,7 @@ window.addEventListener('storage', function(e){
       if(typeof applyStyleOnly === 'function'){
         if(e.newValue === null){
           applyStyleOnly('modern');
-        } else if(e.newValue === 'modern' || e.newValue === 'classic' || e.newValue === 'neomorph' || e.newValue === 'win11'){
+        } else if(e.newValue === 'modern' || e.newValue === 'classic' || e.newValue === 'carbon' || e.newValue === 'win11'){
           applyStyleOnly(e.newValue);
         }
       }
@@ -2917,7 +2917,7 @@ window.addEventListener('storage', function(e){
 function themeSpinnerClass(){
   var style = document.documentElement.getAttribute('data-theme-style') || 'modern';
   if(style === 'classic') return 'classic-spinner';
-  if(style === 'neomorph') return 'neomorph-spinner';
+  if(style === 'carbon') return 'carbon-spinner';
   if(style === 'win11') return 'win11-spinner';
   return 'modern-spinner';
 }
@@ -3327,23 +3327,23 @@ var STYLE_KEY = "jspl-hub-theme-style";
 var STYLE_KEY_V2 = "jspl-hub-theme-style-v2";
 
 function isValidStyle(s){
-  return s === "modern" || s === "classic" || s === "neomorph" || s === "win11";
+  return s === "modern" || s === "classic" || s === "carbon" || s === "win11";
 }
 
 function readStoredStyle(){
   var s = null;
   try{ s = localStorage.getItem(STYLE_KEY_V2); }catch(e){}
-  if(s === "classic" || s === "neomorph" || s === "win11" || s === "modern") return s;
+  if(s === "classic" || s === "carbon" || s === "win11" || s === "modern") return s;
   try{ s = localStorage.getItem(STYLE_KEY); }catch(e){}
-  if(s === "classic" || s === "neomorph" || s === "win11") return s;
+  if(s === "classic" || s === "carbon" || s === "win11") return s;
   return "modern";
 }
 
 var currentStyle = readStoredStyle();
 
 function applyStyleOnly(s){
-  currentStyle = (s === "classic" || s === "neomorph" || s === "win11") ? s : "modern";
-  if(currentStyle === "classic" || currentStyle === "neomorph" || currentStyle === "win11"){
+  currentStyle = (s === "classic" || s === "carbon" || s === "win11") ? s : "modern";
+  if(currentStyle === "classic" || currentStyle === "carbon" || currentStyle === "win11"){
     root.setAttribute("data-theme-style", currentStyle);
   } else {
     root.removeAttribute("data-theme-style");
@@ -3354,7 +3354,7 @@ function applyStyleOnly(s){
 }
 
 function setStyle(s){
-  currentStyle = (s === "classic" || s === "neomorph" || s === "win11") ? s : "modern";
+  currentStyle = (s === "classic" || s === "carbon" || s === "win11") ? s : "modern";
   try{ localStorage.setItem(STYLE_KEY_V2, currentStyle); }catch(e){}
   // Only mirror presets understood by legacy tabs onto STYLE_KEY so an older
   // open tab cannot coerce "win11" back to "modern" and ping-pong it here.
@@ -3368,11 +3368,11 @@ function syncStyleControls(){
   try{
     var modBtn = document.getElementById("presetModernBtn");
     var clsBtn = document.getElementById("presetClassicBtn");
-    var neoBtn = document.getElementById("presetNeoBtn");
+    var carbonBtn = document.getElementById("presetCarbonBtn");
     var winBtn = document.getElementById("presetWin11Btn");
     if(modBtn) modBtn.classList.toggle("active", currentStyle === "modern");
     if(clsBtn) clsBtn.classList.toggle("active", currentStyle === "classic");
-    if(neoBtn) neoBtn.classList.toggle("active", currentStyle === "neomorph");
+    if(carbonBtn) carbonBtn.classList.toggle("active", currentStyle === "carbon");
     if(winBtn) winBtn.classList.toggle("active", currentStyle === "win11");
   }catch(e){}
 }
@@ -3502,7 +3502,7 @@ function applyThemeToDocument(doc){
     }
   }catch(e){}
   try{
-    if(currentStyle === "classic" || currentStyle === "neomorph" || currentStyle === "win11"){
+    if(currentStyle === "classic" || currentStyle === "carbon" || currentStyle === "win11"){
       el.setAttribute("data-theme-style", currentStyle);
     } else {
       el.removeAttribute("data-theme-style");
@@ -3762,11 +3762,11 @@ setStyle(readStoredStyle());
 
   var modBtn = document.getElementById("presetModernBtn");
   var clsBtn = document.getElementById("presetClassicBtn");
-  var neoBtn = document.getElementById("presetNeoBtn");
+  var carbonBtn = document.getElementById("presetCarbonBtn");
   var winBtn = document.getElementById("presetWin11Btn");
   if(modBtn) modBtn.addEventListener("click", function(){ setStyle("modern"); });
   if(clsBtn) clsBtn.addEventListener("click", function(){ setStyle("classic"); });
-  if(neoBtn) neoBtn.addEventListener("click", function(){ setStyle("neomorph"); });
+  if(carbonBtn) carbonBtn.addEventListener("click", function(){ setStyle("carbon"); });
   if(winBtn) winBtn.addEventListener("click", function(){ setStyle("win11"); });
 
   themeBtn.addEventListener("click", function(e){
@@ -4435,7 +4435,7 @@ function fetchAndCacheSegment(force){
 
   function startupTiming(style) {
     if (style === "classic") return { total: 1740, chrome: 1320 };
-    if (style === "neomorph") return { total: 2050, chrome: 1600 };
+    if (style === "carbon") return { total: 2050, chrome: 1600 };
     if (style === "win11") return { total: 1660, chrome: 1340 };
     return { total: TOTAL_MS, chrome: CHROME_AT_MS };
   }

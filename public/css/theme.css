@@ -2539,545 +2539,394 @@ html[data-theme-style="classic"] :is(.kpi, .kcard, .kpi-card, .stat-card, .card,
   transform: none !important;
 }
 
-/* ══════════════════════════════════════════════════════════════════════════════════════════
-   NEOMORPHISM THEME (data-theme-style="neomorph")
-   Soft UI — elements extrude from / press into background. Two-tone soft shadows,
-   monochromatic palette, generous border-radius. Mirrors SAP theme's continuous
-   light/dark slider (--theme-d) and dynamic accent (--ah/--as/--al).
-   ══════════════════════════════════════════════════════════════════════════════════════════ */
+/* ══════════════════════════════════════════════════════════════════════════
+   CARBON THEME (data-theme-style="carbon")
+   IBM Carbon inspired: flat architectural surfaces, sharp 0px corners,
+   crisp 1px hairline grids, zero blur, zero drop shadows, and exact same
+   element geometry/positions as every other theme.
+   ══════════════════════════════════════════════════════════════════════════ */
 
-html[data-theme-style="neomorph"] {
-  /* Porcelain light & sculptural slate dark canvases, gently harmonized with --ah */
-  --neo-bg: color-mix(in srgb,
-      color-mix(in srgb, #e5ebf1 94%, hsl(var(--ah) min(var(--as), 55%) 91%)),
-      color-mix(in srgb, #20252d 93%, hsl(var(--ah) min(var(--as), 48%) 13%)) var(--td));
-  --neo-bg-color: var(--neo-bg);
-  /* Consistent top-left light source, bottom-right ambient shadow */
-  --neo-shadow-light: color-mix(in srgb, rgba(255, 255, 255, 0.90), rgba(255, 255, 255, 0.085) var(--td));
-  --neo-shadow-dark: color-mix(in srgb, rgba(138, 154, 174, 0.44), rgba(0, 0, 0, 0.62) var(--td));
-  /* Subtle inner specular bevel keeps raised edges crisp without hard borders */
-  --neo-bevel-light: color-mix(in srgb, rgba(255, 255, 255, 0.68), rgba(255, 255, 255, 0.07) var(--td));
-  --neo-bevel-dark: color-mix(in srgb, rgba(138, 154, 174, 0.22), rgba(0, 0, 0, 0.34) var(--td));
-  --neo-surface-raised: linear-gradient(145deg,
-    color-mix(in srgb, var(--neo-bg) 95%, white 5%),
-    color-mix(in srgb, var(--neo-bg) 96%, black 4%));
-  --neo-surface-sunk: linear-gradient(145deg,
-    color-mix(in srgb, var(--neo-bg) 96%, black 4%),
-    color-mix(in srgb, var(--neo-bg) 97%, white 3%));
+html[data-theme-style="carbon"],
+[data-theme-style="carbon"] {
+  --font-body: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-data: 'IBM Plex Mono', 'Cascadia Code', Consolas, monospace;
 
-  /* Typography default (dark end; snapped cleanly at light/dark boundary below) */
-  --text: #edf2f7;
-  --text-hi: #ffffff;
-  --dim: #a8b9cb;
-  --mute: #8fa2b8;
-  --tx: var(--text);
-  --tm: var(--dim);
-  --bdr: color-mix(in srgb, rgba(28, 40, 56, 0.16), rgba(226, 232, 240, 0.14) var(--td));
-  --bdrHi: color-mix(in srgb, rgba(28, 40, 56, 0.26), rgba(226, 232, 240, 0.24) var(--td));
-  --glass: color-mix(in srgb, var(--neo-bg) 90%, transparent);
-  --glass-card: var(--neo-bg);
-  --glass-hi: var(--neo-bg);
-  --glass-border: transparent !important;
-  --glass-border-rule: none !important;
-  --glass-border-hi: none !important;
-  --glass-border-heavy: none !important;
-  --glass-border-heavy-rule: none !important;
+  --carbon-bg: #161616;
+  --carbon-layer: #262626;
+  --carbon-layer-02: #393939;
+  --carbon-hover: #353535;
+  --carbon-border: #393939;
+  --carbon-border-strong: #6f6f6f;
+  --carbon-field: #262626;
+
+  --bg: var(--carbon-bg);
+  --bg-color: var(--carbon-bg);
+  --s0: var(--carbon-layer);
+  --s1: var(--carbon-layer);
+  --s2: var(--carbon-layer-02);
+  --s3: var(--carbon-field);
+  --s4: var(--carbon-hover);
+  --bdr: var(--carbon-border);
+  --bdrHi: var(--carbon-border-strong);
+  --bdr-10: var(--carbon-border);
+
+  --glass: var(--carbon-layer);
+  --glass-card: var(--carbon-layer);
+  --glass-hi: var(--carbon-layer);
+  --glass-bg: var(--carbon-layer);
+  --glass-bg-solid: var(--carbon-layer);
+  --glass-bg-hover: var(--carbon-hover);
+  --glass-border: var(--carbon-border);
+  --glass-border-rule: 1px solid var(--carbon-border);
+  --glass-border-hi: var(--carbon-border-strong);
+  --glass-border-rule-hi: 1px solid var(--carbon-border-strong);
+  --glass-border-heavy: var(--carbon-border-strong);
+  --glass-border-heavy-rule: 1px solid var(--carbon-border-strong);
   --glass-blur: none;
-  --shadow-xs: 2px 2px 4px var(--neo-shadow-dark), -2px -2px 4px var(--neo-shadow-light);
-  --shadow-sm: 3px 3px 6px var(--neo-shadow-dark), -3px -3px 6px var(--neo-shadow-light);
-  --shadow-md: 5px 5px 11px var(--neo-shadow-dark), -5px -5px 11px var(--neo-shadow-light), inset 1px 1px 0 var(--neo-bevel-light), inset -1px -1px 0 var(--neo-bevel-dark);
-  --shadow-lg: 7px 7px 16px var(--neo-shadow-dark), -7px -7px 16px var(--neo-shadow-light), inset 1px 1px 0 var(--neo-bevel-light);
-  --shadow-xl: 10px 10px 22px var(--neo-shadow-dark), -10px -10px 22px var(--neo-shadow-light), inset 1px 1px 0 var(--neo-bevel-light);
-  --shadow-inset: inset 3px 3px 6px var(--neo-shadow-dark), inset -3px -3px 6px var(--neo-shadow-light);
-  --neo-glow-hover: 7px 7px 15px var(--neo-shadow-dark), -7px -7px 15px var(--neo-shadow-light), inset 1px 1px 0 var(--neo-bevel-light);
-  --neo-glow-hover-btn: 4px 4px 9px var(--neo-shadow-dark), -4px -4px 9px var(--neo-shadow-light), inset 1px 1px 0 var(--neo-bevel-light);
+  --glass-shadow: none;
 
-  /* Accent roles paired with snapped --on-primary for >=4.5:1 WCAG AA */
-  --primary: color-mix(in srgb,
-    hsl(var(--ah) var(--as) calc(var(--al) * 0.70)),
-    hsl(var(--ah) var(--as) calc(var(--al) * 1.12)) var(--td));
-  --primary-hover: color-mix(in srgb,
-    hsl(var(--ah) var(--as) calc(var(--al) * 0.60)),
-    hsl(var(--ah) var(--as) calc(var(--al) * 1.20)) var(--td));
-  --primary-active: color-mix(in srgb,
-    hsl(var(--ah) var(--as) calc(var(--al) * 0.52)),
-    hsl(var(--ah) var(--as) calc(var(--al) * 1.28)) var(--td));
-  --on-primary: #071625;
-  --primary-bg: hsl(var(--ah) var(--as) var(--al) / calc(0.10 + 0.08 * var(--tdsn)));
-  --success: color-mix(in srgb, #0b6e35, #34d399 var(--td));
-  --success-bg: color-mix(in srgb, rgba(11, 110, 53, 0.14), rgba(52, 211, 153, 0.18) var(--td));
-  --warning: color-mix(in srgb, #8a5100, #fbbf24 var(--td));
-  --warning-bg: color-mix(in srgb, rgba(138, 81, 0, 0.14), rgba(251, 191, 36, 0.18) var(--td));
-  --danger: color-mix(in srgb, #a31621, #f87171 var(--td));
-  --danger-bg: color-mix(in srgb, rgba(163, 22, 33, 0.14), rgba(248, 113, 113, 0.18) var(--td));
-  --amber: var(--warning); --amber-bg: var(--warning-bg);
-  --sky: var(--primary); --sky-bg: var(--primary-bg);
-  --green: var(--success); --green-bg: var(--success-bg);
-  --rose: var(--danger); --rose-bg: var(--danger-bg);
-  --violet: color-mix(in srgb, #524886, #b4a9eb var(--td));
-  --violet-bg: color-mix(in srgb, rgba(82, 72, 134, 0.12), rgba(180, 169, 235, 0.16) var(--td));
-  --orange: color-mix(in srgb, #b45309, #fb923c var(--td));
-  --orange-bg: color-mix(in srgb, rgba(180, 83, 9, 0.12), rgba(251, 146, 60, 0.16) var(--td));
-  --md-sys-color-primary: var(--primary);
-  --md-sys-color-on-primary: var(--on-primary);
-  --md-sys-color-primary-container: var(--primary-bg);
-  --bg-color: var(--neo-bg);
-  --md-sys-color-on-primary-container: var(--text-hi);
-  --secondary: color-mix(in srgb, #445363, #9eb0c4 var(--td));
-  --on-secondary: var(--text-hi);
-  --secondary-bg: color-mix(in srgb, rgba(68, 83, 99, 0.11), rgba(158, 176, 196, 0.15) var(--td));
-  --input-bg: var(--neo-bg);
-  --input-hover: color-mix(in srgb, rgba(28, 40, 56, 0.08), rgba(226, 232, 240, 0.10) var(--td));
-  --header-border-color: transparent;
-  --component-surface: var(--neo-bg);
-  --component-shadow: var(--shadow-md);
-  --component-primary-hover: var(--primary-hover);
-  --component-radius: 22px !important;
-  --radius-xs: 10px !important;
-  --radius-sm: 14px !important;
-  --radius-md: 18px !important;
-  --radius-lg: 24px !important;
-  --radius-xl: 28px !important;
-  --radius-pill: 999px !important;
-  --radius-s: 14px !important;
-  --radius-m: 18px !important;
-  --radius-l: 24px !important;
-  --header-main-radius: 24px !important;
-  --header-radius: 22px !important;
-  --space-section: 24px;
-  --space-stack: 32px;
+  --input-bg: var(--carbon-field);
+  --input-hover: var(--carbon-hover);
+  --header-border-color: var(--carbon-border);
+  --component-surface: var(--carbon-layer);
+  --component-shadow: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-inset: none;
+
+  --component-radius: 0px !important;
+  --radius-xs: 0px !important;
+  --radius-sm: 0px !important;
+  --radius-md: 0px !important;
+  --radius-lg: 0px !important;
+  --radius-xl: 0px !important;
+  --radius-pill: 0px !important;
+  --radius-s: 0px !important;
+  --radius-m: 0px !important;
+  --radius-l: 0px !important;
+  --header-main-radius: 0px !important;
+  --header-radius: 0px !important;
 }
 
-/* Text + on-primary snaps prevent mid-ramp contrast collapse at d=41 */
-html[data-theme-style="neomorph"][data-theme="light"],
-[data-theme-style="neomorph"][data-theme="light"] {
-  --text: #1c2836;
-  --text-hi: #0f1823;
-  --dim: #3d5064;
-  --mute: #4a5c6f;
+html[data-theme-style="carbon"][data-theme="light"],
+[data-theme-style="carbon"][data-theme="light"] {
+  --carbon-bg: #f4f4f4;
+  --carbon-layer: #ffffff;
+  --carbon-layer-02: #e8e8e8;
+  --carbon-hover: #e5e5e5;
+  --carbon-border: #d4d4d4;
+  --carbon-border-strong: #8d8d8d;
+  --carbon-field: #f4f4f4;
+
+  --text: #161616;
+  --text-hi: #000000;
+  --dim: #525252;
+  --mute: #6f6f6f;
   --on-primary: #ffffff;
+  --on-secondary: #ffffff;
 }
-html[data-theme-style="neomorph"][data-theme="dark"],
-[data-theme-style="neomorph"][data-theme="dark"] {
-  --text: #edf2f7;
+
+html[data-theme-style="carbon"][data-theme="dark"],
+[data-theme-style="carbon"][data-theme="dark"] {
+  --carbon-bg: #161616;
+  --carbon-layer: #262626;
+  --carbon-layer-02: #393939;
+  --carbon-hover: #353535;
+  --carbon-border: #3d3d3d;
+  --carbon-border-strong: #6f6f6f;
+  --carbon-field: #262626;
+
+  --text: #f4f4f4;
   --text-hi: #ffffff;
-  --dim: #a8b9cb;
-  --mute: #8fa2b8;
-  --on-primary: #071625;
+  --dim: #c6c6c6;
+  --mute: #a8a8a8;
+  --on-primary: #ffffff;
+  --on-secondary: #161616;
 }
 
-/* ── Neomorph Body / Canvas ── */
-/* The canvas IS --neo-bg: cards rest at the identical colour (accent-tinted,
-   slider-blended), so extrusion reads purely from shadow, per Soft-UI law. */
-html[data-theme-style="neomorph"] body {
-  background-color: var(--neo-bg) !important;
+html[data-theme-style="carbon"] body {
+  background: var(--carbon-bg) !important;
   background-image: none !important;
-  background-attachment: fixed !important;
   color: var(--text) !important;
+  font-family: var(--font-body) !important;
+}
+html[data-theme-style="carbon"] :is(button, input, select, textarea, .btn, .m3-button, .action-btn) {
+  font-family: var(--font-body) !important;
+}
+html[data-theme-style="carbon"] :is(.num, .value, .val, .metric-value, .kpi-value, .sheet-sync-code, table .numeric, table [data-numeric]) {
+  font-family: var(--font-data) !important;
+  font-variant-numeric: tabular-nums;
 }
 
-/* ── Neomorph Header ── */
-/* The header is the topmost plane of the UI: deepest soft shadow beneath,
-   a thin light-source inset along the top edge, canvas-coloured fill. */
-html[data-theme-style="neomorph"] :is(.app-header, .top-bar, header.app-header,
-  .page-order .glass-card.header-enter, .page-rake .glass-card.header-enter) {
-  background: var(--neo-bg) !important;
-  /* No border. Soft-UI extrusion is shadow-only: the header is the top plane of
-     the canvas, so a --header-border-color ring around it (the classic-parity
-     edge from the refinement pass) reads as a framed bar, not a raised plane.
-     Base .app-header already forces border:0; re-stating none here also defeats
-     any page-local !important border (index/admin/Grade .top-bar hairlines). */
-  border: none !important;
-  border-radius: 24px !important;
-  box-shadow: 6px 6px 14px var(--neo-shadow-dark), -6px -6px 14px var(--neo-shadow-light),
-    inset 0 1px 0 color-mix(in srgb, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.10) var(--td)) !important;
-  backdrop-filter: var(--glass-blur) !important;
-  -webkit-backdrop-filter: var(--glass-blur) !important;
-}
-html[data-theme-style="neomorph"] .app-header h1,
-html[data-theme-style="neomorph"] .app-header h2,
-html[data-theme-style="neomorph"] .app-header .app-header-title,
-html[data-theme-style="neomorph"] .top-bar h1,
-html[data-theme-style="neomorph"] header h1 {
-  color: var(--text-hi) !important;
-  font-weight: 800 !important;
-  letter-spacing: -0.01em !important;
-}
-/* Brand lockup: "Jindal Steel" reads as the strongest line, the site/eyebrow
-   lines sit one step down in --mute with tracked-out spacing. */
-html[data-theme-style="neomorph"] .app-header :is(.jspl-brand-l1, .brand-name),
-html[data-theme-style="neomorph"] .top-bar :is(.jspl-brand-l1, .brand-name) {
-  color: var(--text-hi) !important;
-  font-weight: 900 !important;
-}
-html[data-theme-style="neomorph"] .app-header .eyebrow,
-html[data-theme-style="neomorph"] .app-header .jspl-brand-l2,
-html[data-theme-style="neomorph"] .app-header .brand-site,
-html[data-theme-style="neomorph"] .app-header .title-block .eyebrow {
-  color: var(--mute) !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.06em !important;
-}
-html[data-theme-style="neomorph"] .app-header :is(.top-l,.hdr-r,.h-actions,.top-right)>button,
-html[data-theme-style="neomorph"] .app-header .theme-menu>button,
-html[data-theme-style="neomorph"] .app-header .h-actions .dropdown-wrapper>button,
-html[data-theme-style="neomorph"] .app-header :is(.app-header-brand-row,.app-header-filter-actions,.app-header-actions)>button,
-html[data-theme-style="neomorph"] .app-header .view-tabs button {
-  background: var(--neo-bg) !important;
-  color: var(--text-hi) !important;
-  border: none !important;
-  box-shadow: 2px 2px 5px var(--neo-shadow-dark), -2px -2px 5px var(--neo-shadow-light) !important;
-  border-radius: 999px !important;
-}
-html[data-theme-style="neomorph"] .app-header :is(.top-l,.hdr-r,.h-actions,.top-right)>button:hover,
-html[data-theme-style="neomorph"] .app-header .theme-menu>button:hover,
-html[data-theme-style="neomorph"] .app-header .h-actions .dropdown-wrapper>button:hover,
-html[data-theme-style="neomorph"] .app-header :is(.app-header-brand-row,.app-header-filter-actions,.app-header-actions)>button:hover,
-html[data-theme-style="neomorph"] .app-header .view-tabs button:hover {
-  box-shadow: inset 2px 2px 5px var(--neo-shadow-dark), inset -2px -2px 5px var(--neo-shadow-light) !important;
-  color: var(--primary) !important;
-}
-/* Active/selected header tabs press in and pick up the accent, matching the
-   segmented-control language used elsewhere in the theme. */
-html[data-theme-style="neomorph"] .app-header .view-tabs button:is(.on, .active, [aria-selected="true"]) {
-  background: var(--neo-bg) !important;
-  color: var(--primary) !important;
-  box-shadow: inset 2px 2px 5px var(--neo-shadow-dark), inset -2px -2px 5px var(--neo-shadow-light) !important;
-}
-
-/* ── 1. NEOMORPH SURFACES — Cards / Panels / KPI Cards (Raised / Extruded) ── */
-/* Flat cards rest at the canvas colour; opposed soft shadows plus a hairline
-   specular bevel carry depth. Passive containers stay calm on click. */
-html[data-theme-style="neomorph"] :is(.card, .glass-card, .panel, .hero, .slot,
-  .kpi, .stat, .kcard, .kpi-card, .stat-card, .tot-eb-card, .user-card, .embed, .banner, .sms-blk,
-  .analysis-detail, .pormap-panel, .chartcard, .coll-panel, .pm-card,
-  .best-card, .compat-card, .target-card, .upload-card, .upload-opt,
-  .login-box, .theme-panel, .user-panel, .sheet-sync-panel, .sheet-sync-chip,
-  .sheet-sync-club, .theme-preset-grid, .modal, .block, .data-table-wrap, .table-wrap,
-  .table-responsive, .tw, .app-side-panel, .app-side-drawer, .flow-wrapper,
-  .flow-toolbar, .flow-controls, .detail-drawer, .m3-popover, .dropdown-panel,
-  .dd-menu, .filterpop, .fc-node, .fn, .tab-bar, .tabs-hdr,
-  .ctrl-tabs, .view-tabs, .tabs) {
-  background: var(--neo-surface-raised) !important;
-  border: none !important;
-  border-radius: 22px !important;
-  box-shadow: var(--shadow-md) !important;
-  transition: box-shadow 0.2s ease, transform 0.16s ease, background 0.2s ease !important;
-}
-html[data-theme-style="neomorph"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card, .sub-panel, .band, .rank, .group, .machine-card, .schedule-editor, .upload-opt) {
-  border-radius: 18px !important;
-}
-html[data-theme-style="neomorph"] :is(.kpi, .kcard, .kpi-card, .stat-card,
-  .card, .panel, .glass-card):hover {
-  box-shadow: var(--shadow-md) !important;
-}
-html[data-theme-style="neomorph"] :is(.theme-preset-grid, .tab-bar, .tabs, .ctrl-tabs, .view-tabs) {
-  background: var(--neo-surface-sunk) !important;
-  box-shadow: var(--shadow-inset) !important;
-}
-html[data-theme-style="neomorph"] .theme-preset-grid {
-  border-radius: 18px !important;
-  padding: 5px !important;
-}
-
-/* ── 2. NEOMORPH BUTTONS — Raised; Press / Active = Inset ── */
-html[data-theme-style="neomorph"] button:not([type=range]),
-html[data-theme-style="neomorph"] .btn,
-html[data-theme-style="neomorph"] .m3-button,
-html[data-theme-style="neomorph"] .button,
-html[data-theme-style="neomorph"] .action-btn,
-html[data-theme-style="neomorph"] .page-chip,
-html[data-theme-style="neomorph"] .switch-chip,
-html[data-theme-style="neomorph"] .hchip,
-html[data-theme-style="neomorph"] .ochip,
-html[data-theme-style="neomorph"] .theme-opt,
-html[data-theme-style="neomorph"] .theme-preset-btn {
-  background: var(--neo-surface-raised) !important;
-  color: var(--text-hi) !important;
-  border: none !important;
-  border-radius: 999px !important;
-  box-shadow: var(--shadow-sm), inset 1px 1px 0 var(--neo-bevel-light) !important;
-  transition: box-shadow 0.18s ease, color 0.16s ease, transform 0.14s ease !important;
-}
-html[data-theme-style="neomorph"] .theme-preset-btn {
-  border-radius: 13px !important;
-}
-html[data-theme-style="neomorph"] button:not([type=range]):hover:not(:disabled),
-html[data-theme-style="neomorph"] .btn:hover:not(:disabled),
-html[data-theme-style="neomorph"] .theme-preset-btn:hover {
-  color: var(--primary) !important;
-  box-shadow: var(--neo-glow-hover-btn) !important;
-}
-html[data-theme-style="neomorph"] button:not([type=range]):active:not(:disabled),
-html[data-theme-style="neomorph"] .btn:active:not(:disabled),
-html[data-theme-style="neomorph"] button:not([type=range]):is(.on,.active,.act,[aria-selected="true"],[aria-pressed="true"]),
-html[data-theme-style="neomorph"] .theme-preset-btn.active {
-  background: var(--neo-surface-sunk) !important;
-  color: var(--primary) !important;
-  border-color: transparent !important;
-  box-shadow: var(--shadow-inset) !important;
-}
-html[data-theme-style="neomorph"] :is(.btn-primary,.primary,.m3-button-primary,#runBtn,.add-btn:not(.home-btn),.upload-btn) {
-  background: var(--primary) !important;
-  color: var(--on-primary) !important;
-  border: none !important;
-  border-radius: 999px !important;
-  box-shadow: var(--shadow-sm), inset 1px 1px 0 rgba(255,255,255,0.28) !important;
-}
-html[data-theme-style="neomorph"] :is(.btn-primary,.primary,.m3-button-primary,#runBtn):active {
-  box-shadow: inset 3px 3px 6px rgba(0,0,0,0.26), inset -2px -2px 4px rgba(255,255,255,0.22) !important;
-}
-
-/* ── 3. NEOMORPH KPI VALUES — Single Neutral; Red Warning / Green Profit ── */
-html[data-theme-style="neomorph"] :is(.kpi, .kcard, .kpi-card, .stat-card) :is(.num, .val, .value, h3, h4) {
-  color: var(--text-hi) !important;
-}
-html[data-theme-style="neomorph"] :is(.kpi, .kcard, .kpi-card, .stat-card) :is(.lbl, .label, .sub, .caption) {
-  color: var(--mute) !important;
-}
-html[data-theme-style="neomorph"] :is(.kpi, .kcard, .kpi-card, .stat-card):is(.intent-warning,[data-intent="warning"],.warning) :is(.num, .val, .value, h3, h4) {
-  color: var(--danger) !important;
-}
-html[data-theme-style="neomorph"] :is(.kpi, .kcard, .kpi-card, .stat-card):is(.intent-profit,[data-intent="profit"],.profit) :is(.num, .val, .value, h3, h4) {
-  color: var(--success) !important;
-}
-/* Intent stripe parity with Classic: the card's top edge picks up the intent
-   colour (width stays 1px — zero geometry change, per the layout contract). */
-html[data-theme-style="neomorph"] :is(.kpi, .kcard, .kpi-card, .stat-card):is(.intent-warning,[data-intent="warning"],.warning) {
-  border-top-color: var(--danger) !important;
-}
-html[data-theme-style="neomorph"] :is(.kpi, .kcard, .kpi-card, .stat-card):is(.intent-profit,[data-intent="profit"],.profit) {
-  border-top-color: var(--success) !important;
-}
-
-
-/* ── 4. NEOMORPH BADGES & CHIPS — Soft Raised Pills ── */
-html[data-theme-style="neomorph"] :is(.sap-badge, .status-chip, .kpi-status, .badge, .chip) {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 22px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  background: var(--neo-bg);
-  color: var(--text-hi);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-  box-shadow: 2px 2px 5px var(--neo-shadow-dark), -2px -2px 5px var(--neo-shadow-light);
-}
-html[data-theme-style="neomorph"] :is(.sap-badge, .status-chip, .kpi-status):is(.success,.ok,.good) { color: var(--success) !important; }
-html[data-theme-style="neomorph"] :is(.sap-badge, .status-chip, .kpi-status):is(.warning,.warn) { color: var(--warning) !important; }
-html[data-theme-style="neomorph"] :is(.sap-badge, .status-chip, .kpi-status):is(.danger,.err,.error,.bad) { color: var(--danger) !important; }
-
-/* ── 5. NEOMORPH INPUTS — Concave / Pressed-In Wells ── */
-html[data-theme-style="neomorph"] input:not([type=checkbox]):not([type=radio]):not([type=range]),
-html[data-theme-style="neomorph"] select,
-html[data-theme-style="neomorph"] textarea,
-html[data-theme-style="neomorph"] .m3-field {
-  background: var(--neo-surface-sunk) !important;
-  border: none !important;
-  border-radius: 14px !important;
-  color: var(--text-hi) !important;
-  box-shadow: var(--shadow-inset) !important;
-  outline: none !important;
-  transition: box-shadow 0.18s ease !important;
-}
-html[data-theme-style="neomorph"] input:focus,
-html[data-theme-style="neomorph"] select:focus,
-html[data-theme-style="neomorph"] textarea:focus,
-html[data-theme-style="neomorph"] .m3-field:focus {
-  box-shadow: inset 3px 3px 7px var(--neo-shadow-dark), inset -3px -3px 7px var(--neo-shadow-light), 0 0 0 2px rgba(var(--primary-rgb), 0.35) !important;
-}
-html[data-theme-style="neomorph"] input::placeholder,
-html[data-theme-style="neomorph"] textarea::placeholder {
-  color: var(--mute);
-}
-
-/* ── 6. NEOMORPH TABLES — Soft Raised Frame, Flat Rows ── */
-html[data-theme-style="neomorph"] table,
-html[data-theme-style="neomorph"] .data-table-wrap table {
-  background: var(--neo-bg) !important;
-  border: none !important;
-  border-radius: 20px !important;
-  overflow: hidden;
-  box-shadow: 5px 5px 12px var(--neo-shadow-dark), -5px -5px 12px var(--neo-shadow-light) !important;
-}
-html[data-theme-style="neomorph"] table thead tr:first-child th:first-child { border-start-start-radius: 16px; }
-html[data-theme-style="neomorph"] table thead tr:first-child th:last-child { border-start-end-radius: 16px; }
-html[data-theme-style="neomorph"] table thead th,
-html[data-theme-style="neomorph"] .data-table-wrap thead th {
-  background: var(--neo-bg) !important;
-  color: var(--mute) !important;
-  font-size: 11px !important;
-  font-weight: 800 !important;
-  text-transform: uppercase !important;
-  letter-spacing: 0.06em !important;
-  padding: 9px 12px !important;
-  border: none !important;
-  box-shadow: inset 0 -1px 2px var(--neo-shadow-dark), inset 0 1px 2px var(--neo-shadow-light) !important;
-}
-html[data-theme-style="neomorph"] table td,
-html[data-theme-style="neomorph"] .data-table-wrap td {
-  background: transparent !important;
-  color: var(--text) !important;
-  font-size: 12.5px !important;
-  padding: 7px 12px !important;
-  border: none !important;
-}
-html[data-theme-style="neomorph"] table tbody tr:hover td,
-html[data-theme-style="neomorph"] .data-table-wrap tbody tr:hover td {
-  background: color-mix(in srgb, var(--neo-bg) 80%, var(--primary-bg)) !important;
-}
-html[data-theme-style="neomorph"] table tbody tr:is(.selected,.active,[aria-selected="true"],.row-selected) td,
-html[data-theme-style="neomorph"] .data-table-wrap tbody tr:is(.selected,.active,[aria-selected="true"],.row-selected) td {
-  background: var(--primary-bg) !important;
-  color: var(--text-hi) !important;
-  font-weight: 700 !important;
-  box-shadow: inset 0 2px 4px var(--neo-shadow-dark), inset 0 -2px 4px var(--neo-shadow-light) !important;
-}
-
-/* ── 7. NEOMORPH TABS & SEGMENTED — Track Inset, Active Raised ── */
-html[data-theme-style="neomorph"] :is(.tab-bar, .tabs, .segmented-control, .ctrl-tabs, .view-tabs) {
-  background: var(--neo-bg) !important;
-  border-radius: 999px !important;
-  padding: 4px !important;
-  gap: 4px !important;
-  box-shadow: inset 3px 3px 7px var(--neo-shadow-dark), inset -3px -3px 7px var(--neo-shadow-light) !important;
-}
-html[data-theme-style="neomorph"] :is(.tab-bar, .tabs, .segmented-control) button {
-  background: transparent !important;
-  color: var(--mute) !important;
-  border: none !important;
-  border-radius: 999px !important;
+/* Flat crisp 0px architectural cards & surfaces */
+html[data-theme-style="carbon"] body :is(
+  .card:not(.app-header),
+  .glass-card:not(.app-header),
+  .panel:not(.app-header),
+  .hero,
+  .slot,
+  .user-card,
+  .embed,
+  .banner,
+  .sms-blk,
+  .analysis-detail,
+  .pormap-panel,
+  .chartcard,
+  .coll-panel,
+  .pm-card,
+  .best-card,
+  .compat-card,
+  .target-card,
+  .upload-card,
+  .block,
+  .data-table-wrap,
+  .table-wrap,
+  .table-responsive,
+  .tw,
+  .app-side-panel,
+  .metric-card,
+  .summary-card,
+  .status-card,
+  .info-card,
+  .chart-card,
+  .sub-card,
+  .inner-card,
+  .tile,
+  .filter-card,
+  .filter-bar,
+  .ctrl-bar,
+  .search-box,
+  .section-card,
+  .heat-card,
+  .slab-card,
+  .rake-card,
+  .plate-card,
+  .fc-node,
+  .fn,
+  .panel-head,
+  .ph,
+  .coll-h,
+  .notice,
+  .callout,
+  .legend-box,
+  .page-overview-modal,
+  .page-overview-summary,
+  .page-overview-item,
+  .inspector,
+  .compass,
+  .fetch-status,
+  .toast,
+  .side-toggle-btn,
+  .leaflet-control,
+  .leaflet-bar
+) {
+  background: var(--carbon-layer) !important;
+  background-image: none !important;
+  border: 1px solid var(--carbon-border) !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
-  font-weight: 700 !important;
-}
-html[data-theme-style="neomorph"] :is(.tab-bar, .tabs, .segmented-control) button:hover:not(.on):not(.active) {
-  color: var(--text) !important;
-  background: transparent !important;
-}
-html[data-theme-style="neomorph"] :is(.tab-bar, .tabs, .segmented-control) button:is(.on,.active,[aria-selected="true"]) {
-  background: var(--neo-bg) !important;
-  color: var(--primary) !important;
-  box-shadow: 2px 2px 5px var(--neo-shadow-dark), -2px -2px 5px var(--neo-shadow-light) !important;
-}
-
-/* ── 8. NEOMORPH ALERTS — Soft Raised Status Boxes ── */
-html[data-theme-style="neomorph"] :is(.alert-box, .alert) {
-  border-radius: 14px;
-  border: 1px solid transparent;
-  padding: 10px 14px;
-  font-size: 12.5px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--neo-bg);
-  color: var(--text);
-  box-shadow: 3px 3px 7px var(--neo-shadow-dark), -3px -3px 7px var(--neo-shadow-light);
-}
-html[data-theme-style="neomorph"] :is(.alert-box, .alert):is(.success) { color: var(--success) !important; }
-html[data-theme-style="neomorph"] :is(.alert-box, .alert):is(.warning) { color: var(--warning) !important; }
-html[data-theme-style="neomorph"] :is(.alert-box, .alert):is(.error,.danger) { color: var(--danger) !important; }
-
-/* ── 9. NEOMORPH PROGRESS — Inset Track, Accent Fill ── */
-html[data-theme-style="neomorph"] :is(.sap-progress, .progress-bar, .progress, progress) {
-  height: 12px;
-  border-radius: 999px;
-  background: var(--neo-bg);
-  border: none;
-  box-shadow: inset 2px 2px 5px var(--neo-shadow-dark), inset -2px -2px 5px var(--neo-shadow-light);
-  overflow: hidden;
-}
-html[data-theme-style="neomorph"] :is(.sap-progress, .progress-bar, .progress) :is(.fill,.bar,.value,[role=progressbar]) {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, hsl(var(--ah) var(--as) calc(var(--al) * 1.02)), hsl(var(--ah) var(--as) calc(var(--al) * 0.85)));
-  box-shadow: 2px 0 5px var(--neo-shadow-dark);
-  transition: width 0.3s ease;
-}
-
-/* ── 10. NEOMORPH FOCUS VISIBLE — Accessibility ── */
-html[data-theme-style="neomorph"] button:focus-visible,
-html[data-theme-style="neomorph"] input:focus-visible,
-html[data-theme-style="neomorph"] select:focus-visible,
-html[data-theme-style="neomorph"] textarea:focus-visible,
-html[data-theme-style="neomorph"] a:focus-visible {
-  outline: none !important;
-  box-shadow: inset 2px 2px 5px var(--neo-shadow-dark), inset -2px -2px 5px var(--neo-shadow-light), 0 0 0 2px rgba(var(--primary-rgb), 0.45), 0 0 0 4px rgba(var(--primary-rgb), 0.15) !important;
-}
-
-/* ── 11. NEOMORPH DISABLED STATES ── */
-html[data-theme-style="neomorph"] button:disabled,
-html[data-theme-style="neomorph"] input:disabled,
-html[data-theme-style="neomorph"] select:disabled,
-html[data-theme-style="neomorph"] textarea:disabled {
-  opacity: 0.55 !important;
-  cursor: not-allowed !important;
-  filter: grayscale(0.4) !important;
-  pointer-events: none !important;
-  box-shadow: inset 2px 2px 5px var(--neo-shadow-dark), inset -2px -2px 5px var(--neo-shadow-light) !important;
-}
-
-/* ── 12. NEOMORPH REDUCED-TRANSPARENCY FALLBACK ── */
-html[data-theme-style="neomorph"][data-reduce-transparency="1"] :is(.glass-card, .panel, .card, .kpi, .kcard, .kpi-card) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  background: var(--neo-bg) !important;
 }
-
-/* ── 13. NEOMORPH GLOW INTEGRATION — Softened, No Boxy Mask ── */
-html[data-theme-style="neomorph"] .glow-edge {
-  border-radius: 18px;
-  opacity: calc(var(--glow-edge-opacity, 0) * 0.7);
-  filter: drop-shadow(0 0 6px rgba(var(--primary-rgb), calc(var(--glow-edge-opacity, 0) * 0.22)));
+html[data-theme-style="carbon"] body .card:not(.app-header):hover {
+  background: var(--carbon-hover) !important;
+  border-color: var(--primary) !important;
 }
-html[data-theme-style="neomorph"] .glow-sheen {
-  border-radius: 18px;
-}
-/* Neo expresses hover through a controlled elevation shift. Cursor-following
-   perimeter detection creates a hard cyan rim (and competes with the paired
-   soft shadows), so it is intentionally unavailable in this theme. */
-html[data-theme-style="neomorph"] :is(.glow-edge, .glow-sheen, .glow-ripple) {
-  display: none !important;
-}
-html[data-theme-style="neomorph"] tr.has-glow-fx .glow-edge,
-html[data-theme-style="neomorph"] .data-table-wrap tr .glow-edge {
-  border-radius: 10px;
-}
-
-/* ── 14. NEOMORPH HOVER TRANSITIONS (Optimised) ── */
-html[data-theme-style="neomorph"] :is(.kpi, .kcard, .kpi-card, .stat-card, .card, .panel, .glass-card, button) {
-  transition: box-shadow 0.2s ease, transform 0.14s ease, background 0.2s ease, color 0.18s ease !important;
-}
-
-/* ── 15. NEOMORPH THEME-PICKER CONTROLS ── */
-html[data-theme-style="neomorph"] .theme-preset-grid { border-radius: 18px !important; }
-html[data-theme-style="neomorph"] .theme-preset-btn { border-radius: 13px !important; }
-html[data-theme-style="neomorph"] .theme-chip { border-radius: 999px !important; }
-/* The slider track presses into the panel; the thumb is a raised circular
-   nub with the standard dual-shadow pair. Thumbs stay round (50%). */
-html[data-theme-style="neomorph"] .theme-range::-webkit-slider-runnable-track,
-html[data-theme-style="neomorph"] .theme-range::-moz-range-track {
-  border-radius: 999px !important;
-  box-shadow: inset 2px 2px 4px var(--neo-shadow-dark), inset -2px -2px 4px var(--neo-shadow-light) !important;
-}
-html[data-theme-style="neomorph"] .theme-range::-webkit-slider-thumb,
-html[data-theme-style="neomorph"] .theme-range::-moz-range-thumb {
-  border-radius: 50% !important;
-  background: var(--neo-bg) !important;
+html[data-theme-style="carbon"] body .card-clone {
+  background: var(--carbon-bg) !important;
   border: none !important;
-  box-shadow: 2px 2px 5px var(--neo-shadow-dark), -2px -2px 5px var(--neo-shadow-light) !important;
-  cursor: grab;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
 }
-html[data-theme-style="neomorph"] .theme-range:active::-webkit-slider-thumb,
-html[data-theme-style="neomorph"] .theme-range:active::-moz-range-thumb {
-  cursor: grabbing;
-  box-shadow: inset 2px 2px 5px var(--neo-shadow-dark), inset -2px -2px 5px var(--neo-shadow-light) !important;
+
+/* KPI tiles */
+html[data-theme-style="carbon"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card) {
+  background: var(--carbon-layer) !important;
+  background-image: none !important;
+  border: 1px solid var(--carbon-border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+html[data-theme-style="carbon"] :is(.kpi, .stat, .kcard, .kpi-card, .stat-card):hover {
+  background: var(--carbon-hover) !important;
+}
+html[data-theme-style="carbon"] :is(.kpi, .kcard, .kpi-card, .stat-card) :is(.num, .val, .value, h3, h4) {
+  color: var(--text-hi) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Header & top bar */
+html[data-theme-style="carbon"] :is(.app-header, .top-bar) {
+  background: var(--carbon-layer) !important;
+  border: 1px solid var(--carbon-border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-theme-style="carbon"] .app-header :is(.top-l, .hdr-r, .h-actions, .top-right) > button,
+html[data-theme-style="carbon"] .app-header .theme-menu > button,
+html[data-theme-style="carbon"] .app-header .h-actions .dropdown-wrapper > button,
+html[data-theme-style="carbon"] .app-header :is(.app-header-brand-row, .app-header-filter-actions, .app-header-actions) > button,
+html[data-theme-style="carbon"] #hubFrameHeaderSlot button,
+html[data-theme-style="carbon"] #hubFrameHeaderControls button,
+html[data-theme-style="carbon"] .app-header :is(#resetBtn, #themeToggle, #userMenuBtn) {
+  background: var(--carbon-layer) !important;
+  color: var(--text-hi) !important;
+  border: 1px solid var(--carbon-border-strong) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+html[data-theme-style="carbon"] .app-header :is(#homeBtn, #addBtn, .add-btn:not(.home-btn), .upload-btn, .btn-primary),
+html[data-theme-style="carbon"] #hubFrameHeaderControls button[data-variant="home"],
+html[data-theme-style="carbon"] #hubFrameHeaderSlot button[data-variant="home"] {
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
+  border: 1px solid var(--primary) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Tabs & segmented controls — Carbon crisp 2px bottom bar */
+html[data-theme-style="carbon"] :is(.tab-bar, .tabs, .tabs-hdr, .segmented-control, .ctrl-tabs, .view-tabs, .gradeModeSwitch, .seg) {
+  background: var(--carbon-layer) !important;
+  border: none !important;
+  border-bottom: 1px solid var(--carbon-border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+html[data-theme-style="carbon"] :is(.tab-bar, .tabs, .segmented-control, .ctrl-tabs, .view-tabs, .seg) button {
+  background: transparent !important;
+  color: var(--dim) !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme-style="carbon"] :is(.tab-bar, .tabs, .segmented-control, .ctrl-tabs, .view-tabs, .seg) button:hover {
+  background: var(--carbon-hover) !important;
+  color: var(--text-hi) !important;
+}
+html[data-theme-style="carbon"] :is(.tab-bar, .tabs, .segmented-control, .ctrl-tabs, .view-tabs, .seg) button:is(.on, .active, .act, [aria-selected="true"], [aria-pressed="true"]) {
+  background: var(--carbon-layer-02) !important;
+  color: var(--text-hi) !important;
+  font-weight: 600 !important;
+  box-shadow: inset 0 -2px 0 var(--primary) !important;
+}
+
+/* Buttons & inputs */
+html[data-theme-style="carbon"] button:not([type=range]):not(.app-header .view-tabs button):not(.tab-bar button):not(.tabs button):not(.tabs-hdr button):not(.ctrl-tabs button):not(.gradeModeSwitch button):not(.segmented-control button):not(.seg button):not(.theme-preset-btn):not(.rake-entry-toggle):not(.rake-details-button),
+html[data-theme-style="carbon"] .btn,
+html[data-theme-style="carbon"] .m3-button,
+html[data-theme-style="carbon"] .action-btn {
+  background: var(--carbon-layer-02);
+  color: var(--text-hi);
+  border: 1px solid var(--carbon-border-strong);
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+html[data-theme-style="carbon"] :is(.btn-primary, .primary, .m3-button-primary, #runBtn) {
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
+  border: 1px solid var(--primary) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme-style="carbon"] input:not([type=checkbox]):not([type=radio]):not([type=range]),
+html[data-theme-style="carbon"] select,
+html[data-theme-style="carbon"] textarea,
+html[data-theme-style="carbon"] .m3-field {
+  background: var(--carbon-field) !important;
+  color: var(--text-hi) !important;
+  border: none !important;
+  border-bottom: 1px solid var(--carbon-border-strong) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+html[data-theme-style="carbon"] input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,
+html[data-theme-style="carbon"] select:focus,
+html[data-theme-style="carbon"] textarea:focus {
+  border-bottom: 2px solid var(--primary) !important;
+  outline: none !important;
+}
+
+/* Data tables — Carbon flat grid */
+html[data-theme-style="carbon"] :is(table, .data-table-wrap table, .table-wrap table) {
+  background: var(--carbon-layer) !important;
+  border-collapse: collapse !important;
+  box-shadow: none !important;
+}
+html[data-theme-style="carbon"] :is(table, .data-table-wrap table, .table-wrap table) thead th {
+  background: var(--carbon-layer-02) !important;
+  color: var(--text-hi) !important;
+  border: none !important;
+  border-bottom: 1px solid var(--carbon-border-strong) !important;
+  font-weight: 600 !important;
+}
+html[data-theme-style="carbon"] :is(table, .data-table-wrap table, .table-wrap table) tbody td {
+  color: var(--text) !important;
+  border-bottom: 1px solid var(--carbon-border) !important;
+}
+html[data-theme-style="carbon"] :is(table, .data-table-wrap table, .table-wrap table) tbody tr:hover td {
+  background: var(--carbon-hover) !important;
+}
+
+/* Theme preset grid & sliders */
+html[data-theme-style="carbon"] .theme-preset-grid {
+  background: var(--carbon-bg) !important;
+  border: 1px solid var(--carbon-border) !important;
+  border-radius: 0 !important;
+}
+html[data-theme-style="carbon"] .theme-preset-btn {
+  background: var(--carbon-layer) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--carbon-border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme-style="carbon"] .theme-preset-btn.active {
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
+  border-color: var(--primary) !important;
+}
+html[data-theme-style="carbon"] .theme-stop-btn { border-radius: 0 !important; }
+html[data-theme-style="carbon"] .theme-panel,
+html[data-theme-style="carbon"] #themePopover,
+html[data-theme-style="carbon"] .user-menu,
+html[data-theme-style="carbon"] .sheet-sync-panel,
+html[data-theme-style="carbon"] #sheetSyncPanel,
+html[data-theme-style="carbon"] #sheetSyncChip,
+html[data-theme-style="carbon"] .card-path,
+html[data-theme-style="carbon"] .cad-drawing,
+html[data-theme-style="carbon"] .compat-row,
+html[data-theme-style="carbon"] .modal,
+html[data-theme-style="carbon"] .modal-box,
+html[data-theme-style="carbon"] .modal-card {
+  background: var(--carbon-layer) !important;
+  border: 1px solid var(--carbon-border-strong) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+html[data-theme-style="carbon"] :is(.sap-badge, .status-chip, .kpi-status, .badge, .chip, .pill, .tag, .switch-chip) {
+  border-radius: 0;
+  border: 1px solid var(--carbon-border-strong);
+  background: var(--carbon-layer-02);
+  color: var(--text-hi);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+html[data-theme-style="carbon"] body :is(.glow-edge, .glow-sheen, .glow-ripple) {
+  display: none !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -3888,7 +3737,7 @@ html{
 
 /* ── Production material correction: no ghost shadow / glow ────────────────
    Theme presets must not inherit visual effects from one another. Classic is
-   an opaque, exact enterprise surface; Neomorphism is a single canvas whose
+   an opaque, exact enterprise surface; Carbonism is a single canvas whose
    depth comes only from one consistent opposing shadow pair. */
 
 /* MODERN — retain translucent material, but never cursor-following perimeter
@@ -3931,7 +3780,7 @@ html[data-theme-style="classic"] .app-header:focus-within{
 
 /* NEOMORPH — the canvas is matte; floating overlays use the shared material below.
    Hover only deepens the same lower-right / upper-left shadow pair. */
-html[data-theme-style="neomorph"]{
+html[data-theme-style="carbon"] {
   --glass-blur:none;
 }
 html[data-theme-style="neomorph"] body{
@@ -3970,7 +3819,7 @@ html[data-theme-style="neomorph"] :is(button,a,input,select,textarea,[tabindex])
 
 /* ── Theme motion languages ────────────────────────────────────────────────
    Classic is a calibrated production instrument: surfaces arrive on a short,
-   directional rail. Neomorphism is tactile: surfaces settle into the canvas
+   directional rail. Carbonism is tactile: surfaces settle into the canvas
    with a soft, spring-like scale response. Both avoid layout properties. */
 @keyframes classic-system-reveal{
   from{opacity:0;transform:translate3d(-6px,0,0)}
@@ -4018,7 +3867,7 @@ html[data-theme-style="neomorph"] :is(button,a,input,select,textarea,[tabindex])
 
 /* ── Theme typography identities ───────────────────────────────────────────
    Classic speaks like a precise control room: narrow, efficient Plex forms,
-   compact labels and technical figures. Neomorphism uses readable Plex forms
+   compact labels and technical figures. Carbonism uses readable Plex forms
    with a consistent tactile canvas. Modern retains the
    product sans voice defined at the top of this file. */
 html[data-theme-style="classic"]{
@@ -4046,7 +3895,7 @@ html[data-theme-style="classic"] :is(.num,.value,.val,.metric-value,.kpi-value,.
   letter-spacing:0;
 }
 
-html[data-theme-style="neomorph"]{
+html[data-theme-style="carbon"] {
   --font-body:'IBM Plex Sans','Segoe UI',sans-serif;
   --font-display:'IBM Plex Sans','Segoe UI',sans-serif;
   --font-data:'JetBrains Mono','Cascadia Mono',monospace;
@@ -4144,7 +3993,7 @@ html body,html[data-theme-style][data-theme] body{background-image:none!importan
 html body::before,html body::after,html[data-theme-style][data-theme] body::before,html[data-theme-style][data-theme] body::after{background-image:none!important}
 html body :is(.glow-edge,.glow-sheen,.glow-ripple){display:none!important}
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
- html:not([data-theme-style="neomorph"]):not([data-theme-style="win11"]) body :is(.glow-edge,.glow-sheen){display:block!important;pointer-events:none}
+ html:not([data-theme-style="carbon"]):not([data-theme-style="win11"]) body :is(.glow-edge,.glow-sheen){display:block!important;pointer-events:none}
 }
 html body :is(.header-enter,.card-enter,.intro-card-in){animation:none!important}
 html body :is(.card,.glass-card,.kpi-card,.stat-card,.kcard):not(.dragging):not([data-card-tilt]):not([style*="transform"]):hover{transform:none!important}
@@ -4223,11 +4072,11 @@ html body :is(button,[role="button"]):is(:disabled,[aria-disabled="true"]):activ
 html[data-theme="light"] {--overlay-solid:#f8fafc;--overlay-tint:70%;--overlay-scrim:rgb(30 45 60 / .24);--overlay-shadow:0 16px 42px rgb(15 23 42 / .14),inset 0 1px 0 rgb(255 255 255 / .75)}
 html[data-theme-style="classic"] {--overlay-solid:color-mix(in srgb,#eef4fb,#162334 var(--td));--overlay-tint:78%;--overlay-blur:blur(28px) saturate(150%);--overlay-radius:2px;--overlay-shadow:0 10px 28px rgb(0 0 0 / .20)}
 html[data-theme-style="classic"][data-theme="light"] {--overlay-solid:#eef4fb;--overlay-tint:82%;--overlay-shadow:0 10px 28px rgb(15 35 60 / .12)}
-html[data-theme-style="neomorph"] {
+html[data-theme-style="carbon"] {
   --overlay-solid:var(--neo-bg);--overlay-tint:72%;--overlay-blur:blur(30px) saturate(155%);--overlay-radius:22px;
   --overlay-shadow:8px 8px 22px var(--neo-shadow-dark),-6px -6px 18px var(--neo-shadow-light),inset 1px 1px 0 var(--neo-bevel-light);
 }
-html[data-theme-style="neomorph"][data-theme="light"] {--overlay-solid:var(--neo-bg);--overlay-tint:76%}
+html[data-theme-style="carbon"][data-theme="light"] {--overlay-solid:var(--carbon-layer);--overlay-tint:100%}
 html[data-theme-style="win11"] {
   --overlay-solid:var(--win-flyout-solid);--overlay-tint:72%;--overlay-radius:8px;--overlay-blur:blur(44px) saturate(165%);
   --overlay-shadow:0 8px 24px rgb(0 0 0 / .32);
@@ -4551,7 +4400,7 @@ html[data-theme-style="win11"] body.page-grade .hero>.panel:not(.app-header){
    only (no layout properties); the reduced-motion rule above neutralises all of it. */
 :root{--ease-out:cubic-bezier(.22,1,.36,1);--ease-spring:cubic-bezier(.16,1,.3,1);--ease-in-out:cubic-bezier(.4,0,.2,1);--motion-fast:110ms;--motion-base:165ms;--motion-panel:185ms;--motion-dialog:210ms}
 html[data-theme-style="classic"]{--ease-out:cubic-bezier(.2,.8,.2,1);--ease-spring:cubic-bezier(.2,.8,.2,1);--motion-fast:90ms;--motion-base:140ms;--motion-panel:155ms;--motion-dialog:175ms}
-html[data-theme-style="neomorph"]{--ease-out:cubic-bezier(.22,1.14,.36,1);--ease-spring:cubic-bezier(.22,1.18,.36,1);--motion-fast:120ms;--motion-base:185ms;--motion-panel:210ms;--motion-dialog:230ms}
+html[data-theme-style="carbon"] {--ease-out:cubic-bezier(.22,1.14,.36,1);--ease-spring:cubic-bezier(.22,1.18,.36,1);--motion-fast:120ms;--motion-base:185ms;--motion-panel:210ms;--motion-dialog:230ms}
 html[data-theme-style="win11"]{--ease-out:cubic-bezier(.1,.9,.2,1);--ease-spring:cubic-bezier(.1,.9,.2,1);--motion-fast:85ms;--motion-base:140ms;--motion-panel:155ms;--motion-dialog:175ms}
 @keyframes motionBackdropIn{from{opacity:0}}
 @keyframes motionDialogIn{from{opacity:0;transform:translate3d(0,8px,0) scale(.985)}}
@@ -4633,7 +4482,7 @@ html[data-theme-style="win11"]{--ease-out:cubic-bezier(.1,.9,.2,1);--ease-spring
 .page-overview-footer{font-size:11px;color:var(--tm,var(--mute));text-align:center;margin-top:4px}
 
 /* ══════════════════════════════════════════════════════════════════════════
-   UNIFIED INDUSTRIAL PALETTE (ALL 4 THEMES: Modern, Classic, Neomorph, Win11)
+   UNIFIED INDUSTRIAL PALETTE (ALL 4 THEMES: Modern, Classic, Carbon, Win11)
    Keeps status & text colors restrained, consistent, and WCAG AA readable —
    eliminating neon/rainbow variation and excessive background glows.
    ══════════════════════════════════════════════════════════════════════════ */
@@ -4705,6 +4554,10 @@ html body {
 }
 html[data-theme-style="classic"][data-theme="dark"] body {
   background-image: linear-gradient(180deg, #101620 0%, #141c28 100%) !important;
+}
+/* Keep inline dark forest green readable in dark modes (e.g. Rake Predictor) */
+html[data-theme="dark"] :is([style*="color:#14532d"], [style*="color: #14532d"], [style*="color: rgb(20, 83, 45)"]) {
+  color: var(--success, #52b788) !important;
 }
 /* Also keep inline purple/pastel text muted in light mode */
 html[data-theme="light"] :is([style*="color:#a78bfa"], [style*="color: #a78bfa"], [style*="color: rgb(167, 139, 250)"], [style*="color:#8b5cf6"], [style*="color: #8b5cf6"]) {
