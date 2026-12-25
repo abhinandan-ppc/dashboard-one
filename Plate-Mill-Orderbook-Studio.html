@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script src="public/js/theme-boot.js"></script>
 <script src="public/js/dashboard-api-url.js"></script>
 <meta charset="UTF-8" />
@@ -1666,7 +1669,7 @@ document.addEventListener('mousemove', e => { const t = $('plTip'); if (t && t.c
 addEventListener('scroll', () => { const t = $('plTip'); if (t && t.classList.contains('on')) hideAllHover(); }, { passive: true, capture: true });
 addEventListener('blur', () => hideAllHover());
 document.addEventListener('mouseleave', () => hideAllHover());
-setInterval(() => { const t = $('plTip'); if (t && t.classList.contains('on') && !['obPlot', 'histPlot'].some(id => { const d = $(id); return d && d.offsetParent !== null && d.matches(':hover'); })) hideAllHover(); }, 250);
+setInterval(() => { if (document.hidden) return; const t = $('plTip'); if (t && t.classList.contains('on') && !['obPlot', 'histPlot'].some(id => { const d = $(id); return d && d.offsetParent !== null && d.matches(':hover'); })) hideAllHover(); }, 250);
 // where a plotted point currently sits on screen (div coordinates), so the spring's anchor follows the bubble when the view rotates / pans / zooms
 function projPt(div, hv) {
   try {
