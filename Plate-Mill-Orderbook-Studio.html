@@ -367,6 +367,9 @@ tr.below td { background: color-mix(in srgb, var(--bad) 7%, transparent); }
 .band:hover { border-color: var(--bc); }
 .band.on { outline: 2px solid var(--bc); outline-offset: -1px; }
 .band .bt { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--bc); }
+[data-theme="light"] .band .bt { color: color-mix(in srgb, var(--bc) 58%, #111827); }
+[data-theme="light"] .ks span.warn { color: #8a5100; }
+[data-theme="light"] .ks span.good { color: #0b6a0b; }
 .band .bv { font-family: var(--mono); font-size: 23px; font-weight: 600; margin-top: 4px; letter-spacing: -.02em; color: var(--text); font-variant-numeric: tabular-nums; }
 .band .bs { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
 html[data-theme-style="classic"] .band { border-radius: 0; box-shadow: none; background: var(--component-surface); }
@@ -1346,7 +1349,12 @@ function scaleRGB(t) {
   }
   return SCALE_STOPS[SCALE_STOPS.length - 1][1];
 }
-function inkOn(rgb) { const l = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255; return l > 0.58 ? '#161b26' : '#ffffff'; }
+function inkOn(rgb) {
+  // WCAG relative luminance check so bright orange/emerald heatmap cells get crisp dark ink.
+  const toLin = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+  const lum = 0.2126 * toLin(rgb[0]) + 0.7152 * toLin(rgb[1]) + 0.0722 * toLin(rgb[2]);
+  return lum > 0.22 ? '#111827' : '#ffffff';
+}
 function tphCell(v, min, max) {
   const rgb = scaleRGB((v - min) / Math.max(1e-6, max - min));
   return { bg: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`, fg: inkOn(rgb) };
