@@ -4617,3 +4617,114 @@ html[data-theme-style="carbon"] .leaflet-popup-close-button {
 html[data-theme-style="carbon"] .leaflet-popup-close-button:hover {
   color: var(--text-hi) !important;
 }
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   MERGED CARBON (Carbon flat 0px grid + Classic enterprise authority)
+   + FLUENT DARK MAP POPUP / TOOLTIP HARDENING
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Carbon header carries Classic's crisp enterprise titlebar band & strong border */
+html[data-theme-style="carbon"][data-theme="light"] :is(.app-header, .top-bar) {
+  background: linear-gradient(180deg, #ffffff 0%, #eef2f6 100%) !important;
+  border-color: #aeb8c4 !important;
+  border-top: 2px solid var(--primary) !important;
+}
+html[data-theme-style="carbon"][data-theme="dark"] :is(.app-header, .top-bar) {
+  background: linear-gradient(180deg, #262626 0%, #1c1e22 100%) !important;
+  border-color: #525252 !important;
+  border-top: 2px solid var(--primary) !important;
+}
+/* Classic-inspired crisp uppercase status badges & strong alert borders in Carbon */
+html[data-theme-style="carbon"] :is(.sap-badge, .status-chip, .kpi-status) {
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  text-transform: uppercase !important;
+}
+html[data-theme-style="carbon"][data-theme="light"] :is(table, .data-table-wrap table, .table-wrap table) thead th {
+  background: #e9edf2 !important;
+  border-bottom: 2px solid #9aa5b1 !important;
+}
+html[data-theme-style="carbon"][data-theme="dark"] :is(table, .data-table-wrap table, .table-wrap table) thead th {
+  background: #303338 !important;
+  border-bottom: 2px solid #5c636a !important;
+}
+
+/* Fluent (win11) Dark & Light: keep map popups, tooltips, and labels crisp & solid
+   so light Esri/Geoapify map tiles never bleed behind white dark-mode text. */
+html[data-theme-style="win11"] :is(.leaflet-popup-content-wrapper, .leaflet-tooltip, .total-map .leaflet-tooltip.total-map-label) {
+  background: color-mix(in srgb, var(--win-flyout-solid) 97%, transparent) !important;
+  color: var(--text-hi) !important;
+  border: 1px solid var(--win-ctrl-bevel) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28) !important;
+}
+html[data-theme-style="win11"] .leaflet-popup-tip {
+  background: var(--win-flyout-solid) !important;
+  border: 1px solid var(--win-ctrl-bevel) !important;
+}
+html[data-theme-style="win11"] .leaflet-popup-close-button {
+  color: var(--dim) !important;
+}
+html[data-theme-style="win11"] .leaflet-popup-close-button:hover {
+  color: var(--text-hi) !important;
+}
+html[data-theme-style="win11"][data-theme="dark"] :is(.leaflet-control-zoom, .leaflet-control-zoom a, .leaflet-control-attribution) {
+  background: rgba(38, 39, 44, 0.96) !important;
+  color: #f4f4f4 !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+html[data-theme-style="win11"][data-theme="dark"] .rake-simulator-map-panel {
+  background: rgba(36, 37, 42, 0.95) !important;
+  color: var(--text) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+
+/* Fluent Dark: floating Rake Planner map panels, modals, sidebars, and controls
+   must use opaque dark surfaces (--win-card-solid) instead of translucent --s1,
+   otherwise bright Esri/Geoapify map tiles bleed straight behind white text. */
+html[data-theme-style="win11"][data-theme="dark"] :is(
+  .rake-simulator-left-overlay > *,
+  .rake-simulator-mode,
+  .rake-simulator-filters,
+  .rake-simulator-map-controls,
+  .rake-simulator-delivery-cities > *,
+  .rake-simulator-planned-card,
+  .rake-simulator-map-note,
+  .rake-simulator-map-legend,
+  .total-map,
+  .total-map > header,
+  .total-map-tools,
+  .total-map-fit,
+  .total-map-orders,
+  .total-map-caption,
+  .rake-map-workspace > div:not(.rake-map-canvas),
+  .rake-map-recenter
+) {
+  background: var(--win-card-solid, #292a2f) !important;
+  color: var(--text-hi, #ffffff) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-theme-style="win11"][data-theme="dark"] .rake-map-workspace::before {
+  background: var(--win-card-solid, #292a2f) !important;
+}
+html[data-theme-style="win11"][data-theme="dark"] :is(.total-map, .rake-map-workspace, .rake-simulator-left-overlay, .rake-simulator-delivery-cities) :is(input, select, textarea, button:not(.btn-primary):not(.primary)) {
+  background: #33353c !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+html[data-theme-style="win11"][data-theme="dark"] :is(.total-map-orders table tbody tr, .total-map-orders table tbody td) {
+  background: var(--win-card-solid, #292a2f) !important;
+  color: var(--text, #f4f4f4) !important;
+}
+html[data-theme-style="win11"][data-theme="dark"] .total-map-orders table thead th {
+  background: #33353c !important;
+  color: #f8fafc !important;
+}
+html[data-theme-style="win11"][data-theme="dark"] .total-map header label:has(:checked) {
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
+}
