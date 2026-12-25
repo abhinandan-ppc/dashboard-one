@@ -1,5 +1,6 @@
 import { verifySession, readCookie } from './_session.js';
 import { resolveAccess } from './_acl.js';
+import { cfBlobConfig } from './_blob.js';
 export const config = { runtime: 'edge' };
 
 // Small shared city dictionary, separate from the access registry. Reserve a
@@ -92,11 +93,6 @@ function hasExhaustedQuota(data,providers){
 }
 const path = 'rake-geocode/v1.json';
 const reply = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-function cfBlobConfig() {
-  const url = (process.env.BLOB_STORE_URL || '').replace(/\/+$/, '');
-  const token = process.env.BLOB_STORE_TOKEN || '';
-  return url && token ? { url, token } : null;
-}
 function storeConfigured() {
   return !!(cfBlobConfig() || process.env.BLOB_READ_WRITE_TOKEN);
 }

@@ -1,7 +1,8 @@
 export const config = { runtime: 'edge' };
 
 import { fetchWithSheetsAuth } from './_sheets-sa.js';
-import { readCookie, verifySession } from './_session.js';
+import { requireProxySession } from './_proxy.js';
+import { jsonResponse as json, sleep } from './_http.js';
 
 // Truck Dashboard database: four .xlsx files in one Drive folder, picked by
 // file-name tag (newest wins per tag). Same service account as the other
@@ -38,15 +39,6 @@ function classifyFile(name) {
   return KINDS.filter(({ token }) =>
     new RegExp(token.replace(/[-]/g, '\\-') + '(?![A-Za-z])', 'i').test(base)
   ).map((k) => k.kind);
-}
-
-function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
-
-function json(obj, status = 200) {
-  return new Response(JSON.stringify(obj), {
-    status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-  });
 }
 
 async function resolveFolderId() {
@@ -118,8 +110,8 @@ function buildIndex(files) {
 }
 
 export default async function handler(req) {
-  const session = await verifySession(readCookie(req, 'session'));
-  if (!session) return json({ error: 'Sign in required' }, 401);
+  const { response } = await requireProxySession(req, { json: true });
+  if (response) return response;
   const url = new URL(req.url);
   const kind = (url.searchParams.get('kind') || '').toLowerCase();
 
