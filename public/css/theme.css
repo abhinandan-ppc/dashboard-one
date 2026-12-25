@@ -429,6 +429,10 @@ a.card:hover {
 .leaflet-popup-close-button{color:var(--dim) !important}
 .leaflet-popup-close-button:hover{color:var(--text-hi,var(--text)) !important}
 .leaflet-container{background:var(--bg) !important;font-family:'Poppins',sans-serif}
+/* Dark mode map tiles — scoped strictly to .leaflet-tile-pane so markers,
+   routes, popups, tooltips, and controls keep exact colors and contrast. */
+html[data-theme="dark"] .leaflet-tile-pane{filter:invert(100%) hue-rotate(180deg) brightness(0.92) contrast(0.9) saturate(0.7)}
+html[data-theme="light"] .leaflet-tile-pane{filter:none}
 .leaflet-control-zoom a{background:var(--s1) !important;color:var(--dim) !important;border-color:var(--bdrHi) !important}
 .leaflet-control-zoom a:hover{background:var(--s2) !important;color:var(--text) !important}
 .leaflet-control-attribution{background:var(--glass) !important;color:var(--mute) !important;font-size:10px !important;backdrop-filter:blur(8px) !important}
