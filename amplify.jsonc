@@ -1,0 +1,12 @@
+{
+  "name": "pmppc",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint aws-server.mjs && node -e \"const fs=require('fs'),p=require('path');const d='.amplify/compute/default/app';for(const f of fs.readdirSync('.')){if(f.endsWith('.html'))fs.copyFileSync(f,p.join(d,f));}fs.cpSync('public',p.join(d,'public'),{recursive:true});\"",
+    "output_directory": ".amplify"
+  },
+  "env": {
+    "production": {},
+    "preview": {}
+  }
+}
