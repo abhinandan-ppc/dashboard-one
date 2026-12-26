@@ -1,0 +1,40 @@
+# Dependencies and build output
+node_modules/
+.amplify/
+.vercel/
+.git/
+
+# Secrets and local environment files (never upload!)
+.env
+.env.*
+!.env.example
+service-account.json
+*service-account*.json
+*.pem
+
+# Local tooling, tests, and agent state
+.agents/
+.claude/
+.claude-flow/
+.cursor/
+.freebuff/
+.github/
+.kilo/
+.kiro/
+.vscode/
+.playwright-cli/
+.playwright-mcp/
+automation-relay/
+blob-worker/
+db_upload/
+docs/
+local-gateway/
+scripts/
+sheets/
+sheets-schema/
+test/
+tests/
+tools/
+*.log
+*.err
+*.png
