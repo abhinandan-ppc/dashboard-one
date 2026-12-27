@@ -5481,9 +5481,19 @@ html body #aiChatFab.ai-fab {
 html body #aiChatFab.ai-fab:hover { opacity: 0.92 !important; transform: translate3d(0, -1px, 0) !important; background: var(--cg-send-bg) !important; color: var(--cg-send-fg) !important; }
 html body #aiChatFab.ai-fab:active { transform: scale(0.97) !important; }
 html body #aiChatFab.ai-fab:focus-visible { outline: 2px solid var(--cg-bdr-hi) !important; outline-offset: 2px !important; }
+/* Exact monochrome Jindal ribbon mark extracted pixel-for-pixel from public/assets/favicon.png */
+.ai-jindal-mark {
+  display: block; flex-shrink: 0; object-fit: contain; pointer-events: none; user-select: none;
+}
+#aiChatFab .ai-jindal-mark { width: 22px; height: 22px; filter: brightness(0); }
+html[data-theme="light"] #aiChatFab .ai-jindal-mark { filter: none; }
+#aiChatDrawer .ai-empty-mark .ai-jindal-mark { width: 28px; height: 28px; filter: none; }
+#aiChatDrawer .ai-bot-mark .ai-jindal-mark { width: 17px; height: 17px; filter: none; }
+html[data-theme="light"] #aiChatDrawer .ai-empty-mark .ai-jindal-mark,
+html[data-theme="light"] #aiChatDrawer .ai-bot-mark .ai-jindal-mark { filter: brightness(0); }
 #aiChatFab svg { width: 19px; height: 19px; fill: currentColor; stroke: none; flex-shrink: 0; }
 
-/* Drawer Shell (side margins match --page-gutter identically to header & dashboard grid) */
+/* Drawer Shell (side margins match --page-gutter identically; grows UP from & shrinks DOWN to the FAB) */
 #aiChatDrawer.ai-drawer {
   position: fixed;
   right: max(var(--page-gutter, 24px), env(safe-area-inset-right));
@@ -5494,9 +5504,29 @@ html body #aiChatFab.ai-fab:focus-visible { outline: 2px solid var(--cg-bdr-hi) 
   display: none; flex-direction: column; border-radius: var(--cg-r-drawer); border: 0;
   background: var(--cg-bg); backdrop-filter: var(--cg-blur); -webkit-backdrop-filter: var(--cg-blur);
   box-shadow: var(--cg-shadow); overflow: hidden; color: var(--cg-tx); font-family: var(--cg-font);
-  transition: left 0.2s cubic-bezier(.16, 1, .3, 1), width 0.2s cubic-bezier(.16, 1, .3, 1), height 0.2s cubic-bezier(.16, 1, .3, 1);
+  transform-origin: bottom right;
+  opacity: 0;
+  transform: translate3d(0, 22px, 0) scale(0.16);
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(.16, 1, .3, 1), opacity 0.2s ease,
+              left 0.22s cubic-bezier(.16, 1, .3, 1), width 0.22s cubic-bezier(.16, 1, .3, 1),
+              height 0.22s cubic-bezier(.16, 1, .3, 1);
+  will-change: transform, opacity;
 }
-#aiChatDrawer.ai-drawer.open { display: flex; animation: aiCgIn 0.18s cubic-bezier(.16, 1, .3, 1); }
+#aiChatDrawer.ai-drawer.mounted { display: flex; }
+#aiChatDrawer.ai-drawer.open {
+  display: flex;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+}
+#aiChatDrawer.ai-drawer.closing {
+  display: flex;
+  opacity: 0;
+  transform: translate3d(0, 20px, 0) scale(0.14);
+  pointer-events: none;
+  transition: transform 0.2s cubic-bezier(.4, 0, .9, .25), opacity 0.16s ease;
+}
 #aiChatDrawer.ai-drawer.wide {
   left: max(var(--page-gutter, 24px), env(safe-area-inset-left));
   right: max(var(--page-gutter, 24px), env(safe-area-inset-right));
@@ -5956,7 +5986,7 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
 </style>
 
 <button type="button" class="ai-fab" id="aiChatFab" aria-label="Open AI Assistant" aria-expanded="false" aria-controls="aiChatDrawer" title="AI Assistant (Dashboard One · Jindal Steel)">
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.2 13.6L4.3 7.6c.4-1.1 1.6-1.5 3.1-1.5.9 0 1.6.3 1.8 1 .2.6-.1 1.5-.7 2.5-.5.8-.9 1.6-.6 2.1.2.3.7.2 1.7-.4L21.9 4.5c-2.6 4.7-6.7 9.1-11.2 12.1-2.5 1.7-4.7 2.8-5.9 2.4-.9-.3-1.1-1.4-.5-3 .3-.8.4-1.4.2-1.7-.3-.4-1.2-.5-2.3-.7z"/></svg>
+  <img class="ai-jindal-mark" src="public/assets/jindal-mark-mono.png" alt="" aria-hidden="true">
   <span>Ask AI</span>
 </button>
 
@@ -6098,7 +6128,7 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
   }
 
   var STORE_KEY = 'jspl-ai-threads-v2';
-  var SPARK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 13.6L4.3 7.6c.4-1.1 1.6-1.5 3.1-1.5.9 0 1.6.3 1.8 1 .2.6-.1 1.5-.7 2.5-.5.8-.9 1.6-.6 2.1.2.3.7.2 1.7-.4L21.9 4.5c-2.6 4.7-6.7 9.1-11.2 12.1-2.5 1.7-4.7 2.8-5.9 2.4-.9-.3-1.1-1.4-.5-3 .3-.8.4-1.4.2-1.7-.3-.4-1.2-.5-2.3-.7z"/></svg>';
+  var SPARK_SVG = '<img class="ai-jindal-mark" src="public/assets/jindal-mark-mono.png" alt="" aria-hidden="true">';
   var COPY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
   var ZOOM_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
   var FILE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
@@ -6945,14 +6975,32 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     drawer.style.maxHeight = avail + 'px';
   }
 
+  var closeTimer = null;
   function setOpen(open) {
-    drawer.classList.toggle('open', open);
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
     fab.setAttribute('aria-expanded', String(open));
-    if (!open) { setHistOpen(false); setModelOpen(false); fab.focus(); return; }
+    if (!open) {
+      setHistOpen(false); setModelOpen(false);
+      if (!drawer.classList.contains('open')) return;
+      drawer.classList.remove('open');
+      drawer.classList.add('closing');
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      closeTimer = setTimeout(function () {
+        drawer.classList.remove('closing', 'mounted');
+        closeTimer = null;
+      }, reduce ? 0 : 210);
+      fab.focus();
+      return;
+    }
     if (!checkedStatus) checkStatus();
     updateChatTopBound();
     draw(); updateHeaderTitle(); updateSendState();
-    setTimeout(function () { updateChatTopBound(); input.focus(); }, 60);
+    drawer.classList.remove('closing');
+    drawer.classList.add('mounted');
+    // Force reflow so the grow-up transition always plays smoothly from the button origin!
+    void drawer.offsetWidth;
+    drawer.classList.add('open');
+    setTimeout(function () { updateChatTopBound(); input.focus(); }, 220);
   }
 
   async function safeJson(res) {
