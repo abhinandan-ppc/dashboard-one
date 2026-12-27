@@ -26,3 +26,9 @@ CLAUDE.md
 
 # Screenshots produced by the audits and smoke tests.
 plate-tracker-*.png
+
+# AWS Amplify Gen 3 adapter & config (not used by Vercel).
+aws-server.mjs
+amplify.jsonc
+.amplifyignore
+.amplify/
