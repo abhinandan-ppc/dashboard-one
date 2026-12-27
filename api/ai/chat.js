@@ -300,7 +300,7 @@ const SYSTEM_PROMPT = [
   '     Suzlon Energy | 6368',
   '     ```',
   '  4. Clean Markdown table (`| Col 1 | Col 2 | Col 3 |` with `| --- | --- | --- |` separator) for detailed rows, specs, and rankings. The UI automatically adds search, sorting, micro data bars, status pills (Ready, Pending, Delayed, Open, Blocked, Dispatched), and CSV export.',
-  '  5. Use callout blocks (`> [!WARNING] ...`, `> [!TIP] ...`, `> [!NOTE] ...`) sparingly to highlight risks, caveats, or freshness notes, and task checklists (`- [ ] ...`) for follow-up action plans.',
+  '  5. Keep the answer itself clean and direct — do NOT scatter [!TIP], [!NOTE], or [!ACTION] callout boxes inline above tables or inside the body. Put optional remarks at the very end as `> [!NOTE] ...` (caveats/data remarks), optional suggestions as `> [!TIP] ...`, and never invent a `> [!ACTION]` block (the UI automatically puts Tip / Note / Action in a collapsed footer, with Action showing your data sources).',
   '  6. End data answers with 2–3 clickable next-step pills:',
   '     ```actions',
   '     GRI Towers details | Show breakdown for GRI Towers from Order Status Report',
@@ -358,14 +358,14 @@ async function generateThinkPhrases(apiKey, { prompt, pageTitle, exclude, count 
   const page = String(pageTitle || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
   const sys = [
-    'Write short, natural, human status lines shown while an AI colleague thinks.',
-    `Return ONLY ${n} unique lines, one per line — no numbering, no bullets, no quotes, no intro.`,
-    'Each line: 3 to 6 words, present participle or calm action phrase, ending with "…".',
-    'Match the specific topic naturally (creative, witty, warm, grounded — like Claude). Never robotic.',
+    'Write short, natural, creative, witty human status lines shown while thinking — like Claude.',
+    `Return ONLY ${n} completely different lines, one per line — no numbering, no bullets, no quotes, no intro.`,
+    'Each line: 2 to 5 words, calm and playful (e.g. "Mulling it over…", "Percolating…", "Untangling the threads…"), ending with "…".',
+    'Do NOT echo, copy, or repeat words from the user prompt. Keep every line surprising and varied.',
     exclList.length ? `Strictly DO NOT repeat or closely paraphrase any of: ${exclList.slice(-30).join(' | ')}` : '',
   ].filter(Boolean).join('\n');
 
-  const userMsg = `User asked: "${topic}"${page ? `\nOpen page: ${page}` : ''}`;
+  const userMsg = page ? `Generate ${n} fresh random thinking phrases for an assistant on "${page}".` : `Generate ${n} fresh random thinking phrases.`;
   const candidates = ['google/gemma-3-4b-it', 'google/gemma-3-12b-it'];
 
   const attempts = candidates.map(async (model) => {
@@ -1262,10 +1262,18 @@ export default async function handler(req) {
       return reply({ ...store, storage: 'cloudflare-d1' });
     }
     let isAdmin = false;
-    try { const acc = await resolveAccess(session.email); isAdmin = Boolean(acc.admin); } catch {}
+    let userName = String(session.name || '').trim();
+    try {
+      const acc = await resolveAccess(session.email);
+      isAdmin = Boolean(acc.admin);
+      if (!userName && acc.user?.name) userName = String(acc.user.name).trim();
+    } catch {}
+    if (!userName) {
+      userName = String(session.email || '').split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    }
     const configured = Boolean((process.env.NVIDIA_API_KEY || '').trim());
     return reply({
-      configured, isAdmin, defaultModel: AUTO_MODEL_ID, visionModel: VISION_MODEL_ID,
+      configured, isAdmin, userName, defaultModel: AUTO_MODEL_ID, visionModel: VISION_MODEL_ID,
       models: [{ id: AUTO_MODEL_ID, label: 'Nemotron Auto', desc: `Rotates ${MODEL_POOL.length} healthy free models` }, ...MODEL_POOL],
       healthyModels: healthyCount(), totalModels: MODEL_POOL.length, rateLimitPerMin: RATE_LIMIT, storage: 'cloudflare-d1',
     });
@@ -1378,7 +1386,13 @@ export default async function handler(req) {
   const pendingLesson = buildLessonFromCorrection(lastUserText, prevUserText, pageCtxTitle);
 
   const playbook = useDashboardCtx ? getRelevantKnowledge(intentQuery, pageCtxTitle) : '';
+  const profileName = String(session.name || access?.user?.name || '').trim() ||
+    String(session.email || '').split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const firstName = profileName.split(/\s+/)[0] || '';
   let systemContent = SYSTEM_PROMPT;
+  if (firstName) {
+    systemContent += `\n\n[USER PROFILE]\nYou are chatting with ${profileName} (${session.email}). Address them naturally as ${firstName} when greeting or when it fits — never repeat their name awkwardly in every sentence.\n[/USER PROFILE]`;
+  }
   if (matchedLessons.length) {
     systemContent += `\n\n[LEARNED CORRECTIONS — ALWAYS FOLLOW]\n` +
       matchedLessons.map((l, i) => `${i + 1}. ${l.rule}`).join('\n') +
