@@ -77,25 +77,65 @@ function shortLabel(id) {
 }
 
 const TOOL_CATALOG = [
-  { page: 'SMS-Heat-Planner.html', name: 'SMS Heat Planner', desc: 'Daily & monthly SMS heat planning and balance heat tracking' },
+  { page: 'SMS-Heat-Planner.html', name: 'SMS Heat Planner', desc: 'Daily & monthly SMS heat planning shell and balance heat tracking' },
+  { page: 'SMS Heat Planner Daily.html', name: 'SMS Heat Planner Daily', desc: 'Daily SMS heat planning optimizer & heat allocations' },
+  { page: 'SMS Heat Planner Monthly.html', name: 'SMS Heat Planner Monthly', desc: 'Monthly SMS & Mills simulator' },
   { page: 'Rake-Planner.html', name: 'Rake Planner', desc: 'Rail rake planning, actual plan (Plan UID Bot sheet), freight rates & dispatch map' },
-  { page: 'PM-Yard.html', name: 'PM Yard', desc: 'Plate Mill yard inventory, slab/plate locations & ageing' },
-  { page: 'Plate-Tagging-Tool.html', name: 'Plate Tagging Tool', desc: 'Tagging and matching rolled plates to orders' },
-  { page: 'Thickness-Tolerance.html', name: 'Thickness Tolerance', desc: 'Thickness tolerance standards & calculations' },
-  { page: 'Plate-Mill-Orderbook-Studio.html', name: 'Plate Mill TPH Studio', desc: 'Orderbook analysis, mill TPH & throughput planning' },
-  { page: 'VDO-Generator.html', name: 'VDO Generator', desc: 'VDO document & dispatch planning helper' },
+  { page: 'PM-Yard.html', name: 'PM Yard', desc: 'Plate Mill yard 3D live inventory, slab/plate locations & ageing' },
+  { page: 'Plate-Tagging-Tool.html', name: 'Plate Tagging Tool', desc: 'Tagging and matching free-stock rolled plates to orders' },
+  { page: 'Thickness-Tolerance.html', name: 'Thickness Tolerance', desc: 'Plate thickness tolerance standards & calculations' },
+  { page: 'Plate-Mill-Orderbook-Studio.html', name: 'Plate Mill TPH Studio', desc: 'Orderbook analysis, mill TPH & 3D throughput studio' },
+  { page: 'VDO-Generator.html', name: 'VDO Generator', desc: 'Value of Delayed Orders (VDO) calculator & dispatch helper' },
   { page: 'Grade-Clubbing-Matrix.html', name: 'Grade Clubbing Matrix', desc: 'Steel grade compatibility and clubbing rules' },
   { page: 'Order-Status-Report.html', name: 'Order Status Report', desc: 'Customer order progress, pending tonnage & status breakdown' },
   { page: 'Plate-Tracker.html', name: 'Plate Tracker', desc: 'End-to-end plate traceability and ticket tracking' },
-  { page: 'Auto-BTP.html', name: 'Auto BTR / BTP', desc: 'Automated BTR/BTP sheet analysis & processing' },
-  { page: 'Truck-Dashboard.html', name: 'Truck Dashboard', desc: 'Road dispatch truck tracking & turnaround dashboard' },
+  { page: 'Auto-BTP.html', name: 'Auto BTR / BTP', desc: 'Automated BTR/BTP workbook analysis & processing' },
+  { page: 'Truck-Dashboard.html', name: 'Truck Dashboard', desc: 'Road dispatch truck plan, freight, SOB & unloading delay dashboard' },
 ];
+
+const BLOCKED_CLICK_RE = /(delete|remove|drop|purge|wipe|reset|clear\s*all|logout|sign\s*out|overwrite|submit\s*ticket|block\s*user|unapprove)/i;
+
+function extractActions(rawText) {
+  const actions = [];
+  const clean = String(rawText || '').replace(/<action>\s*([\s\S]*?)\s*<\/action>/gi, (_, jsonStr) => {
+    try {
+      const parsed = JSON.parse(jsonStr);
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+      for (const a of list) {
+        if (!a || typeof a !== 'object' || actions.length >= 4) continue;
+        const type = String(a.type || '').trim();
+        if (type === 'open_page' && typeof a.page === 'string') {
+          const pg = a.page.trim();
+          if (pg === 'home' || TOOL_CATALOG.some((t) => t.page.toLowerCase() === pg.toLowerCase())) {
+            const match = TOOL_CATALOG.find((t) => t.page.toLowerCase() === pg.toLowerCase());
+            actions.push({ type: 'open_page', page: match ? match.page : 'home', title: match ? match.name : 'Home' });
+          }
+        } else if (type === 'click' && typeof a.text === 'string') {
+          const t = a.text.trim().slice(0, 60);
+          if (t && !BLOCKED_CLICK_RE.test(t)) actions.push({ type: 'click', text: t });
+        } else if (type === 'set_filter' && typeof a.value === 'string') {
+          actions.push({ type: 'set_filter', target: String(a.target || '').trim().slice(0, 60), value: a.value.trim().slice(0, 80) });
+        } else if (type === 'read_page') {
+          actions.push({ type: 'read_page' });
+        }
+      }
+    } catch { /* ignore malformed action block */ }
+    return '';
+  }).trim();
+  return { text: clean, actions };
+}
 
 const SYSTEM_PROMPT = [
   'You are the Dashboard One AI Assistant for Jindal Steel Angul — Plate Mill PPC.',
   'Be concise, accurate, and practical. Use short bullet points, code blocks, or compact tables when helpful.',
-  'You can read live snapshots from the currently open dashboard page, the live Rake Planner actual plan (Plan UID Bot joined with EBTP), and authorized Dashboard One datasets provided below in [DASHBOARD CONTEXT].',
+  'You can read live snapshots from the currently open dashboard page (including its tabs, controls, KPIs, and tables), the live Rake Planner actual plan (Plan UID Bot × EBTP), and authorized Dashboard One datasets provided in [DASHBOARD CONTEXT].',
   'When [DASHBOARD CONTEXT] is provided, ground your answers strictly in those exact numbers, modes, customers, and rows. Never invent plant figures not present in [DASHBOARD CONTEXT].',
+  'You can ALSO INTERACT with any approved dashboard page by emitting one or more safe action tags at the END of your reply (the app runs them and automatically feeds you back the updated page state once):',
+  '- Open a page: <action>{"type":"open_page","page":"Rake-Planner.html"}</action> (use exact page filenames from Available Pages, or "home").',
+  '- Switch a tab / click a safe button: <action>{"type":"click","text":"Actual Plan"}</action> (never destructive actions like delete/reset/logout).',
+  '- Filter/search or pick a dropdown: <action>{"type":"set_filter","target":"search","value":"JSW"}</action>.',
+  '- Read the freshly loaded page after changing views: <action>{"type":"read_page"}</action>.',
+  'Only emit <action> tags when the user asks you to open, navigate, switch tabs, filter, interact with, or inspect a live page that is not already in [DASHBOARD CONTEXT].',
 ].join(' ');
 
 const rateBuckets = new Map();
@@ -374,6 +414,38 @@ async function buildDashboardDataContext(userText, access) {
     })());
   }
 
+async function loadTruckDbSummary() {
+  const key = 'sheets/truckdb-meta';
+  const cached = snapshotCache.get(key);
+  if (cached && Date.now() - cached.at < SNAPSHOT_TTL_MS) return cached.rows;
+  const folderId = '1QSQ73lKMrdO5YpFnqwWJLG1wJ5bb5B9v';
+  const q = `'${folderId}' in parents and trashed=false`;
+  const url = 'https://www.googleapis.com/drive/v3/files?' + new URLSearchParams({ q, fields: 'files(name,size,modifiedTime)', pageSize: '50' });
+  const res = await fetchWithSheetsAuth('https://www.googleapis.com/auth/drive.readonly', url, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`Truck Drive HTTP ${res.status}`);
+  const data = await res.json();
+  const files = (data.files || []).filter((f) => /\.(xlsx|xlsm|xls)$/i.test(f.name || '') && !String(f.name).startsWith('~$'));
+  files.sort((a, b) => String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || '')));
+  const lines = files.slice(0, 12).map((f) => `- ${f.name} (${Math.round((Number(f.size) || 0) / 1024)} KB, updated ${String(f.modifiedTime || '').slice(0, 10)})`);
+  const summary = `### Truck Dashboard — Drive Database (${files.length} workbooks)\n${lines.join('\n') || 'No workbooks found.'}\n(Open Truck Dashboard to inspect live parsed plan/freight/SOB/delay tables.)`;
+  snapshotCache.set(key, { at: Date.now(), rows: summary });
+  return summary;
+}
+
+async function loadSegmentSummary(terms) {
+  const key = 'sheets/segment-live';
+  let rows = snapshotCache.get(key);
+  if (!rows || Date.now() - rows.at >= SNAPSHOT_TTL_MS) {
+    const range = encodeURIComponent('SEGMENT!A:I');
+    const r = await fetchWithSheetsAuth(SHEETS_RO, `https://sheets.googleapis.com/v4/spreadsheets/1mIoA3R9LCUozGBLx4okQoQYWHjZD4tDf-OFM9m6OsQU/values/${range}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`Segment HTTP ${r.status}`);
+    const data = await r.json();
+    rows = { at: Date.now(), rows: data.values || [] };
+    snapshotCache.set(key, rows);
+  }
+  return summarizeTable('Customer/Grade Segment Mapping', rows.rows, terms);
+}
+
   if (askFreight && canAccessPage(access, 'Rake-Planner.html')) {
     tasks.push((async () => {
       try {
@@ -383,6 +455,18 @@ async function buildDashboardDataContext(userText, access) {
         sections.push(`### Rail Freight Ratelist\nActive: ${j?.active || 'none'} · Versions: ${Array.isArray(j?.versions) ? j.versions.length : 0}`);
         sources.push('Freight Ratelist');
       } catch { /* skip */ }
+    })());
+  }
+
+  if ((askAll || /(truck|road\s+dispatch|sob|transporter|unload|delay)/i.test(q)) && canAccessPage(access, 'Truck-Dashboard.html')) {
+    tasks.push((async () => {
+      try { sections.push(await loadTruckDbSummary()); sources.push('Truck DB'); } catch { /* skip */ }
+    })());
+  }
+
+  if (askAll || /(segment|grade\s*group|clubbing|customer\s*segment)/i.test(q)) {
+    tasks.push((async () => {
+      try { sections.push(await loadSegmentSummary(terms)); sources.push('Segment Map'); } catch { /* skip */ }
     })());
   }
 
@@ -847,10 +931,13 @@ export default async function handler(req) {
         continue;
       }
 
-      const content = data?.choices?.[0]?.message?.content;
-      if (typeof content !== 'string' || !content.trim()) {
+      const rawContent = data?.choices?.[0]?.message?.content;
+      if (typeof rawContent !== 'string' || !rawContent.trim()) {
         st.errors += 1; st.until = Date.now() + 20_000; tried.push(`${shortLabel(model)} (empty)`); continue;
       }
+      const parsedOut = extractActions(rawContent);
+      const content = parsedOut.text || (parsedOut.actions.length ? 'Working on that in the dashboard…' : rawContent);
+      const actions = parsedOut.actions;
 
       st.uses += 1; st.lastUsed = Date.now(); st.until = 0;
       const latencyMs = Date.now() - start;
@@ -888,7 +975,7 @@ export default async function handler(req) {
       ]);
 
       return reply({
-        reply: content, threadId, threadTitle: threadObj.title, model, modelLabel, sources: sourceLabels,
+        reply: content, actions, threadId, threadTitle: threadObj.title, model, modelLabel, sources: sourceLabels,
         autoRotated: tried.length > 0 || requestedModel === AUTO_MODEL_ID, fallbackUsed: tried.length > 0,
         visionUsed: built.hasImages, tried, healthyModels: healthyCount(), totalModels: MODEL_POOL.length,
         latencyMs, usage: data?.usage || null, remaining: rate.remaining, cloud,
