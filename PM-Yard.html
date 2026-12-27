@@ -5288,6 +5288,64 @@ function selectBinFromAnalysis(binId) {
     }
 }
 
+// Public bridge for Dashboard One AI Assistant (stockData/binMap/binObjects are lexical let/const)
+window.__pmYard = {
+    hasStock: () => Object.keys(stockData || {}).length > 0,
+    count: () => totalPlates,
+    findAndFocus: function (rawQuery) {
+        const q = String(rawQuery || '').trim();
+        const ql = q.toLowerCase();
+        if (!q) return { ok: false, reason: 'empty query' };
+        const sb = document.getElementById('sidebar');
+        const tbtn = document.getElementById('btn-toggle-left');
+        if (sb && sb.classList.contains('collapsed')) {
+            sb.classList.remove('collapsed');
+            if (tbtn) { tbtn.setAttribute('aria-expanded', 'true'); tbtn.setAttribute('aria-label', 'Collapse sidebar'); }
+        }
+        const sbox = document.getElementById('search-box');
+        if (sbox) sbox.value = q;
+        searchStr = q;
+        window.activeTruckUids = null;
+        applyFilters();
+        let matchedBin = null;
+        let matchCount = 0;
+        for (const [bid, plates] of Object.entries(stockData || {})) {
+            if (String(bid).toLowerCase() === ql) { matchedBin = bid; matchCount += (plates || []).length; break; }
+            for (const p of (plates || [])) {
+                if (String(p.batch || '').toLowerCase().includes(ql) ||
+                    String(p.uid || '').toLowerCase().includes(ql) ||
+                    String(p.so || '').toLowerCase().includes(ql)) {
+                    if (!matchedBin) matchedBin = bid;
+                    matchCount++;
+                }
+            }
+        }
+        if (!matchedBin) {
+            for (const [bid, plates] of Object.entries(stockData || {})) {
+                if (String(bid).toLowerCase().includes(ql) ||
+                    (plates || []).some((p) => String(p.cust || '').toLowerCase().includes(ql) || String(p.grade || '').toLowerCase().includes(ql))) {
+                    matchedBin = bid;
+                    matchCount = (plates || []).length;
+                    break;
+                }
+            }
+        }
+        if (matchedBin) {
+            const bidx = binMap[matchedBin];
+            if (bidx !== undefined && binObjects[bidx]) {
+                const insp = document.getElementById('inspector');
+                const rbtn = document.getElementById('btn-toggle-right');
+                if (insp && insp.classList.contains('collapsed')) {
+                    insp.classList.remove('collapsed');
+                    if (rbtn) { rbtn.setAttribute('aria-expanded', 'true'); rbtn.setAttribute('aria-label', 'Collapse inspector panel'); }
+                }
+                openInspector(binObjects[bidx]);
+            }
+        }
+        return { ok: true, bin: matchedBin, matchCount };
+    },
+};
+
 // ── Priority Engine ──
 function getPlatePriority(p, bInfo) {
     if (p.sloc === 'DECT') return 99; // Exclude DECT
