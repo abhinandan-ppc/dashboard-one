@@ -2,7 +2,7 @@
 // consistent CAS state) + Workers KV (large sheet snapshots with transparent
 // versioned auto-chunking above 16 MiB). Zero outbound egress fees.
 
-const STATE_PREFIXES = ['acl/', 'rake-geocode/', 'rake-config/'];
+const STATE_PREFIXES = ['acl/', 'rake-geocode/', 'rake-config/', 'ai-chat/'];
 const STATE_EXACT = new Set(['freight/index.json']);
 const CHUNK_PREFIX = '__chunk/';
 const MAX_KEY_LENGTH = 512;
