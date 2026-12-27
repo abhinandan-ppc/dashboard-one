@@ -6847,9 +6847,11 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
       var actBadges = Array.isArray(m.actionLog) && m.actionLog.length
         ? m.actionLog.map(function (s) { return '<span class="ai-action-chip">✓ ' + esc(s) + '</span>'; }).join('')
         : '';
+      var learnBadge = m.learned ? '<span class="ai-action-chip" title="Saved to AI correction memory in Cloudflare D1">✓ Learned</span>' : '';
+      var memBadge = m.memoryUsed ? '<span class="ai-src-tag" title="Applied saved correction(s) from memory">Memory · ' + m.memoryUsed + '</span>' : '';
       return '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-msg-bot"><div>' + renderMd(m.content) + '</div>' +
         '<div class="ai-msg-meta"><button type="button" class="ai-copy" data-ci="' + i + '" title="Copy response">' + COPY_SVG + '<span>Copy</span></button>' +
-        actBadges + srcBadges + '<span>' + esc(meta.join(' · ') || 'Nemotron') + '</span></div></div></div>';
+        learnBadge + memBadge + actBadges + srcBadges + '<span>' + esc(meta.join(' · ') || 'Nemotron') + '</span></div></div></div>';
     }).join('') + (busy ? '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-thinking" aria-label="Thinking"><i></i><i></i><i></i></div></div>' : '');
 
     msgsEl.querySelectorAll('[data-lb]').forEach(function (b) {
@@ -7062,6 +7064,8 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
         modelLabel: d.modelLabel || '',
         sources: Array.isArray(d.sources) ? d.sources : [],
         actionLog: actRes.log,
+        learned: !!d.learned,
+        memoryUsed: Number(d.memoryUsed) || 0,
         fallbackUsed: !!d.fallbackUsed,
         latencyMs: d.latencyMs,
         tokens: d.usage && d.usage.total_tokens ? d.usage.total_tokens : null,

@@ -615,6 +615,21 @@ a { color: var(--primary); }
       <h2>Recent Requests (Last 80)</h2>
       <div style="overflow-x:auto" id="aiRecentTable"><div class="sub">No requests recorded yet.</div></div>
     </div>
+
+    <div class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+        <div>
+          <h2 style="margin:0">Learned Corrections &amp; Memory (Cloudflare D1)</h2>
+          <div class="sub">Auto-captured whenever users correct the AI in chat — applied across future answers.</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <input type="text" id="aiNewLessonInput" placeholder="Teach a rule, e.g. Plate stock always means ZSTK" style="padding:6px 12px;border-radius:999px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font-size:12px;min-width:260px">
+          <button type="button" class="btn" id="aiAddLessonBtn">+ Teach Rule</button>
+        </div>
+      </div>
+      <div id="aiLessonsMsg" class="sub" style="margin-bottom:6px"></div>
+      <div style="overflow-x:auto" id="aiLessonsTable"><div class="sub">No learned corrections yet.</div></div>
+    </div>
   </div>
 
   <div id="tabPanelTools" role="tabpanel" aria-labelledby="tabBtnTools" style="display:none">
@@ -2180,6 +2195,7 @@ refresh();
     }
     renderAiUsers();
     renderAiSessions();
+    renderAiLessons();
     var rec = lastAiUsage.recent || [];
     var recEl = document.getElementById('aiRecentTable');
     if (recEl) {
@@ -2256,6 +2272,50 @@ refresh();
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     a.download = filename; document.body.appendChild(a); a.click(); a.remove();
   }
+  function renderAiLessons() {
+    var el = document.getElementById('aiLessonsTable');
+    if (!el || !lastAiUsage) return;
+    var list = lastAiUsage.lessons || [];
+    if (!list.length) { el.innerHTML = '<div class="sub">No learned corrections yet. Correct the AI in chat or teach a rule above.</div>'; return; }
+    el.innerHTML = '<table class="kv-table"><thead><tr><th>Learned Rule</th><th>Scope</th><th>Taught By</th><th>Updated</th><th></th></tr></thead><tbody>' +
+      list.map(function (l) {
+        return '<tr><td><b>' + escS(l.rule) + '</b><div style="color:var(--tm);font-size:10.5px">' + escS((l.keywords || []).slice(0, 6).join(', ')) + '</div></td>' +
+          '<td><span class="ep-code">' + escS(l.scope || 'global') + '</span></td>' +
+          '<td>' + escS(l.taughtBy || '—') + '</td>' +
+          '<td style="color:var(--tm);white-space:nowrap">' + escS(fmtAge(l.updatedAt || l.createdAt)) + '</td>' +
+          '<td><button type="button" class="btn btn-danger" data-del-lesson="' + escS(l.id) + '" style="padding:4px 10px;font-size:11px">Delete</button></td></tr>';
+      }).join('') + '</tbody></table>';
+    el.querySelectorAll('[data-del-lesson]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var id = this.getAttribute('data-del-lesson');
+        var msg = document.getElementById('aiLessonsMsg');
+        try {
+          var r = await fetch('/api/ai/chat?lessonId=' + encodeURIComponent(id), { method: 'DELETE' });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          msg.textContent = 'Deleted lesson.';
+          loadStats(true);
+        } catch (e) { msg.textContent = 'Delete failed: ' + e.message; }
+      });
+    });
+  }
+  document.getElementById('aiAddLessonBtn').addEventListener('click', async function () {
+    var inp = document.getElementById('aiNewLessonInput');
+    var msg = document.getElementById('aiLessonsMsg');
+    var rule = (inp.value || '').trim();
+    if (!rule) return;
+    msg.textContent = 'Saving rule to Cloudflare D1…';
+    try {
+      var r = await fetch('/api/ai/chat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ addLesson: { rule: rule, scope: 'global' } }),
+      });
+      var j = await r.json();
+      if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      inp.value = '';
+      msg.textContent = 'Rule taught & saved to Cloudflare D1!';
+      loadStats(true);
+    } catch (e) { msg.textContent = 'Failed: ' + e.message; }
+  });
   document.getElementById('aiUsageRefreshBtn').addEventListener('click', function () { loadStats(true); });
   document.getElementById('aiUserSearch').addEventListener('input', function () { aiUserFilter = (this.value || '').trim().toLowerCase(); renderAiUsers(); });
   document.getElementById('aiUserSort').addEventListener('change', function () { aiUserSort = this.value; renderAiUsers(); });
