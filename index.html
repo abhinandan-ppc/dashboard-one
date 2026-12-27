@@ -6042,6 +6042,7 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
   }
   if (window.visualViewport) {
     var onVv = function () {
+      updateChatTopBound();
       if (histMenu.classList.contains('open')) positionMenu(histMenu, histBtn, false);
       if (modelMenu.classList.contains('open')) positionMenu(modelMenu, modelBtn.closest('.ai-composer') || modelBtn, true);
     };
@@ -6657,13 +6658,63 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     } catch (e) { statusDot.className = 'ai-dot warn'; menuStatus.textContent = 'Status unavailable'; }
   }
 
+  // ── Dynamic Header Clearance: keeps chat drawer strictly BELOW whichever header bar is visible ──
+  var hdrObserver = null;
+  function measureActiveHeaderBottom() {
+    var topBottom = 0;
+    try {
+      var frame = document.getElementById('pageFrame');
+      var fs = document.getElementById('frameStage');
+      var frameOpen = frame && frame.getAttribute('src') && fs && fs.style.display !== 'none';
+      if (frameOpen) {
+        var fRect = frame.getBoundingClientRect();
+        var doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
+        if (doc && doc.body) {
+          var cands = doc.querySelectorAll('.app-header-shell, .app-header, header, .top-bar, .top-wrapper, .topbar, .hdr');
+          for (var i = 0; i < cands.length; i++) {
+            var el = cands[i];
+            var cs = el.ownerDocument.defaultView ? el.ownerDocument.defaultView.getComputedStyle(el) : null;
+            if (cs && (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0)) continue;
+            var r = el.getBoundingClientRect();
+            if (r.width < 80 || r.height < 28 || r.height > 240 || r.top > 120) continue;
+            var b = fRect.top + r.bottom;
+            if (b > topBottom) topBottom = b;
+          }
+          // Observe header resize (wrapping bars on tablet/mobile)
+          if (typeof ResizeObserver === 'function' && cands.length) {
+            if (hdrObserver) hdrObserver.disconnect();
+            hdrObserver = new ResizeObserver(function () { updateChatTopBound(); });
+            hdrObserver.observe(cands[0]);
+          }
+        }
+      } else {
+        var tw = document.querySelector('.top-wrapper');
+        if (tw && !tw.classList.contains('hidden-in-frame')) {
+          topBottom = tw.getBoundingClientRect().bottom;
+        }
+      }
+    } catch (e) {}
+    return topBottom;
+  }
+
+  function updateChatTopBound() {
+    var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    var hdrBottom = measureActiveHeaderBottom();
+    var fabRect = fab.getBoundingClientRect();
+    var bottomGap = Math.max(68, Math.round(window.innerHeight - fabRect.top + 12));
+    var topClear = hdrBottom > 24 ? Math.round(hdrBottom + 12) : 20;
+    var avail = Math.max(220, Math.round(vh - topClear - bottomGap));
+    drawer.style.maxHeight = avail + 'px';
+  }
+
   function setOpen(open) {
     drawer.classList.toggle('open', open);
     fab.setAttribute('aria-expanded', String(open));
     if (!open) { setHistOpen(false); setModelOpen(false); fab.focus(); return; }
     if (!checkedStatus) checkStatus();
+    updateChatTopBound();
     draw(); updateHeaderTitle(); updateSendState();
-    setTimeout(function () { input.focus(); }, 60);
+    setTimeout(function () { updateChatTopBound(); input.focus(); }, 60);
   }
 
   async function safeJson(res) {
@@ -6779,9 +6830,24 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     }
   }
 
-  // Refresh dashboard context chip whenever iframe navigates
+  // Refresh dashboard context chip & dynamic header clearance whenever iframe navigates
   var frameEl = document.getElementById('pageFrame');
-  if (frameEl) frameEl.addEventListener('load', function () { updateCtxBadge(); if (drawer.classList.contains('open') && !history.length) draw(); });
+  if (frameEl) frameEl.addEventListener('load', function () {
+    updateCtxBadge();
+    updateChatTopBound();
+    setTimeout(updateChatTopBound, 450);
+    setTimeout(updateChatTopBound, 1200);
+    try {
+      var fd = frameEl.contentDocument;
+      if (fd) fd.addEventListener('click', function () { setTimeout(updateChatTopBound, 180); });
+    } catch (e) {}
+    if (drawer.classList.contains('open') && !history.length) draw();
+  });
+  var homeBtnEl = document.getElementById('homeBtn');
+  if (homeBtnEl) homeBtnEl.addEventListener('click', function () {
+    if (hdrObserver) { hdrObserver.disconnect(); hdrObserver = null; }
+    setTimeout(updateChatTopBound, 200);
+  });
 
   fab.addEventListener('click', function () { setOpen(!drawer.classList.contains('open')); });
   histBtn.addEventListener('click', function (e) { e.stopPropagation(); setHistOpen(!histMenu.classList.contains('open')); });
@@ -6796,6 +6862,7 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     if (!modelMenu.contains(e.target) && !modelBtn.contains(e.target)) setModelOpen(false);
   });
   window.addEventListener('resize', function () {
+    updateChatTopBound();
     if (histMenu.classList.contains('open')) positionMenu(histMenu, histBtn, false);
     if (modelMenu.classList.contains('open')) positionMenu(modelMenu, modelBtn.closest('.ai-composer') || modelBtn, true);
   });
