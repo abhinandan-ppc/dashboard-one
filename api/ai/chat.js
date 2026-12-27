@@ -1721,13 +1721,17 @@ export default async function handler(req) {
   // Load learned corrections from Cloudflare D1 (60s memory cache = 0ms on repeat turns!)
   const allLessons = await withTimeout(readLessons(false), 1_200, []);
   const matchedLessons = recallLessons(allLessons, intentQuery, pageCtxTitle);
-  const pendingLesson = buildLessonFromCorrection(lastUserText, prevUserText, pageCtxTitle);
+  const isProactive = body?.proactive === true;
+  const pendingLesson = isProactive ? null : buildLessonFromCorrection(lastUserText, prevUserText, pageCtxTitle);
 
   const playbook = useDashboardCtx ? getRelevantKnowledge(intentQuery, pageCtxTitle) : '';
   const profileName = String(session.name || access?.user?.name || '').trim() ||
     String(session.email || '').split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   const firstName = profileName.split(/\s+/)[0] || '';
   let systemContent = SYSTEM_PROMPT;
+  if (isProactive) {
+    systemContent += `\n\n[PROACTIVE INSIGHT MODE]\nShare ONE crisp, genuinely useful insight or suggestion (2–3 short lines max) about the currently open page using real data below — no fluff, no greetings, no forced KPI/table blocks. Optionally add 1 clickable follow-up in \`\`\`actions.\n[/PROACTIVE INSIGHT MODE]`;
+  }
   if (firstName) {
     systemContent += `\n\n[USER PROFILE]\nYou are chatting with ${profileName} (${session.email}). Address them naturally as ${firstName} when greeting or when it fits — never repeat their name awkwardly in every sentence.\n[/USER PROFILE]`;
   }
@@ -1805,7 +1809,7 @@ export default async function handler(req) {
       // HARD GATE: never open pages / click UI unless user explicitly asked (or confirmed an offer to open).
       const prevAst = [...built.savedMsgs].slice(0, -1).reverse().find((m) => m.role === 'assistant');
       const prevAstText = prevAst ? String(prevAst.content || '') : '';
-      const actions = allowUiActions(lastUserText, prevAstText)
+      const actions = (!isProactive && allowUiActions(lastUserText, prevAstText))
         ? synthesizeUiActions(lastUserText, prevAstText, parsedOut.actions)
         : [];
       const content = parsedOut.text || (actions.length ? 'Opening that for you…' : '');
