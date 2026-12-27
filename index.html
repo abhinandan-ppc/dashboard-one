@@ -5481,7 +5481,7 @@ html body #aiChatFab.ai-fab {
 html body #aiChatFab.ai-fab:hover { opacity: 0.92 !important; transform: translate3d(0, -1px, 0) !important; background: var(--cg-send-bg) !important; color: var(--cg-send-fg) !important; }
 html body #aiChatFab.ai-fab:active { transform: scale(0.97) !important; }
 html body #aiChatFab.ai-fab:focus-visible { outline: 2px solid var(--cg-bdr-hi) !important; outline-offset: 2px !important; }
-#aiChatFab svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+#aiChatFab svg { width: 19px; height: 19px; fill: currentColor; stroke: none; flex-shrink: 0; }
 
 /* Drawer Shell (side margins match --page-gutter identically to header & dashboard grid) */
 #aiChatDrawer.ai-drawer {
@@ -5629,7 +5629,7 @@ html body #aiChatDrawer button.ai-icon-btn:focus-visible { outline: 1.5px solid 
   width: 40px; height: 40px; border-radius: var(--cg-r-btn); border: 1px solid var(--cg-bdr);
   background: var(--cg-surface); color: var(--cg-tx); display: inline-flex; align-items: center; justify-content: center;
 }
-#aiChatDrawer .ai-empty-mark svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#aiChatDrawer .ai-empty-mark svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
 #aiChatDrawer .ai-empty strong { font: 600 18px/1.25 var(--cg-font); color: var(--cg-tx); letter-spacing: -0.01em; }
 #aiChatDrawer .ai-empty p { margin: 0; max-width: 310px; font: 400 12.5px/1.5 var(--cg-font); color: var(--cg-tx-sub); }
 #aiChatDrawer .ai-chips { display: flex; flex-direction: column; gap: 7px; width: 100%; max-width: 350px; margin-top: 8px; }
@@ -5687,12 +5687,63 @@ html body #aiChatDrawer button.ai-thumb-card:hover { border-color: var(--cg-tx-s
   width: 26px; height: 26px; margin-top: 1px; border-radius: var(--cg-r-btn); border: 1px solid var(--cg-bdr);
   background: transparent; color: var(--cg-tx); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
-#aiChatDrawer .ai-bot-mark svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+#aiChatDrawer .ai-bot-mark svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
 #aiChatDrawer .ai-msg-bot { flex: 1; min-width: 0; color: var(--cg-tx); font: 400 14px/1.62 var(--cg-font); word-break: break-word; padding-top: 2px; }
-#aiChatDrawer .ai-msg-bot h4 { margin: 12px 0 4px; font: 600 14px/1.35 var(--cg-font); color: var(--cg-tx); }
-#aiChatDrawer .ai-msg-bot h4:first-child { margin-top: 0; }
+#aiChatDrawer .ai-msg-bot h3, #aiChatDrawer .ai-msg-bot h4 { margin: 12px 0 5px; font: 600 13.5px/1.35 var(--cg-font); color: var(--cg-tx); letter-spacing: -0.01em; }
+#aiChatDrawer .ai-msg-bot h3:first-child, #aiChatDrawer .ai-msg-bot h4:first-child { margin-top: 0; }
 #aiChatDrawer .ai-msg-bot p { margin: 0 0 8px; }
 #aiChatDrawer .ai-msg-bot p:last-child { margin-bottom: 0; }
+#aiChatDrawer .ai-msg-bot ul, #aiChatDrawer .ai-msg-bot ol { margin: 4px 0 10px 18px; padding: 0; }
+#aiChatDrawer .ai-msg-bot li { margin: 3px 0; line-height: 1.48; }
+#aiChatDrawer .ai-msg-bot hr { border: 0; border-top: 1px solid var(--cg-bdr); margin: 10px 0; }
+
+/* Rich Markdown Tables inside AI replies */
+#aiChatDrawer .ai-tbl-wrap {
+  margin: 10px 0; border-radius: var(--cg-r-code); border: 1px solid var(--cg-bdr);
+  background: var(--cg-surface); overflow-x: auto; overscroll-behavior-x: contain;
+}
+#aiChatDrawer .ai-tbl {
+  width: 100%; border-collapse: collapse; font: 400 12px/1.35 var(--cg-font);
+  font-variant-numeric: tabular-nums;
+}
+#aiChatDrawer .ai-tbl th {
+  padding: 7px 10px; text-align: left; font-weight: 600; font-size: 11px;
+  color: var(--cg-tx-sub); text-transform: uppercase; letter-spacing: 0.03em;
+  background: var(--cg-hover); border-bottom: 1px solid var(--cg-bdr); white-space: nowrap;
+}
+#aiChatDrawer .ai-tbl td {
+  padding: 7px 10px; border-bottom: 1px solid var(--cg-bdr); color: var(--cg-tx); vertical-align: top;
+}
+#aiChatDrawer .ai-tbl tbody tr:last-child td { border-bottom: 0; }
+#aiChatDrawer .ai-tbl tbody tr:nth-child(even) { background: rgba(148, 163, 184, 0.045); }
+#aiChatDrawer .ai-tbl th.num, #aiChatDrawer .ai-tbl td.num { text-align: right; white-space: nowrap; font-family: var(--cg-mono); font-size: 11.5px; }
+
+/* Inline KPI Cards inside AI replies */
+#aiChatDrawer .ai-kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px; margin: 10px 0;
+}
+#aiChatDrawer .ai-kpi-card {
+  padding: 9px 11px; border-radius: var(--cg-r-code);
+  border: 1px solid var(--cg-bdr); background: var(--cg-surface);
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+}
+#aiChatDrawer .ai-kpi-l { font: 500 10.5px/1.2 var(--cg-font); color: var(--cg-tx-sub); text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#aiChatDrawer .ai-kpi-v { font: 700 16px/1.2 var(--cg-font); color: var(--cg-tx); font-variant-numeric: tabular-nums; }
+#aiChatDrawer .ai-kpi-s { font: 400 10.5px/1.2 var(--cg-font); color: var(--cg-tx-sub); }
+
+/* Clickable Actionable Follow-up Buttons inside AI replies */
+#aiChatDrawer .ai-act-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+html body #aiChatDrawer button.ai-act-btn {
+  display: inline-flex !important; align-items: center !important; gap: 5px !important;
+  width: auto !important; min-height: 28px !important; height: auto !important;
+  padding: 5px 11px !important; border-radius: var(--cg-r-btn) !important;
+  border: 1px solid var(--cg-bdr-hi) !important; background: var(--cg-surface) !important;
+  color: var(--cg-tx) !important; font: 500 11.5px/1.25 var(--cg-font) !important;
+  box-shadow: none !important; cursor: pointer; transform: none !important; outline: none !important;
+  text-align: left !important;
+}
+html body #aiChatDrawer button.ai-act-btn:hover { background: var(--cg-hover) !important; border-color: var(--cg-tx-sub) !important; transform: none !important; }
 #aiChatDrawer .ai-msg-bot code { font: 500 12.5px var(--cg-mono); padding: 1.5px 5px; border-radius: 5px; background: var(--cg-hover); color: var(--cg-tx); }
 
 /* Code block + FIXED non-wrapping Copy button */
@@ -5904,8 +5955,8 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
 }
 </style>
 
-<button type="button" class="ai-fab" id="aiChatFab" aria-label="Open AI Assistant" aria-expanded="false" aria-controls="aiChatDrawer" title="AI Assistant (NVIDIA Nemotron)">
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7L19 16z"/></svg>
+<button type="button" class="ai-fab" id="aiChatFab" aria-label="Open AI Assistant" aria-expanded="false" aria-controls="aiChatDrawer" title="AI Assistant (Dashboard One · Jindal Steel)">
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.2 13.6L4.3 7.6c.4-1.1 1.6-1.5 3.1-1.5.9 0 1.6.3 1.8 1 .2.6-.1 1.5-.7 2.5-.5.8-.9 1.6-.6 2.1.2.3.7.2 1.7-.4L21.9 4.5c-2.6 4.7-6.7 9.1-11.2 12.1-2.5 1.7-4.7 2.8-5.9 2.4-.9-.3-1.1-1.4-.5-3 .3-.8.4-1.4.2-1.7-.3-.4-1.2-.5-2.3-.7z"/></svg>
   <span>Ask AI</span>
 </button>
 
@@ -6047,7 +6098,7 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
   }
 
   var STORE_KEY = 'jspl-ai-threads-v2';
-  var SPARK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>';
+  var SPARK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 13.6L4.3 7.6c.4-1.1 1.6-1.5 3.1-1.5.9 0 1.6.3 1.8 1 .2.6-.1 1.5-.7 2.5-.5.8-.9 1.6-.6 2.1.2.3.7.2 1.7-.4L21.9 4.5c-2.6 4.7-6.7 9.1-11.2 12.1-2.5 1.7-4.7 2.8-5.9 2.4-.9-.3-1.1-1.4-.5-3 .3-.8.4-1.4.2-1.7-.3-.4-1.2-.5-2.3-.7z"/></svg>';
   var COPY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
   var ZOOM_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
   var FILE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
@@ -6451,27 +6502,123 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     sendBtn.disabled = busy || !(((input.value || '').trim().length > 0) || pendingMedia.length > 0);
   }
 
+  function inlineFmt(s, tick) {
+    return s
+      .replace(new RegExp(tick + '([^' + tick + '\\n]+)' + tick, 'g'), '<code>$1</code>')
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|\s)\*([^*\n]+)\*(?=$|[\s.,;:!?)])/g, '$1<em>$2</em>');
+  }
+
+  function isNumCell(val) {
+    var t = String(val || '').replace(/,/g, '').replace(/%/g, '').trim();
+    return /^[+-]?\d+(\.\d+)?(\s*(mt|mm|m|kg|t|rs|₹|s|ms|tok))?$/i.test(t);
+  }
+
   function renderMd(raw) {
     var blocks = [];
     var fence = String.fromCharCode(96, 96, 96);
     var tick = String.fromCharCode(96);
-    var text = esc(raw).replace(new RegExp(fence + '([a-z0-9_-]*)\\n?([\\s\\S]*?)' + fence, 'gi'), function (_, lang, code) {
-      var i = blocks.length;
+    var stash = function (html) { var i = blocks.length; blocks.push(html); return '\n%%BLOCK' + i + '%%\n'; };
+
+    // 1. Fenced blocks: ```kpi, ```actions, or code blocks
+    var text = esc(raw).replace(new RegExp(fence + '([a-z0-9_-]*)\\n?([\\s\\S]*?)' + fence, 'gi'), function (_, lang, body) {
       var l = (lang || 'code').toLowerCase();
-      blocks.push('<div class="ai-codewrap"><div class="ai-code-hdr"><span>' + esc(l) + '</span><button type="button" class="ai-code-cp">' + COPY_SVG + '<span>Copy</span></button></div><pre><code>' + code.trim() + '</code></pre></div>');
-      return '%%BLOCK' + i + '%%';
+      var trimmed = body.trim();
+      if (l === 'kpi') {
+        var cards = trimmed.split('\n').map(function (line) {
+          var parts = line.split('|').map(function (p) { return p.trim(); });
+          if (parts.length < 2 || !parts[0]) return '';
+          return '<div class="ai-kpi-card"><span class="ai-kpi-l">' + parts[0] + '</span><span class="ai-kpi-v">' + parts[1] + '</span>' +
+            (parts[2] ? '<span class="ai-kpi-s">' + parts[2] + '</span>' : '') + '</div>';
+        }).filter(Boolean).join('');
+        return cards ? stash('<div class="ai-kpi-grid">' + cards + '</div>') : '';
+      }
+      if (l === 'actions' || l === 'actionables') {
+        var btns = trimmed.split('\n').map(function (line) {
+          var parts = line.split('|').map(function (p) { return p.trim(); });
+          var label = parts[0];
+          var prompt = parts[1] || parts[0];
+          if (!label) return '';
+          return '<button type="button" class="ai-act-btn" data-ap="' + prompt.replace(/"/g, '&quot;') + '">→ ' + label + '</button>';
+        }).filter(Boolean).join('');
+        return btns ? stash('<div class="ai-act-row">' + btns + '</div>') : '';
+      }
+      return stash('<div class="ai-codewrap"><div class="ai-code-hdr"><span>' + esc(l) + '</span><button type="button" class="ai-code-cp">' + COPY_SVG + '<span>Copy</span></button></div><pre><code>' + trimmed + '</code></pre></div>');
     });
-    text = text
-      .replace(/^### (.+)$/gm, '<h4>$1</h4>')
-      .replace(/^## (.+)$/gm, '<h4>$1</h4>')
-      .replace(new RegExp(tick + '([^' + tick + '\\n]+)' + tick, 'g'), '<code>$1</code>')
-      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/^- (.+)$/gm, '• $1')
-      .replace(/\n{2,}/g, '</p><p>')
-      .replace(/\n/g, '<br>');
-    text = '<p>' + text + '</p>';
-    text = text.replace(/<p>\s*(%%BLOCK\d+%%)\s*<\/p>/g, '$1').replace(/<p>\s*<\/p>/g, '');
-    return text.replace(/%%BLOCK(\d+)%%/g, function (_, i) { return blocks[Number(i)] || ''; });
+
+    // 2. Line-by-line block parser: headings (#..####), pipe tables, lists (ul/ol), hr, paragraphs
+    var lines = text.split('\n');
+    var out = [];
+    var i = 0;
+    while (i < lines.length) {
+      var line = lines[i].trim();
+      if (!line) { i++; continue; }
+      if (/^%%BLOCK\d+%%$/.test(line)) { out.push(line); i++; continue; }
+      if (/^-{3,}$/.test(line)) { out.push('<hr>'); i++; continue; }
+
+      // Markdown heading (# .. ####)
+      var hm = line.match(/^#{1,4}\s+(.+)$/);
+      if (hm) { out.push('<h4>' + inlineFmt(hm[1], tick) + '</h4>'); i++; continue; }
+
+      // Pipe table detection (header row + separator row |---|---|)
+      if (line.indexOf('|') !== -1 && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1])) {
+        var splitRow = function (r) {
+          var s = r.trim().replace(/^\|/, '').replace(/\|$/, '');
+          return s.split('|').map(function (c) { return c.trim(); });
+        };
+        var headers = splitRow(lines[i]);
+        i += 2;
+        var rows = [];
+        while (i < lines.length && lines[i].trim().indexOf('|') !== -1 && !/^%%BLOCK\d+%%$/.test(lines[i].trim())) {
+          rows.push(splitRow(lines[i]));
+          i++;
+        }
+        var isNum = headers.map(function (_, ci) {
+          var vals = rows.map(function (r) { return r[ci]; }).filter(Boolean);
+          return vals.length > 0 && vals.filter(isNumCell).length >= Math.ceil(vals.length * 0.7);
+        });
+        var thead = '<thead><tr>' + headers.map(function (h, ci) { return '<th' + (isNum[ci] ? ' class="num"' : '') + '>' + inlineFmt(h, tick) + '</th>'; }).join('') + '</tr></thead>';
+        var tbody = '<tbody>' + rows.map(function (r) {
+          return '<tr>' + headers.map(function (_, ci) { return '<td' + (isNum[ci] ? ' class="num"' : '') + '>' + inlineFmt(r[ci] || '', tick) + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody>';
+        out.push('<div class="ai-tbl-wrap"><table class="ai-tbl">' + thead + tbody + '</table></div>');
+        continue;
+      }
+
+      // Unordered list
+      if (/^(?:[-*•])\s+/.test(line)) {
+        var ul = [];
+        while (i < lines.length && /^(?:[-*•])\s+/.test(lines[i].trim())) {
+          ul.push('<li>' + inlineFmt(lines[i].trim().replace(/^(?:[-*•])\s+/, ''), tick) + '</li>');
+          i++;
+        }
+        out.push('<ul>' + ul.join('') + '</ul>');
+        continue;
+      }
+
+      // Ordered list
+      if (/^\d+\.\s+/.test(line)) {
+        var ol = [];
+        while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+          ol.push('<li>' + inlineFmt(lines[i].trim().replace(/^\d+\.\s+/, ''), tick) + '</li>');
+          i++;
+        }
+        out.push('<ol>' + ol.join('') + '</ol>');
+        continue;
+      }
+
+      // Normal paragraph (group consecutive plain lines)
+      var para = [inlineFmt(line, tick)];
+      i++;
+      while (i < lines.length) {
+        var nl = lines[i].trim();
+        if (!nl || /^%%BLOCK\d+%%$/.test(nl) || /^#{1,4}\s+/.test(nl) || /^(?:[-*•]|\d+\.)\s+/.test(nl) || /^-{3,}$/.test(nl) || (nl.indexOf('|') !== -1 && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1]))) break;
+        para.push(inlineFmt(nl, tick));
+        i++;
+      }
+      out.push('<p>' + para.join('<br>') + '</p>');
+    }
+    return out.join('').replace(/%%BLOCK(\d+)%%/g, function (_, idx) { return blocks[Number(idx)] || ''; });
   }
 
   function compressImage(file) {
@@ -6693,6 +6840,15 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
         var sp = b.querySelector('span');
         if (!code) return;
         navigator.clipboard.writeText(code).then(function () { if (sp) { sp.textContent = 'Copied'; setTimeout(function () { sp.textContent = 'Copy'; }, 1200); } }).catch(function () {});
+      });
+    });
+    msgsEl.querySelectorAll('.ai-act-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var prompt = this.getAttribute('data-ap') || '';
+        if (!prompt || busy) return;
+        input.value = prompt;
+        updateSendState();
+        sendMessage();
       });
     });
     msgsEl.scrollTop = msgsEl.scrollHeight;
