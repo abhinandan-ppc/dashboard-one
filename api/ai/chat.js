@@ -4,6 +4,7 @@ import { get, put } from '../_blob.js';
 import { fetchWithSheetsAuth } from '../_sheets-sa.js';
 import { jsonResponse as reply, sameOrigin } from '../_http.js';
 import { getRelevantKnowledge } from './_knowledge.js';
+import { getRelevantSchemaContext, CORE_SCHEMA_LESSONS, RELEASED_REMARKS } from './_schema-catalog.js';
 
 export const config = { runtime: 'edge' };
 
@@ -14,7 +15,7 @@ const PLAN_UID_TAB = 'Sheet1';
 const SHEETS_RO = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
-const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v2.json';
 const SHEET_CACHE_TTL_MS = 10 * 60_000; // 10 min persistent D1 digest cache for instant cold starts
 const MAX_LESSONS = 60;
 const MEMORY_TTL_MS = 60_000;
@@ -64,17 +65,25 @@ function lessonKeywords(text) {
 }
 
 async function readLessons(fresh = false) {
-  if (!fresh && memoryCache && Date.now() - memoryCache.at < MEMORY_TTL_MS) return memoryCache.lessons;
-  try {
-    const res = await get(MEMORY_KEY, { fresh });
-    if (!res) { memoryCache = { at: Date.now(), lessons: [] }; return []; }
-    const j = JSON.parse(await new Response(res.body).text());
-    const lessons = Array.isArray(j?.lessons) ? j.lessons : [];
-    memoryCache = { at: Date.now(), lessons };
-    return lessons;
-  } catch {
-    return memoryCache ? memoryCache.lessons : [];
+  let saved = [];
+  if (!fresh && memoryCache && Date.now() - memoryCache.at < MEMORY_TTL_MS) {
+    saved = memoryCache.lessons;
+  } else {
+    try {
+      const res = await get(MEMORY_KEY, { fresh });
+      if (res) {
+        const j = JSON.parse(await new Response(res.body).text());
+        saved = Array.isArray(j?.lessons) ? j.lessons : [];
+      }
+      memoryCache = { at: Date.now(), lessons: saved };
+    } catch {
+      saved = memoryCache ? memoryCache.lessons : [];
+    }
   }
+  // Always merge CORE_SCHEMA_LESSONS persistently for ALL users (no duplicates).
+  const haveIds = new Set(saved.map((l) => l.id));
+  const merged = [...CORE_SCHEMA_LESSONS.filter((c) => !haveIds.has(c.id)), ...saved];
+  return merged;
 }
 
 async function saveLesson(ruleText, { email, scope = 'global', context = '' }) {
@@ -474,11 +483,152 @@ function fmtCell(val, header) {
   return s.slice(0, 36);
 }
 
+function buildEbtpPipelineBlock(headers, data, q) {
+  const ci = (name) => headers.findIndex((h) => h.toLowerCase() === name.toLowerCase());
+  const iBtr = ci('BTR');
+  const iRem = ci('Remarks');
+  if (iBtr === -1 || iRem === -1) return '';
+  const iBtrTol = ci('BTR TOL');
+  const iBtr2 = ci('BTR_2');
+  const iOrd = ci('Order Qty_Live');
+  const iDel = ci('Delivered');
+  const iBal = ci('Bal To deliver');
+  const iFg = ci('FG UR Stock');
+  const iPs = ci('Plate Stock');
+  const iSlab = ci('Slab Stock');
+  const iNoPlan = ci('NO PLAN');
+  const iBtc = ci('BTC');
+  const iIss = ci('ISSUED');
+  const iReady = ci('READY');
+  const iBtp = ci('BTP');
+  const iBts = ci('BTS');
+  const iMode = ci('MODE');
+  const iCust = ci('Sold To Party Name');
+  const iSbuDt = ci('SBU Rel. DT');
+  const iFi2Dt = ci('FI Rel Dt(2)');
+  const iFi1Dt = ci('FI Rel Dt(1)');
+  const iFiSta = ci('FI Rel Sta');
+  const iRmSta = ci('RM Rel Sta');
+  const iVag = ci('VAG Status');
+  const iFin = ci('Finance Status');
+  const iAgeB = ci('Aging Bucket');
+  const iCur = ci('Current Order Status');
+
+  const num = (r, i) => {
+    if (i === -1) return 0;
+    const n = Number(String(r[i] ?? '').replace(/,/g, '').trim());
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  const todayIst = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+
+  let ord = 0, del = 0, bal = 0, fg = 0, ps = 0, btr = 0, btrTol = 0, btr2 = 0, btrRows = 0;
+  let slab = 0, noPlan = 0, btc = 0, iss = 0, ready = 0, btp = 0, bts = 0;
+  let relBtr = 0, relBtrRows = 0, relBal = 0;
+  const relByRem = new Map(), relByMode = new Map(), relByDate = new Map(), relByCust = new Map();
+  const countMap = () => new Map();
+  const mFiSta = countMap(), mRmSta = countMap(), mVag = countMap(), mFin = countMap(), mAge = countMap(), mCur = countMap();
+  const addCount = (m, val, b) => {
+    const k = String(val ?? '').trim();
+    if (!k) return;
+    const g = m.get(k) || { n: 0, btr: 0 };
+    g.n++; g.btr += b; m.set(k, g);
+  };
+
+  for (let i = 0; i < data.length; i++) {
+    const r = data[i];
+    const b = num(r, iBtr);
+    ord += num(r, iOrd); del += num(r, iDel); bal += num(r, iBal);
+    fg += num(r, iFg); ps += num(r, iPs); btr += b;
+    btrTol += num(r, iBtrTol); btr2 += num(r, iBtr2);
+    slab += num(r, iSlab); noPlan += num(r, iNoPlan); btc += num(r, iBtc);
+    iss += num(r, iIss); ready += num(r, iReady); btp += num(r, iBtp); bts += num(r, iBts);
+    if (b > 0) btrRows++;
+
+    const remRaw = String(r[iRem] ?? '').trim();
+    const isRel = RELEASED_REMARKS.has(remRaw.toLowerCase());
+    if (isRel) {
+      relBtr += b; relBal += num(r, iBal);
+      if (b > 0) {
+        relBtrRows++;
+        relByRem.set(remRaw, (relByRem.get(remRaw) || 0) + b);
+        const mode = String(r[iMode] ?? 'Unknown').trim() || 'Unknown';
+        relByMode.set(mode, (relByMode.get(mode) || 0) + b);
+        const cust = String(r[iCust] ?? '').trim();
+        if (cust) {
+          const cg = relByCust.get(cust) || { n: 0, btr: 0 };
+          cg.n++; cg.btr += b; relByCust.set(cust, cg);
+        }
+        const latestRelDt = [excelSerialToIso(r[iSbuDt]), excelSerialToIso(r[iFi2Dt]), excelSerialToIso(r[iFi1Dt])]
+          .filter(Boolean).sort().pop() || '';
+        if (latestRelDt) {
+          const dg = relByDate.get(latestRelDt) || { n: 0, btr: 0 };
+          dg.n++; dg.btr += b; relByDate.set(latestRelDt, dg);
+        }
+      }
+    }
+    addCount(mFiSta, r[iFiSta], b);
+    addCount(mRmSta, r[iRmSta], b);
+    addCount(mVag, r[iVag], b);
+    addCount(mFin, r[iFin], b);
+    addCount(mAge, r[iAgeB], b);
+    addCount(mCur, r[iCur], b);
+  }
+
+  const out = [
+    `EXACT EBTP Order Pipeline (${data.length} rows, IST today=${todayIst}):`,
+    `- Totals (MT): OrderQty=${ord.toFixed(2)} | Delivered=${del.toFixed(2)} | BalToDeliver=${bal.toFixed(2)} | FG_UR=${fg.toFixed(2)} | PlateStock=${ps.toFixed(2)} | SlabStock=${slab.toFixed(2)}`,
+    `- Balance Stages (MT): BTR=${btr.toFixed(2)} (${btrRows} rows>0, BTR_TOL=${btrTol.toFixed(2)}, BTR_2=${btr2.toFixed(2)}) | NO_PLAN=${noPlan.toFixed(2)} | BTC=${btc.toFixed(2)} | ISSUED=${iss.toFixed(2)} | READY=${ready.toFixed(2)} | BTP=${btp.toFixed(2)} | BTS=${bts.toFixed(2)}`,
+    `- EXACT RELEASED BTR (OSR rule: Remarks in {Captive, SBU Released, FI Released, FI Released(2)}): ${relBtr.toFixed(2)} MT (${relBtrRows} rows>0, BalToDeliver=${relBal.toFixed(2)} MT)`,
+    `- Released BTR by Remarks: ${[...relByRem.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v.toFixed(2)} MT`).join(' | ')}`,
+    `- Released BTR by MODE: ${[...relByMode.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v.toFixed(2)} MT`).join(' | ')}`,
+  ];
+
+  const recentDates = [...relByDate.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7);
+  const todayHit = relByDate.get(todayIst);
+  out.push(
+    todayHit
+      ? `- Released BTR dated TODAY (${todayIst}): ${todayHit.btr.toFixed(2)} MT (${todayHit.n} rows)`
+      : `- Released BTR dated TODAY (${todayIst}): 0.00 MT (no rows stamped ${todayIst} yet; latest release date is ${recentDates[0]?.[0] || 'unknown'} with ${(recentDates[0]?.[1]?.btr || 0).toFixed(2)} MT across ${recentDates[0]?.[1]?.n || 0} rows)`
+  );
+  if (recentDates.length) {
+    out.push(`- Released BTR by Latest Release Date (SBU/FI): ${recentDates.map(([d, g]) => `${d}=${g.btr.toFixed(2)} MT (${g.n})`).join(' | ')}`);
+  }
+
+  const fmtMap = (m, lim = 6) => [...m.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, lim).map(([k, g]) => `${k}: ${g.n} rows (${g.btr.toFixed(1)} MT BTR)`).join(' | ');
+  if (/(fi\s*rel|release|status|vag|finance|payment|aging|bucket|rm\s*rel|btr)/i.test(q)) {
+    out.push(`- FI Rel Sta: ${fmtMap(mFiSta)}`);
+    out.push(`- RM Rel Sta: ${fmtMap(mRmSta)}`);
+    out.push(`- VAG Status: ${fmtMap(mVag)}`);
+    out.push(`- Finance Status: ${fmtMap(mFin)}`);
+    out.push(`- Aging Bucket: ${fmtMap(mAge)}`);
+    out.push(`- Top Current Order Status: ${fmtMap(mCur, 6)}`);
+  }
+  if (/(customer|party|top|who|buyer|client|btr)/i.test(q)) {
+    const topC = [...relByCust.entries()].sort((a, b) => b[1].btr - a[1].btr).slice(0, 8);
+    if (topC.length) {
+      out.push(`- Top Customers by Released BTR:\n` + topC.map(([k, g], idx) => `  ${idx + 1}. ${k}: ${g.btr.toFixed(2)} MT (${g.n} rows)`).join('\n'));
+    }
+  }
+  return out.join('\n');
+}
+
 function summarizeTable(label, rows, queryTerms, fullQuery = '') {
   if (!Array.isArray(rows) || rows.length < 2) return `${label}: empty or unavailable.`;
-  const headers = rows[0].map((h) => String(h ?? '').trim() || 'col');
-  const data = rows.slice(1);
+  // Auto-detect real header row across rows[0..4] (fixes sheets/zstk.json where row 0 is blank!)
+  let hdrIdx = 0;
+  for (let r = 0; r < Math.min(5, rows.length); r++) {
+    const nonEmpty = (rows[r] || []).filter((c) => String(c ?? '').trim() !== '').length;
+    if (nonEmpty >= 3) { hdrIdx = r; break; }
+  }
+  const headers = rows[hdrIdx].map((h) => String(h ?? '').trim() || 'col');
+  const data = rows.slice(hdrIdx + 1);
   const q = String(fullQuery || '').toLowerCase();
+
+  const ebtpBlock = buildEbtpPipelineBlock(headers, data, q);
+  if (ebtpBlock && /(btr|btp|btc|bts|released|fi\s*rel|sbu\s*rel|rm\s*rel|vag|no\s*plan|pipeline|ebtp)/i.test(q)) {
+    // Lead with EXACT computed EBTP BTR & pipeline figures (no dilution from generic sample rows!)
+    return `### ${label} (EXACT ${data.length} total rows, ${headers.length} cols)\n${ebtpBlock}`;
+  }
 
   // Select up to 14 highest-value columns (never blindly chop past column 16!)
   const prioRe = /(batch|plate\s*id|slab\s*id|uid|so\s*no|heat|customer|party|aging|age|last\s*gr|created\s*on|date|total\s*qty|unrestr|qty|weight|wt|mt\b|pending|bal|thick|width|len|int_grade|ext_grade|grade|sloc|storage\s*bin|crane|status|city|dest)/i;
@@ -856,6 +1006,11 @@ async function loadSegmentSummary(terms) {
   const wanted = [];
   const negatesSlab = /(?:no[,.]?\s+(?:you(?:'re|re)\s+)?checking|not|instead\s+of|don't|dont).{0,26}slab/i.test(q);
   const onlyZstk = /\bzstk\b|plate\s+stock/i.test(q) && negatesSlab;
+  const askEbtp = !onlyZstk && (askAll || /(ebtp|btp|btr|btc|bts|fg\s*ur|released|release|fi\s*rel|sbu\s*rel|rm\s*rel|vag|no\s*plan|orderbook|order\s+status|tph|studio|open\s+order|pending\s+order)/i.test(q));
+  // Prioritize EBTP FIRST when BTR/release/order-pipeline keywords appear so .slice(0,2) never evicts it!
+  if (askEbtp) {
+    wanted.push({ key: 'sheets/ebtp.csv', kind: 'csv', label: 'EBTP / Orderbook', pages: ['Auto-BTP.html', 'Order-Status-Report.html', 'Plate-Mill-Orderbook-Studio.html', 'VDO-Generator.html'] });
+  }
   if (askAll || onlyZstk || /(zstk|dispatch|stock|plate\s+stock|ready\s+plate|pending\s+plate|oldest|newest|aging|aged|thickest|thinnest|heaviest|yard|order|customer|party|grade)/i.test(q)) {
     wanted.push({ key: 'sheets/zstk.json', kind: 'json', label: 'ZSTK Plate Stock', pages: ['Order-Status-Report.html', 'PM-Yard.html', 'Plate-Tracker.html', 'Rake-Planner.html', 'Truck-Dashboard.html', 'Plate-Tagging-Tool.html'] });
   }
@@ -865,14 +1020,11 @@ async function loadSegmentSummary(terms) {
   if (!onlyZstk && (askAll || /(heat|balance\s+heat|sms|caster|ccm)/i.test(q))) {
     wanted.push({ key: 'sheets/balance-heat.csv', kind: 'csv', label: 'Balance Heat (SMS)', pages: ['SMS-Heat-Planner.html', 'SMS Heat Planner Daily.html', 'SMS Heat Planner Monthly.html'] });
   }
-  if (!onlyZstk && (askAll || /(ebtp|btp|btr|orderbook|order\s+status|tph|studio|open\s+order|pending\s+order)/i.test(q))) {
-    wanted.push({ key: 'sheets/ebtp.csv', kind: 'csv', label: 'EBTP / Orderbook', pages: ['Auto-BTP.html', 'Order-Status-Report.html', 'Plate-Mill-Orderbook-Studio.html', 'VDO-Generator.html'] });
-  }
 
   const dirtySheetCache = {};
   const forceFresh = /\b(refresh|latest|fresh|reload|just\s+updated)\b/i.test(q);
   const topNMatch = /\btop\s*(\d{1,2})\b/i.exec(q)?.[1] || '';
-  const intentKey = (/(oldest|newest|thickest|thinnest|heaviest|widest|longest|top|customer|grade|loc|status)/i.exec(q)?.[0] || 'base').toLowerCase();
+  const intentKey = (/(btr|btp|btc|bts|released|oldest|newest|thickest|thinnest|heaviest|widest|longest|top|customer|grade|loc|status)/i.exec(q)?.[0] || 'base').toLowerCase();
 
   for (const w of wanted.filter((x) => x.pages.some((p) => canAccessPage(access, p))).slice(0, 2)) {
     tasks.push((async () => {
@@ -1400,6 +1552,10 @@ export default async function handler(req) {
   }
   if (playbook) {
     systemContent += `\n\n[DASHBOARD PLAYBOOK]\n${playbook}\n[/DASHBOARD PLAYBOOK]`;
+  }
+  const schemaCtx = useDashboardCtx ? getRelevantSchemaContext(`${pageCtxTitle} ${intentQuery}`) : '';
+  if (schemaCtx) {
+    systemContent += `\n\n[RAW SHEET SCHEMA & PPC GLOSSARY]\n${schemaCtx}\n[/RAW SHEET SCHEMA & PPC GLOSSARY]`;
   }
   if (pageCtxRaw || dataCtx.text) {
     const parts = [];
