@@ -3298,6 +3298,7 @@ function openInFrame(path, title, updateUrl){
     history.pushState(state, '', '/#/' + encodeURIComponent(path));
   }
 }
+window.__openInFrame = openInFrame;
 
 document.getElementById('homeBtn').addEventListener('click', function(){
   // hide frame and clear src
@@ -6918,11 +6919,30 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
           if (hb) hb.click();
           log.push('Opened Home');
           await new Promise(function (r) { setTimeout(r, 400); });
-        } else if (typeof openInFrame === 'function') {
-          openInFrame(a.page, a.title || a.page, true);
-          log.push('Opened ' + (a.title || a.page));
-          await waitForFrameLoad(4800);
-          needsReread = true;
+        } else {
+          var curSrc = (frameEl && frameEl.getAttribute('src')) || '';
+          var alreadyOpen = frameEl && curSrc && (curSrc.toLowerCase() === a.page.toLowerCase() || curSrc.toLowerCase().endsWith('/' + a.page.toLowerCase()));
+          var fStage = document.getElementById('frameStage');
+          var isVisible = fStage && fStage.style.display === 'block';
+          if (alreadyOpen && isVisible) {
+            log.push('Already on ' + (a.title || a.page));
+          } else {
+            var opener = window.__openInFrame || (typeof openInFrame === 'function' ? openInFrame : null);
+            if (opener) {
+              opener(a.page, a.title || a.page, true);
+            } else if (frameEl && fStage) {
+              fStage.style.display = 'block';
+              var fBox = document.getElementById('frameBox');
+              if (fBox) fBox.classList.add('on');
+              var tw = document.querySelector('.top-wrapper');
+              if (tw) tw.classList.add('hidden-in-frame');
+              frameEl.src = a.page;
+              try { history.pushState({ path: a.page, title: a.title || '' }, '', '/#/' + encodeURIComponent(a.page)); } catch (e) {}
+            }
+            log.push('Opened ' + (a.title || a.page));
+            await waitForFrameLoad(5500);
+            needsReread = true;
+          }
         }
       } else if (a.type === 'click' && a.text && !BLOCKED_ACT_RE.test(a.text)) {
         var bundle = getActiveDocs();
