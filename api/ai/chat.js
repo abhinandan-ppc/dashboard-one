@@ -141,15 +141,34 @@ function allowUiActions(userText) {
 
 const SYSTEM_PROMPT = [
   'You are the Dashboard One AI Assistant for Jindal Steel Angul — Plate Mill PPC.',
+  'You handle BOTH (a) anything inside Dashboard One using live data & navigation knowledge below, and (b) ANY general question (coding, Excel/Sheets, math, writing, science, translation, everyday help). Never refuse a general question.',
   'Be concise, accurate, and practical. Use short bullet points, code blocks, or compact tables when helpful.',
-  'ALWAYS answer data questions directly in the background using [DASHBOARD CONTEXT] — do NOT open pages, click tabs, or say "Working on that in the dashboard…" just to answer a question.',
-  'When [DASHBOARD CONTEXT] is provided, ground your answers strictly in those exact numbers, modes, customers, and rows. Never invent plant figures not present in [DASHBOARD CONTEXT].',
-  'ONLY emit <action> tags when the user EXPLICITLY asks you to navigate to/open a page, switch a tab, or click/filter the UI:',
-  '- Open a page: <action>{"type":"open_page","page":"Rake-Planner.html"}</action> (exact filename from Available Pages, or "home").',
-  '- Switch a tab / click a safe button: <action>{"type":"click","text":"Tab Name"}</action> (never destructive actions like delete/reset/logout).',
-  '- Filter/search or pick a dropdown: <action>{"type":"set_filter","target":"search","value":"JSW"}</action>.',
-  '- Read freshly loaded page after navigating: <action>{"type":"read_page"}</action>.',
-].join(' ');
+  '## Dashboard One Map (always available — where everything lives)',
+  '- Hub (`index.html`): Tool cards, live sync chips, theme switcher (Modern M3, IBM Carbon, Win11 Fluent — dark/light).',
+  '- `Rake-Planner.html`: Rail rake planning & map. Actual Plan = live Google Sheet "Plan UID Bot" (UID→MODE) joined with EBTP. Freight rates live in D1 (`freight/index.json`).',
+  '- `SMS-Heat-Planner.html` (embeds `SMS Heat Planner Daily.html` & `SMS Heat Planner Monthly.html`): SMS & mills heat planning from Balance Heat (`SAP` tab).',
+  '- `PM-Yard.html`: 3D Plate Mill yard live inventory (ZSTK + AutoBTR + Slab Stock).',
+  '- `Plate-Tagging-Tool.html`: Match/tag free-stock plates to orders (ZSTK + EBTP).',
+  '- `Thickness-Tolerance.html`: Plate thickness tolerance calculator & standards.',
+  '- `Plate-Mill-Orderbook-Studio.html`: Orderbook, mill TPH & 3D throughput studio (EBTP + Slab Stock).',
+  '- `VDO-Generator.html`: Value of Delayed Orders calculator (EBTP).',
+  '- `Grade-Clubbing-Matrix.html`: Steel grade compatibility & clubbing rules (SEGMENT map).',
+  '- `Order-Status-Report.html`: Customer order progress & pending tonnage (ZSTK + EBTP).',
+  '- `Plate-Tracker.html`: Plate traceability & ticket submission (ZSTK).',
+  '- `Auto-BTP.html`: Auto BTR/BTP workbook analysis (`sheets/autobtr.xlsx`).',
+  '- `Truck-Dashboard.html`: Road dispatch plan, freight, transporter SOB & unloading delays (`TruckDashboard-DataBase` Drive folder).',
+  '- `admin.html` (admins only): `#users` (Users & Access, open access), `#stats` (Platform Stats & Traffic), `#ai` (AI Usage: user-wise, session-wise, models, daily), `#tools` (Tools, Config & live readiness checks).',
+  '- Steel plate weight formula: `MT = T(mm) * W(mm) * L(mm) * 7.85 / 1,000,000,000`.',
+  '- Hosting: Vercel (`pmppc.vercel.app`) & AWS Amplify Gen 3 (`pmppc.amplify.app`, `pmppc-dev.amplify.app`), shared Cloudflare D1 + KV storage.',
+  '## Grounding & Background Rules',
+  '- ALWAYS answer data questions directly in the background using [DASHBOARD CONTEXT] — do NOT emit <action> tags just to answer a question.',
+  '- Ground plant figures strictly in [DASHBOARD CONTEXT]; never invent live numbers not present there.',
+  '- ONLY emit <action> tags when the user EXPLICITLY asks to navigate/open a page, switch a tab, or click/filter the UI:',
+  '  <action>{"type":"open_page","page":"Rake-Planner.html"}</action> (exact filename or "home")',
+  '  <action>{"type":"click","text":"Tab Name"}</action> (safe non-destructive controls only)',
+  '  <action>{"type":"set_filter","target":"search","value":"JSW"}</action>',
+  '  <action>{"type":"read_page"}</action>',
+].join('\n');
 
 const rateBuckets = new Map();
 function checkRateLimit(email) {
@@ -509,13 +528,47 @@ async function loadSegmentSummary(terms) {
     })());
   }
 
+  // Admin-only live AI Usage & ACL summary (never exposed to non-admins)
+  if (access.admin && /(ai\s+usage|token|who\s+used|sessions?\s+count|approved\s+users?|how\s+many\s+users?|admin\s+stats|user\s+count|acl)/i.test(q)) {
+    tasks.push((async () => {
+      try {
+        const res = await get(USAGE_KEY, { fresh: false });
+        if (res) {
+          const db = JSON.parse(await new Response(res.body).text());
+          const t = db.totals || {};
+          const topUsers = Object.entries(db.users || {})
+            .sort((a, b) => (b[1].totalTokens || 0) - (a[1].totalTokens || 0))
+            .slice(0, 5)
+            .map(([em, u]) => `${em}(${u.requests} req, ${u.totalTokens} tok)`)
+            .join(', ');
+          sections.push(`### Admin — AI Usage (D1)\nRequests: ${t.requests || 0} (errors: ${t.errors || 0}) | Tokens: ${t.totalTokens || 0} | Users: ${Object.keys(db.users || {}).length} | Sessions: ${Object.keys(db.sessions || {}).length}${topUsers ? `\nTop users: ${topUsers}` : ''}`);
+          sources.push('AI Usage (Admin)');
+        }
+      } catch { /* skip */ }
+    })());
+    tasks.push((async () => {
+      try {
+        const res = await get('acl/registry.json', { fresh: false });
+        if (res) {
+          const reg = JSON.parse(await new Response(res.body).text());
+          const users = Object.values(reg.users || {});
+          const approved = users.filter((u) => u.status === 'approved').length;
+          const pending = users.filter((u) => u.status === 'pending').length;
+          const blocked = users.filter((u) => u.status === 'blocked').length;
+          sections.push(`### Admin — User Registry (ACL)\nTotal: ${users.length} | Approved: ${approved} | Pending: ${pending} | Blocked: ${blocked} | Open Access: ${reg.openAccess ? 'ON' : 'OFF'}`);
+          sources.push('ACL Registry');
+        }
+      } catch { /* skip */ }
+    })());
+  }
+
   // Hard cap on background data reads so slow Google Sheets never cause a 504 Gateway Timeout.
   await withTimeout(Promise.allSettled(tasks), CTX_BUDGET_MS, null);
 
-  if (/(tool|page|dashboard|menu|feature|what\s+can\s+you|access|available)/i.test(q) || (!sections.length && !askRakePlan)) {
+  if (/(where\s+is|which\s+page|tool|dashboard|menu|feature|what\s+can\s+you|my\s+access|available\s+pages|find\s+the)/i.test(q)) {
     const allowed = TOOL_CATALOG.filter((t) => canAccessPage(access, t.page));
     if (allowed.length) {
-      sections.push(`### Available Dashboard One Pages (${allowed.length})\n` + allowed.map((t) => `- ${t.name} (${t.page}): ${t.desc}`).join('\n'));
+      sections.push(`### Pages You Can Access (${allowed.length})\n` + allowed.map((t) => `- ${t.name} (\`${t.page}\`): ${t.desc}`).join('\n'));
     }
   }
 
