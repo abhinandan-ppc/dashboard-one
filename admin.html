@@ -269,6 +269,40 @@ a { color: var(--primary); }
 .bulk-table td{padding:7px 12px;border-top:1px solid var(--br)}
 .bulk-table .ok{color:var(--good)}.bulk-table .bad{color:var(--bad)}.bulk-table .warn{color:var(--warn)}
 
+.admin-tabs{display:inline-flex;gap:6px;padding:5px;border-radius:var(--radius-pill);background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-border);margin-bottom:var(--admin-block-gap);flex-wrap:wrap}
+.admin-tab{padding:8px 16px;border-radius:var(--radius-pill);background:transparent;color:var(--tm);font-size:13px;font-weight:700;transition:background .15s,color .15s;display:inline-flex;align-items:center;gap:7px}
+.admin-tab:hover{color:var(--tx);background:rgba(148,163,184,0.12)}
+.admin-tab.active{background:var(--primary);color:var(--on-primary)}
+.stats-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:var(--admin-block-gap)}
+.stats-meta{font-size:12px;color:var(--tm);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block;box-shadow:0 0 0 3px rgba(74,222,128,0.18)}
+.live-dot.paused{background:var(--warn);box-shadow:none}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:var(--admin-block-gap);margin-bottom:var(--admin-block-gap)}
+.ep-list{display:flex;flex-direction:column;gap:10px}
+.ep-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--br);background:var(--input-bg)}
+.ep-name{font-size:13px;font-weight:700;color:var(--tx);display:flex;align-items:center;gap:8px;min-width:0}
+.ep-name a{color:var(--tx);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ep-name a:hover{color:var(--primary)}
+.ep-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.ep-dot.up{background:var(--good)}.ep-dot.down{background:var(--bad)}
+.ep-sub{font-size:11.5px;color:var(--tm);grid-column:1 / 2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ep-right{grid-row:1 / 3;grid-column:2 / 3;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.ep-lat{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.ep-code{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--br);color:var(--tm)}
+.ep-code.up{color:var(--good);border-color:rgba(74,222,128,0.35)}.ep-code.down{color:var(--bad);border-color:rgba(248,113,113,0.4)}
+.lat-bar{width:84px;height:5px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden}
+.lat-fill{height:100%;border-radius:999px;background:var(--good)}
+.lat-fill.mid{background:var(--warn)}.lat-fill.slow{background:var(--bad)}
+.quota-bar{width:100%;height:7px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;margin-top:5px}
+.quota-fill{height:100%;border-radius:999px;background:var(--primary)}
+.kv-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+.kv-table th{text-align:left;padding:6px 8px;font-size:10.5px;text-transform:uppercase;color:var(--tm);border-bottom:1px solid var(--br)}
+.kv-table td{padding:6px 8px;border-bottom:1px solid var(--br);font-variant-numeric:tabular-nums;word-break:break-word}
+.kv-table tr:last-child td{border-bottom:none}
+.pill-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.free-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;color:var(--good);border:1px solid rgba(74,222,128,0.35);background:rgba(74,222,128,0.08)}
+.hint-box{margin-top:10px;padding:10px 12px;border-radius:var(--radius-sm);border:1px dashed var(--glass-border);font-size:12px;color:var(--tm);line-height:1.55}
+
 </style>
 </head>
 <body class="page-admin">
@@ -298,6 +332,12 @@ a { color: var(--primary); }
 
   <div id="bannerHost"></div>
 
+  <div class="admin-tabs" role="tablist" aria-label="Admin sections">
+    <button type="button" class="admin-tab active" role="tab" id="tabBtnUsers" aria-selected="true" aria-controls="tabPanelUsers">Users &amp; Access</button>
+    <button type="button" class="admin-tab" role="tab" id="tabBtnStats" aria-selected="false" aria-controls="tabPanelStats">Platform Stats &amp; Traffic</button>
+  </div>
+
+  <div id="tabPanelUsers" role="tabpanel" aria-labelledby="tabBtnUsers">
   <div class="panel" id="openAccessPanel">
     <h2>Open access for all jindalsteel.in employees</h2>
     <label class="switch-chip"><input type="checkbox" id="openAccessToggle"> Allow every @jindalsteel.in employee to use all pages</label>
@@ -375,6 +415,57 @@ a { color: var(--primary); }
   </div>
 
   <div style="margin-top:var(--admin-block-gap);margin-bottom:8px;color:var(--tm);font-size:11.5px;text-align:center;font-family:'JetBrains Mono',monospace">User &amp; Access Management · self-contained offline tool</div>
+  </div>
+
+  <div id="tabPanelStats" role="tabpanel" aria-labelledby="tabBtnStats" style="display:none">
+    <div class="stats-toolbar">
+      <div class="stats-meta">
+        <span class="live-dot" id="statsLiveDot"></span>
+        <span id="statsRefreshMeta">Live · refreshing in 30s</span>
+        <span class="free-badge">$0.00 Free Telemetry</span>
+        <span id="statsUpdatedAt" style="font-size:11.5px"></span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn" id="statsPauseBtn">Pause</button>
+        <button type="button" class="btn primary" id="statsRefreshBtn">Refresh now</button>
+      </div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat"><div class="num" id="stSitesUp">—</div><div class="lbl">Endpoints online</div></div>
+      <div class="stat"><div class="num" id="stAvgLat">—</div><div class="lbl">Avg latency</div></div>
+      <div class="stat"><div class="num" id="stUsersActive">—</div><div class="lbl">Active 24h / Total</div></div>
+      <div class="stat"><div class="num" id="stStorageUsed">—</div><div class="lbl">CF D1 + KV used</div></div>
+      <div class="stat"><div class="num" id="stHost" style="font-size:16px">—</div><div class="lbl">Serving host</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Live Endpoints &amp; Latency (Cloudflare · Vercel · AWS Amplify)</h2>
+      <div class="ep-list" id="stEndpoints"><div class="sub">Open this tab to run live zero-cost health checks…</div></div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="panel" style="margin-bottom:0">
+        <h2>Cloudflare D1 + KV Storage &amp; Traffic</h2>
+        <div id="stCloudflare"><div class="sub">Loading…</div></div>
+      </div>
+      <div class="panel" style="margin-bottom:0">
+        <h2>AWS Amplify (ap-south-1)</h2>
+        <div id="stAmplify"><div class="sub">Loading…</div></div>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="panel" style="margin-bottom:0">
+        <h2>Vercel (Hobby · Free)</h2>
+        <div id="stVercel"><div class="sub">Loading…</div></div>
+      </div>
+      <div class="panel" style="margin-bottom:0">
+        <h2>Users &amp; Access Snapshot</h2>
+        <div id="stUsers"><div class="sub">Loading…</div></div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -1081,6 +1172,229 @@ document.getElementById('searchInput').addEventListener('input', function(){
 })();
 
 refresh();
+</script>
+<script>
+// Platform Stats & Traffic tab — 100% free telemetry (no paid CloudWatch metrics, no log ingestion).
+(function () {
+  var btnUsers = document.getElementById('tabBtnUsers');
+  var btnStats = document.getElementById('tabBtnStats');
+  var panelUsers = document.getElementById('tabPanelUsers');
+  var panelStats = document.getElementById('tabPanelStats');
+  if (!btnUsers || !btnStats || !panelUsers || !panelStats) return;
+
+  var timer = null;
+  var countdown = 30;
+  var paused = false;
+  var loadedOnce = false;
+  var loading = false;
+
+  function escS(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function fmtBytes(b) {
+    b = Number(b) || 0;
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+    return (b / 1048576).toFixed(2) + ' MB';
+  }
+  function fmtAge(ts) {
+    if (!ts) return '—';
+    var ms = typeof ts === 'number' ? ts : Date.parse(ts);
+    if (!isFinite(ms)) return '—';
+    var s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (s < 60) return s + 's ago';
+    if (s < 3600) return Math.floor(s / 60) + 'm ago';
+    if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+    return Math.floor(s / 86400) + 'd ago';
+  }
+  function latClass(ms) { return ms < 400 ? '' : (ms < 1200 ? 'mid' : 'slow'); }
+  function pct(val, max) { return Math.max(0, Math.min(100, max > 0 ? (val / max) * 100 : 0)); }
+
+  function setTab(which, updateHash) {
+    var isStats = which === 'stats';
+    btnUsers.classList.toggle('active', !isStats);
+    btnStats.classList.toggle('active', isStats);
+    btnUsers.setAttribute('aria-selected', String(!isStats));
+    btnStats.setAttribute('aria-selected', String(isStats));
+    panelUsers.style.display = isStats ? 'none' : '';
+    panelStats.style.display = isStats ? '' : 'none';
+    if (updateHash) {
+      try { history.replaceState(null, '', isStats ? '#stats' : window.location.pathname + window.location.search); } catch (e) {}
+    }
+    if (isStats) {
+      if (!loadedOnce) loadStats(false);
+      startTimer();
+    } else {
+      stopTimer();
+    }
+  }
+
+  function updateCountdown() {
+    var dot = document.getElementById('statsLiveDot');
+    var lbl = document.getElementById('statsRefreshMeta');
+    if (dot) dot.classList.toggle('paused', paused);
+    if (lbl) lbl.textContent = paused ? 'Auto-refresh paused' : 'Live · refreshing in ' + countdown + 's';
+  }
+  function stopTimer() {
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+  function startTimer() {
+    stopTimer();
+    countdown = 30;
+    updateCountdown();
+    timer = setInterval(function () {
+      if (paused || document.visibilityState !== 'visible' || panelStats.style.display === 'none') return;
+      countdown -= 1;
+      if (countdown <= 0) {
+        countdown = 30;
+        loadStats(false);
+      }
+      updateCountdown();
+    }, 1000);
+  }
+
+  function renderStats(d) {
+    var eps = d.endpoints || [];
+    var upCount = eps.filter(function (e) { return e.up; }).length;
+    var avgLat = eps.length ? Math.round(eps.reduce(function (s, e) { return s + (e.latencyMs || 0); }, 0) / eps.length) : 0;
+    var st = (d.cloudflare && d.cloudflare.storage) || {};
+    var cfBytes = ((st.d1 && st.d1.bytes) || 0) + ((st.kv && st.kv.bytes) || 0);
+    var users = d.users || {};
+
+    document.getElementById('stSitesUp').textContent = upCount + ' / ' + eps.length;
+    document.getElementById('stAvgLat').textContent = avgLat + ' ms';
+    document.getElementById('stUsersActive').textContent = (users.active24h || 0) + ' / ' + (users.total || 0);
+    document.getElementById('stStorageUsed').textContent = st.ok ? fmtBytes(cfBytes) : '—';
+    document.getElementById('stHost').textContent = (d.runtime && d.runtime.host) || '—';
+    document.getElementById('statsUpdatedAt').textContent = 'Updated ' + new Date(d.generatedAt || Date.now()).toLocaleTimeString() + (d.cached ? ' (cached)' : '');
+
+    var epHtml = eps.map(function (e) {
+      var barPct = Math.min(100, Math.round(((e.latencyMs || 0) / 1800) * 100));
+      var cls = e.up ? 'up' : 'down';
+      return '<div class="ep-row">' +
+        '<div class="ep-name"><span class="ep-dot ' + cls + '"></span><a href="' + escS(e.url) + '" target="_blank" rel="noopener">' + escS(e.label) + '</a></div>' +
+        '<div class="ep-sub">' + escS(e.platform) + ' · ' + escS(e.env) + ' · ' + escS(e.edge || e.error || '') + '</div>' +
+        '<div class="ep-right">' +
+          '<span class="ep-code ' + cls + '">' + (e.status ? 'HTTP ' + e.status : 'ERR') + '</span>' +
+          '<span class="ep-lat">' + (e.latencyMs || 0) + ' ms</span>' +
+          '<div class="lat-bar"><div class="lat-fill ' + latClass(e.latencyMs || 0) + '" style="width:' + Math.max(6, barPct) + '%"></div></div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    document.getElementById('stEndpoints').innerHTML = epHtml || '<div class="sub">No endpoints configured.</div>';
+
+    var cfHtml = '';
+    if (!st.ok) {
+      cfHtml += '<div class="sub" style="color:var(--bad)">Cloudflare storage unavailable: ' + escS(st.error || 'unknown') + '</div>';
+    } else {
+      var d1Pct = pct(st.d1.bytes, st.d1.freeLimitBytes);
+      var kvPct = pct(st.kv.keys, st.kv.freeLimitKeys);
+      cfHtml += '<div class="sub">Worker round-trip: <b>' + st.latencyMs + ' ms</b> · D1 rows: <b>' + st.d1.rows + '</b> (' + fmtBytes(st.d1.bytes) + ' / 5 GB free)</div>' +
+        '<div class="quota-bar"><div class="quota-fill" style="width:' + Math.max(1, d1Pct) + '%"></div></div>' +
+        '<div class="sub" style="margin-top:10px">KV snapshots: <b>' + st.kv.keys + ' keys</b> · ' + fmtBytes(st.kv.bytes) + '</div>' +
+        '<div class="quota-bar"><div class="quota-fill" style="width:' + Math.max(1, kvPct) + '%"></div></div>';
+      var rowsHtml = (st.d1.items || []).map(function (r) {
+        return '<tr><td>D1</td><td>' + escS(r.key) + '</td><td>' + fmtBytes(r.size) + '</td><td>' + escS(fmtAge(r.updatedAt)) + '</td></tr>';
+      }).join('') + (st.kv.items || []).map(function (b) {
+        return '<tr><td>KV</td><td>' + escS(b.key) + '</td><td>' + fmtBytes(b.size) + '</td><td>' + escS(fmtAge(b.updatedAt)) + '</td></tr>';
+      }).join('');
+      if (rowsHtml) {
+        cfHtml += '<table class="kv-table"><thead><tr><th>Store</th><th>Key</th><th>Size</th><th>Updated</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>';
+      }
+    }
+    var an = d.cloudflare && d.cloudflare.analytics;
+    if (an && an.configured && an.ok) {
+      var wRows = (an.workers || []).map(function (w) {
+        return '<tr><td>' + escS(w.name) + '</td><td>' + w.requests.toLocaleString() + '</td><td>' + w.errors.toLocaleString() + '</td><td>' + w.subrequests.toLocaleString() + '</td></tr>';
+      }).join('');
+      cfHtml += '<div class="section-label" style="margin-top:14px">24h Traffic (Cloudflare GraphQL · Free)</div>' +
+        '<table class="kv-table"><thead><tr><th>Worker</th><th>Requests</th><th>Errors</th><th>Subreq</th></tr></thead><tbody>' + wRows + '</tbody></table>' +
+        '<div class="sub" style="margin-top:6px">D1 24h: <b>' + an.d1.readQueries + '</b> reads / <b>' + an.d1.writeQueries + '</b> writes · KV 24h: ' +
+        escS(Object.keys(an.kv || {}).map(function (k) { return k + '=' + an.kv[k]; }).join(', ') || '0 ops') + '</div>';
+    } else if (an && an.configured && !an.ok) {
+      cfHtml += '<div class="hint-box">Cloudflare GraphQL error: ' + escS(an.error || 'failed') + '</div>';
+    } else {
+      cfHtml += '<div class="hint-box">Optional ($0.00): add read-only <code>CF_API_TOKEN</code> (Account Analytics: Read) + <code>CF_ACCOUNT_ID</code> to unlock 24h Worker requests, errors, D1 &amp; KV op counts.</div>';
+    }
+    document.getElementById('stCloudflare').innerHTML = cfHtml;
+
+    var amp = d.amplify || {};
+    var ampRows = (amp.apps || []).map(function (a) {
+      return '<tr><td><a href="' + escS(a.url) + '" target="_blank" rel="noopener">' + escS(a.name) + '</a></td><td>' + escS(a.branch) + '</td><td><a href="' + escS(a.consoleUrl) + '" target="_blank" rel="noopener">Console ↗</a></td></tr>';
+    }).join('');
+    document.getElementById('stAmplify').innerHTML =
+      '<div class="sub">Region: <b>' + escS(amp.region || 'ap-south-1') + '</b> · Plan: <b>' + escS(amp.plan || 'Basic (free)') + '</b> · Paid CloudWatch metrics: <b>Off ($0.00)</b></div>' +
+      '<table class="kv-table"><thead><tr><th>App</th><th>Branch</th><th>AWS Console</th></tr></thead><tbody>' + ampRows + '</tbody></table>' +
+      '<div class="sub" style="margin-top:8px">Served right now by: <b>' + escS(d.runtime.host) + '</b> (' + escS(d.runtime.appName) + ' · ' + escS(d.runtime.env) + (d.runtime.deploymentId ? ' · ' + escS(d.runtime.deploymentId) : '') + ')</div>' +
+      '<div class="pill-row"><a class="btn" href="' + escS(amp.billingUrl || 'https://settings.aws.amazon.com/billing') + '" target="_blank" rel="noopener">AWS Spend Limit ↗</a></div>';
+
+    var v = d.vercel || {};
+    var vHtml = '<div class="sub">Plan: <b>' + escS(v.plan || 'hobby') + ' (free)</b> · Raw Web Analytics API requires Pro, so traffic checks run via free live probes above.</div>';
+    if (v.configured && v.ok) {
+      var vRows = (v.deployments || []).map(function (x) {
+        return '<tr><td>' + escS(x.target) + '</td><td>' + escS(x.branch) + '</td><td>' + escS(x.state) + '</td><td>' + escS(fmtAge(x.createdAt)) + '</td></tr>';
+      }).join('');
+      vHtml += '<table class="kv-table"><thead><tr><th>Env</th><th>Branch</th><th>State</th><th>Age</th></tr></thead><tbody>' + vRows + '</tbody></table>';
+    } else if (v.configured && !v.ok) {
+      vHtml += '<div class="hint-box">Vercel API error: ' + escS(v.error || 'failed') + '</div>';
+    } else {
+      vHtml += '<div class="hint-box">Optional ($0.00): add read-only <code>VERCEL_API_TOKEN</code> to display recent deployment history here.</div>';
+    }
+    vHtml += '<div class="pill-row"><a class="btn" href="' + escS((d.links && d.links.vercel) || 'https://vercel.com') + '" target="_blank" rel="noopener">Vercel Dashboard ↗</a>' +
+      '<a class="btn" href="' + escS((d.links && d.links.cloudflare) || 'https://dash.cloudflare.com') + '" target="_blank" rel="noopener">Cloudflare Dashboard ↗</a></div>';
+    document.getElementById('stVercel').innerHTML = vHtml;
+
+    document.getElementById('stUsers').innerHTML =
+      '<div class="sub">Open access: <b>' + (users.openAccess ? 'ON' : 'OFF') + '</b> · Primary admins: <b>' + (users.primaryAdmins || 0) + '</b> · Promoted admins: <b>' + (users.promotedAdmins || 0) + '</b></div>' +
+      '<table class="kv-table"><thead><tr><th>Metric</th><th>Count</th></tr></thead><tbody>' +
+      '<tr><td>Approved</td><td>' + (users.approved || 0) + '</td></tr>' +
+      '<tr><td>Pending</td><td>' + (users.pending || 0) + '</td></tr>' +
+      '<tr><td>Blocked</td><td>' + (users.blocked || 0) + '</td></tr>' +
+      '<tr><td>Dev access granted</td><td>' + (users.devAccess || 0) + '</td></tr>' +
+      '<tr><td>Active (last 24h / 7d)</td><td>' + (users.active24h || 0) + ' / ' + (users.active7d || 0) + '</td></tr>' +
+      '</tbody></table>';
+  }
+
+  async function loadStats(force) {
+    if (loading) return;
+    loading = true;
+    var btn = document.getElementById('statsRefreshBtn');
+    if (btn) btn.disabled = true;
+    try {
+      var res = await fetch('/api/admin/stats' + (force ? '?force=1' : ''), { cache: 'no-store' });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      loadedOnce = true;
+      renderStats(data);
+    } catch (e) {
+      var target = document.getElementById('stEndpoints');
+      if (target) target.innerHTML = '<div class="sub" style="color:var(--bad)">Failed to load platform stats: ' + escS(e.message) + '</div>';
+    } finally {
+      loading = false;
+      if (btn) btn.disabled = false;
+      countdown = 30;
+      updateCountdown();
+    }
+  }
+
+  btnUsers.addEventListener('click', function () { setTab('users', true); });
+  btnStats.addEventListener('click', function () { setTab('stats', true); });
+  document.getElementById('statsRefreshBtn').addEventListener('click', function () { loadStats(true); });
+  document.getElementById('statsPauseBtn').addEventListener('click', function () {
+    paused = !paused;
+    this.textContent = paused ? 'Resume' : 'Pause';
+    updateCountdown();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && panelStats.style.display !== 'none' && !paused) {
+      countdown = Math.min(countdown, 5);
+      updateCountdown();
+    }
+  });
+  if (window.location.hash === '#stats') setTab('stats', false);
+})();
 </script>
 <script src="public/js/glow.js"></script>
 <script src="public/js/card-tilt.js"></script>
