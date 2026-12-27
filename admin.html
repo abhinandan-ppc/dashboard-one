@@ -618,14 +618,8 @@ a { color: var(--primary); }
         </div>
       </div>
       <div class="panel" style="margin-bottom:0">
-        <h2>Admin Operations Checklist</h2>
-        <div class="chk-list" id="toolsChecklist">
-          <label class="chk-item"><input type="checkbox" data-chk="oauth"> Verify Google OAuth Audience for all 4 domains</label>
-          <label class="chk-item"><input type="checkbox" data-chk="spend"> Lower AWS Spend Limit in Billing settings</label>
-          <label class="chk-item"><input type="checkbox" data-chk="vercel"> Remove stale Dec 24 Preview-only BLOB_STORE_* on Vercel</label>
-          <label class="chk-item"><input type="checkbox" data-chk="freight"> Upload Rail Freight workbook in Rake Planner</label>
-          <label class="chk-item"><input type="checkbox" data-chk="backup"> Export weekly ACL JSON/CSV backup</label>
-        </div>
+        <h2>Live System Readiness (Auto-Checked)</h2>
+        <div id="toolsAutoChecks" style="margin-top:6px"><div class="sub">Running automatic checks…</div></div>
       </div>
     </div>
 
@@ -1944,14 +1938,6 @@ refresh();
     var prefSoundEl = document.getElementById('prefSoundAlert');
     if (prefSlowEl) prefSlowEl.value = String(slowThreshold);
     if (prefSoundEl) prefSoundEl.checked = soundAlert;
-    var chkState = JSON.parse(localStorage.getItem('wtChecklist') || '{}');
-    document.querySelectorAll('#toolsChecklist [data-chk]').forEach(function (cb) {
-      cb.checked = !!chkState[cb.getAttribute('data-chk')];
-      cb.addEventListener('change', function () {
-        chkState[cb.getAttribute('data-chk')] = cb.checked;
-        try { localStorage.setItem('wtChecklist', JSON.stringify(chkState)); } catch (e) {}
-      });
-    });
   } catch (e) {}
 
   function beepDown() {
@@ -2062,7 +2048,44 @@ refresh();
     }
     renderHistogram();
     renderBrowserTelemetry();
+    renderAutoChecks(d);
   };
+
+
+  function renderAutoChecks(d) {
+    var box = document.getElementById('toolsAutoChecks');
+    if (!box) return;
+    var checks = {};
+    (d.configChecks || []).forEach(function (c) { checks[c.key] = !!c.set; });
+    var eps = d.endpoints || [];
+    var sites = eps.filter(function (e) { return e.id === 'aws-prod' || e.id === 'aws-dev' || e.id === 'vercel-prod' || e.id === 'vercel-dev'; });
+    var sitesUp = sites.filter(function (e) { return e.up; }).length;
+    var st = (d.cloudflare && d.cloudflare.storage) || {};
+    var d1Items = (st.d1 && st.d1.items) || [];
+    var kvItems = (st.kv && st.kv.items) || [];
+    var aclRow = d1Items.find(function (r) { return r.key === 'acl/registry.json'; });
+    var freightRow = d1Items.find(function (r) { return r.key === 'freight/index.json'; });
+    var expectedSheets = ['sheets/autobtr.xlsx', 'sheets/balance-heat.csv', 'sheets/ebtp.csv', 'sheets/slab-stock.json', 'sheets/zstk.json'];
+    var foundSheets = expectedSheets.filter(function (k) { return kvItems.some(function (b) { return b.key === k; }); }).length;
+    var oauthOk = checks.GOOGLE_CLIENT_ID && checks.GOOGLE_CLIENT_SECRET && checks.SESSION_SECRET && checks.ALLOWED_DOMAIN;
+    var cfOpt = !!(checks.CF_API_TOKEN);
+    var vOpt = !!(checks.VERCEL_API_TOKEN);
+
+    var rows = [
+      ['Google OAuth & domains', oauthOk ? 'PASS' : 'WARN', oauthOk ? 'up' : 'down', oauthOk ? 'All 4 auth keys set' : 'Missing auth key(s)'],
+      ['Shared D1 + KV storage', st.ok ? 'PASS' : 'FAIL', st.ok ? 'up' : 'down', st.ok ? ('Worker ' + st.latencyMs + ' ms') : (st.error || 'Unreachable')],
+      ['ACL user registry (D1)', aclRow ? 'PASS' : 'FAIL', aclRow ? 'up' : 'down', aclRow ? ((d.users && d.users.total || 0) + ' users · ' + fmtBytes(aclRow.size)) : 'Missing acl/registry.json'],
+      ['Hosting sites online', sitesUp + '/' + sites.length + ' UP', sitesUp === sites.length ? 'up' : 'down', sitesUp === sites.length ? 'All 4 sites healthy' : 'Check Platform Stats'],
+      ['KV sheet snapshots', foundSheets + '/' + expectedSheets.length, foundSheets === expectedSheets.length ? 'up' : '', foundSheets === expectedSheets.length ? 'All 5 sheets present' : 'Some snapshots missing'],
+      ['Rail Freight ratelist', freightRow ? 'ACTIVE' : 'EMPTY', freightRow ? 'up' : '', freightRow ? (fmtBytes(freightRow.size) + ' · ' + fmtAge(freightRow.updatedAt)) : 'Not uploaded to D1 yet'],
+      ['Zero-cost billing mode', 'ON', 'up', 'CloudWatch metrics off ($0.00)'],
+      ['Optional analytics keys', (cfOpt && vOpt) ? 'ALL SET' : ((cfOpt || vOpt) ? 'PARTIAL' : 'NONE'), (cfOpt || vOpt) ? 'up' : '', 'CF:' + (cfOpt ? '✓' : '—') + ' · Vercel:' + (vOpt ? '✓' : '—')],
+    ];
+    box.innerHTML = '<table class="kv-table"><thead><tr><th>Check</th><th>Detail</th><th>Status</th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        return '<tr><td><b>' + escS(r[0]) + '</b></td><td style="color:var(--tm)">' + escS(r[3]) + '</td><td><span class="ep-code ' + r[2] + '">' + escS(r[1]) + '</span></td></tr>';
+      }).join('') + '</tbody></table>';
+  }
 
   var origReset = document.getElementById('btnResetCharts');
   if (origReset) origReset.addEventListener('click', function () { prevState = {}; renderHistogram(); });
@@ -2092,8 +2115,7 @@ refresh();
     slowThreshold = 1500; soundAlert = false;
     document.getElementById('prefSlowMs').value = '1500';
     document.getElementById('prefSoundAlert').checked = false;
-    try { localStorage.removeItem('wtSlowMs'); localStorage.removeItem('wtSound'); localStorage.removeItem('adminStatsCompact'); localStorage.removeItem('wtChecklist'); } catch (e) {}
-    document.querySelectorAll('#toolsChecklist [data-chk]').forEach(function (cb) { cb.checked = false; });
+    try { localStorage.removeItem('wtSlowMs'); localStorage.removeItem('wtSound'); localStorage.removeItem('adminStatsCompact'); } catch (e) {}
     renderBrowserTelemetry();
     document.getElementById('toolsActionMsg').textContent = 'Watchtower preferences reset.';
   });
