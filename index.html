@@ -5799,9 +5799,21 @@ html body #aiChatDrawer button.ai-code-cp:hover { background: var(--cg-hover) !i
 #aiChatDrawer .ai-codewrap pre code { padding: 0; background: transparent; font-size: inherit; }
 
 #aiChatDrawer .ai-msg-err {
-  flex: 1; min-width: 0; padding: 10px 13px; border-radius: var(--cg-r-bubble);
-  background: var(--cg-err-bg); border: 1px solid var(--cg-err-bdr); color: var(--cg-err-tx); font: 400 13px/1.5 var(--cg-font);
+  flex: 1; min-width: 0; padding: 11px 14px; border-radius: var(--cg-r-bubble);
+  background: var(--cg-err-bg); border: 1px solid var(--cg-err-bdr); color: var(--cg-err-tx);
+  font: 400 13px/1.5 var(--cg-font);
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
 }
+html body #aiChatDrawer button.ai-retry-btn {
+  display: inline-flex !important; align-items: center !important; gap: 5px !important;
+  width: auto !important; min-height: 28px !important; height: 28px !important;
+  padding: 0 11px !important; border-radius: var(--cg-r-btn) !important;
+  border: 1px solid var(--cg-err-bdr) !important; background: var(--cg-surface) !important;
+  color: var(--cg-tx) !important; font: 600 11.5px/1 var(--cg-font) !important;
+  box-shadow: none !important; cursor: pointer; transform: none !important; outline: none !important;
+  white-space: nowrap !important; flex-shrink: 0;
+}
+html body #aiChatDrawer button.ai-retry-btn:hover { background: var(--cg-hover) !important; transform: none !important; }
 #aiChatDrawer .ai-msg-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; font: 400 11px/1.3 var(--cg-font); color: var(--cg-tx-sub); }
 html body #aiChatDrawer button.ai-copy {
   display: inline-flex !important; align-items: center !important; gap: 4px !important;
@@ -5817,11 +5829,23 @@ html body #aiChatDrawer button.ai-copy:hover { background: var(--cg-hover) !impo
   border: 1px solid var(--cg-bdr); background: var(--cg-surface); color: var(--cg-tx-sub); font: 500 10px/1.2 var(--cg-font);
 }
 
-#aiChatDrawer .ai-thinking { display: inline-flex; align-items: center; gap: 5px; height: 26px; }
-#aiChatDrawer .ai-thinking i { width: 7px; height: 7px; border-radius: 50%; background: var(--cg-tx-sub); animation: aiCgPulse 1.2s infinite ease-in-out; }
-#aiChatDrawer .ai-thinking i:nth-child(2) { animation-delay: 0.16s; }
-#aiChatDrawer .ai-thinking i:nth-child(3) { animation-delay: 0.32s; }
-@keyframes aiCgPulse { 0%, 80%, 100% { opacity: 0.28; transform: scale(0.8); } 40% { opacity: 0.95; transform: scale(1.05); } }
+/* Claude-style shimmering random thinking phrases */
+#aiChatDrawer .ai-thinking { display: inline-flex; align-items: center; gap: 8px; height: 26px; }
+#aiChatDrawer .ai-think-word {
+  font: 500 13.5px/1.2 var(--cg-font);
+  letter-spacing: -0.005em;
+  background: linear-gradient(90deg, var(--cg-tx-sub) 0%, var(--cg-tx) 45%, var(--cg-tx-sub) 90%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: aiShimmer 1.8s linear infinite, aiFadeWord 0.28s ease;
+}
+@keyframes aiShimmer { 0% { background-position: 180% 0; } 100% { background-position: -40% 0; } }
+@keyframes aiFadeWord { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  #aiChatDrawer .ai-think-word { animation: none; background: none; color: var(--cg-tx-sub); }
+}
 
 /* ── Composer with Pushed-Down Model Selector & Dashboard Context Chip ── */
 #aiChatDrawer .ai-form { padding: 6px 14px 12px; background: transparent; flex-shrink: 0; }
@@ -6155,6 +6179,49 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
   var checkedStatus = false;
   var loadedCloud = false;
   var busy = false;
+  var isAdminUser = false;
+  var FRIENDLY_ERR = "I couldn't respond just now — please tap Retry and I'll give it another shot.";
+  var THINK_WORDS = [
+    'Thinking through this…',
+    'Scanning the raw sheets…',
+    'Checking the numbers…',
+    'Crunching the tonnage…',
+    'Connecting the dots…',
+    'Pulling the latest rows…',
+    'Double-checking the math…',
+    'Sorting through the yard…',
+    'Reading between the rows…',
+    'Mapping this out…',
+    'Weighing the details…',
+    'Putting it together…',
+    'Almost there…',
+    'Polishing the answer…',
+  ];
+  var thinkTimer = null;
+  var thinkWord = THINK_WORDS[0];
+  function pickThinkWord(exclude) {
+    var next = THINK_WORDS[Math.floor(Math.random() * THINK_WORDS.length)];
+    if (next === exclude) next = THINK_WORDS[(THINK_WORDS.indexOf(next) + 1) % THINK_WORDS.length];
+    return next;
+  }
+  function startThinking() {
+    stopThinking();
+    thinkWord = pickThinkWord('');
+    thinkTimer = setInterval(function () {
+      if (!busy) { stopThinking(); return; }
+      thinkWord = pickThinkWord(thinkWord);
+      var el = msgsEl.querySelector('.ai-think-word');
+      if (el) {
+        el.textContent = thinkWord;
+        el.style.animation = 'none';
+        void el.offsetWidth;
+        el.style.animation = '';
+      }
+    }, 2500);
+  }
+  function stopThinking() {
+    if (thinkTimer) { clearInterval(thinkTimer); thinkTimer = null; }
+  }
 
   function genId() {
     return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('t-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7));
@@ -6835,7 +6902,7 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
         }).join('') + '</div>';
       }
       if (m.role === 'user') return '<div class="ai-row user">' + thumbs + (m.content ? '<div class="ai-msg-user">' + esc(m.content).replace(/\n/g, '<br>') + '</div>' : '') + '</div>';
-      if (m.error) return '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-msg-err">' + esc(m.content) + '</div></div>';
+      if (m.error) return '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-msg-err"><span>' + esc(m.content) + '</span><button type="button" class="ai-retry-btn" data-retry="' + i + '">↻ Retry</button></div></div>';
       var meta = [];
       if (m.modelLabel) meta.push(m.modelLabel);
       if (m.latencyMs) meta.push((m.latencyMs / 1000).toFixed(1) + 's');
@@ -6852,7 +6919,7 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
       return '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-msg-bot"><div>' + renderMd(m.content) + '</div>' +
         '<div class="ai-msg-meta"><button type="button" class="ai-copy" data-ci="' + i + '" title="Copy response">' + COPY_SVG + '<span>Copy</span></button>' +
         learnBadge + memBadge + actBadges + srcBadges + '<span>' + esc(meta.join(' · ') || 'Nemotron') + '</span></div></div></div>';
-    }).join('') + (busy ? '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-thinking" aria-label="Thinking"><i></i><i></i><i></i></div></div>' : '');
+    }).join('') + (busy ? '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-thinking" aria-live="polite"><span class="ai-think-word">' + esc(thinkWord) + '</span></div></div>' : '');
 
     msgsEl.querySelectorAll('[data-lb]').forEach(function (b) {
       b.addEventListener('click', function () { lightboxImg.src = this.getAttribute('data-lb') || ''; lightbox.classList.add('open'); });
@@ -6881,6 +6948,19 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
         input.value = prompt;
         updateSendState();
         sendMessage();
+      });
+    });
+    msgsEl.querySelectorAll('.ai-retry-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (busy) return;
+        var errIdx = Number(this.getAttribute('data-retry'));
+        var userIdx = errIdx - 1;
+        while (userIdx >= 0 && history[userIdx] && history[userIdx].role !== 'user') userIdx--;
+        if (userIdx < 0 || !history[userIdx]) return;
+        var retryMsg = history[userIdx];
+        history.splice(errIdx, 1);
+        history.splice(userIdx, 1);
+        sendMessage(retryMsg);
       });
     });
     msgsEl.scrollTop = msgsEl.scrollHeight;
@@ -6919,12 +6999,13 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
       var r = await fetch('/api/ai/chat', { cache: 'no-store' });
       var d = await r.json();
       if (r.status === 401) { statusDot.className = 'ai-dot warn'; menuStatus.textContent = 'Sign in to chat'; return; }
+      isAdminUser = Boolean(d.isAdmin);
       if (Array.isArray(d.models) && d.models.length) { models = d.models; renderModelMenu(); }
       if (d.configured) {
         statusDot.className = 'ai-dot ok';
-        menuStatus.textContent = (d.healthyModels || 8) + '/' + (d.totalModels || 8) + ' free models ready';
+        menuStatus.textContent = isAdminUser ? ((d.healthyModels || 8) + '/' + (d.totalModels || 8) + ' free models ready') : 'Ready to help';
         loadCloudHistory();
-      } else { statusDot.className = 'ai-dot warn'; menuStatus.textContent = 'Waiting for NVIDIA_API_KEY'; }
+      } else { statusDot.className = 'ai-dot warn'; menuStatus.textContent = isAdminUser ? 'Waiting for NVIDIA_API_KEY' : 'Temporarily unavailable'; }
     } catch (e) { statusDot.className = 'ai-dot warn'; menuStatus.textContent = 'Status unavailable'; }
   }
 
@@ -7010,7 +7091,7 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     try { return JSON.parse(txt); }
     catch (e) {
       var clean = String(txt || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-      return { error: res.status === 504 ? 'Server timed out (504). Retrying with a faster model…' : (clean || ('HTTP ' + res.status)), _nonJson: true };
+      return { error: isAdminUser ? (res.status === 504 ? 'Server timed out (504).' : (clean || ('HTTP ' + res.status))) : FRIENDLY_ERR, _nonJson: true };
     }
   }
 
@@ -7033,18 +7114,24 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     return { r: r, d: d };
   }
 
-  async function sendMessage() {
+  async function sendMessage(retryUserMsg) {
     if (busy) return;
-    var text = (input.value || '').trim();
-    if (!text && !pendingMedia.length) return;
-    var attached = pendingMedia.slice();
-    pendingMedia = []; drawPending();
-    input.value = ''; input.style.height = 'auto';
+    var userMsg;
+    if (retryUserMsg) {
+      userMsg = { role: 'user', content: retryUserMsg.content || '', media: Array.isArray(retryUserMsg.media) ? retryUserMsg.media.slice() : [], ts: Date.now() };
+    } else {
+      var text = (input.value || '').trim();
+      if (!text && !pendingMedia.length) return;
+      var attached = pendingMedia.slice();
+      pendingMedia = []; drawPending();
+      input.value = ''; input.style.height = 'auto';
+      userMsg = { role: 'user', content: text, media: attached, ts: Date.now() };
+    }
     var prevHistory = history.filter(function (m) { return !m.error; });
-    var userMsg = { role: 'user', content: text, media: attached, ts: Date.now() };
     var pageContext = readActivePageContext();
     history.push(userMsg);
-    busy = true; updateSendState(); draw();
+    busy = true; startThinking(); updateSendState(); draw();
+    var succeeded = false;
     try {
       var resp = await postChat({
         threadId: activeThreadId,
@@ -7110,13 +7197,16 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
       };
       threads = [tObj].concat(threads.filter(function (t) { return t.id !== activeThreadId; })).slice(0, 25);
       statusDot.className = 'ai-dot ok';
-      menuStatus.textContent = (d.visionUsed ? 'Vision · ' : '') + (d.healthyModels || 8) + '/' + (d.totalModels || 8) + ' ready · ' + (d.remaining ?? '') + ' left/min';
+      menuStatus.textContent = isAdminUser
+        ? ((d.visionUsed ? 'Vision · ' : '') + (d.healthyModels || 8) + '/' + (d.totalModels || 8) + ' ready · ' + (d.remaining ?? '') + ' left/min')
+        : 'Ready to help';
       if (d.cloud && d.cloud.synced) showSync(d.cloud);
+      succeeded = true;
     } catch (e) {
-      history.push({ role: 'assistant', error: true, content: e.message || 'Request failed.' });
+      history.push({ role: 'assistant', error: true, content: isAdminUser ? (e.message || 'Request failed.') : FRIENDLY_ERR });
     } finally {
-      if (userMsg.media) userMsg.media = userMsg.media.map(function (x) { return x.kind === 'image' ? { kind: 'image', name: x.name, thumb: x.thumb, size: x.size } : { kind: 'file', name: x.name, size: x.size, preview: x.preview }; });
-      busy = false; saveLocal(); updateHeaderTitle(); renderHistMenu(); draw(); updateSendState(); input.focus();
+      if (succeeded && userMsg.media) userMsg.media = userMsg.media.map(function (x) { return x.kind === 'image' ? { kind: 'image', name: x.name, thumb: x.thumb, size: x.size } : { kind: 'file', name: x.name, size: x.size, preview: x.preview }; });
+      busy = false; stopThinking(); saveLocal(); updateHeaderTitle(); renderHistMenu(); draw(); updateSendState(); input.focus();
     }
   }
 
