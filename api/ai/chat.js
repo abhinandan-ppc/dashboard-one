@@ -133,17 +133,22 @@ function extractActions(rawText) {
   return { text: clean, actions };
 }
 
+const NAV_INTENT_RE = /\b(open|go\s+to|navigate|launch|take\s+me\s+to|bring\s+up|switch\s+(?:to|tab)|click(?:\s+on)?|press|show\s+me\s+the\s+page|open\s+up|close\s+the\s+page|back\s+to\s+home|filter\s+(?:the\s+)?(?:page|table|view)|type\s+in(?:to)?)\b/i;
+
+function allowUiActions(userText) {
+  return NAV_INTENT_RE.test(String(userText || ''));
+}
+
 const SYSTEM_PROMPT = [
   'You are the Dashboard One AI Assistant for Jindal Steel Angul — Plate Mill PPC.',
   'Be concise, accurate, and practical. Use short bullet points, code blocks, or compact tables when helpful.',
-  'You can read live snapshots from the currently open dashboard page (including its tabs, controls, KPIs, and tables), the live Rake Planner actual plan (Plan UID Bot × EBTP), and authorized Dashboard One datasets provided in [DASHBOARD CONTEXT].',
+  'ALWAYS answer data questions directly in the background using [DASHBOARD CONTEXT] — do NOT open pages, click tabs, or say "Working on that in the dashboard…" just to answer a question.',
   'When [DASHBOARD CONTEXT] is provided, ground your answers strictly in those exact numbers, modes, customers, and rows. Never invent plant figures not present in [DASHBOARD CONTEXT].',
-  'You can ALSO INTERACT with any approved dashboard page by emitting one or more safe action tags at the END of your reply (the app runs them and automatically feeds you back the updated page state once):',
-  '- Open a page: <action>{"type":"open_page","page":"Rake-Planner.html"}</action> (use exact page filenames from Available Pages, or "home").',
-  '- Switch a tab / click a safe button: <action>{"type":"click","text":"Actual Plan"}</action> (never destructive actions like delete/reset/logout).',
+  'ONLY emit <action> tags when the user EXPLICITLY asks you to navigate to/open a page, switch a tab, or click/filter the UI:',
+  '- Open a page: <action>{"type":"open_page","page":"Rake-Planner.html"}</action> (exact filename from Available Pages, or "home").',
+  '- Switch a tab / click a safe button: <action>{"type":"click","text":"Tab Name"}</action> (never destructive actions like delete/reset/logout).',
   '- Filter/search or pick a dropdown: <action>{"type":"set_filter","target":"search","value":"JSW"}</action>.',
-  '- Read the freshly loaded page after changing views: <action>{"type":"read_page"}</action>.',
-  'Only emit <action> tags when the user asks you to open, navigate, switch tabs, filter, interact with, or inspect a live page that is not already in [DASHBOARD CONTEXT].',
+  '- Read freshly loaded page after navigating: <action>{"type":"read_page"}</action>.',
 ].join(' ');
 
 const rateBuckets = new Map();
@@ -956,8 +961,12 @@ export default async function handler(req) {
         st.errors += 1; st.until = Date.now() + 20_000; tried.push(`${shortLabel(model)} (empty)`); continue;
       }
       const parsedOut = extractActions(rawContent);
-      const content = parsedOut.text || (parsedOut.actions.length ? 'Working on that in the dashboard…' : rawContent);
-      const actions = parsedOut.actions;
+      // HARD GATE: never open pages / click UI unless user explicitly asked to navigate!
+      const actions = allowUiActions(lastUserText) ? parsedOut.actions : [];
+      const content = parsedOut.text || (actions.length ? 'Opening that for you…' : '');
+      if (!content) {
+        st.errors += 1; st.until = Date.now() + 15_000; tried.push(`${shortLabel(model)} (action-only)`); continue;
+      }
 
       st.uses += 1; st.lastUsed = Date.now(); st.until = 0;
       const latencyMs = Date.now() - start;
