@@ -5470,9 +5470,11 @@ html[data-theme-style="classic"] #aiModelMenu {
   --cg-r-menu: 0px; --cg-r-code: 0px;
 }
 
-/* Floating Action Button */
+/* Floating Action Button (aligned flush with --page-gutter) */
 html body #aiChatFab.ai-fab {
-  position: fixed !important; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
+  position: fixed !important;
+  right: max(var(--page-gutter, 24px), env(safe-area-inset-right));
+  bottom: max(var(--page-gutter, 24px), env(safe-area-inset-bottom));
   z-index: 1100; display: inline-flex !important; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px !important; height: 44px !important; padding: 0 16px !important;
   border-radius: var(--cg-r-btn) !important; border: 1px solid var(--cg-bdr-hi) !important;
@@ -5485,17 +5487,26 @@ html body #aiChatFab.ai-fab:active { transform: scale(0.97) !important; }
 html body #aiChatFab.ai-fab:focus-visible { outline: 2px solid var(--cg-bdr-hi) !important; outline-offset: 2px !important; }
 #aiChatFab svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 
-/* Drawer Shell */
+/* Drawer Shell (side margins match --page-gutter identically to header & dashboard grid) */
 #aiChatDrawer.ai-drawer {
-  position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: max(72px, calc(env(safe-area-inset-bottom) + 60px));
-  z-index: 1110; width: min(450px, calc(100vw - 24px)); height: min(680px, calc(100dvh - 100px));
+  position: fixed;
+  right: max(var(--page-gutter, 24px), env(safe-area-inset-right));
+  bottom: max(calc(var(--page-gutter, 24px) + 56px), calc(env(safe-area-inset-bottom) + 60px));
+  z-index: 1110;
+  width: min(450px, calc(100vw - 2 * var(--page-gutter, 24px)));
+  height: min(680px, calc(100dvh - var(--frame-top, 88px) - var(--page-gutter, 24px) - 70px));
   display: none; flex-direction: column; border-radius: var(--cg-r-drawer); border: 0;
   background: var(--cg-bg); backdrop-filter: var(--cg-blur); -webkit-backdrop-filter: var(--cg-blur);
   box-shadow: var(--cg-shadow); overflow: hidden; color: var(--cg-tx); font-family: var(--cg-font);
-  transition: width 0.2s cubic-bezier(.16, 1, .3, 1), height 0.2s cubic-bezier(.16, 1, .3, 1);
+  transition: left 0.2s cubic-bezier(.16, 1, .3, 1), width 0.2s cubic-bezier(.16, 1, .3, 1), height 0.2s cubic-bezier(.16, 1, .3, 1);
 }
 #aiChatDrawer.ai-drawer.open { display: flex; animation: aiCgIn 0.18s cubic-bezier(.16, 1, .3, 1); }
-#aiChatDrawer.ai-drawer.wide { width: min(840px, calc(100vw - 28px)); height: min(760px, calc(100dvh - 92px)); }
+#aiChatDrawer.ai-drawer.wide {
+  left: max(var(--page-gutter, 24px), env(safe-area-inset-left));
+  right: max(var(--page-gutter, 24px), env(safe-area-inset-right));
+  width: auto;
+  height: min(780px, calc(100dvh - var(--frame-top, 88px) - var(--page-gutter, 24px) - 70px));
+}
 #aiChatDrawer.ai-drawer.dragover::after {
   content: 'Drop images or CSV to attach'; position: absolute; inset: 8px; z-index: 40;
   display: flex; align-items: center; justify-content: center;
@@ -5866,8 +5877,14 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
 #aiLightbox.ai-lightbox.open { display: flex; }
 #aiLightbox.ai-lightbox img { max-width: min(92vw, 960px); max-height: 88vh; border-radius: 10px; background: #ffffff; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); object-fit: contain; }
 
-@media (max-width: 520px) {
-  #aiChatDrawer.ai-drawer, #aiChatDrawer.ai-drawer.wide { right: 8px; left: 8px; width: auto; bottom: 68px; height: min(78dvh, 620px); }
+@media (max-width: 640px) {
+  #aiChatDrawer.ai-drawer, #aiChatDrawer.ai-drawer.wide {
+    left: max(var(--page-gutter, 16px), env(safe-area-inset-left));
+    right: max(var(--page-gutter, 16px), env(safe-area-inset-right));
+    width: auto;
+    bottom: max(calc(var(--page-gutter, 16px) + 56px), calc(env(safe-area-inset-bottom) + 60px));
+    height: min(76dvh, 620px);
+  }
   html body #aiChatFab.ai-fab span { display: none; }
   html body #aiChatFab.ai-fab { padding: 0 14px !important; width: 44px !important; }
   #aiChatDrawer .ai-ctx-btn { max-width: 96px; }
@@ -6754,7 +6771,13 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     if (modelMenu.classList.contains('open')) positionMenu(modelMenu, modelBtn.closest('.ai-composer') || modelBtn, true);
   });
   document.getElementById('aiCloseBtn').addEventListener('click', function () { setOpen(false); });
-  document.getElementById('aiExpandBtn').addEventListener('click', function () { drawer.classList.toggle('wide'); });
+  document.getElementById('aiExpandBtn').addEventListener('click', function () {
+    drawer.classList.toggle('wide');
+    setTimeout(function () {
+      if (histMenu.classList.contains('open')) positionMenu(histMenu, histBtn, false);
+      if (modelMenu.classList.contains('open')) positionMenu(modelMenu, modelBtn.closest('.ai-composer') || modelBtn, true);
+    }, 220);
+  });
   document.getElementById('aiUploadBtn').addEventListener('click', function () { fileInput.click(); });
   fileInput.addEventListener('change', function () { addFiles(this.files); this.value = ''; });
   form.addEventListener('submit', function (e) { e.preventDefault(); sendMessage(); });
