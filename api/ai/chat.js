@@ -334,6 +334,88 @@ function checkRateLimit(email) {
   return { allowed: true, remaining: RATE_LIMIT - hits.length };
 }
 
+const thinkRateBuckets = new Map();
+function checkThinkRate(email) {
+  const now = Date.now();
+  const key = String(email || 'anon').toLowerCase();
+  const hits = (thinkRateBuckets.get(key) || []).filter((t) => now - t < 60_000);
+  if (hits.length >= 24) return false;
+  hits.push(now);
+  thinkRateBuckets.set(key, hits);
+  if (thinkRateBuckets.size > 500) {
+    for (const [k, arr] of thinkRateBuckets) {
+      if (!arr.length || now - arr[arr.length - 1] > 60_000) thinkRateBuckets.delete(k);
+    }
+  }
+  return true;
+}
+
+async function generateThinkPhrases(apiKey, { prompt, pageTitle, exclude, count }) {
+  const n = Math.min(10, Math.max(4, Number(count) || 8));
+  const exclList = (Array.isArray(exclude) ? exclude : []).map((s) => String(s || '').trim()).filter(Boolean).slice(-60);
+  const exclNorm = new Set(exclList.map((s) => s.toLowerCase().replace(/[….!?\s]+$/g, '').trim()));
+  const topic = String(prompt || '').replace(/\s+/g, ' ').trim().slice(0, 180) || 'a dashboard question';
+  const page = String(pageTitle || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+
+  const sys = [
+    'Write short, natural, human status lines shown while an AI colleague thinks.',
+    `Return ONLY ${n} unique lines, one per line — no numbering, no bullets, no quotes, no intro.`,
+    'Each line: 3 to 6 words, present participle or calm action phrase, ending with "…".',
+    'Match the specific topic naturally (creative, witty, warm, grounded — like Claude). Never robotic.',
+    exclList.length ? `Strictly DO NOT repeat or closely paraphrase any of: ${exclList.slice(-30).join(' | ')}` : '',
+  ].filter(Boolean).join('\n');
+
+  const userMsg = `User asked: "${topic}"${page ? `\nOpen page: ${page}` : ''}`;
+  const candidates = ['google/gemma-3-4b-it', 'google/gemma-3-12b-it'];
+
+  const attempts = candidates.map(async (model) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3200);
+    try {
+      const res = await fetch(NVIDIA_ENDPOINT, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'system', content: sys }, { role: 'user', content: userMsg }],
+          temperature: 0.98,
+          top_p: 0.95,
+          max_tokens: 180,
+          stream: false,
+        }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const raw = String(data?.choices?.[0]?.message?.content || '');
+      const out = [];
+      const seen = new Set(exclNorm);
+      for (const line of raw.split(/\r?\n/)) {
+        let s = line.replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '').replace(/^["'`]+|["'`]+$/g, '').trim();
+        if (!s || s.length < 6 || s.length > 62) continue;
+        const words = s.split(/\s+/);
+        if (words.length < 2 || words.length > 9) continue;
+        s = s.replace(/[.…]+$/, '') + '…';
+        const norm = s.toLowerCase().replace(/[….!?\s]+$/g, '').trim();
+        if (seen.has(norm)) continue;
+        seen.add(norm);
+        out.push(s);
+        if (out.length >= n) break;
+      }
+      if (!out.length) throw new Error('no phrases');
+      return out;
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
+  try {
+    return await Promise.any(attempts);
+  } catch {
+    return [];
+  }
+}
+
 function canAccessPage(access, page) {
   if (!access) return false;
   if (access.admin) return true;
@@ -1235,6 +1317,21 @@ export default async function handler(req) {
     }, 503);
   }
 
+  let body;
+  try { body = await req.json(); } catch { return reply({ error: 'Invalid JSON request body.' }, 400); }
+
+  // Lightweight AI-generated, non-repeating thinking phrases (separate quota, never pollutes history/usage)
+  if (body?.mode === 'think_phrases') {
+    if (!checkThinkRate(session.email)) return reply({ phrases: [] }, 200);
+    const phrases = await generateThinkPhrases(apiKey, {
+      prompt: body.prompt,
+      pageTitle: body.pageTitle,
+      exclude: body.exclude,
+      count: body.count,
+    });
+    return reply({ phrases }, 200);
+  }
+
   const rate = checkRateLimit(session.email);
   if (!rate.allowed) {
     return reply({
@@ -1242,9 +1339,6 @@ export default async function handler(req) {
       code: 'rate_limited',
     }, 429);
   }
-
-  let body;
-  try { body = await req.json(); } catch { return reply({ error: 'Invalid JSON request body.' }, 400); }
 
   // Admin-only manual teaching endpoint (from admin.html#ai)
   if (body?.addLesson?.rule) {

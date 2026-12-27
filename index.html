@@ -6028,21 +6028,85 @@ html body #aiChatDrawer button.ai-copy:hover { background: var(--cg-hover) !impo
   border: 1px solid var(--cg-bdr); background: var(--cg-surface); color: var(--cg-tx-sub); font: 500 10px/1.2 var(--cg-font);
 }
 
-/* Claude-style shimmering random thinking phrases */
-#aiChatDrawer .ai-thinking { display: inline-flex; align-items: center; gap: 8px; height: 26px; }
+@property --ai-orb-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+/* Animated Thinking State — Exact 0px midline alignment, orbital halo, harmonic wave, shimmer & progress beam */
+#aiChatDrawer .ai-row.bot.is-thinking { align-items: flex-start; }
+#aiChatDrawer .ai-row.bot.is-thinking .ai-bot-mark {
+  position: relative; margin-top: 0; border-color: transparent;
+  background: var(--cg-surface); overflow: visible;
+  animation: aiMarkPulse 2.2s ease-in-out infinite;
+}
+#aiChatDrawer .ai-row.bot.is-thinking .ai-bot-mark::before {
+  content: ''; position: absolute; inset: -2px; border-radius: inherit; padding: 1.75px;
+  background: conic-gradient(from var(--ai-orb-angle), var(--cg-accent), var(--cg-info), var(--cg-ok), transparent 62%, var(--cg-accent));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: aiOrbAngle 1.5s linear infinite;
+  pointer-events: none;
+}
+@keyframes aiOrbAngle { to { --ai-orb-angle: 360deg; } }
+@keyframes aiMarkPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.055); } }
+
+#aiChatDrawer .ai-thinking {
+  display: flex; flex-direction: column; justify-content: flex-start; gap: 3px;
+  flex: 1; min-width: 0; max-width: 340px; padding: 0;
+}
+#aiChatDrawer .ai-think-row {
+  display: flex; align-items: center; gap: 8px; height: 26px; min-width: 0;
+}
+#aiChatDrawer .ai-think-wave {
+  display: inline-flex; align-items: center; gap: 2.5px; height: 14px; flex-shrink: 0;
+}
+#aiChatDrawer .ai-think-wave i {
+  display: block; width: 2.5px; height: 5px; border-radius: 999px;
+  background: linear-gradient(180deg, var(--cg-info), var(--cg-accent));
+  animation: aiWaveBar 1.05s ease-in-out infinite;
+}
+#aiChatDrawer .ai-think-wave i:nth-child(2) { animation-delay: 0.14s; }
+#aiChatDrawer .ai-think-wave i:nth-child(3) { animation-delay: 0.28s; }
+#aiChatDrawer .ai-think-wave i:nth-child(4) { animation-delay: 0.42s; }
+@keyframes aiWaveBar {
+  0%, 100% { height: 4px; opacity: 0.45; }
+  50% { height: 13px; opacity: 1; }
+}
+
 #aiChatDrawer .ai-think-word {
-  font: 500 13.5px/1.2 var(--cg-font);
+  flex: 0 1 auto; min-width: 0;
+  font: 500 13.5px/20px var(--cg-font);
   letter-spacing: -0.005em;
-  background: linear-gradient(90deg, var(--cg-tx-sub) 0%, var(--cg-tx) 45%, var(--cg-tx-sub) 90%);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: linear-gradient(90deg, var(--cg-tx-sub) 0%, var(--cg-tx) 46%, var(--cg-tx-sub) 92%);
   background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: aiShimmer 1.8s linear infinite, aiFadeWord 0.28s ease;
+  animation: aiShimmer 1.9s linear infinite, aiThinkIn 0.34s cubic-bezier(.16, 1, .3, 1);
+}
+#aiChatDrawer .ai-think-word.is-out {
+  animation: aiShimmer 1.9s linear infinite, aiThinkOut 0.2s ease forwards;
+}
+#aiChatDrawer .ai-think-time {
+  font: 500 10.5px/1 var(--cg-mono); color: var(--cg-tx-sub); opacity: 0.72;
+  font-variant-numeric: tabular-nums; flex-shrink: 0; padding-top: 1px;
+}
+#aiChatDrawer .ai-think-track {
+  position: relative; width: 100%; max-width: 220px; height: 2px; border-radius: 999px;
+  background: color-mix(in srgb, var(--cg-tx) 10%, transparent); overflow: hidden;
+}
+#aiChatDrawer .ai-think-bar {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 42%; border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--cg-accent), var(--cg-info), transparent);
+  animation: aiThinkSweep 1.5s cubic-bezier(.4, 0, .2, 1) infinite;
 }
 @keyframes aiShimmer { 0% { background-position: 180% 0; } 100% { background-position: -40% 0; } }
-@keyframes aiFadeWord { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes aiThinkIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes aiThinkOut { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-6px); } }
+@keyframes aiThinkSweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
 @media (prefers-reduced-motion: reduce) {
+  #aiChatDrawer .ai-row.bot.is-thinking .ai-bot-mark,
+  #aiChatDrawer .ai-row.bot.is-thinking .ai-bot-mark::before,
+  #aiChatDrawer .ai-think-wave i,
+  #aiChatDrawer .ai-think-bar { animation: none; }
   #aiChatDrawer .ai-think-word { animation: none; background: none; color: var(--cg-tx-sub); }
 }
 
@@ -6425,46 +6489,158 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
   var busy = false;
   var isAdminUser = false;
   var FRIENDLY_ERR = "I couldn't respond just now — please tap Retry and I'll give it another shot.";
-  var THINK_WORDS = [
-    'Thinking through this…',
-    'Scanning the raw sheets…',
-    'Checking the numbers…',
-    'Crunching the tonnage…',
-    'Connecting the dots…',
-    'Pulling the latest rows…',
-    'Double-checking the math…',
-    'Sorting through the yard…',
-    'Reading between the rows…',
-    'Mapping this out…',
-    'Weighing the details…',
-    'Putting it together…',
-    'Almost there…',
-    'Polishing the answer…',
-  ];
-  var thinkTimer = null;
-  var thinkWord = THINK_WORDS[0];
-  function pickThinkWord(exclude) {
-    var next = THINK_WORDS[Math.floor(Math.random() * THINK_WORDS.length)];
-    if (next === exclude) next = THINK_WORDS[(THINK_WORDS.indexOf(next) + 1) % THINK_WORDS.length];
-    return next;
+  var THINK_USED_KEY = 'jspl-ai-used-think-v1';
+  var usedThinkSet = new Set();
+  try {
+    var savedUsed = JSON.parse(sessionStorage.getItem(THINK_USED_KEY) || '[]');
+    if (Array.isArray(savedUsed)) savedUsed.slice(-240).forEach(function (s) { usedThinkSet.add(String(s)); });
+  } catch (e) {}
+  function normThink(s) {
+    return String(s || '').toLowerCase().replace(/[….!?\s]+$/g, '').replace(/\s+/g, ' ').trim();
   }
-  function startThinking() {
+  function markThinkUsed(s) {
+    var n = normThink(s);
+    if (!n) return;
+    usedThinkSet.add(n);
+    try {
+      var arr = Array.from(usedThinkSet);
+      if (arr.length > 240) { arr = arr.slice(-240); usedThinkSet = new Set(arr); }
+      sessionStorage.setItem(THINK_USED_KEY, JSON.stringify(arr));
+    } catch (e) {}
+  }
+  var thinkQueue = [];
+  var thinkTimer = null;
+  var thinkClockTimer = null;
+  var thinkStartedAt = 0;
+  var thinkElapsed = '0.0s';
+  var thinkAbort = null;
+  var thinkWord = 'Reading your message…';
+
+  function synthesizeUniquePhrase(promptText) {
+    var stop = /^(what|when|where|which|who|why|how|the|and|for|from|with|about|into|that|this|are|was|were|have|has|had|can|could|will|would|should|give|show|tell|list|get|me|my|our|your|all|any|some|now|today|please|check|find|make)$/i;
+    var words = String(promptText || '').replace(/[^a-zA-Z0-9\s-]/g, ' ').split(/\s+/)
+      .filter(function (w) { return w.length >= 3 && !stop.test(w); }).slice(0, 3);
+    var topic = words.length ? words.slice(0, 2).join(' ') : '';
+    var verbs = [
+      'Unpacking', 'Tracing', 'Evaluating', 'Examining', 'Cross-checking',
+      'Weighing', 'Reviewing', 'Comparing', 'Assembling', 'Synthesizing',
+      'Digesting', 'Scanning', 'Inspecting', 'Refining', 'Drafting',
+      'Structuring', 'Validating', 'Balancing', 'Sifting through', 'Organizing',
+      'Untangling', 'Verifying', 'Distilling', 'Composing', 'Double-checking',
+    ];
+    var tails = [
+      'the details', 'every angle', 'the latest snapshot', 'the key points',
+      'the context', 'what matters most', 'the live figures', 'your request',
+      'the cleanest answer', 'the underlying rows', 'the right numbers', 'a crisp summary',
+    ];
+    // 1. Try topic-based unique line first
+    if (topic) {
+      for (var vi = 0; vi < verbs.length; vi++) {
+        var v = verbs[(vi + Math.floor(Math.random() * verbs.length)) % verbs.length];
+        var cand = v + ' ' + topic + '…';
+        if (!usedThinkSet.has(normThink(cand))) return cand;
+      }
+    }
+    // 2. Try fresh verb + tail combination (300 unique pairs, strictly never repeating!)
+    for (var tries = 0; tries < 60; tries++) {
+      var rv = verbs[Math.floor(Math.random() * verbs.length)];
+      var rt = tails[Math.floor(Math.random() * tails.length)];
+      var p = rv + ' ' + rt + '…';
+      if (!usedThinkSet.has(normThink(p))) return p;
+    }
+    return 'Thinking step ' + (usedThinkSet.size + 1) + '…';
+  }
+
+  function nextUniqueThinkPhrase(promptText) {
+    while (thinkQueue.length) {
+      var cand = thinkQueue.shift();
+      if (cand && !usedThinkSet.has(normThink(cand))) {
+        markThinkUsed(cand);
+        return cand;
+      }
+    }
+    var fresh = synthesizeUniquePhrase(promptText);
+    markThinkUsed(fresh);
+    return fresh;
+  }
+
+  function swapThinkWordEl(nextText) {
+    var el = msgsEl.querySelector('.ai-think-word');
+    if (!el) return;
+    el.classList.add('is-out');
+    setTimeout(function () {
+      if (!busy) return;
+      var cur = msgsEl.querySelector('.ai-think-word');
+      if (!cur) return;
+      cur.textContent = nextText;
+      cur.classList.remove('is-out');
+      cur.style.animation = 'none';
+      void cur.offsetWidth;
+      cur.style.animation = '';
+    }, 180);
+  }
+
+  function fetchAiThinkPhrases(promptText, pageTitle) {
+    if (thinkAbort) { try { thinkAbort.abort(); } catch (e) {} }
+    thinkAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var exclude = Array.from(usedThinkSet).slice(-50);
+    fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: thinkAbort ? thinkAbort.signal : undefined,
+      body: JSON.stringify({
+        mode: 'think_phrases',
+        prompt: String(promptText || '').slice(0, 180),
+        pageTitle: String(pageTitle || '').slice(0, 60),
+        exclude: exclude,
+        count: 8,
+      }),
+    }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!busy || !d || !Array.isArray(d.phrases) || !d.phrases.length) return;
+        var added = 0;
+        d.phrases.forEach(function (ph) {
+          var s = String(ph || '').trim();
+          var n = normThink(s);
+          if (!n || usedThinkSet.has(n)) return;
+          if (thinkQueue.some(function (q) { return normThink(q) === n; })) return;
+          thinkQueue.push(s);
+          added++;
+        });
+        // As soon as the first real AI phrase lands, smoothly transition to it!
+        if (added && Date.now() - thinkStartedAt < 2200) {
+          thinkWord = nextUniqueThinkPhrase(promptText);
+          swapThinkWordEl(thinkWord);
+        }
+      }).catch(function () { /* silent non-fatal */ });
+  }
+
+  function startThinking(promptText, pageTitle) {
     stopThinking();
-    thinkWord = pickThinkWord('');
+    thinkQueue = [];
+    thinkStartedAt = Date.now();
+    thinkElapsed = '0.0s';
+    thinkWord = nextUniqueThinkPhrase(promptText);
+    fetchAiThinkPhrases(promptText, pageTitle);
     thinkTimer = setInterval(function () {
       if (!busy) { stopThinking(); return; }
-      thinkWord = pickThinkWord(thinkWord);
-      var el = msgsEl.querySelector('.ai-think-word');
-      if (el) {
-        el.textContent = thinkWord;
-        el.style.animation = 'none';
-        void el.offsetWidth;
-        el.style.animation = '';
+      thinkWord = nextUniqueThinkPhrase(promptText);
+      swapThinkWordEl(thinkWord);
+      if (thinkQueue.length === 0 && Date.now() - thinkStartedAt < 14000) {
+        fetchAiThinkPhrases(promptText, pageTitle);
       }
-    }, 2500);
+    }, 2600);
+    thinkClockTimer = setInterval(function () {
+      if (!busy) { stopThinking(); return; }
+      thinkElapsed = ((Date.now() - thinkStartedAt) / 1000).toFixed(1) + 's';
+      var tEl = msgsEl.querySelector('.ai-think-time');
+      if (tEl) tEl.textContent = thinkElapsed;
+    }, 100);
   }
   function stopThinking() {
     if (thinkTimer) { clearInterval(thinkTimer); thinkTimer = null; }
+    if (thinkClockTimer) { clearInterval(thinkClockTimer); thinkClockTimer = null; }
+    if (thinkAbort) { try { thinkAbort.abort(); } catch (e) {} thinkAbort = null; }
   }
 
   function genId() {
@@ -7336,7 +7512,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
       return '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-msg-bot"><div>' + renderMd(m.content) + '</div>' +
         '<div class="ai-msg-meta"><button type="button" class="ai-copy" data-ci="' + i + '" title="Copy response">' + COPY_SVG + '<span>Copy</span></button>' +
         learnBadge + memBadge + actBadges + srcBadges + '<span>' + esc(meta.join(' · ') || 'Nemotron') + '</span></div></div></div>';
-    }).join('') + (busy ? '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-thinking" aria-live="polite"><span class="ai-think-word">' + esc(thinkWord) + '</span></div></div>' : '');
+    }).join('') + (busy ? '<div class="ai-row bot is-thinking"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-thinking" aria-live="polite"><div class="ai-think-row"><span class="ai-think-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="ai-think-word">' + esc(thinkWord) + '</span><span class="ai-think-time">' + esc(thinkElapsed) + '</span></div><div class="ai-think-track" aria-hidden="true"><div class="ai-think-bar"></div></div></div></div>' : '');
 
     msgsEl.querySelectorAll('[data-lb]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -7636,7 +7812,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
     var prevHistory = history.filter(function (m) { return !m.error; });
     var pageContext = readActivePageContext();
     history.push(userMsg);
-    busy = true; startThinking(); updateSendState(); draw();
+    busy = true; startThinking(userMsg.content || '', (pageContext && pageContext.title) || ''); updateSendState(); draw();
     var succeeded = false;
     try {
       var resp = await postChat({
