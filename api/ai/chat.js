@@ -236,7 +236,7 @@ const BLOCKED_CLICK_RE = /(delete|remove|drop|purge|wipe|reset|clear\s*all|logou
 
 function extractActions(rawText) {
   const actions = [];
-  const clean = String(rawText || '').replace(/<action>\s*([\s\S]*?)\s*<\/action>/gi, (_, jsonStr) => {
+  const parseBlock = (jsonStr) => {
     try {
       const parsed = JSON.parse(jsonStr);
       const list = Array.isArray(parsed) ? parsed : [parsed];
@@ -268,14 +268,74 @@ function extractActions(rawText) {
       }
     } catch { /* ignore malformed action block */ }
     return '';
-  }).trim();
+  };
+  const clean = String(rawText || '')
+    .replace(/<action>\s*([\s\S]*?)\s*<\/action>/gi, (_, j) => parseBlock(j))
+    .replace(/```actions?\s*\n([\s\S]*?)```/gi, (full, j) => (j.trim().startsWith('{') || j.trim().startsWith('[') ? parseBlock(j) : full))
+    .trim();
   return { text: clean, actions };
 }
 
-const NAV_INTENT_RE = /\b(open|go\s+to|navigate|launch|take\s+me\s+to|bring\s+up|pull\s+(?:it|that|this)?\s*up|jump\s+to|switch\s+(?:to|tab)|click(?:\s+on)?|press|show\s+(?:it|that|this|me\s+(?:it|that|this)?)\s+in|show\s+in\s+(?:the\s+)?(?:yard|3d|tracker|planner|map|page|report|matrix|studio)|locate\s+(?:it|that|this)?\s*in|highlight\s+(?:it|that|this)?|find\s+(?:it|that|this)?\s*in|search\s+(?:it|that|this|for\s+[\w-]+)\s+in|show\s+me\s+the\s+page|open\s+up|close\s+the\s+page|back\s+to\s+home|filter\s+(?:the\s+)?(?:page|table|view)|type\s+in(?:to)?)\b/i;
+const NAV_INTENT_RE = /\b(open|go\s+to|navigate|launch|take\s+me\s+to|bring\s+up|pull\s+(?:it|that|this|[\w-]+)?\s*up|jump\s+to|switch\s+(?:to|tab)|click(?:\s+on)?|press|show\s+(?:it|that|this|plate|batch|so|me\s+(?:it|that|this)?)\s+in|show\s+in\s+(?:the\s+)?(?:yard|3d|tracker|planner|map|page|report|matrix|studio)|locate\s+(?:it|that|this|plate|batch|[\w-]+)?\s*in|highlight\s+(?:it|that|this|plate|batch|[\w-]+)|find\s+(?:it|that|this)?\s*in|search\s+(?:it|that|this|for\s+[\w-]+)\s+in|show\s+me\s+the\s+page|open\s+up|close\s+the\s+page|back\s+to\s+home|filter\s+(?:the\s+)?(?:page|table|view)|type\s+in(?:to)?)\b/i;
+const YES_CONFIRM_RE = /^\s*(?:yes|yep|yeah|yup|sure|ok|okay|please|do\s+it|go\s+ahead|open(?:\s+it)?|show(?:\s+it)?|pull\s+it\s+up)\s*[.!]?\s*$/i;
+const OFFER_OPEN_RE = /\b(want\s+me\s+to\s+(?:open|pull|show|highlight|locate)|shall\s+i\s+(?:open|pull|show|highlight)|open\s+(?:the\s+)?(?:pm\s*yard|3d\s*yard|rake|order|tracker|grade|tagging|tph|vdo|sms|truck|auto\s*bt[pr]|thickness))\b/i;
 
-function allowUiActions(userText) {
-  return NAV_INTENT_RE.test(String(userText || ''));
+function allowUiActions(userText, prevAssistantText = '') {
+  const u = String(userText || '').trim();
+  if (!u || BLOCKED_CLICK_RE.test(u)) return false;
+  if (NAV_INTENT_RE.test(u)) return true;
+  if (YES_CONFIRM_RE.test(u) && OFFER_OPEN_RE.test(String(prevAssistantText || ''))) return true;
+  return false;
+}
+
+const PAGE_MATCHERS = [
+  { re: /\b(pm[\s-]*yard|3d\s*yard|plate\s*mill\s*(?:3d\s*)?yard|\byard\b)/i, page: 'PM-Yard.html', title: 'PM Yard' },
+  { re: /\b(rake\s*planner|rake\s*dashboard|rake\s*map)\b/i, page: 'Rake-Planner.html', title: 'Rake Planner' },
+  { re: /\b(order\s*status(?:\s*report)?|\bosr\b)\b/i, page: 'Order-Status-Report.html', title: 'Order Status Report' },
+  { re: /\b(plate\s*tracker|traceability|genealogy)\b/i, page: 'Plate-Tracker.html', title: 'Plate Tracker' },
+  { re: /\b(grade\s*clubbing(?:\s*matrix)?)\b/i, page: 'Grade-Clubbing-Matrix.html', title: 'Grade Clubbing Matrix' },
+  { re: /\b(plate\s*tagging(?:\s*tool)?)\b/i, page: 'Plate-Tagging-Tool.html', title: 'Plate Tagging Tool' },
+  { re: /\b(tph\s*studio|orderbook\s*studio)\b/i, page: 'Plate-Mill-Orderbook-Studio.html', title: 'Plate Mill TPH Studio' },
+  { re: /\b(vdo\s*generator|\bvdo\b)\b/i, page: 'VDO-Generator.html', title: 'VDO Generator' },
+  { re: /\b(sms\s*heat(?:\s*planner)?|heat\s*planner)\b/i, page: 'SMS-Heat-Planner.html', title: 'SMS Heat Planner' },
+  { re: /\b(truck\s*dashboard|road\s*dispatch)\b/i, page: 'Truck-Dashboard.html', title: 'Truck Dashboard' },
+  { re: /\b(auto[\s-]*btp|auto[\s-]*btr)\b/i, page: 'Auto-BTP.html', title: 'Auto BTR / BTP' },
+  { re: /\b(thickness\s*tolerance)\b/i, page: 'Thickness-Tolerance.html', title: 'Thickness Tolerance' },
+  { re: /\b(back\s+to\s+home|go\s+home|open\s+home)\b/i, page: 'home', title: 'Home' },
+];
+
+function extractTargetId(text) {
+  const s = String(text || '');
+  // Match Plate/Batch ID (e.g. F6609906F0, G6788010B0, A0053405A2) or 9-12 digit SO/UID
+  const batch = s.match(/\b([A-Z]\d{6,8}[A-Z0-9]{1,3})\b/i);
+  if (batch) return batch[1].toUpperCase();
+  const so = s.match(/\b(\d{9,12})\b/);
+  if (so) return so[1];
+  return '';
+}
+
+function synthesizeUiActions(userText, prevAssistantText, llmActions) {
+  const out = Array.isArray(llmActions) ? llmActions.slice() : [];
+  const u = String(userText || '');
+  const p = String(prevAssistantText || '');
+  const combinedPageHit = PAGE_MATCHERS.find((m) => m.re.test(u)) || PAGE_MATCHERS.find((m) => m.re.test(p));
+  const idHit = extractTargetId(u) || extractTargetId(p);
+
+  // If the LLM failed to emit open_page when user explicitly asked to open/highlight/show in a dashboard:
+  if (!out.some((a) => a.type === 'open_page') && combinedPageHit) {
+    out.unshift({ type: 'open_page', page: combinedPageHit.page, title: combinedPageHit.title });
+  }
+  // If targeting PM Yard with a plate/SO ID and yard_find wasn't emitted yet, add it deterministically!
+  const goingYard = out.some((a) => a.type === 'open_page' && a.page === 'PM-Yard.html') || (combinedPageHit && combinedPageHit.page === 'PM-Yard.html');
+  if (goingYard && idHit && !out.some((a) => a.type === 'yard_find')) {
+    out.push({ type: 'yard_find', value: idHit });
+  }
+  // If targeting Plate Tracker with a plate/SO ID and no filter emitted, add set_filter deterministically!
+  const goingTracker = out.some((a) => a.type === 'open_page' && a.page === 'Plate-Tracker.html');
+  if (goingTracker && idHit && !out.some((a) => a.type === 'set_filter')) {
+    out.push({ type: 'set_filter', target: 'search', value: idHit });
+  }
+  return out.slice(0, 4);
 }
 
 const SYSTEM_PROMPT = [
@@ -1742,8 +1802,12 @@ export default async function handler(req) {
         throw new Error('empty response');
       }
       const parsedOut = extractActions(rawContent);
-      // HARD GATE: never open pages / click UI unless user explicitly asked to navigate!
-      const actions = allowUiActions(lastUserText) ? parsedOut.actions : [];
+      // HARD GATE: never open pages / click UI unless user explicitly asked (or confirmed an offer to open).
+      const prevAst = [...built.savedMsgs].slice(0, -1).reverse().find((m) => m.role === 'assistant');
+      const prevAstText = prevAst ? String(prevAst.content || '') : '';
+      const actions = allowUiActions(lastUserText, prevAstText)
+        ? synthesizeUiActions(lastUserText, prevAstText, parsedOut.actions)
+        : [];
       const content = parsedOut.text || (actions.length ? 'Opening that for you…' : '');
       if (!content) {
         st.errors += 1; st.until = Date.now() + 15_000;

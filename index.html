@@ -6910,6 +6910,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
   async function runAiActions(actions) {
     var log = [];
     var needsReread = false;
+    var pFrame = document.getElementById('pageFrame');
     for (var i = 0; i < (actions || []).length; i++) {
       var a = actions[i];
       if (!a || !a.type) continue;
@@ -6920,27 +6921,30 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
           log.push('Opened Home');
           await new Promise(function (r) { setTimeout(r, 400); });
         } else {
-          var curSrc = (frameEl && frameEl.getAttribute('src')) || '';
-          var alreadyOpen = frameEl && curSrc && (curSrc.toLowerCase() === a.page.toLowerCase() || curSrc.toLowerCase().endsWith('/' + a.page.toLowerCase()));
+          var curSrc = (pFrame && pFrame.getAttribute('src')) || '';
+          var alreadyOpen = pFrame && curSrc && (curSrc.toLowerCase() === a.page.toLowerCase() || curSrc.toLowerCase().endsWith('/' + a.page.toLowerCase()));
           var fStage = document.getElementById('frameStage');
           var isVisible = fStage && fStage.style.display === 'block';
           if (alreadyOpen && isVisible) {
             log.push('Already on ' + (a.title || a.page));
           } else {
+            // Attach load waiter BEFORE starting navigation so cached loads never race past!
+            var loadWait = waitForFrameLoad(6500);
             var opener = window.__openInFrame || (typeof openInFrame === 'function' ? openInFrame : null);
             if (opener) {
-              opener(a.page, a.title || a.page, true);
-            } else if (frameEl && fStage) {
+              try { opener(a.page, a.title || a.page, true); } catch (e) { opener = null; }
+            }
+            if (!opener && pFrame && fStage) {
               fStage.style.display = 'block';
               var fBox = document.getElementById('frameBox');
               if (fBox) fBox.classList.add('on');
               var tw = document.querySelector('.top-wrapper');
               if (tw) tw.classList.add('hidden-in-frame');
-              frameEl.src = a.page;
+              pFrame.src = a.page;
               try { history.pushState({ path: a.page, title: a.title || '' }, '', '/#/' + encodeURIComponent(a.page)); } catch (e) {}
             }
             log.push('Opened ' + (a.title || a.page));
-            await waitForFrameLoad(5500);
+            await loadWait;
             needsReread = true;
           }
         }
@@ -6966,66 +6970,38 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
         }
         if (!clicked) log.push('Tab/btn not found: ' + a.text);
       } else if (a.type === 'yard_find' && a.value) {
-        // Wait for PM-Yard 3D scene & ZSTK stockData to finish loading, then highlight + open bin inspector!
+        // Use PM-Yard's native window.__pmYard bridge (stockData/binMap/binObjects are lexical let/const!)
         var queryVal = String(a.value).trim();
-        var qLower = queryVal.toLowerCase();
-        var yardFound = false;
-        var matchedBin = '';
-        for (var attempt = 0; attempt < 24; attempt++) {
-          var yb = getActiveDocs();
-          if (yb && yb.docs && yb.docs[0]) {
-            var ydoc = yb.docs[0].doc;
-            var ywin = ydoc.defaultView || frameEl.contentWindow;
-            var sbox = ydoc.getElementById('search-box');
-            var hasStock = ywin && ywin.stockData && Object.keys(ywin.stockData).length > 0;
-            if (sbox && hasStock) {
-              // Ensure left sidebar is visible so the user sees the active filter box
-              var lside = ydoc.querySelector('.sidebar-left, #left-sidebar');
-              var tbtn = ydoc.getElementById('btn-toggle-left');
-              if (lside && lside.classList.contains('collapsed') && tbtn) { try { tbtn.click(); } catch (e) {} }
-              // Set search box & trigger PM-Yard's native 3D glow filter!
-              var ySetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-              if (ySetter) ySetter.call(sbox, queryVal); else sbox.value = queryVal;
-              if (typeof ywin.doSearch === 'function') {
-                ywin.doSearch(queryVal);
-              } else {
-                sbox.dispatchEvent(new Event('input', { bubbles: true }));
-                sbox.dispatchEvent(new Event('change', { bubbles: true }));
-              }
-              // Locate exact matching bin & open its 3D inspector panel if found
-              try {
-                var entries = Object.entries(ywin.stockData || {});
-                for (var ei = 0; ei < entries.length; ei++) {
-                  var bid = entries[ei][0];
-                  var plates = entries[ei][1] || [];
-                  if (String(bid).toLowerCase() === qLower) { matchedBin = bid; break; }
-                  for (var pi = 0; pi < plates.length; pi++) {
-                    var p = plates[pi] || {};
-                    if (String(p.batch || '').toLowerCase().indexOf(qLower) !== -1 ||
-                        String(p.uid || '').toLowerCase().indexOf(qLower) !== -1 ||
-                        String(p.so || '').toLowerCase().indexOf(qLower) !== -1) {
-                      matchedBin = bid; break;
-                    }
-                  }
-                  if (matchedBin) break;
-                }
-                if (matchedBin && typeof ywin.openInspector === 'function' && ywin.binMap && ywin.binObjects) {
-                  var bidx = ywin.binMap[matchedBin];
-                  if (bidx !== undefined && ywin.binObjects[bidx]) {
-                    ywin.openInspector(ywin.binObjects[bidx]);
-                  }
-                }
-              } catch (e) {}
-              yardFound = true;
-              break;
+        var yardRes = null;
+        for (var attempt = 0; attempt < 34; attempt++) {
+          var ydoc = null;
+          var ywin = null;
+          try {
+            if (pFrame && pFrame.contentWindow) {
+              ywin = pFrame.contentWindow;
+              ydoc = pFrame.contentDocument || ywin.document;
             }
+          } catch (e) {}
+          if (ywin && ywin.__pmYard && typeof ywin.__pmYard.hasStock === 'function' && ywin.__pmYard.hasStock()) {
+            try { yardRes = ywin.__pmYard.findAndFocus(queryVal); } catch (e) {}
+            break;
+          }
+          // Fallback if PM-Yard hasn't finished populating stock yet: keep polling up to ~12s
+          if (attempt === 33 && ydoc && ydoc.getElementById('search-box')) {
+            var sbox = ydoc.getElementById('search-box');
+            sbox.value = queryVal;
+            if (ywin && typeof ywin.doSearch === 'function') ywin.doSearch(queryVal);
+            else { sbox.dispatchEvent(new Event('input', { bubbles: true })); sbox.dispatchEvent(new Event('change', { bubbles: true })); }
+            yardRes = { ok: true, bin: null };
           }
           await new Promise(function (r) { setTimeout(r, 350); });
         }
-        log.push(yardFound
-          ? (matchedBin ? 'Highlighted ' + matchedBin + ' · ' + queryVal : 'Filtered 3D Yard: ' + queryVal)
-          : '3D Yard still loading — retry search for ' + queryVal);
-        if (yardFound) needsReread = false;
+        if (yardRes && yardRes.ok) {
+          log.push(yardRes.bin ? 'Highlighted ' + yardRes.bin + ' · ' + queryVal : 'Filtered 3D Yard: ' + queryVal);
+          needsReread = false;
+        } else {
+          log.push('3D Yard still loading — search ' + queryVal);
+        }
       } else if (a.type === 'set_filter') {
         var setOk = false;
         var tgt = String(a.target || '').toLowerCase();
@@ -7057,7 +7033,8 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
                   c.dispatchEvent(new Event('input', { bubbles: true }));
                   c.dispatchEvent(new Event('change', { bubbles: true }));
                   c.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-                  if (c.id === 'search-box' && fwin && typeof fwin.doSearch === 'function') fwin.doSearch(a.value);
+                  if (c.id === 'search-box' && fwin && fwin.__pmYard && typeof fwin.__pmYard.findAndFocus === 'function') fwin.__pmYard.findAndFocus(a.value);
+                  else if (c.id === 'search-box' && fwin && typeof fwin.doSearch === 'function') fwin.doSearch(a.value);
                   var sbtn = fdoc.getElementById('searchBtn');
                   if (sbtn && /tracker/i.test(fdoc.title || '')) { try { sbtn.click(); } catch (e) {} }
                   setOk = true;
@@ -7076,6 +7053,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
     updateCtxBadge();
     return { log: log, needsReread: needsReread };
   }
+  window.__runAiActions = runAiActions;
 
   function updateHeaderTitle() {
     var cur = threads.find(function (t) { return t.id === activeThreadId; });
