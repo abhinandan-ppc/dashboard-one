@@ -15,7 +15,7 @@ const PLAN_UID_TAB = 'Sheet1';
 const SHEETS_RO = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
-const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v2.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v3.json';
 const SHEET_CACHE_TTL_MS = 10 * 60_000; // 10 min persistent D1 digest cache for instant cold starts
 const MAX_LESSONS = 60;
 const MEMORY_TTL_MS = 60_000;
@@ -622,6 +622,105 @@ function buildEbtpPipelineBlock(headers, data, q) {
   return out.join('\n');
 }
 
+const CUST_GENERIC_STOP = new Set([
+  'the','and','for','with','from','pvt','ltd','limited','private','india','indian','steel','steels',
+  'power','energy','industries','industry','engineering','engg','infra','infrastructure','corp',
+  'corporation','company','enterprises','group','works','metal','metals','products','plates','plate',
+  'heavy','projects','project','global','solutions','construction','equip','equipment','services',
+  'systems','technologies','tech','find','most','oldest','newest','thickest','thinnest','heaviest',
+  'widest','longest','show','give','list','what','where','when','which','have','has','this','that',
+  'stock','zstk','slab','heat','order','orders','customer','party','yard','pending','ready','released',
+  'today','live','check','about','tell','name','names','count','total','top','all',
+]);
+
+function normKey(v) {
+  return String(v ?? '').trim().replace(/\.0+$/, '').replace(/^0+/, '') || '';
+}
+
+function buildEbtpCustomerIndex(ebtpRows) {
+  if (!Array.isArray(ebtpRows) || ebtpRows.length < 2) return null;
+  let hdrIdx = 0;
+  for (let r = 0; r < Math.min(5, ebtpRows.length); r++) {
+    if ((ebtpRows[r] || []).filter((c) => String(c ?? '').trim()).length >= 3) { hdrIdx = r; break; }
+  }
+  const h = ebtpRows[hdrIdx].map((x) => String(x ?? '').trim().toLowerCase());
+  const iUid = h.indexOf('uid');
+  const iSo = h.findIndex((x) => /^so\s*no\.?$/.test(x));
+  const iItm = h.findIndex((x) => /^so\s*itm$|^so\s*item$/.test(x));
+  const iCust = h.findIndex((x) => x.includes('sold to party name') || x === 'customer');
+  if (iCust === -1 || (iUid === -1 && iSo === -1)) return null;
+  const uidMap = new Map();
+  const soMap = new Map();
+  for (let r = hdrIdx + 1; r < ebtpRows.length; r++) {
+    const row = ebtpRows[r] || [];
+    const cust = String(row[iCust] ?? '').replace(/,+$/, '').trim();
+    if (!cust) continue;
+    const uRaw = iUid !== -1 ? normKey(row[iUid]) : '';
+    const so = iSo !== -1 ? normKey(row[iSo]) : '';
+    const itm = iItm !== -1 ? normKey(row[iItm]) : '';
+    if (uRaw) uidMap.set(uRaw, cust);
+    if (so && itm) uidMap.set(`${so}_${itm}`, cust);
+    if (so && !soMap.has(so)) soMap.set(so, cust);
+  }
+  return { uidMap, soMap };
+}
+
+function enrichZstkWithCustomers(zstkRows, ebtpRows) {
+  if (!Array.isArray(zstkRows) || zstkRows.length < 2) return zstkRows;
+  const idx = buildEbtpCustomerIndex(ebtpRows);
+  if (!idx) return zstkRows;
+  let hdrIdx = 0;
+  for (let r = 0; r < Math.min(5, zstkRows.length); r++) {
+    if ((zstkRows[r] || []).filter((c) => String(c ?? '').trim()).length >= 3) { hdrIdx = r; break; }
+  }
+  const hdr = zstkRows[hdrIdx].map((x) => String(x ?? '').trim());
+  // Already has a Customer column? Don't duplicate.
+  if (hdr.some((x) => /^customer$|sold\s*to\s*party/i.test(x))) return zstkRows;
+  const iSo = hdr.findIndex((x) => /^so\s*no\.?$/i.test(x));
+  const iItm = hdr.findIndex((x) => /^so\s*item$/i.test(x));
+  if (iSo === -1) return zstkRows;
+
+  const out = zstkRows.slice(0, hdrIdx).map((r) => r);
+  out.push(['Customer', ...zstkRows[hdrIdx]]);
+  for (let r = hdrIdx + 1; r < zstkRows.length; r++) {
+    const row = zstkRows[r] || [];
+    const so = normKey(row[iSo]);
+    const itm = iItm !== -1 ? normKey(row[iItm]) : '';
+    const cust = (so && itm && (idx.uidMap.get(`${so}${itm}`) || idx.uidMap.get(`${so}_${itm}`)))
+      || (so && idx.soMap.get(so))
+      || '';
+    out.push([cust, ...row]);
+  }
+  return out;
+}
+
+function matchCustomerFilter(data, iCust, fullQuery) {
+  if (iCust === -1 || !fullQuery) return null;
+  const qLower = String(fullQuery).toLowerCase();
+  const qTokens = [...new Set(qLower.split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !CUST_GENERIC_STOP.has(t)))];
+  if (!qTokens.length) return null;
+
+  // Score unique customer names in this table against query tokens
+  const scores = new Map();
+  for (let r = 0; r < data.length; r++) {
+    const raw = String(data[r][iCust] ?? '').replace(/,+$/, '').trim();
+    if (!raw || scores.has(raw)) continue;
+    const rn = raw.toLowerCase();
+    const rTokens = rn.split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !CUST_GENERIC_STOP.has(t));
+    let hit = 0;
+    for (const qt of qTokens) {
+      if (rTokens.includes(qt) || (qt.length >= 4 && rn.includes(qt))) hit++;
+    }
+    if (hit > 0) scores.set(raw, hit);
+  }
+  if (!scores.size) return null;
+  const maxScore = Math.max(...scores.values());
+  // If multiple customer names share the exact top score (e.g. "SUZLON ENERGY LIMITED" & "SUZLON GUJARAT"), include all top-scoring matches!
+  const matchedNames = new Set([...scores.entries()].filter(([, sc]) => sc === maxScore).map(([nm]) => nm));
+  const filtered = data.filter((r) => matchedNames.has(String(r[iCust] ?? '').replace(/,+$/, '').trim()));
+  return { names: [...matchedNames].slice(0, 4), rows: filtered, totalBefore: data.length };
+}
+
 function summarizeTable(label, rows, queryTerms, fullQuery = '') {
   if (!Array.isArray(rows) || rows.length < 2) return `${label}: empty or unavailable.`;
   // Auto-detect real header row across rows[0..4] (fixes sheets/zstk.json where row 0 is blank!)
@@ -631,23 +730,34 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
     if (nonEmpty >= 3) { hdrIdx = r; break; }
   }
   const headers = rows[hdrIdx].map((h) => String(h ?? '').trim() || 'col');
-  const data = rows.slice(hdrIdx + 1);
+  const rawData = rows.slice(hdrIdx + 1);
   const q = String(fullQuery || '').toLowerCase();
 
-  const ebtpBlock = buildEbtpPipelineBlock(headers, data, q);
+  const ebtpBlock = buildEbtpPipelineBlock(headers, rawData, q);
   if (ebtpBlock && /(btr|btp|btc|bts|released|fi\s*rel|sbu\s*rel|rm\s*rel|vag|no\s*plan|pipeline|ebtp)/i.test(q)) {
     // Lead with EXACT computed EBTP BTR & pipeline figures (no dilution from generic sample rows!)
-    return `### ${label} (EXACT ${data.length} total rows, ${headers.length} cols)\n${ebtpBlock}`;
+    return `### ${label} (EXACT ${rawData.length} total rows, ${headers.length} cols)\n${ebtpBlock}`;
   }
 
-  // Select up to 14 highest-value columns (never blindly chop past column 16!)
-  const prioRe = /(batch|plate\s*id|slab\s*id|uid|so\s*no|heat|customer|party|aging|age|last\s*gr|created\s*on|date|total\s*qty|unrestr|qty|weight|wt|mt\b|pending|bal|thick|width|len|int_grade|ext_grade|grade|sloc|storage\s*bin|crane|status|city|dest)/i;
+  // Detect key Customer column early and FILTER BY CUSTOMER *BEFORE* sorting/aggregating!
+  const iCustEarly = findCol(headers, [/^customer$/i, /sold\s*to\s*party/i, /customer|party/i]);
+  const custMatch = matchCustomerFilter(rawData, iCustEarly, fullQuery);
+  const data = custMatch ? custMatch.rows : rawData;
+  const filterNote = custMatch
+    ? ` — FILTERED FOR CUSTOMER: ${custMatch.names.join(' / ')} (${data.length} matching rows out of ${custMatch.totalBefore} total)`
+    : '';
+
+  // Select up to 16 highest-value columns (always keep Batch Storage Bin & Batch Layer, skip duplicate SO-V_EXT_GRADE)
+  const prioRe = /(^customer$|batch|plate\s*id|slab\s*id|uid|so\s*no|heat|party|aging|age|last\s*gr|created\s*on|date|total\s*qty|unrestr|qty|weight|wt|mt\b|pending|bal|batch-v_thick|thick|batch-v_width|width|batch-v_len|len|batch-p_ext_grade|int_grade|grade|sloc|storage\s*bin|layer|crane|status|city|dest)/i;
   let pickedIdx = [];
-  headers.forEach((h, i) => { if (prioRe.test(h)) pickedIdx.push(i); });
+  headers.forEach((h, i) => {
+    if (/^(so-v_ext_grade|so-v_thick|so-v_width|so-v_len|so-v_supply)/i.test(h)) return;
+    if (prioRe.test(h)) pickedIdx.push(i);
+  });
   if (pickedIdx.length < 6) {
-    headers.forEach((_, i) => { if (!pickedIdx.includes(i) && pickedIdx.length < 14) pickedIdx.push(i); });
+    headers.forEach((_, i) => { if (!pickedIdx.includes(i) && pickedIdx.length < 16) pickedIdx.push(i); });
   }
-  pickedIdx = pickedIdx.slice(0, 14);
+  pickedIdx = pickedIdx.slice(0, 16);
   const showRow = (r) => pickedIdx.map((ci) => `${headers[ci]}=${fmtCell(r[ci], headers[ci]) || '-'}`).join(' | ');
   const compactRow = (r) => pickedIdx.map((ci) => fmtCell(r[ci], headers[ci]) || '-').join(' | ');
 
@@ -792,9 +902,9 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
   }
 
   return [
-    `### ${label} (EXACT ${data.length} total rows, ${headers.length} cols)`,
+    `### ${label}${filterNote} (EXACT ${data.length} rows, ${headers.length} cols)`,
     `Key columns: ${pickedIdx.map((ci) => headers[ci]).join(' | ')}`,
-    ...(numCols.length ? [`Exact full-table totals: ${numCols.join('; ')}`] : []),
+    ...(numCols.length ? [`Exact totals: ${numCols.join('; ')}`] : []),
     ...extraBlocks,
     `${sampleTitle}:\n${sampleRows.join('\n')}`,
   ].join('\n');
@@ -1048,11 +1158,17 @@ async function loadSegmentSummary(terms) {
           sources.push(w.label);
           return;
         }
-        const rows = await loadBlobRows(w.key, w.kind);
+        let rows = await loadBlobRows(w.key, w.kind);
         if (rows && rows.length) {
+          // ZSTK has NO Customer column — enrich with EBTP Sold To Party Name via UID/SO join before filtering & summarizing!
+          if (w.key === 'sheets/zstk.json') {
+            const ebtpRows = await loadBlobRows('sheets/ebtp.csv', 'csv').catch(() => null);
+            if (ebtpRows) rows = enrichZstkWithCustomers(rows, ebtpRows);
+          }
           const digest = summarizeTable(w.label, rows, terms, q);
           sections.push(digest);
           sources.push(w.label);
+          if (w.key === 'sheets/zstk.json' && !sources.includes('EBTP / Orderbook')) sources.push('EBTP / Orderbook');
           dirtySheetCache[cacheKey] = { at: Date.now(), text: digest };
         }
       } catch { /* skip */ }

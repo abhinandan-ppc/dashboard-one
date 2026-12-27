@@ -68,6 +68,7 @@ export const RAW_SHEETS = [
     ],
     notes: [
       'Header row is INDEX 1 (row 0 is empty). Headers `   Unrestr.` and `  Total Qty` have leading spaces in raw JSON — trim before matching.',
+      'CRITICAL JOIN RULE: `sheets/zstk.json` has NO `Customer` column! To search or filter plates by customer name (e.g., Suzlon Energy, GRI Towers, Sany), ALWAYS join `ZSTK.SO No` + `ZSTK.SO Item` (= `UID`, fallback `SO No`) to `EBTP` (`sheets/ebtp.csv`) `Sold To Party Name` (same join used by `PM-Yard.html`).',
       '`Created On` and `Last GR Dt` are Excel serial dates (25569 offset). `Aging Days` is numeric days.',
       'Live `SLocation` codes in ZSTK: `FG`, `NCOS`, `HWIP`, `WIP`, `ZFST`, `RWIP`, `TEST`, `HOLD`, `TRAL`, `TEMP`, `TPIP`, `WIPH`, `DECT`, `TEM1`, `REAP`, `PRI1`.',
     ],
@@ -180,6 +181,7 @@ export const CORE_SCHEMA_LESSONS = [
   { id: 'core-ebtp-btr', rule: 'BTR ("Balance To Roll") lives in EBTP (`sheets/ebtp.csv`, LIVE tab, col 37 `BTR`; `BTR_2` is col 219). EBTP is the main source of truth for BTR, NOT `autobtr.xlsx`.', scope: 'global', source: 'core-schema' },
   { id: 'core-released-btr', rule: 'In EBTP, "Released" orders are defined strictly by `Remarks` in {"Captive", "SBU Released", "FI Released", "FI Released(2)"} (case-insensitive, matching Order Status Report).', scope: 'global', source: 'core-schema' },
   { id: 'core-zstk-hdr', rule: 'In `sheets/zstk.json`, row 0 is blank and the real header row is row 1. Trim spaces from `   Unrestr.` and `  Total Qty`.', scope: 'global', source: 'core-schema' },
+  { id: 'core-zstk-cust-join', rule: 'ZSTK (`sheets/zstk.json`) has NO Customer column. To search plates by customer name (e.g., Suzlon Energy, GRI Towers, Sany), ALWAYS join `ZSTK.SO No` + `SO Item` (= `UID`, fallback `SO No`) against EBTP (`sheets/ebtp.csv`) `Sold To Party Name`.', scope: 'global', source: 'core-schema' },
   { id: 'core-dates-ist', rule: 'Raw sheet date columns (`Crtn Dt`, `SO Date`, `SBU Rel. DT`, `FI Rel Dt(1)/(2)`, `Created On`, `Last GR Dt`) are Excel serial numbers (offset 25569). Evaluate "today" in IST (UTC+05:30).', scope: 'global', source: 'core-schema' },
 ];
 
