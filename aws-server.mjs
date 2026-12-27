@@ -9,6 +9,29 @@ const API_DIR = path.join(ROOT_DIR, 'api');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 
+// Zero-cost in-memory runtime metrics (no DB writes, no CloudWatch calls).
+const metrics = (globalThis.__d1Metrics = {
+  startedAt: Date.now(),
+  requests: 0,
+  byStatus: { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 },
+  routes: new Map(), // route -> { hits, errors, totalMs }
+});
+function recordMetric(pathname, status, ms) {
+  metrics.requests += 1;
+  const bucket = status >= 500 ? '5xx' : status >= 400 ? '4xx' : status >= 300 ? '3xx' : '2xx';
+  metrics.byStatus[bucket] = (metrics.byStatus[bucket] || 0) + 1;
+  const key = pathname.startsWith('/public/') ? '/public/*' : pathname.length > 60 ? pathname.slice(0, 60) : pathname;
+  let r = metrics.routes.get(key);
+  if (!r) {
+    if (metrics.routes.size > 200) return; // bound memory strictly
+    r = { hits: 0, errors: 0, totalMs: 0 };
+    metrics.routes.set(key, r);
+  }
+  r.hits += 1;
+  if (status >= 400) r.errors += 1;
+  r.totalMs += ms;
+}
+
 // Folders and files that must never be served as static assets.
 const BLOCKED_PREFIXES = [
   'api/',
@@ -345,8 +368,12 @@ async function serveStatic(req, res, url) {
 }
 
 const server = http.createServer(async (req, res) => {
+  const reqStart = Date.now();
+  let reqPath = '/';
+  res.once('finish', () => recordMetric(reqPath, res.statusCode || 200, Date.now() - reqStart));
   try {
     const url = getRequestUrl(req);
+    reqPath = url.pathname;
 
     // Run Vercel-compatible middleware before gated routes.
     if (shouldRunMiddleware(url.pathname)) {

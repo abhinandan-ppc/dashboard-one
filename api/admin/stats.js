@@ -1,13 +1,12 @@
 import { readCookie, verifySession } from '../_session.js';
-import { resolveAccess, getRegistry, ADMIN_EMAILS } from '../_acl.js';
+import { resolveAccess, getRegistry, ADMIN_EMAILS, KNOWN_PAGES } from '../_acl.js';
 import { cfBlobConfig } from '../_blob.js';
 
 export const config = { runtime: 'edge' };
 
-// Lightweight in-memory cache keeps repeated clicks/refreshes from hammering
-// Cloudflare's free quotas. Bypassed only with ?force=1 after a 5s cooldown.
-const CACHE_TTL_MS = 15000;
-const FORCE_COOLDOWN_MS = 5000;
+// Fast 3s cache keeps rapid polling smooth while protecting free quotas.
+const CACHE_TTL_MS = 3000;
+const FORCE_COOLDOWN_MS = 1500;
 let cache = null; // { at, payload }
 
 function json(obj, status = 200) {
@@ -37,21 +36,22 @@ async function probeEndpoint({ id, label, platform, env, url, expectAuth }) {
       method: 'GET',
       redirect: 'manual',
       cache: 'no-store',
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(4000),
     });
     const latencyMs = Date.now() - start;
     const status = res.status;
-    // Any 2xx/3xx, or 401 when the endpoint requires Bearer auth, means UP.
     const up = (status >= 200 && status < 400) || (expectAuth && status === 401);
     const server = res.headers.get('server') || '';
     const poweredBy = res.headers.get('x-vercel-id')
-      ? 'Vercel Edge'
+      ? `Vercel (${String(res.headers.get('x-vercel-id')).split('::')[0]})`
       : res.headers.get('x-amz-cf-pop')
         ? `CloudFront (${res.headers.get('x-amz-cf-pop')})`
         : res.headers.get('cf-ray')
           ? `Cloudflare (${String(res.headers.get('cf-ray')).split('-').pop()})`
           : server || 'OK';
-    return { id, label, platform, env, url, up, status, latencyMs, edge: poweredBy, error: null };
+    const contentLength = Number(res.headers.get('content-length') || 0) || null;
+    const cacheStatus = res.headers.get('x-vercel-cache') || res.headers.get('x-cache') || res.headers.get('cf-cache-status') || '';
+    return { id, label, platform, env, url, up, status, latencyMs, edge: poweredBy, cacheStatus, contentLength, error: null };
   } catch (e) {
     return {
       id,
@@ -63,7 +63,9 @@ async function probeEndpoint({ id, label, platform, env, url, expectAuth }) {
       status: 0,
       latencyMs: Date.now() - start,
       edge: '',
-      error: e?.name === 'TimeoutError' ? 'Timed out (>6s)' : String(e?.message || 'Unreachable'),
+      cacheStatus: '',
+      contentLength: null,
+      error: e?.name === 'TimeoutError' ? 'Timed out (>4s)' : String(e?.message || 'Unreachable'),
     };
   }
 }
@@ -78,7 +80,7 @@ async function fetchCloudflareStorage() {
     const res = await fetch(`${cf.url}/`, {
       headers: { authorization: `Bearer ${cf.token}` },
       cache: 'no-store',
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(4000),
     });
     const latencyMs = Date.now() - start;
     if (!res.ok) {
@@ -97,7 +99,7 @@ async function fetchCloudflareStorage() {
       d1: {
         rows: state.length,
         bytes: d1Bytes,
-        freeLimitBytes: 5 * 1024 * 1024 * 1024, // 5 GB D1 free storage
+        freeLimitBytes: 5 * 1024 * 1024 * 1024,
         items: state.map((r) => ({
           key: r.key,
           size: Number(r.size) || 0,
@@ -108,8 +110,8 @@ async function fetchCloudflareStorage() {
       kv: {
         keys: blobs.length,
         bytes: kvBytes,
-        freeLimitKeys: 1000, // soft indicator for daily write headroom
-        freeLimitBytes: 1024 * 1024 * 1024, // 1 GB KV free storage
+        freeLimitKeys: 1000,
+        freeLimitBytes: 1024 * 1024 * 1024,
         items: blobs.map((b) => ({
           key: b.key,
           size: Number(b.size) || 0,
@@ -123,7 +125,7 @@ async function fetchCloudflareStorage() {
       configured: true,
       ok: false,
       latencyMs: Date.now() - start,
-      error: e?.name === 'TimeoutError' ? 'Timed out (>6s)' : String(e?.message || 'Storage read failed'),
+      error: e?.name === 'TimeoutError' ? 'Timed out (>4s)' : String(e?.message || 'Storage read failed'),
     };
   }
 }
@@ -131,22 +133,27 @@ async function fetchCloudflareStorage() {
 async function fetchCloudflareAnalytics() {
   const token = process.env.CF_API_TOKEN || '';
   const accountId = process.env.CF_ACCOUNT_ID || '';
-  if (!token || !accountId) {
-    return { configured: false };
-  }
-  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  if (!token || !accountId) return { configured: false };
+
+  const since24 = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const since7d = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
   const until = new Date().toISOString();
-  const query = `query($accountTag: string!, $since: Time!, $until: Time!) {
+  const query = `query($accountTag: string!, $since24: Time!, $since7d: Time!, $until: Time!) {
     viewer {
       accounts(filter: { accountTag: $accountTag }) {
-        workersInvocationsAdaptive(limit: 20, filter: { datetime_geq: $since, datetime_leq: $until }) {
+        w24: workersInvocationsAdaptive(limit: 20, filter: { datetime_geq: $since24, datetime_leq: $until }) {
           dimensions { scriptName }
           sum { requests errors subrequests }
+          quantiles { cpuTimeP50 cpuTimeP99 }
         }
-        d1AnalyticsAdaptiveGroups(limit: 10, filter: { datetime_geq: $since, datetime_leq: $until }) {
+        w7d: workersInvocationsAdaptive(limit: 20, filter: { datetime_geq: $since7d, datetime_leq: $until }) {
+          dimensions { scriptName }
+          sum { requests errors }
+        }
+        d1: d1AnalyticsAdaptiveGroups(limit: 10, filter: { datetime_geq: $since24, datetime_leq: $until }) {
           sum { readQueries writeQueries rowsRead rowsWritten }
         }
-        kvOperationsAdaptiveGroups(limit: 10, filter: { datetime_geq: $since, datetime_leq: $until }) {
+        kv: kvOperationsAdaptiveGroups(limit: 10, filter: { datetime_geq: $since24, datetime_leq: $until }) {
           sum { requests }
           dimensions { actionType }
         }
@@ -156,92 +163,170 @@ async function fetchCloudflareAnalytics() {
   try {
     const res = await fetch('https://api.cloudflare.com/client/v4/graphql', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ query, variables: { accountTag: accountId, since, until } }),
-      signal: AbortSignal.timeout(7000),
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, variables: { accountTag: accountId, since24, since7d, until } }),
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return { configured: true, ok: false, error: `HTTP ${res.status}` };
     const body = await res.json();
-    if (body.errors?.length) {
-      return { configured: true, ok: false, error: body.errors[0].message || 'GraphQL error' };
-    }
+    if (body.errors?.length) return { configured: true, ok: false, error: body.errors[0].message || 'GraphQL error' };
     const acct = body?.data?.viewer?.accounts?.[0] || {};
-    const workers = (acct.workersInvocationsAdaptive || []).map((w) => ({
+    const workers24 = (acct.w24 || []).map((w) => ({
       name: w.dimensions?.scriptName || 'worker',
       requests: Number(w.sum?.requests) || 0,
       errors: Number(w.sum?.errors) || 0,
       subrequests: Number(w.sum?.subrequests) || 0,
+      cpuP50Us: Math.round(Number(w.quantiles?.cpuTimeP50) || 0),
+      cpuP99Us: Math.round(Number(w.quantiles?.cpuTimeP99) || 0),
     }));
-    const d1Sum = (acct.d1AnalyticsAdaptiveGroups || []).reduce((acc, g) => ({
+    const workers7d = (acct.w7d || []).map((w) => ({
+      name: w.dimensions?.scriptName || 'worker',
+      requests: Number(w.sum?.requests) || 0,
+      errors: Number(w.sum?.errors) || 0,
+    }));
+    const d1Sum = (acct.d1 || []).reduce((acc, g) => ({
       readQueries: acc.readQueries + (Number(g.sum?.readQueries) || 0),
       writeQueries: acc.writeQueries + (Number(g.sum?.writeQueries) || 0),
       rowsRead: acc.rowsRead + (Number(g.sum?.rowsRead) || 0),
       rowsWritten: acc.rowsWritten + (Number(g.sum?.rowsWritten) || 0),
     }), { readQueries: 0, writeQueries: 0, rowsRead: 0, rowsWritten: 0 });
     const kvOps = {};
-    for (const g of acct.kvOperationsAdaptiveGroups || []) {
+    for (const g of acct.kv || []) {
       const k = g.dimensions?.actionType || 'other';
       kvOps[k] = (kvOps[k] || 0) + (Number(g.sum?.requests) || 0);
     }
-    return { configured: true, ok: true, window: '24h', workers, d1: d1Sum, kv: kvOps };
+    return { configured: true, ok: true, workers24, workers7d, d1: d1Sum, kv: kvOps };
   } catch (e) {
     return { configured: true, ok: false, error: String(e?.message || 'Analytics query failed') };
   }
 }
 
-async function fetchVercelDeployments() {
+async function fetchVercelData() {
   const token = process.env.VERCEL_API_TOKEN || '';
-  if (!token) return { configured: false, plan: 'hobby' };
+  const quotas = {
+    fastDataTransferGb: 100,
+    functionInvocations: 100000,
+    edgeRequests: 1000000,
+    buildHours: 4,
+    bandwidthNote: 'Hobby free tier limits (monthly)',
+  };
+  if (!token) return { configured: false, plan: 'hobby', quotas };
+
   const teamId = process.env.VERCEL_TEAM_ID || '';
   const project = process.env.VERCEL_PROJECT_NAME || 'dashboard-one';
-  const qs = new URLSearchParams({ projectId: project, limit: '6' });
-  if (teamId) qs.set('teamId', teamId);
-  try {
-    const res = await fetch(`https://api.vercel.com/v6/deployments?${qs}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return { configured: true, ok: false, plan: 'hobby', error: `HTTP ${res.status}` };
-    const body = await res.json();
-    const deployments = (body.deployments || []).map((d) => ({
+  const headers = { Authorization: `Bearer ${token}` };
+  const qsDep = new URLSearchParams({ projectId: project, limit: '10' });
+  const qsProj = new URLSearchParams();
+  if (teamId) { qsDep.set('teamId', teamId); qsProj.set('teamId', teamId); }
+
+  const monthStart = new Date();
+  monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
+  const qsUsage = new URLSearchParams({ from: monthStart.toISOString(), to: new Date().toISOString() });
+  if (teamId) qsUsage.set('teamId', teamId);
+
+  const [depRes, projRes, usageRes] = await Promise.allSettled([
+    fetch(`https://api.vercel.com/v6/deployments?${qsDep}`, { headers, signal: AbortSignal.timeout(4500) }),
+    fetch(`https://api.vercel.com/v9/projects/${encodeURIComponent(project)}${qsProj.toString() ? `?${qsProj}` : ''}`, { headers, signal: AbortSignal.timeout(4500) }),
+    fetch(`https://api.vercel.com/v2/usage?${qsUsage}`, { headers, signal: AbortSignal.timeout(4500) }),
+  ]);
+
+  let deployments = [];
+  let depErr = null;
+  if (depRes.status === 'fulfilled' && depRes.value.ok) {
+    const body = await depRes.value.json();
+    deployments = (body.deployments || []).map((d) => ({
       id: d.uid,
       url: d.url ? `https://${d.url}` : '',
       target: d.target || 'preview',
       state: d.readyState || d.state || 'UNKNOWN',
       branch: d.meta?.githubCommitRef || '',
-      message: (d.meta?.githubCommitMessage || '').split('\n')[0].slice(0, 90),
+      sha: String(d.meta?.githubCommitSha || '').slice(0, 7),
+      message: (d.meta?.githubCommitMessage || '').split('\n')[0].slice(0, 80),
       createdAt: d.created || d.createdAt || null,
+      readyAt: d.ready || null,
+      buildMs: (d.buildingAt && d.ready) ? Math.max(0, d.ready - d.buildingAt) : null,
     }));
-    return { configured: true, ok: true, plan: 'hobby', deployments };
-  } catch (e) {
-    return { configured: true, ok: false, plan: 'hobby', error: String(e?.message || 'Vercel API failed') };
+  } else {
+    depErr = depRes.status === 'fulfilled' ? `HTTP ${depRes.value.status}` : String(depRes.reason?.message || 'failed');
   }
+
+  let projectInfo = null;
+  if (projRes.status === 'fulfilled' && projRes.value.ok) {
+    const p = await projRes.value.json();
+    projectInfo = {
+      name: p.name,
+      nodeVersion: p.nodeVersion || '',
+      envCount: Array.isArray(p.env) ? p.env.length : null,
+      updatedAt: p.updatedAt || null,
+    };
+  }
+
+  let usage = null;
+  let usageError = null;
+  if (usageRes.status === 'fulfilled' && usageRes.value.ok) {
+    const u = await usageRes.value.json();
+    const data = Array.isArray(u.data) ? u.data : [];
+    const totals = data.reduce((acc, row) => ({
+      requests: acc.requests + (Number(row.requests_hit_count || 0) + Number(row.requests_miss_count || 0) || Number(row.requests || 0)),
+      bandwidthBytes: acc.bandwidthBytes + (Number(row.bandwidth_tx_bytes || 0) + Number(row.bandwidth_rx_bytes || 0) || Number(row.bandwidth || 0)),
+      buildSeconds: acc.buildSeconds + (Number(row.build_duration_ms || 0) / 1000),
+      fnInvocations: acc.fnInvocations + Number(row.lambda_invocations || 0),
+    }), { requests: 0, bandwidthBytes: 0, buildSeconds: 0, fnInvocations: 0 });
+    usage = totals;
+  } else {
+    usageError = usageRes.status === 'fulfilled' ? `Plan/scope HTTP ${usageRes.value.status}` : 'Unavailable';
+  }
+
+  return {
+    configured: true,
+    ok: !depErr,
+    error: depErr,
+    plan: 'hobby',
+    quotas,
+    project: projectInfo,
+    deployments,
+    usage,
+    usageError,
+  };
 }
 
 function summarizeUsers(registry) {
   const usersMap = (registry && registry.users) || {};
-  const list = Object.values(usersMap);
+  const entries = Object.entries(usersMap);
   const now = Date.now();
   const dayAgo = now - 24 * 3600 * 1000;
   const weekAgo = now - 7 * 24 * 3600 * 1000;
   let approved = 0, pending = 0, blocked = 0, admins = 0, devAccess = 0, active24h = 0, active7d = 0;
-  for (const u of list) {
+  const pageCounts = {};
+  for (const p of KNOWN_PAGES) pageCounts[p] = 0;
+  const recentLogins = [];
+
+  for (const [email, u] of entries) {
     if (u.status === 'approved') approved++;
     else if (u.status === 'blocked') blocked++;
     else pending++;
     if (u.role === 'admin') admins++;
     if (u.devAccess) devAccess++;
+    if (u.status === 'approved') {
+      const granted = u.allPages ? KNOWN_PAGES : (Array.isArray(u.pages) ? u.pages : []);
+      for (const p of granted) {
+        if (p in pageCounts) pageCounts[p] += 1;
+      }
+    }
     const ts = u.lastLogin ? Date.parse(u.lastLogin) : NaN;
     if (Number.isFinite(ts)) {
       if (ts >= dayAgo) active24h++;
       if (ts >= weekAgo) active7d++;
+      recentLogins.push({ email, name: u.name || email.split('@')[0], status: u.status || 'pending', role: u.role || 'user', lastLogin: u.lastLogin, ts });
     }
   }
+  recentLogins.sort((a, b) => b.ts - a.ts);
+  const pageDistribution = Object.entries(pageCounts)
+    .map(([page, count]) => ({ page: page.replace(/\.html$/i, ''), count }))
+    .sort((a, b) => b.count - a.count);
+
   return {
-    total: list.length,
+    total: entries.length,
     approved,
     pending,
     blocked,
@@ -251,10 +336,37 @@ function summarizeUsers(registry) {
     active24h,
     active7d,
     openAccess: Boolean(registry?.settings?.openAccess?.enabled),
+    pageDistribution,
+    recentLogins: recentLogins.slice(0, 8),
+  };
+}
+
+function getRuntimeMetrics() {
+  const m = globalThis.__d1Metrics;
+  let mem = null;
+  try {
+    if (typeof process !== 'undefined' && typeof process.memoryUsage === 'function') {
+      const u = process.memoryUsage();
+      mem = { rssMb: +(u.rss / 1048576).toFixed(1), heapUsedMb: +(u.heapUsed / 1048576).toFixed(1), heapTotalMb: +(u.heapTotal / 1048576).toFixed(1) };
+    }
+  } catch { /* edge runtime has no memoryUsage */ }
+  if (!m) return { available: false, mem };
+  const topRoutes = [...m.routes.entries()]
+    .map(([route, v]) => ({ route, hits: v.hits, errors: v.errors, avgMs: v.hits ? Math.round(v.totalMs / v.hits) : 0 }))
+    .sort((a, b) => b.hits - a.hits)
+    .slice(0, 10);
+  return {
+    available: true,
+    uptimeSec: Math.floor((Date.now() - m.startedAt) / 1000),
+    requests: m.requests,
+    byStatus: m.byStatus,
+    topRoutes,
+    mem,
   };
 }
 
 export default async function handler(req) {
+  const fnStart = Date.now();
   if (req.method !== 'GET') return json({ error: 'GET required' }, 405);
   const auth = await requireAdmin(req);
   if (!auth) return json({ error: 'Admin access required' }, 403);
@@ -265,7 +377,13 @@ export default async function handler(req) {
   if (cache) {
     const age = now - cache.at;
     if ((!force && age < CACHE_TTL_MS) || (force && age < FORCE_COOLDOWN_MS)) {
-      return json({ ...cache.payload, cached: true, cacheAgeMs: age });
+      return json({
+        ...cache.payload,
+        cached: true,
+        cacheAgeMs: age,
+        selfMs: Date.now() - fnStart,
+        runtimeMetrics: getRuntimeMetrics(),
+      });
     }
   }
 
@@ -277,42 +395,43 @@ export default async function handler(req) {
     { id: 'vercel-prod', label: 'Vercel · Prod', platform: 'Vercel', env: 'main', url: 'https://pmppc.vercel.app/', expectAuth: false },
     { id: 'vercel-dev', label: 'Vercel · Dev', platform: 'Vercel', env: 'dev', url: 'https://pmppc-dev.vercel.app/', expectAuth: false },
   ];
-  if (cfCfg?.url) {
-    targets.push({ id: 'cf-blob', label: 'Cloudflare Blob Store', platform: 'Cloudflare', env: 'D1 + KV', url: `${cfCfg.url}/`, expectAuth: true });
-  }
-  if (relayUrl) {
-    targets.push({ id: 'cf-relay', label: 'Cloudflare Relay', platform: 'Cloudflare', env: 'Worker', url: `${relayUrl}/`, expectAuth: true });
-  }
+  if (cfCfg?.url) targets.push({ id: 'cf-blob', label: 'Cloudflare Blob Store', platform: 'Cloudflare', env: 'D1 + KV', url: `${cfCfg.url}/`, expectAuth: true });
+  if (relayUrl) targets.push({ id: 'cf-relay', label: 'Cloudflare Relay', platform: 'Cloudflare', env: 'Worker', url: `${relayUrl}/`, expectAuth: true });
 
   const [endpoints, storage, cfAnalytics, vercel] = await Promise.all([
     Promise.all(targets.map(probeEndpoint)),
     fetchCloudflareStorage(),
     fetchCloudflareAnalytics(),
-    fetchVercelDeployments(),
+    fetchVercelData(),
   ]);
 
   const isAmplify = Boolean(process.env.AMPLIFY_APP_NAME || process.env.AMPLIFY_DEPLOYMENT_ID);
-  const runtime = {
-    host: isAmplify ? 'AWS Amplify Gen 3' : process.env.VERCEL ? 'Vercel' : 'Local / Node',
-    region: isAmplify ? 'ap-south-1' : (process.env.VERCEL_REGION || 'edge'),
-    appName: process.env.AMPLIFY_APP_NAME || 'dashboard-one',
-    env: process.env.AMPLIFY_ENVIRONMENT_NAME || process.env.VERCEL_ENV || 'production',
-    deploymentId: process.env.AMPLIFY_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || '',
-    zeroCostMode: true,
-  };
-
   const payload = {
     generatedAt: new Date().toISOString(),
     cached: false,
     cacheAgeMs: 0,
-    runtime,
+    selfMs: Date.now() - fnStart,
+    runtime: {
+      host: isAmplify ? 'AWS Amplify Gen 3' : process.env.VERCEL ? 'Vercel' : 'Local / Node',
+      region: isAmplify ? 'ap-south-1' : (process.env.VERCEL_REGION || 'edge'),
+      appName: process.env.AMPLIFY_APP_NAME || 'dashboard-one',
+      env: process.env.AMPLIFY_ENVIRONMENT_NAME || process.env.VERCEL_ENV || 'production',
+      deploymentId: process.env.AMPLIFY_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || '',
+      zeroCostMode: true,
+    },
+    runtimeMetrics: getRuntimeMetrics(),
     users: summarizeUsers(auth.registry),
     endpoints,
-    cloudflare: { storage, analytics: cfAnalytics },
+    cloudflare: {
+      storage,
+      analytics: cfAnalytics,
+      quotas: { workerReqDay: 100000, d1ReadDay: 5000000, d1WriteDay: 100000, kvReadDay: 100000, kvWriteDay: 1000 },
+    },
     vercel,
     amplify: {
       region: 'ap-south-1',
       plan: 'Basic (free tier)',
+      quotas: { buildMinMonth: 1000, servedGbMonth: 15, storedGbMonth: 5 },
       apps: [
         { name: 'pmppc', branch: 'main', url: 'https://pmppc.amplify.app', consoleUrl: 'https://ap-south-1.console.aws.amazon.com/amplifygen3/apps/pmppc' },
         { name: 'pmppc-dev', branch: 'dev', url: 'https://pmppc-dev.amplify.app', consoleUrl: 'https://ap-south-1.console.aws.amazon.com/amplifygen3/apps/pmppc-dev' },
@@ -320,11 +439,32 @@ export default async function handler(req) {
       billingUrl: 'https://settings.aws.amazon.com/billing',
       cloudwatchEnabled: false,
     },
+    // Boolean-only env readiness flags (never exposes secret values).
+    configChecks: [
+      { key: 'BLOB_STORE_URL', set: Boolean(process.env.BLOB_STORE_URL), group: 'Storage', required: true },
+      { key: 'BLOB_STORE_TOKEN', set: Boolean(process.env.BLOB_STORE_TOKEN), group: 'Storage', required: true },
+      { key: 'GOOGLE_CLIENT_ID', set: Boolean(process.env.GOOGLE_CLIENT_ID), group: 'Auth', required: true },
+      { key: 'GOOGLE_CLIENT_SECRET', set: Boolean(process.env.GOOGLE_CLIENT_SECRET), group: 'Auth', required: true },
+      { key: 'SESSION_SECRET', set: Boolean(process.env.SESSION_SECRET), group: 'Auth', required: true },
+      { key: 'ALLOWED_DOMAIN', set: Boolean(process.env.ALLOWED_DOMAIN), group: 'Auth', required: true },
+      { key: 'ADMIN_EMAILS', set: Boolean(process.env.ADMIN_EMAILS), group: 'Auth', required: true },
+      { key: 'AUTOMATION_RELAY_URL', set: Boolean(process.env.AUTOMATION_RELAY_URL), group: 'Relay', required: false },
+      { key: 'AUTOMATION_RELAY_SECRET', set: Boolean(process.env.AUTOMATION_RELAY_SECRET), group: 'Relay', required: false },
+      { key: 'SHEETS_SA_CLIENT_EMAIL', set: Boolean(process.env.SHEETS_SA_CLIENT_EMAIL), group: 'Sheets', required: false },
+      { key: 'SHEETS_SA_PRIVATE_KEY', set: Boolean(process.env.SHEETS_SA_PRIVATE_KEY), group: 'Sheets', required: false },
+      { key: 'GEOAPIFY_API_KEY', set: Boolean(process.env.GEOAPIFY_API_KEY), group: 'Maps', required: false },
+      { key: 'GOOGLE_SA_CLIENT_EMAIL', set: Boolean(process.env.GOOGLE_SA_CLIENT_EMAIL), group: 'Email/Dir', required: false },
+      { key: 'OMNIROUTE_KEY', set: Boolean(process.env.OMNIROUTE_KEY), group: 'AI Chat', required: false },
+      { key: 'CF_API_TOKEN', set: Boolean(process.env.CF_API_TOKEN), group: 'Stats (opt)', required: false },
+      { key: 'VERCEL_API_TOKEN', set: Boolean(process.env.VERCEL_API_TOKEN), group: 'Stats (opt)', required: false },
+    ],
     links: {
       cloudflare: 'https://dash.cloudflare.com/',
       vercel: 'https://vercel.com/jindal-steel-plate-mill-ppc/dashboard-one',
+      vercelUsage: 'https://vercel.com/jindal-steel-plate-mill-ppc/~/usage',
       amplifyProd: 'https://ap-south-1.console.aws.amazon.com/amplifygen3/apps/pmppc',
       amplifyDev: 'https://ap-south-1.console.aws.amazon.com/amplifygen3/apps/pmppc-dev',
+      googleOAuth: 'https://console.cloud.google.com/auth/clients/22325911821-c1s5qg85afin5hdikm9mlon77ac0ggtq.apps.googleusercontent.com?project=sonic-harbor-448010-j8',
     },
   };
 
