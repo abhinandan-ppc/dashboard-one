@@ -5371,6 +5371,9 @@ function fetchAndCacheSegment(force){
   --cg-r-code: 12px;
   --cg-ok: #10a37f;
   --cg-warn: #f59e0b;
+  --cg-err: #ef4444;
+  --cg-info: #38bdf8;
+  --cg-accent: #60a5fa;
   --cg-err-bg: rgba(239, 68, 68, 0.12);
   --cg-err-bdr: rgba(239, 68, 68, 0.34);
   --cg-err-tx: #fca5a5;
@@ -5399,6 +5402,11 @@ html[data-theme="light"] #aiModelMenu {
   --cg-menu-bg: rgba(255, 255, 255, 0.66);
   --cg-shadow: 0 22px 58px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   --cg-blur: blur(26px) saturate(165%);
+  --cg-ok: #059669;
+  --cg-warn: #d97706;
+  --cg-err: #dc2626;
+  --cg-info: #0284c7;
+  --cg-accent: #2563eb;
   --cg-err-bg: rgba(239, 68, 68, 0.07);
   --cg-err-bdr: rgba(239, 68, 68, 0.3);
   --cg-err-tx: #b91c1c;
@@ -5677,35 +5685,78 @@ html body #aiChatDrawer button.ai-chip:hover { background: var(--cg-hover) !impo
 #aiChatDrawer .ai-row.bot { flex-direction: row; align-items: flex-start; gap: 11px; }
 @keyframes aiCgMsg { from { opacity: 0; transform: translate3d(0, 5px, 0); } to { opacity: 1; transform: none; } }
 
-/* Thumbnails (crisp uncropped rounded cards floating above bubble) */
-#aiChatDrawer .ai-thumbs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 86%; }
+/* Thumbnails & Picture Galleries (crisp uncropped cards + hover caption) */
+#aiChatDrawer .ai-thumbs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 88%; }
+#aiChatDrawer .ai-thumbs.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(320px, 88%); }
+#aiChatDrawer .ai-thumbs.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(348px, 90%); }
 html body #aiChatDrawer button.ai-thumb-card {
   position: relative !important; display: flex !important; align-items: center !important; justify-content: center !important;
-  width: auto !important; height: auto !important; min-width: 84px !important; max-width: 240px !important;
-  min-height: 0 !important; max-height: 176px !important; padding: 0 !important;
+  width: auto !important; height: auto !important; min-width: 84px !important; max-width: 248px !important;
+  min-height: 0 !important; max-height: 184px !important; padding: 0 !important;
   border-radius: var(--cg-r-thumb) !important; border: 1px solid var(--cg-bdr-hi) !important;
-  background: var(--cg-thumb-bg) !important; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16) !important;
+  background: var(--cg-thumb-bg) !important; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16) !important;
   overflow: hidden !important; cursor: zoom-in !important; transform: none !important; outline: none !important;
+  transition: border-color 0.14s ease, transform 0.16s ease, box-shadow 0.16s ease !important;
 }
-html body #aiChatDrawer button.ai-thumb-card:hover { border-color: var(--cg-tx-sub) !important; transform: scale(1.015) !important; background: var(--cg-thumb-bg) !important; }
+#aiChatDrawer .ai-thumbs.grid-2 button.ai-thumb-card,
+#aiChatDrawer .ai-thumbs.grid-3 button.ai-thumb-card { width: 100% !important; max-width: none !important; aspect-ratio: 4 / 3; }
+html body #aiChatDrawer button.ai-thumb-card:hover { border-color: var(--cg-tx-sub) !important; transform: translate3d(0, -1px, 0) scale(1.012) !important; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22) !important; background: var(--cg-thumb-bg) !important; }
 #aiChatDrawer .ai-thumb-card img {
-  display: block !important; width: auto !important; height: auto !important; max-width: 240px !important;
-  max-height: 176px !important; border-radius: 0 !important; object-fit: contain !important; margin: 0 !important;
+  display: block !important; width: auto !important; height: auto !important; max-width: 248px !important;
+  max-height: 184px !important; border-radius: 0 !important; object-fit: contain !important; margin: 0 !important;
 }
-#aiChatDrawer .ai-thumb-zoom {
-  position: absolute; right: 7px; bottom: 7px; width: 24px; height: 24px; border-radius: 6px;
-  background: rgba(0, 0, 0, 0.58); color: #fff; display: inline-flex; align-items: center; justify-content: center;
+#aiChatDrawer .ai-thumbs.grid-2 .ai-thumb-card img,
+#aiChatDrawer .ai-thumbs.grid-3 .ai-thumb-card img { width: 100% !important; height: 100% !important; object-fit: cover !important; }
+#aiChatDrawer .ai-thumb-cap {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 32px 6px 8px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.72), transparent);
+  color: #fff; font: 500 10.5px/1.2 var(--cg-font); text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   opacity: 0; transition: opacity 0.14s ease; pointer-events: none;
 }
-#aiChatDrawer .ai-thumb-card:hover .ai-thumb-zoom { opacity: 1; }
-#aiChatDrawer .ai-thumb-zoom svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; }
-#aiChatDrawer .ai-file-chip {
-  display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border-radius: var(--cg-r-thumb);
-  border: 1px solid var(--cg-bdr-hi); background: var(--cg-surface); color: var(--cg-tx);
-  font: 500 12px/1.2 var(--cg-font); max-width: 220px;
+#aiChatDrawer .ai-thumb-zoom {
+  position: absolute; right: 6px; bottom: 6px; width: 22px; height: 22px; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.62); color: #fff; display: inline-flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity 0.14s ease; pointer-events: none; backdrop-filter: blur(6px);
 }
-#aiChatDrawer .ai-file-chip svg { width: 15px; height: 15px; stroke: var(--cg-tx-sub); fill: none; stroke-width: 1.8; flex-shrink: 0; }
-#aiChatDrawer .ai-file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#aiChatDrawer .ai-thumb-card:hover .ai-thumb-zoom,
+#aiChatDrawer .ai-thumb-card:hover .ai-thumb-cap { opacity: 1; }
+#aiChatDrawer .ai-thumb-zoom svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2.1; }
+
+/* Assistant Inline Image Card */
+#aiChatDrawer .ai-img-card {
+  margin: 10px 0; border-radius: var(--cg-r-thumb); border: 1px solid var(--cg-bdr);
+  background: var(--cg-surface); overflow: hidden; max-width: 100%;
+}
+html body #aiChatDrawer button.ai-img-btn {
+  display: block !important; width: 100% !important; min-height: 0 !important; padding: 0 !important;
+  border: 0 !important; border-radius: 0 !important; background: var(--cg-thumb-bg) !important;
+  box-shadow: none !important; cursor: zoom-in !important; transform: none !important; outline: none !important;
+  position: relative !important; overflow: hidden !important;
+}
+#aiChatDrawer .ai-img-btn img { display: block; width: 100%; max-height: 260px; object-fit: contain; margin: 0; }
+#aiChatDrawer .ai-img-btn:hover .ai-thumb-zoom { opacity: 1; }
+#aiChatDrawer .ai-img-cap {
+  padding: 6px 10px; border-top: 1px solid var(--cg-bdr);
+  font: 500 11px/1.3 var(--cg-font); color: var(--cg-tx-sub);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+
+/* Upgraded File Attachment Chips */
+#aiChatDrawer .ai-file-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; border-radius: var(--cg-r-thumb);
+  border: 1px solid var(--cg-bdr-hi); background: var(--cg-surface); color: var(--cg-tx);
+  font: 500 12px/1.2 var(--cg-font); max-width: 245px;
+}
+#aiChatDrawer .ai-file-ext {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  padding: 3px 6px; border-radius: calc(var(--cg-r-code) - 6px);
+  background: color-mix(in srgb, var(--cg-accent) 18%, transparent);
+  color: var(--cg-accent); font: 700 9.5px/1 var(--cg-mono); letter-spacing: 0.04em; text-transform: uppercase;
+}
+#aiChatDrawer .ai-file-info { display: flex; flex-direction: column; gap: 1.5px; min-width: 0; }
+#aiChatDrawer .ai-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 11.5px/1.2 var(--cg-font); color: var(--cg-tx); }
+#aiChatDrawer .ai-file-sz { font: 400 10px/1.1 var(--cg-mono); color: var(--cg-tx-sub); }
 
 /* User & Bot Messages */
 #aiChatDrawer .ai-msg-user {
@@ -5727,53 +5778,201 @@ html body #aiChatDrawer button.ai-thumb-card:hover { border-color: var(--cg-tx-s
 #aiChatDrawer .ai-msg-bot li { margin: 3px 0; line-height: 1.48; }
 #aiChatDrawer .ai-msg-bot hr { border: 0; border-top: 1px solid var(--cg-bdr); margin: 10px 0; }
 
-/* Rich Markdown Tables inside AI replies */
-#aiChatDrawer .ai-tbl-wrap {
+/* Rich Interactive Table Cards inside AI replies */
+#aiChatDrawer .ai-tbl-card {
   margin: 10px 0; border-radius: var(--cg-r-code); border: 1px solid var(--cg-bdr);
-  background: var(--cg-surface); overflow-x: auto; overscroll-behavior-x: contain;
+  background: var(--cg-surface); overflow: hidden;
+}
+#aiChatDrawer .ai-tbl-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 6px 9px; background: var(--cg-code-hdr); border-bottom: 1px solid var(--cg-bdr);
+}
+#aiChatDrawer .ai-tbl-meta { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+#aiChatDrawer .ai-tbl-badge {
+  font: 600 10.5px/1 var(--cg-mono); color: var(--cg-tx-sub); letter-spacing: 0.02em;
+  padding: 3px 7px; border-radius: 999px; background: var(--cg-hover); white-space: nowrap;
+}
+html body #aiChatDrawer input.ai-tbl-search,
+html[data-theme-style] body #aiChatDrawer input.ai-tbl-search:focus,
+html[data-theme-style] body #aiChatDrawer input.ai-tbl-search:focus-visible {
+  width: 118px !important; min-width: 84px !important; max-width: 160px !important;
+  height: 24px !important; min-height: 24px !important; margin: 0 !important; padding: 0 8px !important;
+  border-radius: var(--cg-r-btn) !important; border: 1px solid var(--cg-bdr) !important;
+  background: var(--cg-elev) !important; color: var(--cg-tx) !important;
+  font: 400 11px/1 var(--cg-font) !important; box-shadow: none !important; outline: none !important;
+}
+html body #aiChatDrawer input.ai-tbl-search:focus { border-color: var(--cg-bdr-hi) !important; }
+html body #aiChatDrawer input.ai-tbl-search::placeholder { color: var(--cg-tx-sub) !important; }
+#aiChatDrawer .ai-tbl-acts { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+html body #aiChatDrawer button.ai-tbl-btn {
+  display: inline-flex !important; align-items: center !important; gap: 4px !important;
+  width: auto !important; min-width: max-content !important; height: 24px !important; min-height: 24px !important;
+  padding: 0 7px !important; border: 1px solid var(--cg-bdr) !important; border-radius: calc(var(--cg-r-code) - 5px) !important;
+  background: transparent !important; color: var(--cg-tx-sub) !important;
+  font: 500 10.5px/1 var(--cg-font) !important; box-shadow: none !important;
+  cursor: pointer; transform: none !important; outline: none !important; white-space: nowrap !important;
+}
+html body #aiChatDrawer button.ai-tbl-btn:hover { background: var(--cg-hover) !important; color: var(--cg-tx) !important; border-color: var(--cg-bdr-hi) !important; transform: none !important; }
+#aiChatDrawer .ai-tbl-btn svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 2; flex-shrink: 0; }
+#aiChatDrawer .ai-tbl-wrap {
+  overflow-x: auto; max-height: 310px; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--cg-bdr-hi) transparent;
 }
 #aiChatDrawer .ai-tbl {
   width: 100%; border-collapse: collapse; font: 400 12px/1.35 var(--cg-font);
   font-variant-numeric: tabular-nums;
 }
-#aiChatDrawer .ai-tbl th {
-  padding: 7px 10px; text-align: left; font-weight: 600; font-size: 11px;
-  color: var(--cg-tx-sub); text-transform: uppercase; letter-spacing: 0.03em;
-  background: var(--cg-hover); border-bottom: 1px solid var(--cg-bdr); white-space: nowrap;
+#aiChatDrawer .ai-tbl thead th {
+  position: sticky; top: 0; z-index: 2;
+  padding: 7px 10px; text-align: left; font-weight: 600; font-size: 10.5px;
+  color: var(--cg-tx-sub); text-transform: uppercase; letter-spacing: 0.035em;
+  background: var(--cg-code-hdr); border-bottom: 1px solid var(--cg-bdr); white-space: nowrap;
+  user-select: none;
 }
+#aiChatDrawer .ai-tbl thead th.sortable { cursor: pointer; transition: color 0.12s ease, background 0.12s ease; }
+#aiChatDrawer .ai-tbl thead th.sortable:hover { color: var(--cg-tx); background: var(--cg-hover); }
+#aiChatDrawer .ai-tbl thead th .ai-sort-ind { display: inline-block; margin-left: 4px; font-size: 9px; opacity: 0.4; }
+#aiChatDrawer .ai-tbl thead th[data-dir] .ai-sort-ind { opacity: 1; color: var(--cg-accent); }
 #aiChatDrawer .ai-tbl td {
-  padding: 7px 10px; border-bottom: 1px solid var(--cg-bdr); color: var(--cg-tx); vertical-align: top;
+  padding: 7px 10px; border-bottom: 1px solid var(--cg-bdr); color: var(--cg-tx); vertical-align: middle;
 }
+#aiChatDrawer .ai-tbl tbody tr { transition: background 0.1s ease; }
 #aiChatDrawer .ai-tbl tbody tr:last-child td { border-bottom: 0; }
-#aiChatDrawer .ai-tbl tbody tr:nth-child(even) { background: rgba(148, 163, 184, 0.045); }
+#aiChatDrawer .ai-tbl tbody tr:nth-child(even) { background: rgba(148, 163, 184, 0.04); }
+#aiChatDrawer .ai-tbl tbody tr:hover { background: var(--cg-hover); }
 #aiChatDrawer .ai-tbl th.num, #aiChatDrawer .ai-tbl td.num { text-align: right; white-space: nowrap; font-family: var(--cg-mono); font-size: 11.5px; }
+#aiChatDrawer .ai-num-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+#aiChatDrawer .ai-num-track { display: block; width: 100%; min-width: 44px; max-width: 84px; height: 3.5px; border-radius: 999px; background: color-mix(in srgb, var(--cg-tx) 12%, transparent); overflow: hidden; }
+#aiChatDrawer .ai-num-fill { display: block; height: 100%; border-radius: 999px; background: var(--cg-accent); opacity: 0.92; }
+#aiChatDrawer .ai-tbl-foot {
+  padding: 4px 10px; border-top: 1px solid var(--cg-bdr); background: var(--cg-code-hdr);
+  font: 400 10px/1.2 var(--cg-font); color: var(--cg-tx-sub); display: flex; justify-content: space-between;
+}
+#aiChatDrawer .ai-tbl-empty { text-align: center; color: var(--cg-tx-sub); font-style: italic; padding: 14px 10px !important; }
 
-/* Inline KPI Cards inside AI replies */
+/* Semantic Status Pills inside tables & prose */
+#aiChatDrawer .ai-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px;
+  font: 600 10px/1.2 var(--cg-font); letter-spacing: 0.02em; white-space: nowrap;
+  border: 1px solid var(--cg-bdr); background: var(--cg-hover); color: var(--cg-tx);
+}
+#aiChatDrawer .ai-pill::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+#aiChatDrawer .ai-pill.tone-ok { color: var(--cg-ok); border-color: color-mix(in srgb, var(--cg-ok) 38%, transparent); background: color-mix(in srgb, var(--cg-ok) 12%, transparent); }
+#aiChatDrawer .ai-pill.tone-warn { color: var(--cg-warn); border-color: color-mix(in srgb, var(--cg-warn) 40%, transparent); background: color-mix(in srgb, var(--cg-warn) 12%, transparent); }
+#aiChatDrawer .ai-pill.tone-err { color: var(--cg-err); border-color: color-mix(in srgb, var(--cg-err) 40%, transparent); background: color-mix(in srgb, var(--cg-err) 12%, transparent); }
+#aiChatDrawer .ai-pill.tone-info { color: var(--cg-info); border-color: color-mix(in srgb, var(--cg-info) 40%, transparent); background: color-mix(in srgb, var(--cg-info) 12%, transparent); }
+
+/* Upgraded KPI Cards with semantic accent bar & delta badges */
 #aiChatDrawer .ai-kpi-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
   gap: 8px; margin: 10px 0;
 }
 #aiChatDrawer .ai-kpi-card {
-  padding: 9px 11px; border-radius: var(--cg-r-code);
+  position: relative; padding: 11px 12px 10px; border-radius: var(--cg-r-code);
   border: 1px solid var(--cg-bdr); background: var(--cg-surface);
-  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color 0.14s ease, transform 0.14s ease;
 }
-#aiChatDrawer .ai-kpi-l { font: 500 10.5px/1.2 var(--cg-font); color: var(--cg-tx-sub); text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#aiChatDrawer .ai-kpi-v { font: 700 16px/1.2 var(--cg-font); color: var(--cg-tx); font-variant-numeric: tabular-nums; }
-#aiChatDrawer .ai-kpi-s { font: 400 10.5px/1.2 var(--cg-font); color: var(--cg-tx-sub); }
+#aiChatDrawer .ai-kpi-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: var(--cg-kpi-c, var(--cg-accent)); opacity: 0.9;
+}
+#aiChatDrawer .ai-kpi-card:hover { border-color: var(--cg-bdr-hi); transform: translate3d(0, -1px, 0); }
+#aiChatDrawer .ai-kpi-card.tone-ok { --cg-kpi-c: var(--cg-ok); }
+#aiChatDrawer .ai-kpi-card.tone-warn { --cg-kpi-c: var(--cg-warn); }
+#aiChatDrawer .ai-kpi-card.tone-err { --cg-kpi-c: var(--cg-err); }
+#aiChatDrawer .ai-kpi-card.tone-info { --cg-kpi-c: var(--cg-info); }
+#aiChatDrawer .ai-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+#aiChatDrawer .ai-kpi-l { font: 600 10px/1.2 var(--cg-font); color: var(--cg-tx-sub); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#aiChatDrawer .ai-kpi-delta {
+  font: 600 9.5px/1 var(--cg-mono); padding: 2px 5px; border-radius: 999px; flex-shrink: 0; white-space: nowrap;
+  background: color-mix(in srgb, var(--cg-kpi-c, var(--cg-accent)) 14%, transparent);
+  color: var(--cg-kpi-c, var(--cg-accent));
+}
+#aiChatDrawer .ai-kpi-v { font: 700 18.5px/1.15 var(--cg-font); color: var(--cg-tx); font-variant-numeric: tabular-nums; letter-spacing: -0.015em; }
+#aiChatDrawer .ai-kpi-s { font: 400 10.5px/1.28 var(--cg-font); color: var(--cg-tx-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Inline Horizontal Bar Charts (```chart / ```bars) */
+#aiChatDrawer .ai-chart-card {
+  margin: 10px 0; border-radius: var(--cg-r-code); border: 1px solid var(--cg-bdr);
+  background: var(--cg-surface); overflow: hidden;
+}
+#aiChatDrawer .ai-chart-hd {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 11px; background: var(--cg-code-hdr); border-bottom: 1px solid var(--cg-bdr);
+  font: 600 11px/1.2 var(--cg-font); color: var(--cg-tx);
+}
+#aiChatDrawer .ai-chart-unit { font: 500 10px/1 var(--cg-mono); color: var(--cg-tx-sub); padding: 2px 6px; border-radius: 999px; background: var(--cg-hover); }
+#aiChatDrawer .ai-chart-rows { display: flex; flex-direction: column; gap: 8px; padding: 10px 11px; }
+#aiChatDrawer .ai-chart-row { display: flex; flex-direction: column; gap: 3.5px; }
+#aiChatDrawer .ai-chart-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font: 500 11.5px/1.2 var(--cg-font); }
+#aiChatDrawer .ai-chart-lbl { color: var(--cg-tx); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#aiChatDrawer .ai-chart-nums { display: inline-flex; align-items: baseline; gap: 6px; flex-shrink: 0; font-family: var(--cg-mono); font-variant-numeric: tabular-nums; }
+#aiChatDrawer .ai-chart-val { font-size: 11.5px; font-weight: 600; color: var(--cg-tx); }
+#aiChatDrawer .ai-chart-pct { font-size: 10px; color: var(--cg-tx-sub); }
+#aiChatDrawer .ai-chart-track { width: 100%; height: 7px; border-radius: 999px; background: color-mix(in srgb, var(--cg-tx) 9%, transparent); overflow: hidden; }
+#aiChatDrawer .ai-chart-fill {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--cg-bar-a, var(--cg-accent)), color-mix(in srgb, var(--cg-bar-a, var(--cg-accent)) 65%, var(--cg-info)));
+  transition: width 0.4s cubic-bezier(.16, 1, .3, 1);
+}
+#aiChatDrawer .ai-chart-row:hover .ai-chart-fill { filter: brightness(1.12); }
+
+/* Callouts & Blockquotes */
+#aiChatDrawer .ai-callout {
+  margin: 10px 0; padding: 9px 12px; border-radius: var(--cg-r-code);
+  border: 1px solid color-mix(in srgb, var(--cg-co, var(--cg-info)) 34%, var(--cg-bdr));
+  border-left: 3px solid var(--cg-co, var(--cg-info));
+  background: color-mix(in srgb, var(--cg-co, var(--cg-info)) 8%, var(--cg-surface));
+  font: 400 12.5px/1.48 var(--cg-font); color: var(--cg-tx);
+}
+#aiChatDrawer .ai-callout.is-tip { --cg-co: var(--cg-ok); }
+#aiChatDrawer .ai-callout.is-warning { --cg-co: var(--cg-warn); }
+#aiChatDrawer .ai-callout.is-caution { --cg-co: var(--cg-err); }
+#aiChatDrawer .ai-callout.is-important { --cg-co: var(--cg-accent); }
+#aiChatDrawer .ai-callout-hdr {
+  display: inline-flex; align-items: center; gap: 5px; margin-bottom: 3px;
+  font: 700 10.5px/1 var(--cg-font); text-transform: uppercase; letter-spacing: 0.045em;
+  color: var(--cg-co, var(--cg-info));
+}
+#aiChatDrawer .ai-quote {
+  margin: 8px 0; padding: 7px 12px; border-left: 2.5px solid var(--cg-bdr-hi);
+  background: var(--cg-surface); border-radius: 0 var(--cg-r-code) var(--cg-r-code) 0;
+  color: var(--cg-tx-sub); font: 400 13px/1.5 var(--cg-font);
+}
+
+/* Task Checklists */
+#aiChatDrawer ul.ai-task-list { list-style: none; margin: 6px 0 10px; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+#aiChatDrawer li.ai-task-item { display: flex; align-items: flex-start; gap: 8px; margin: 0; line-height: 1.42; font-size: 13px; }
+#aiChatDrawer .ai-task-box {
+  width: 15px; height: 15px; margin-top: 2px; border-radius: 4px; flex-shrink: 0;
+  border: 1.5px solid var(--cg-bdr-hi); display: inline-flex; align-items: center; justify-content: center;
+  font: 700 10px/1 var(--cg-font); color: #fff; background: transparent;
+}
+#aiChatDrawer .ai-task-item.done .ai-task-box { background: var(--cg-ok); border-color: var(--cg-ok); }
+#aiChatDrawer .ai-task-item.done .ai-task-txt { color: var(--cg-tx-sub); text-decoration: line-through; }
+
+/* Safe Inline Links */
+#aiChatDrawer .ai-msg-bot a.ai-link {
+  color: var(--cg-accent); text-decoration: underline; text-underline-offset: 2px;
+  text-decoration-color: color-mix(in srgb, var(--cg-accent) 45%, transparent); font-weight: 500;
+}
+#aiChatDrawer .ai-msg-bot a.ai-link:hover { text-decoration-color: var(--cg-accent); }
 
 /* Clickable Actionable Follow-up Buttons inside AI replies */
-#aiChatDrawer .ai-act-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+#aiChatDrawer .ai-act-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 11px 0 4px; }
 html body #aiChatDrawer button.ai-act-btn {
-  display: inline-flex !important; align-items: center !important; gap: 5px !important;
-  width: auto !important; min-height: 28px !important; height: auto !important;
-  padding: 5px 11px !important; border-radius: var(--cg-r-btn) !important;
+  display: inline-flex !important; align-items: center !important; gap: 6px !important;
+  width: auto !important; min-height: 30px !important; height: auto !important;
+  padding: 5px 12px !important; border-radius: var(--cg-r-btn) !important;
   border: 1px solid var(--cg-bdr-hi) !important; background: var(--cg-surface) !important;
   color: var(--cg-tx) !important; font: 500 11.5px/1.25 var(--cg-font) !important;
   box-shadow: none !important; cursor: pointer; transform: none !important; outline: none !important;
-  text-align: left !important;
+  text-align: left !important; transition: background 0.12s ease, border-color 0.12s ease !important;
 }
-html body #aiChatDrawer button.ai-act-btn:hover { background: var(--cg-hover) !important; border-color: var(--cg-tx-sub) !important; transform: none !important; }
+html body #aiChatDrawer button.ai-act-btn:hover { background: var(--cg-hover) !important; border-color: var(--cg-accent) !important; color: var(--cg-tx) !important; transform: none !important; }
+#aiChatDrawer .ai-act-btn svg { width: 12px; height: 12px; stroke: var(--cg-accent); fill: none; stroke-width: 2.2; flex-shrink: 0; }
 #aiChatDrawer .ai-msg-bot code { font: 500 12.5px var(--cg-mono); padding: 1.5px 5px; border-radius: 5px; background: var(--cg-hover); color: var(--cg-tx); }
 
 /* Code block + FIXED non-wrapping Copy button */
@@ -5973,11 +6172,34 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
 #aiChatDrawer .ai-send svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
 
 #aiLightbox.ai-lightbox {
-  position: fixed; inset: 0; z-index: 1200; display: none; align-items: center; justify-content: center;
-  background: rgba(0, 0, 0, 0.84); backdrop-filter: blur(8px); padding: 24px; cursor: zoom-out;
+  position: fixed; inset: 0; z-index: 1200; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: rgba(0, 0, 0, 0.86); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 20px; cursor: zoom-out;
 }
-#aiLightbox.ai-lightbox.open { display: flex; }
-#aiLightbox.ai-lightbox img { max-width: min(92vw, 960px); max-height: 88vh; border-radius: 10px; background: #ffffff; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); object-fit: contain; }
+#aiLightbox.ai-lightbox.open { display: flex; animation: aiLbIn 0.16s ease; }
+@keyframes aiLbIn { from { opacity: 0; } to { opacity: 1; } }
+#aiLightbox .ai-lb-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: min(92vw, 960px); padding: 8px 12px; border-radius: 12px; cursor: default;
+  background: rgba(24, 24, 28, 0.72); border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px); color: #f3f4f6; font: 500 12.5px/1.2 var(--cg-font);
+}
+#aiLightbox .ai-lb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+#aiLightbox .ai-lb-acts { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+html body #aiLightbox a.ai-lb-dl,
+html body #aiLightbox button.ai-lb-close {
+  display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 5px !important;
+  height: 30px !important; min-height: 30px !important; padding: 0 11px !important; width: auto !important;
+  border-radius: 8px !important; border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  background: rgba(255, 255, 255, 0.08) !important; color: #fff !important;
+  font: 500 11.5px/1 var(--cg-font) !important; text-decoration: none !important;
+  box-shadow: none !important; cursor: pointer; transform: none !important; outline: none !important;
+}
+html body #aiLightbox a.ai-lb-dl:hover,
+html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255, 0.18) !important; transform: none !important; }
+#aiLightbox.ai-lightbox img {
+  max-width: min(92vw, 960px); max-height: 80vh; border-radius: 10px; background: #ffffff;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); object-fit: contain; cursor: default;
+}
 
 @media (max-width: 640px) {
   #aiChatDrawer.ai-drawer, #aiChatDrawer.ai-drawer.wide {
@@ -6084,7 +6306,16 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     </div>
   </form>
 </section>
-<div class="ai-lightbox" id="aiLightbox" role="dialog" aria-label="Image preview"><img id="aiLightboxImg" alt="Attachment preview"></div>
+<div class="ai-lightbox" id="aiLightbox" role="dialog" aria-label="Image preview">
+  <div class="ai-lb-bar" id="aiLightboxBar">
+    <span class="ai-lb-name" id="aiLightboxName">Preview</span>
+    <span class="ai-lb-acts">
+      <a class="ai-lb-dl" id="aiLightboxDl" href="#" download="image.png">Download</a>
+      <button type="button" class="ai-lb-close" id="aiLightboxClose" aria-label="Close preview">✕ Close</button>
+    </span>
+  </div>
+  <img id="aiLightboxImg" alt="Attachment preview">
+</div>
 
 <script id="nemotron-chat-js">
 (function () {
@@ -6113,6 +6344,19 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
   var fileInput = document.getElementById('aiFileInput');
   var lightbox = document.getElementById('aiLightbox');
   var lightboxImg = document.getElementById('aiLightboxImg');
+  var lightboxName = document.getElementById('aiLightboxName');
+  var lightboxDl = document.getElementById('aiLightboxDl');
+  var lightboxClose = document.getElementById('aiLightboxClose');
+  var lightboxBar = document.getElementById('aiLightboxBar');
+  function openLightbox(src, name) {
+    if (!src) return;
+    lightboxImg.src = src;
+    lightboxName.textContent = name || 'Image preview';
+    lightboxDl.href = src;
+    lightboxDl.setAttribute('download', (name || 'image.png').replace(/[^a-zA-Z0-9._-]/g, '_'));
+    lightbox.classList.add('open');
+  }
+  function closeLightbox() { lightbox.classList.remove('open'); lightboxImg.src = ''; }
   if (!fab || !drawer || !msgsEl || !form) return;
   // Portal popovers to <body> so they escape #aiChatDrawer's backdrop-filter root and genuinely blur messages & dashboard behind them!
   if (histMenu && histMenu.parentNode !== document.body) document.body.appendChild(histMenu);
@@ -6599,8 +6843,39 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     sendBtn.disabled = busy || !(((input.value || '').trim().length > 0) || pendingMedia.length > 0);
   }
 
+  var ARROW_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  var DL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>';
+
+  function isSafeUrl(u) {
+    var s = String(u || '').trim();
+    if (/^https?:\/\//i.test(s)) return true;
+    if (/^\/(?!\/)/.test(s)) return true;
+    return false;
+  }
+
+  function parseNum(val) {
+    var t = String(val || '').replace(/<[^>]*>/g, '').replace(/,/g, '').replace(/₹|rs\.?/ig, '').replace(/%/g, '').trim();
+    var m = t.match(/^([+-]?\d+(?:\.\d+)?)/);
+    return m ? Number(m[1]) : NaN;
+  }
+
+  function statusTone(raw) {
+    var s = String(raw || '').replace(/<[^>]*>/g, '').trim().toLowerCase();
+    if (/^(ready|approved|completed|complete|dispatched|delivered|ok|on[\s-]?time|active|done|live|healthy|passed|yes|matched)$/.test(s)) return 'ok';
+    if (/^(open|pending|in[\s-]?progress|medium|queued|partial|waiting|hold|review|low)$/.test(s)) return 'warn';
+    if (/^(delayed|overdue|blocked|rejected|urgent|critical|high|error|failed|late|missed|expired|no)$/.test(s)) return 'err';
+    if (/^(planned|scheduled|info|new|draft|tagged|processing)$/.test(s)) return 'info';
+    return '';
+  }
+
   function inlineFmt(s, tick) {
     return s
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, label, url) {
+        var clean = url.replace(/&amp;/g, '&');
+        return isSafeUrl(clean)
+          ? '<a class="ai-link" href="' + clean.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer">' + label + '</a>'
+          : label;
+      })
       .replace(new RegExp(tick + '([^' + tick + '\\n]+)' + tick, 'g'), '<code>$1</code>')
       .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
       .replace(/(^|\s)\*([^*\n]+)\*(?=$|[\s.,;:!?)])/g, '$1<em>$2</em>');
@@ -6608,7 +6883,30 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
 
   function isNumCell(val) {
     var t = String(val || '').replace(/,/g, '').replace(/%/g, '').trim();
-    return /^[+-]?\d+(\.\d+)?(\s*(mt|mm|m|kg|t|rs|₹|s|ms|tok))?$/i.test(t);
+    return /^[+-]?(?:₹|rs\.?\s*)?\d+(\.\d+)?(\s*(mt|mm|cm|m|kg|t|rs|₹|s|ms|tok|days?|d|hrs?|h|plates?|rakes?|heats?|orders?|%))?$/i.test(t);
+  }
+
+  function kpiTone(label, val, sub, explicit) {
+    var ex = String(explicit || '').trim().toLowerCase();
+    if (/^(ok|good|green|success)$/.test(ex)) return 'ok';
+    if (/^(warn|amber|yellow|warning)$/.test(ex)) return 'warn';
+    if (/^(err|red|bad|danger|critical)$/.test(ex)) return 'err';
+    if (/^(info|blue|neutral)$/.test(ex)) return 'info';
+    var comb = (label + ' ' + sub).toLowerCase();
+    if (/(delay|overdue|blocked|urgent|error|fail|critical|down)/.test(comb)) return 'err';
+    if (/(pending|aging|aged|hold|wait|queue)/.test(comb)) return 'warn';
+    if (/(ready|dispatch|deliver|complet|approv|healthy|matched|live)/.test(comb)) return 'ok';
+    return '';
+  }
+
+  function extractDelta(sub) {
+    var m = String(sub || '').match(/^([+-]?\d+(?:\.\d+)?%\s*|[▲▼↑↓]\s*\d+(?:\.\d+)?%?)/);
+    return m ? { badge: m[1].trim(), rest: String(sub).slice(m[0].length).replace(/^[\s·—-]+/, '').trim() } : { badge: '', rest: sub || '' };
+  }
+
+  function fileExt(name) {
+    var m = String(name || '').match(/\.([a-z0-9]{1,5})$/i);
+    return m ? m[1].toUpperCase() : 'FILE';
   }
 
   function renderMd(raw) {
@@ -6617,7 +6915,7 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     var tick = String.fromCharCode(96);
     var stash = function (html) { var i = blocks.length; blocks.push(html); return '\n%%BLOCK' + i + '%%\n'; };
 
-    // 1. Fenced blocks: ```kpi, ```actions, or code blocks
+    // 1. Fenced blocks: ```kpi, ```chart/```bars, ```actions, or code blocks
     var text = esc(raw).replace(new RegExp(fence + '([a-z0-9_-]*)\\n?([\\s\\S]*?)' + fence, 'gi'), function (_, lang, body) {
       var l = (lang || 'code').toLowerCase();
       var trimmed = body.trim();
@@ -6625,10 +6923,50 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
         var cards = trimmed.split('\n').map(function (line) {
           var parts = line.split('|').map(function (p) { return p.trim(); });
           if (parts.length < 2 || !parts[0]) return '';
-          return '<div class="ai-kpi-card"><span class="ai-kpi-l">' + parts[0] + '</span><span class="ai-kpi-v">' + parts[1] + '</span>' +
-            (parts[2] ? '<span class="ai-kpi-s">' + parts[2] + '</span>' : '') + '</div>';
+          var tone = kpiTone(parts[0], parts[1], parts[2] || '', parts[3] || '');
+          var delta = extractDelta(parts[2] || '');
+          var subHtml = delta.rest ? '<span class="ai-kpi-s" title="' + delta.rest.replace(/"/g, '&quot;') + '">' + delta.rest + '</span>' : '';
+          var dHtml = delta.badge ? '<span class="ai-kpi-delta">' + delta.badge + '</span>' : '';
+          return '<div class="ai-kpi-card' + (tone ? ' tone-' + tone : '') + '">' +
+            '<div class="ai-kpi-top"><span class="ai-kpi-l">' + parts[0] + '</span>' + dHtml + '</div>' +
+            '<span class="ai-kpi-v">' + parts[1] + '</span>' + subHtml + '</div>';
         }).filter(Boolean).join('');
         return cards ? stash('<div class="ai-kpi-grid">' + cards + '</div>') : '';
+      }
+      if (l === 'chart' || l === 'bars' || l === 'bar') {
+        var clines = trimmed.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+        if (!clines.length) return '';
+        var title = 'Breakdown', unit = '';
+        var dataStart = 0;
+        var firstParts = clines[0].split('|').map(function (p) { return p.trim(); });
+        if (firstParts.length === 1 || isNaN(parseNum(firstParts[1]))) {
+          title = firstParts[0] || 'Breakdown';
+          unit = firstParts[1] || '';
+          dataStart = 1;
+        }
+        var items = [];
+        for (var ci = dataStart; ci < clines.length; ci++) {
+          var cp = clines[ci].split('|').map(function (p) { return p.trim(); });
+          var num = parseNum(cp[1]);
+          if (cp.length >= 2 && cp[0] && !isNaN(num) && num >= 0) {
+            var dispVal = /^\d{4,}$/.test(cp[1]) ? Number(cp[1]).toLocaleString('en-US') : cp[1];
+            items.push({ label: cp[0], valText: dispVal, num: num, color: cp[2] || '' });
+          }
+        }
+        if (!items.length) return '';
+        var maxV = Math.max.apply(null, items.map(function (x) { return x.num; })) || 1;
+        var sumV = items.reduce(function (a, b) { return a + b.num; }, 0) || 1;
+        var palette = ['var(--cg-accent)', 'var(--cg-ok)', 'var(--cg-info)', 'var(--cg-warn)', '#a78bfa', '#f472b6'];
+        var rowsHtml = items.map(function (it, idx) {
+          var w = Math.max(2, Math.round((it.num / maxV) * 100));
+          var pct = Math.round((it.num / sumV) * 100);
+          var barCol = palette[idx % palette.length];
+          return '<div class="ai-chart-row" style="--cg-bar-a:' + barCol + '">' +
+            '<div class="ai-chart-meta"><span class="ai-chart-lbl" title="' + it.label.replace(/"/g, '&quot;') + '">' + it.label + '</span>' +
+            '<span class="ai-chart-nums"><span class="ai-chart-val">' + it.valText + '</span>' + (items.length > 1 ? '<span class="ai-chart-pct">' + pct + '%</span>' : '') + '</span></div>' +
+            '<div class="ai-chart-track"><div class="ai-chart-fill" style="width:' + w + '%"></div></div></div>';
+        }).join('');
+        return stash('<div class="ai-chart-card"><div class="ai-chart-hd"><span>' + title + '</span>' + (unit ? '<span class="ai-chart-unit">' + unit + '</span>' : '') + '</div><div class="ai-chart-rows">' + rowsHtml + '</div></div>');
       }
       if (l === 'actions' || l === 'actionables') {
         var btns = trimmed.split('\n').map(function (line) {
@@ -6636,14 +6974,14 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
           var label = parts[0];
           var prompt = parts[1] || parts[0];
           if (!label) return '';
-          return '<button type="button" class="ai-act-btn" data-ap="' + prompt.replace(/"/g, '&quot;') + '">→ ' + label + '</button>';
+          return '<button type="button" class="ai-act-btn" data-ap="' + prompt.replace(/"/g, '&quot;') + '">' + ARROW_SVG + '<span>' + label + '</span></button>';
         }).filter(Boolean).join('');
         return btns ? stash('<div class="ai-act-row">' + btns + '</div>') : '';
       }
       return stash('<div class="ai-codewrap"><div class="ai-code-hdr"><span>' + esc(l) + '</span><button type="button" class="ai-code-cp">' + COPY_SVG + '<span>Copy</span></button></div><pre><code>' + trimmed + '</code></pre></div>');
     });
 
-    // 2. Line-by-line block parser: headings (#..####), pipe tables, lists (ul/ol), hr, paragraphs
+    // 2. Line-by-line block parser: headings, images, callouts, blockquotes, interactive tables, task lists, lists, hr, paragraphs
     var lines = text.split('\n');
     var out = [];
     var i = 0;
@@ -6653,11 +6991,41 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
       if (/^%%BLOCK\d+%%$/.test(line)) { out.push(line); i++; continue; }
       if (/^-{3,}$/.test(line)) { out.push('<hr>'); i++; continue; }
 
+      // Standalone safe Markdown image ![alt](url)
+      var imgM = line.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+      if (imgM) {
+        var imgUrl = imgM[2].replace(/&amp;/g, '&');
+        if (isSafeUrl(imgUrl)) {
+          var alt = imgM[1] || 'Image';
+          out.push('<figure class="ai-img-card"><button type="button" class="ai-img-btn" data-lb="' + imgUrl.replace(/"/g, '&quot;') + '" data-lb-name="' + alt.replace(/"/g, '&quot;') + '"><img src="' + imgUrl.replace(/"/g, '&quot;') + '" alt="' + alt.replace(/"/g, '&quot;') + '" loading="lazy"><span class="ai-thumb-zoom">' + ZOOM_SVG + '</span></button>' + (imgM[1] ? '<figcaption class="ai-img-cap"><span>' + alt + '</span><span>Click to enlarge</span></figcaption>' : '') + '</figure>');
+          i++; continue;
+        }
+      }
+
       // Markdown heading (# .. ####)
       var hm = line.match(/^#{1,4}\s+(.+)$/);
       if (hm) { out.push('<h4>' + inlineFmt(hm[1], tick) + '</h4>'); i++; continue; }
 
-      // Pipe table detection (header row + separator row |---|---|)
+      // Blockquote / GitHub-style Callout (> [!NOTE|TIP|WARNING|IMPORTANT|CAUTION])
+      if (/^&gt;\s?/.test(line)) {
+        var bq = [];
+        while (i < lines.length && /^&gt;\s?/.test(lines[i].trim())) {
+          bq.push(lines[i].trim().replace(/^&gt;\s?/, ''));
+          i++;
+        }
+        var cm = bq[0] ? bq[0].match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i) : null;
+        if (cm) {
+          var cType = cm[1].toLowerCase();
+          var cIcon = { note: 'ℹ', tip: '✦', important: '◆', warning: '⚠', caution: '⛔' }[cType] || 'ℹ';
+          var bodyLines = (cm[2] ? [cm[2]] : []).concat(bq.slice(1)).filter(Boolean);
+          out.push('<div class="ai-callout is-' + cType + '"><div class="ai-callout-hdr">' + cIcon + ' ' + cType.toUpperCase() + '</div><div>' + bodyLines.map(function (bl) { return inlineFmt(bl, tick); }).join('<br>') + '</div></div>');
+        } else {
+          out.push('<blockquote class="ai-quote">' + bq.map(function (bl) { return inlineFmt(bl, tick); }).join('<br>') + '</blockquote>');
+        }
+        continue;
+      }
+
+      // Pipe table detection -> Interactive sortable, searchable, CSV-exportable table card!
       if (line.indexOf('|') !== -1 && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1])) {
         var splitRow = function (r) {
           var s = r.trim().replace(/^\|/, '').replace(/\|$/, '');
@@ -6674,18 +7042,63 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
           var vals = rows.map(function (r) { return r[ci]; }).filter(Boolean);
           return vals.length > 0 && vals.filter(isNumCell).length >= Math.ceil(vals.length * 0.7);
         });
-        var thead = '<thead><tr>' + headers.map(function (h, ci) { return '<th' + (isNum[ci] ? ' class="num"' : '') + '>' + inlineFmt(h, tick) + '</th>'; }).join('') + '</tr></thead>';
+        var colMax = headers.map(function (_, ci) {
+          if (!isNum[ci] || /^rank$|^#$|^sr\.?$|^s\.?no\.?$|^id$|^plate\s*id$/i.test(headers[ci])) return 0;
+          var nums = rows.map(function (r) { return parseNum(r[ci]); }).filter(function (n) { return !isNaN(n) && n > 0; });
+          return nums.length >= 2 ? Math.max.apply(null, nums) : 0;
+        });
+        var thead = '<thead><tr>' + headers.map(function (h, ci) {
+          return '<th class="sortable' + (isNum[ci] ? ' num' : '') + '" data-col="' + ci + '" data-type="' + (isNum[ci] ? 'num' : 'str') + '">' + inlineFmt(h, tick) + '<span class="ai-sort-ind">⇅</span></th>';
+        }).join('') + '</tr></thead>';
         var tbody = '<tbody>' + rows.map(function (r) {
-          return '<tr>' + headers.map(function (_, ci) { return '<td' + (isNum[ci] ? ' class="num"' : '') + '>' + inlineFmt(r[ci] || '', tick) + '</td>'; }).join('') + '</tr>';
+          return '<tr>' + headers.map(function (_, ci) {
+            var rawCell = r[ci] || '';
+            var tone = !isNum[ci] ? statusTone(rawCell) : '';
+            var cellHtml = tone
+              ? '<span class="ai-pill tone-' + tone + '">' + rawCell + '</span>'
+              : inlineFmt(rawCell, tick);
+            var maxC = colMax[ci];
+            if (maxC > 0) {
+              var nv = parseNum(rawCell);
+              if (!isNaN(nv) && nv >= 0) {
+                var pct = Math.max(3, Math.round((nv / maxC) * 100));
+                cellHtml = '<div class="ai-num-wrap"><span>' + cellHtml + '</span><span class="ai-num-track"><span class="ai-num-fill" style="width:' + pct + '%"></span></span></div>';
+              }
+            }
+            return '<td' + (isNum[ci] ? ' class="num"' : '') + ' data-sort="' + rawCell.replace(/<[^>]*>/g, '').replace(/"/g, '&quot;') + '">' + cellHtml + '</td>';
+          }).join('') + '</tr>';
         }).join('') + '</tbody>';
-        out.push('<div class="ai-tbl-wrap"><table class="ai-tbl">' + thead + tbody + '</table></div>');
+        var searchable = rows.length >= 5;
+        var barHtml = '<div class="ai-tbl-bar">' +
+          '<div class="ai-tbl-meta"><span class="ai-tbl-badge">' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + '</span>' +
+          (searchable ? '<input type="search" class="ai-tbl-search" placeholder="Filter table…" aria-label="Filter table">' : '') +
+          '</div>' +
+          '<div class="ai-tbl-acts">' +
+          '<button type="button" class="ai-tbl-btn ai-tbl-cp" title="Copy as CSV">' + COPY_SVG + '<span>CSV</span></button>' +
+          '<button type="button" class="ai-tbl-btn ai-tbl-dl" title="Download CSV">' + DL_SVG + '<span>Export</span></button>' +
+          '</div></div>';
+        var footHtml = rows.length >= 4 ? '<div class="ai-tbl-foot"><span class="ai-tbl-shown">Showing ' + rows.length + ' of ' + rows.length + '</span><span>Click column to sort</span></div>' : '';
+        out.push('<div class="ai-tbl-card">' + barHtml + '<div class="ai-tbl-wrap"><table class="ai-tbl">' + thead + tbody + '</table></div>' + footHtml + '</div>');
+        continue;
+      }
+
+      // Task checklist (- [ ] / - [x])
+      if (/^[-*•]\s+\[[\sxX]\]\s+/.test(line)) {
+        var tl = [];
+        while (i < lines.length && /^[-*•]\s+\[[\sxX]\]\s+/.test(lines[i].trim())) {
+          var tm = lines[i].trim().match(/^[-*•]\s+\[([\sxX])\]\s+(.*)$/);
+          var done = tm && /x/i.test(tm[1]);
+          tl.push('<li class="ai-task-item' + (done ? ' done' : '') + '"><span class="ai-task-box">' + (done ? '✓' : '') + '</span><span class="ai-task-txt">' + inlineFmt(tm ? tm[2] : '', tick) + '</span></li>');
+          i++;
+        }
+        out.push('<ul class="ai-task-list">' + tl.join('') + '</ul>');
         continue;
       }
 
       // Unordered list
       if (/^(?:[-*•])\s+/.test(line)) {
         var ul = [];
-        while (i < lines.length && /^(?:[-*•])\s+/.test(lines[i].trim())) {
+        while (i < lines.length && /^(?:[-*•])\s+/.test(lines[i].trim()) && !/^[-*•]\s+\[[\sxX]\]\s+/.test(lines[i].trim())) {
           ul.push('<li>' + inlineFmt(lines[i].trim().replace(/^(?:[-*•])\s+/, ''), tick) + '</li>');
           i++;
         }
@@ -6709,7 +7122,7 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
       i++;
       while (i < lines.length) {
         var nl = lines[i].trim();
-        if (!nl || /^%%BLOCK\d+%%$/.test(nl) || /^#{1,4}\s+/.test(nl) || /^(?:[-*•]|\d+\.)\s+/.test(nl) || /^-{3,}$/.test(nl) || (nl.indexOf('|') !== -1 && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1]))) break;
+        if (!nl || /^%%BLOCK\d+%%$/.test(nl) || /^#{1,4}\s+/.test(nl) || /^&gt;\s?/.test(nl) || /^!\[[^\]]*\]\([^)\s]+\)$/.test(nl) || /^(?:[-*•]|\d+\.)\s+/.test(nl) || /^-{3,}$/.test(nl) || (nl.indexOf('|') !== -1 && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1]))) break;
         para.push(inlineFmt(nl, tick));
         i++;
       }
@@ -6894,11 +7307,15 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     msgsEl.innerHTML = history.map(function (m, i) {
       var thumbs = '';
       if (Array.isArray(m.media) && m.media.length) {
-        thumbs = '<div class="ai-thumbs">' + m.media.map(function (x) {
+        var imgCount = m.media.filter(function (x) { return x.kind === 'image' && x.thumb; }).length;
+        var gridCls = imgCount >= 3 ? ' grid-3' : (imgCount === 2 ? ' grid-2' : '');
+        thumbs = '<div class="ai-thumbs' + gridCls + '">' + m.media.map(function (x) {
           if (x.kind === 'image' && x.thumb) {
-            return '<button type="button" class="ai-thumb-card" data-lb="' + esc(x.dataUrl || x.thumb) + '" title="' + esc(x.name || 'image') + ' — click to enlarge"><img src="' + x.thumb + '" alt="' + esc(x.name || 'image') + '"><span class="ai-thumb-zoom">' + ZOOM_SVG + '</span></button>';
+            var nm = x.name || 'image.jpg';
+            return '<button type="button" class="ai-thumb-card" data-lb="' + esc(x.dataUrl || x.thumb) + '" data-lb-name="' + esc(nm) + '" title="' + esc(nm) + ' — click to enlarge"><img src="' + x.thumb + '" alt="' + esc(nm) + '"><span class="ai-thumb-cap">' + esc(nm) + (x.size ? ' · ' + fmtB(x.size) : '') + '</span><span class="ai-thumb-zoom">' + ZOOM_SVG + '</span></button>';
           }
-          return '<span class="ai-file-chip" title="' + esc(x.name || 'file') + '">' + FILE_SVG + '<span>' + esc(x.name || 'file') + '</span></span>';
+          var fn = x.name || 'file';
+          return '<span class="ai-file-chip" title="' + esc(fn) + '"><span class="ai-file-ext">' + esc(fileExt(fn)) + '</span><span class="ai-file-info"><span class="ai-file-name">' + esc(fn) + '</span>' + (x.size ? '<span class="ai-file-sz">' + fmtB(x.size) + '</span>' : '') + '</span></span>';
         }).join('') + '</div>';
       }
       if (m.role === 'user') return '<div class="ai-row user">' + thumbs + (m.content ? '<div class="ai-msg-user">' + esc(m.content).replace(/\n/g, '<br>') + '</div>' : '') + '</div>';
@@ -6922,7 +7339,96 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     }).join('') + (busy ? '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-thinking" aria-live="polite"><span class="ai-think-word">' + esc(thinkWord) + '</span></div></div>' : '');
 
     msgsEl.querySelectorAll('[data-lb]').forEach(function (b) {
-      b.addEventListener('click', function () { lightboxImg.src = this.getAttribute('data-lb') || ''; lightbox.classList.add('open'); });
+      b.addEventListener('click', function () {
+        openLightbox(this.getAttribute('data-lb') || '', this.getAttribute('data-lb-name') || 'Preview');
+      });
+    });
+    // Interactive data tables: search filter, click-to-sort, Copy CSV & Download CSV
+    function tableToCsv(tbl) {
+      var csvEsc = function (v) { var s = String(v || '').replace(/\s+/g, ' ').trim(); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      var lines = [];
+      var hcells = Array.prototype.slice.call(tbl.querySelectorAll('thead th')).map(function (th) { return csvEsc(th.textContent.replace(/[⇅▲▼]/g, '').trim()); });
+      lines.push(hcells.join(','));
+      tbl.querySelectorAll('tbody tr').forEach(function (tr) {
+        if (tr.style.display === 'none' || tr.querySelector('.ai-tbl-empty')) return;
+        var cells = Array.prototype.slice.call(tr.querySelectorAll('td')).map(function (td) { return csvEsc(td.getAttribute('data-sort') || td.textContent); });
+        lines.push(cells.join(','));
+      });
+      return lines.join('\n');
+    }
+    msgsEl.querySelectorAll('.ai-tbl-card').forEach(function (card) {
+      var tbl = card.querySelector('.ai-tbl');
+      if (!tbl) return;
+      var tbody = tbl.querySelector('tbody');
+      var allRows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+      var shownEl = card.querySelector('.ai-tbl-shown');
+      var badgeEl = card.querySelector('.ai-tbl-badge');
+      var searchEl = card.querySelector('.ai-tbl-search');
+      if (searchEl) {
+        searchEl.addEventListener('input', function () {
+          var term = (this.value || '').trim().toLowerCase();
+          var visible = 0;
+          var emptyRow = tbody.querySelector('.ai-tbl-empty-row');
+          if (emptyRow) emptyRow.remove();
+          allRows.forEach(function (tr) {
+            var hit = !term || (tr.textContent || '').toLowerCase().indexOf(term) !== -1;
+            tr.style.display = hit ? '' : 'none';
+            if (hit) visible++;
+          });
+          if (visible === 0) {
+            var er = document.createElement('tr');
+            er.className = 'ai-tbl-empty-row';
+            var cols = tbl.querySelectorAll('thead th').length || 1;
+            er.innerHTML = '<td colspan="' + cols + '" class="ai-tbl-empty">No matching rows</td>';
+            tbody.appendChild(er);
+          }
+          if (shownEl) shownEl.textContent = 'Showing ' + visible + ' of ' + allRows.length;
+          if (badgeEl) badgeEl.textContent = (term ? visible + '/' : '') + allRows.length + ' row' + (allRows.length === 1 ? '' : 's');
+        });
+      }
+      tbl.querySelectorAll('thead th.sortable').forEach(function (th) {
+        th.addEventListener('click', function () {
+          var col = Number(th.getAttribute('data-col'));
+          var isNumeric = th.getAttribute('data-type') === 'num';
+          var dir = th.getAttribute('data-dir') === 'desc' ? 'asc' : 'desc';
+          tbl.querySelectorAll('thead th').forEach(function (h) {
+            h.removeAttribute('data-dir');
+            var sp = h.querySelector('.ai-sort-ind');
+            if (sp) sp.textContent = '⇅';
+          });
+          th.setAttribute('data-dir', dir);
+          var ind = th.querySelector('.ai-sort-ind');
+          if (ind) ind.textContent = dir === 'asc' ? '▲' : '▼';
+          allRows.sort(function (a, b) {
+            var av = (a.children[col] && a.children[col].getAttribute('data-sort')) || '';
+            var bv = (b.children[col] && b.children[col].getAttribute('data-sort')) || '';
+            if (isNumeric) {
+              var an = parseNum(av), bn = parseNum(bv);
+              if (!isNaN(an) && !isNaN(bn)) return dir === 'asc' ? an - bn : bn - an;
+            }
+            return dir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+          });
+          allRows.forEach(function (tr) { tbody.appendChild(tr); });
+          var er = tbody.querySelector('.ai-tbl-empty-row');
+          if (er) tbody.appendChild(er);
+        });
+      });
+      var cpBtn = card.querySelector('.ai-tbl-cp');
+      if (cpBtn) cpBtn.addEventListener('click', function () {
+        var sp = this.querySelector('span');
+        navigator.clipboard.writeText(tableToCsv(tbl)).then(function () {
+          if (sp) { sp.textContent = 'Copied'; setTimeout(function () { sp.textContent = 'CSV'; }, 1200); }
+        }).catch(function () {});
+      });
+      var dlBtn = card.querySelector('.ai-tbl-dl');
+      if (dlBtn) dlBtn.addEventListener('click', function () {
+        var blob = new Blob([tableToCsv(tbl)], { type: 'text/csv;charset=utf-8;' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url; a.download = 'dashboard-ai-table.csv';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      });
     });
     msgsEl.querySelectorAll('.ai-copy').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -7267,10 +7773,13 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
   drawer.addEventListener('dragover', function (e) { e.preventDefault(); drawer.classList.add('dragover'); });
   drawer.addEventListener('dragleave', function (e) { if (!drawer.contains(e.relatedTarget)) drawer.classList.remove('dragover'); });
   drawer.addEventListener('drop', function (e) { e.preventDefault(); drawer.classList.remove('dragover'); if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
-  lightbox.addEventListener('click', function () { lightbox.classList.remove('open'); lightboxImg.src = ''; });
+  lightbox.addEventListener('click', function (e) { if (e.target === lightbox) closeLightbox(); });
+  if (lightboxClose) lightboxClose.addEventListener('click', closeLightbox);
+  if (lightboxBar) lightboxBar.addEventListener('click', function (e) { e.stopPropagation(); });
+  lightboxImg.addEventListener('click', function (e) { e.stopPropagation(); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      if (lightbox.classList.contains('open')) { lightbox.classList.remove('open'); lightboxImg.src = ''; }
+      if (lightbox.classList.contains('open')) closeLightbox();
       else if (histMenu.classList.contains('open')) setHistOpen(false);
       else if (modelMenu.classList.contains('open')) setModelOpen(false);
       else if (drawer.classList.contains('open')) setOpen(false);
