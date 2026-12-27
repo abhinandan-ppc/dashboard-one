@@ -5405,10 +5405,16 @@ html[data-theme-style="neomorph"] .ai-drawer{border:0!important}
     </div>
   </div>
   <div class="ai-bar">
-    <select class="ai-model-sel" id="aiModelSel" aria-label="Select Nemotron model">
-      <option value="nvidia/llama-3.1-nemotron-70b-instruct">Nemotron 70B Instruct</option>
-      <option value="nvidia/llama-3.3-nemotron-super-49b-v1">Nemotron Super 49B</option>
-      <option value="nvidia/nemotron-mini-4b-instruct">Nemotron Mini 4B</option>
+    <select class="ai-model-sel" id="aiModelSel" aria-label="Select AI model">
+      <option value="auto" selected>Auto-Rotate (8 Free Models)</option>
+      <option value="nvidia/nemotron-3.5-lightning-30b-a3b">Nemotron 3.5 Lightning 30B</option>
+      <option value="nvidia/nemotron-3.5-super-vl-120b-a12b">Nemotron 3.5 Super 120B</option>
+      <option value="nvidia/nemotron-3-ultra-550b-a55b">Nemotron 3 Ultra 550B</option>
+      <option value="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning">Nemotron 3 Nano 30B Reasoning</option>
+      <option value="qwen/qwen4-35b-a3b">Qwen 4 35B</option>
+      <option value="google/gemma-3-12b-it">Gemma 3 12B</option>
+      <option value="nvidia/nemotron-3.5-bolt-e4b">Nemotron 3.5 Bolt E4B</option>
+      <option value="google/gemma-3-4b-it">Gemma 3 4B</option>
     </select>
   </div>
   <div class="ai-msgs" id="aiMsgs"></div>
@@ -5486,8 +5492,10 @@ html[data-theme-style="neomorph"] .ai-drawer{border:0!important}
       if (m.role === 'user') return '<div class="ai-msg user">' + esc(m.content).replace(/\n/g, '<br>') + '</div>';
       if (m.error) return '<div class="ai-msg err">' + esc(m.content) + '</div>';
       var meta = [];
+      if (m.modelLabel) meta.push(m.modelLabel);
       if (m.latencyMs) meta.push((m.latencyMs / 1000).toFixed(1) + 's');
       if (m.tokens) meta.push(m.tokens + ' tok');
+      if (m.fallbackUsed) meta.push('rotated');
       return '<div class="ai-msg bot"><div>' + renderMd(m.content) + '</div>' +
         '<div class="ai-msg-meta"><span>' + esc(meta.join(' · ') || 'Nemotron') + '</span>' +
         '<button type="button" class="ai-copy" data-ci="' + i + '">Copy</button></div></div>';
@@ -5568,11 +5576,13 @@ html[data-theme-style="neomorph"] .ai-drawer{border:0!important}
       history.push({
         role: 'assistant',
         content: d.reply,
+        modelLabel: d.modelLabel || '',
+        fallbackUsed: !!d.fallbackUsed,
         latencyMs: d.latencyMs,
         tokens: d.usage && d.usage.total_tokens ? d.usage.total_tokens : null,
       });
       statusDot.className = 'ai-dot ok';
-      statusText.textContent = 'Ready' + (d.remaining != null ? ' · ' + d.remaining + ' left/min' : '');
+      statusText.textContent = (d.healthyModels != null ? d.healthyModels + '/' + d.totalModels + ' models ready' : 'Ready') + (d.remaining != null ? ' · ' + d.remaining + ' left/min' : '');
     } catch (e) {
       history.push({ role: 'assistant', error: true, content: e.message || 'Request failed.' });
     } finally {
