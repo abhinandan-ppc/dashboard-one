@@ -5336,6 +5336,269 @@ function fetchAndCacheSegment(force){
 })();
 </script>
 
+<style id="nemotron-chat-css">
+.ai-fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:1100;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--glass-border);background:var(--primary);color:var(--on-primary);font:700 13px/1 var(--font-body,'Poppins',system-ui,sans-serif);box-shadow:0 10px 26px rgba(2,132,199,0.28);cursor:pointer;transition:transform .14s ease,filter .14s ease}
+.ai-fab:hover{filter:brightness(1.06);transform:translate3d(0,-1px,0)}
+.ai-fab:active{transform:scale(.96)}
+.ai-fab:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.ai-fab svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.ai-drawer{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(72px,calc(env(safe-area-inset-bottom) + 60px));z-index:1110;width:min(420px,calc(100vw - 24px));height:min(580px,calc(100dvh - 110px));display:none;flex-direction:column;border-radius:18px;border:1px solid var(--glass-border);background:var(--overlay-fill,var(--glass-bg-solid));backdrop-filter:var(--overlay-blur,var(--glass-blur));-webkit-backdrop-filter:var(--overlay-blur,var(--glass-blur));box-shadow:var(--overlay-shadow,0 18px 44px rgba(0,0,0,0.34));overflow:hidden;color:var(--tx);font-family:var(--font-body,'Poppins',system-ui,sans-serif)}
+.ai-drawer.open{display:flex;animation:aiDrawerIn .18s cubic-bezier(.16,1,.3,1)}
+@keyframes aiDrawerIn{from{opacity:0;transform:translate3d(0,12px,0) scale(.98)}to{opacity:1;transform:none}}
+@supports not (backdrop-filter:blur(8px)){.ai-drawer{background:var(--bg-color,#0f172a)}}
+html[data-theme-style="classic"] .ai-fab,html[data-theme-style="classic"] .ai-drawer,html[data-theme-style="classic"] .ai-msg,html[data-theme-style="classic"] .ai-input,html[data-theme-style="classic"] .ai-send,html[data-theme-style="classic"] .ai-chip,html[data-theme-style="classic"] .ai-model-sel,html[data-theme-style="classic"] .ai-icon-btn{border-radius:0!important}
+html[data-theme-style="win11"] .ai-fab,html[data-theme-style="win11"] .ai-input,html[data-theme-style="win11"] .ai-send,html[data-theme-style="win11"] .ai-chip,html[data-theme-style="win11"] .ai-model-sel,html[data-theme-style="win11"] .ai-icon-btn{border-radius:4px!important}
+html[data-theme-style="win11"] .ai-drawer{border-radius:8px!important}
+html[data-theme-style="neomorph"] .ai-drawer{border:0!important}
+.ai-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--br);flex-shrink:0}
+.ai-hd-title{display:flex;flex-direction:column;min-width:0}
+.ai-hd-title strong{font-size:13.5px;font-weight:800;line-height:1.2}
+.ai-status{font-size:11px;color:var(--tm);display:inline-flex;align-items:center;gap:5px;margin-top:2px}
+.ai-dot{width:7px;height:7px;border-radius:50%;background:var(--tm)}
+.ai-dot.ok{background:#4ade80}.ai-dot.warn{background:#fbbf24}
+.ai-hd-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.ai-icon-btn{width:32px;height:32px;border-radius:999px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px}
+.ai-icon-btn:hover{border-color:var(--primary);color:var(--primary)}
+.ai-bar{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--br);flex-shrink:0}
+.ai-model-sel{flex:1;min-width:0;padding:6px 10px;border-radius:999px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font:600 12px/1.2 inherit}
+.ai-msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.ai-empty{margin:auto 0;text-align:center;color:var(--tm);font-size:12.5px;line-height:1.5;padding:12px}
+.ai-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px}
+.ai-chip{padding:6px 11px;border-radius:999px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font:600 11.5px/1.2 inherit;cursor:pointer}
+.ai-chip:hover{border-color:var(--primary);color:var(--primary)}
+.ai-msg{max-width:88%;padding:9px 12px;border-radius:14px;font-size:13px;line-height:1.5;word-break:break-word}
+.ai-msg.user{align-self:flex-end;background:var(--primary);color:var(--on-primary)}
+.ai-msg.bot{align-self:flex-start;background:var(--input-bg);border:1px solid var(--br);color:var(--tx)}
+.ai-msg.err{align-self:flex-start;background:rgba(248,113,113,0.12);border:1px solid rgba(248,113,113,0.38);color:var(--tx)}
+.ai-msg pre{margin:6px 0;padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.18);overflow-x:auto;font:500 11.5px/1.45 var(--font-data,'IBM Plex Mono',monospace)}
+.ai-msg code{font:600 11.5px var(--font-data,'IBM Plex Mono',monospace);padding:1px 4px;border-radius:4px;background:rgba(148,163,184,0.18)}
+.ai-msg-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px;font-size:10.5px;color:var(--tm)}
+.ai-copy{background:none;border:0;color:var(--tm);font:700 10.5px inherit;cursor:pointer;padding:0}
+.ai-copy:hover{color:var(--primary)}
+.ai-form{display:flex;align-items:flex-end;gap:8px;padding:10px 12px;border-top:1px solid var(--br);flex-shrink:0}
+.ai-input{flex:1;min-width:0;max-height:110px;resize:none;padding:9px 12px;border-radius:16px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font:500 13px/1.4 inherit}
+.ai-input:focus{outline:2px solid var(--primary);outline-offset:-1px}
+.ai-send{min-height:38px;padding:0 14px;border-radius:999px;border:0;background:var(--primary);color:var(--on-primary);font:700 12.5px/1 inherit;cursor:pointer;flex-shrink:0}
+.ai-send:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:520px){.ai-drawer{right:10px;left:10px;width:auto;bottom:68px;height:min(72dvh,560px)}.ai-fab span{display:none}.ai-fab{padding:0 14px}}
+@media(prefers-reduced-motion:reduce){.ai-drawer.open{animation:none}.ai-fab{transition:none}}
+</style>
+
+<button type="button" class="ai-fab" id="aiChatFab" aria-label="Open AI Assistant" aria-expanded="false" aria-controls="aiChatDrawer" title="AI Assistant (NVIDIA Nemotron)">
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7L19 16z"/></svg>
+  <span>AI Assistant</span>
+</button>
+
+<section class="ai-drawer" id="aiChatDrawer" role="dialog" aria-label="AI Assistant powered by NVIDIA Nemotron">
+  <div class="ai-hd">
+    <div class="ai-hd-title">
+      <strong>AI Assistant · Nemotron</strong>
+      <span class="ai-status"><span class="ai-dot" id="aiStatusDot"></span><span id="aiStatusText">Checking status…</span></span>
+    </div>
+    <div class="ai-hd-acts">
+      <button type="button" class="ai-icon-btn" id="aiClearBtn" aria-label="Clear conversation" title="Clear chat">⌫</button>
+      <button type="button" class="ai-icon-btn" id="aiCloseBtn" aria-label="Close AI Assistant" title="Close (Esc)">✕</button>
+    </div>
+  </div>
+  <div class="ai-bar">
+    <select class="ai-model-sel" id="aiModelSel" aria-label="Select Nemotron model">
+      <option value="nvidia/llama-3.1-nemotron-70b-instruct">Nemotron 70B Instruct</option>
+      <option value="nvidia/llama-3.3-nemotron-super-49b-v1">Nemotron Super 49B</option>
+      <option value="nvidia/nemotron-mini-4b-instruct">Nemotron Mini 4B</option>
+    </select>
+  </div>
+  <div class="ai-msgs" id="aiMsgs"></div>
+  <form class="ai-form" id="aiForm">
+    <textarea class="ai-input" id="aiInput" rows="1" placeholder="Ask about PPC, Excel formulas, plates…" aria-label="Message AI Assistant"></textarea>
+    <button type="submit" class="ai-send" id="aiSendBtn">Send</button>
+  </form>
+</section>
+
+<script id="nemotron-chat-js">
+(function () {
+  var fab = document.getElementById('aiChatFab');
+  var drawer = document.getElementById('aiChatDrawer');
+  var msgsEl = document.getElementById('aiMsgs');
+  var form = document.getElementById('aiForm');
+  var input = document.getElementById('aiInput');
+  var sendBtn = document.getElementById('aiSendBtn');
+  var modelSel = document.getElementById('aiModelSel');
+  var statusDot = document.getElementById('aiStatusDot');
+  var statusText = document.getElementById('aiStatusText');
+  if (!fab || !drawer || !msgsEl || !form) return;
+
+  var STORE_KEY = 'jspl-ai-chat-v1';
+  var history = [];
+  var checkedStatus = false;
+  var busy = false;
+
+  try {
+    var saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || '[]');
+    if (Array.isArray(saved)) history = saved.slice(-16);
+  } catch (e) {}
+
+  function save() {
+    try { sessionStorage.setItem(STORE_KEY, JSON.stringify(history.slice(-16))); } catch (e) {}
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function renderMd(raw) {
+    var blocks = [];
+    var text = esc(raw).replace(/```[a-z0-9_-]*\n?([\s\S]*?)```/gi, function (_, code) {
+      var i = blocks.length;
+      blocks.push('<pre><code>' + code.trim() + '</code></pre>');
+      return '%%BLOCK' + i + '%%';
+    });
+    text = text
+      .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>');
+    return text.replace(/%%BLOCK(\d+)%%/g, function (_, i) { return blocks[Number(i)] || ''; });
+  }
+
+  var STARTERS = [
+    'Calculate weight of a 25mm × 2500mm × 12000mm steel plate',
+    'Write an Excel formula to lookup grade & thickness',
+    'Explain what each Dashboard One tool does',
+  ];
+
+  function draw() {
+    if (!history.length) {
+      msgsEl.innerHTML = '<div class="ai-empty">Ask anything about Plate Mill PPC, Excel formulas, steel calculations, or Dashboard One tools.<div class="ai-chips">' +
+        STARTERS.map(function (q) { return '<button type="button" class="ai-chip" data-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') +
+        '</div></div>';
+      msgsEl.querySelectorAll('[data-q]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          input.value = this.getAttribute('data-q') || '';
+          sendMessage();
+        });
+      });
+      return;
+    }
+    msgsEl.innerHTML = history.map(function (m, i) {
+      if (m.role === 'user') return '<div class="ai-msg user">' + esc(m.content).replace(/\n/g, '<br>') + '</div>';
+      if (m.error) return '<div class="ai-msg err">' + esc(m.content) + '</div>';
+      var meta = [];
+      if (m.latencyMs) meta.push((m.latencyMs / 1000).toFixed(1) + 's');
+      if (m.tokens) meta.push(m.tokens + ' tok');
+      return '<div class="ai-msg bot"><div>' + renderMd(m.content) + '</div>' +
+        '<div class="ai-msg-meta"><span>' + esc(meta.join(' · ') || 'Nemotron') + '</span>' +
+        '<button type="button" class="ai-copy" data-ci="' + i + '">Copy</button></div></div>';
+    }).join('') + (busy ? '<div class="ai-msg bot" style="color:var(--tm)">Thinking…</div>' : '');
+    msgsEl.querySelectorAll('.ai-copy').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var i = Number(this.getAttribute('data-ci'));
+        var txt = history[i] && history[i].content;
+        if (!txt) return;
+        navigator.clipboard.writeText(txt).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1200); }).catch(function () {});
+      });
+    });
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
+
+  async function checkStatus() {
+    checkedStatus = true;
+    try {
+      var r = await fetch('/api/ai/chat', { cache: 'no-store' });
+      var d = await r.json();
+      if (r.status === 401) {
+        statusDot.className = 'ai-dot warn';
+        statusText.textContent = 'Sign in to chat';
+        return;
+      }
+      if (Array.isArray(d.models) && d.models.length) {
+        modelSel.innerHTML = d.models.map(function (m) {
+          return '<option value="' + esc(m.id) + '"' + (m.id === d.defaultModel ? ' selected' : '') + '>' + esc(m.label) + '</option>';
+        }).join('');
+      }
+      if (d.configured) {
+        statusDot.className = 'ai-dot ok';
+        statusText.textContent = 'Ready · Free Nemotron (' + (d.rateLimitPerMin || 20) + '/min)';
+      } else {
+        statusDot.className = 'ai-dot warn';
+        statusText.textContent = 'Waiting for NVIDIA_API_KEY';
+      }
+    } catch (e) {
+      statusDot.className = 'ai-dot warn';
+      statusText.textContent = 'Status unavailable';
+    }
+  }
+
+  function setOpen(open) {
+    drawer.classList.toggle('open', open);
+    fab.setAttribute('aria-expanded', String(open));
+    if (open) {
+      if (!checkedStatus) checkStatus();
+      draw();
+      setTimeout(function () { input.focus(); }, 60);
+    } else {
+      fab.focus();
+    }
+  }
+
+  async function sendMessage() {
+    if (busy) return;
+    var text = (input.value || '').trim();
+    if (!text) return;
+    input.value = '';
+    input.style.height = 'auto';
+    history.push({ role: 'user', content: text });
+    busy = true;
+    sendBtn.disabled = true;
+    draw();
+    try {
+      var payload = {
+        model: modelSel.value,
+        messages: history.filter(function (m) { return !m.error; }).map(function (m) { return { role: m.role, content: m.content }; }),
+      };
+      var r = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      var d = await r.json();
+      if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+      history.push({
+        role: 'assistant',
+        content: d.reply,
+        latencyMs: d.latencyMs,
+        tokens: d.usage && d.usage.total_tokens ? d.usage.total_tokens : null,
+      });
+      statusDot.className = 'ai-dot ok';
+      statusText.textContent = 'Ready' + (d.remaining != null ? ' · ' + d.remaining + ' left/min' : '');
+    } catch (e) {
+      history.push({ role: 'assistant', error: true, content: e.message || 'Request failed.' });
+    } finally {
+      busy = false;
+      sendBtn.disabled = false;
+      save();
+      draw();
+      input.focus();
+    }
+  }
+
+  fab.addEventListener('click', function () { setOpen(!drawer.classList.contains('open')); });
+  document.getElementById('aiCloseBtn').addEventListener('click', function () { setOpen(false); });
+  document.getElementById('aiClearBtn').addEventListener('click', function () {
+    history = []; save(); draw(); input.focus();
+  });
+  form.addEventListener('submit', function (e) { e.preventDefault(); sendMessage(); });
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+  input.addEventListener('input', function () {
+    this.style.height = 'auto';
+    this.style.height = Math.min(110, this.scrollHeight) + 'px';
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && drawer.classList.contains('open')) setOpen(false);
+  });
+})();
+</script>
+
 <script src="public/js/glow.js"></script>
 <script src="public/js/card-tilt.js"></script>
 </body>

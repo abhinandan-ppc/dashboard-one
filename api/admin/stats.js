@@ -455,6 +455,7 @@ export default async function handler(req) {
       { key: 'GEOAPIFY_API_KEY', set: Boolean(process.env.GEOAPIFY_API_KEY), group: 'Maps', required: false },
       { key: 'GOOGLE_SA_CLIENT_EMAIL', set: Boolean(process.env.GOOGLE_SA_CLIENT_EMAIL), group: 'Email/Dir', required: false },
       { key: 'OMNIROUTE_KEY', set: Boolean(process.env.OMNIROUTE_KEY), group: 'AI Chat', required: false },
+      { key: 'NVIDIA_API_KEY', set: Boolean(process.env.NVIDIA_API_KEY), group: 'AI Chat', required: false },
       { key: 'CF_API_TOKEN', set: Boolean(process.env.CF_API_TOKEN), group: 'Stats (opt)', required: false },
       { key: 'VERCEL_API_TOKEN', set: Boolean(process.env.VERCEL_API_TOKEN), group: 'Stats (opt)', required: false },
     ],
