@@ -34,6 +34,8 @@ const PLAYBOOKS = [
       '- Purpose: Interactive 3D Plate Mill yard visualization of live plate inventory, bay occupancy, stacking, and dispatch readiness.',
       '- Tabs/panels: Truck Dispatch Plan | Restacking Targets | Display | Graphics | Info | Nav.',
       '- Filters & controls: Search Inventory, Color Coding By, Legend, Customer Filter, Bay Visibility, Stock Type Filter, Finance Status, Dispatch Metrics, Remarks / Dispatch Remarks.',
+      '- Exact UI controls (for AI operation when user asks to show/locate/highlight in yard): `#search-box` (searches Bin ID, Batch/Plate ID, Grade, Destination, Customer — triggers 3D glow!), `#cust-search`, `#bay-chips`, `#btn-toggle-left` (sidebar), `#btn-toggle-right` (inspector), `#btn-analysis` (`#tab-dispatch`, `#tab-restack`), `#btn-ctrl` (`#tab-disp`, `#tab-gfx`, `#tab-info`, `#tab-nav`), `#sw-bays` (bay labels), `#btn-export` (download filtered data).',
+      '- Action: emit `<action>{"type":"open_page","page":"PM-Yard.html"}</action><action>{"type":"yard_find","value":"<BATCH_OR_BIN_OR_SO>"}</action>` ONLY when the user explicitly asks to show/locate/highlight/open it in the 3D Yard.',
       '- Live data: `/api/zstk-proxy` (`sheets/zstk.json`) and `/api/autobtr-proxy` (`sheets/autobtr.xlsx`).',
       '- Rendering constants: `SCALE=35`, `MAX_V=5000` max instanced items for smooth 3D performance.',
     ].join('\n'),
@@ -66,7 +68,7 @@ const PLAYBOOKS = [
     body: [
       '- Purpose: Casting → Dispatch end-to-end plate traceability and ticket submission.',
       '- Tabs: Workbooks | Database | Order view | Stock view | Genealogy | Issued Heat.',
-      '- Filters: SO No. · Customer, From / To date range.',
+      '- Filters & controls: `#issuedHeatSearch` (Issued Heat search), `#searchBtn` (Run Search), `#resetBtn`, `#clearSlicersBtn`, `#expandAllBtn`, `#collapseAllBtn`, `#dataSourceSwitch`, SO No. · Customer, From / To date range.',
       '- Ticket endpoint: `/api/plate-tracker/ticket` (authenticated POST — never auto-submit tickets from AI).',
     ].join('\n'),
   },
@@ -90,7 +92,7 @@ const PLAYBOOKS = [
     body: [
       '- Purpose: Steel grade compatibility & clubbing matrix mapping Order Grades to priority-ranked compatible target attributes.',
       '- Thickness range supported: `8 mm` to `300 mm` (step `1 mm`).',
-      '- Controls: Order Grade selector, Plate Thickness (MM) slider/input (Minimum / Maximum).',
+      '- Controls: `#gradeInput` (Order Grade search/autocomplete), `#clearBtn`, `#thicknessMinInput` / `#thicknessMaxInput` (Plate Thickness MM range).',
     ].join('\n'),
   },
   {
@@ -100,6 +102,7 @@ const PLAYBOOKS = [
     body: [
       '- Purpose: Matches idle free-stock rolled plates against open orders to reduce inventory ageing and lift dispatch.',
       '- Tabs: Tagging Result | Order Coverage | Idle Free Stock | Grade Not In Matrix | Cross Order | Analysis (Analysis Drilldown).',
+      '- Controls: `#zstkOnlineBtn` (sync ZSTK), `#ebtpOnlineBtn` (sync EBTP), `#gradeModeSwitch` (matching mode), `#runBtn` (Run Tagging), `#dlBtn` (Download Excel).',
       '- Live data: `/api/ebtp-proxy` (`sheets/ebtp.csv`) and `/api/zstk-proxy` (`sheets/zstk.json`).',
     ].join('\n'),
   },
