@@ -15,29 +15,37 @@ const USAGE_KEY = 'ai-chat/_usage.json';
 
 const MODEL_POOL = [
   { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B', desc: 'Fast & sharp default' },
-  { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super 120B (Vision)', desc: 'Strong analysis + images' },
-  { id: 'nvidia/nemotron-3-ultra-550b-a55b', label: 'Nemotron 3 Ultra 550B', desc: 'Deepest flagship' },
-  { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', label: 'Nemotron 3 Nano 30B Reasoning', desc: 'Reasoning model' },
-  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Strong multilingual & code' },
-  { id: 'google/gemma-3-12b-it', label: 'Gemma 3 12B', desc: 'Clean concise answers' },
   { id: 'nvidia/nemotron-3.5-bolt-e4b', label: 'Nemotron 3.5 Bolt E4B', desc: 'Ultra-fast lightweight' },
+  { id: 'google/gemma-3-12b-it', label: 'Gemma 3 12B', desc: 'Clean concise answers' },
+  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Strong multilingual & code' },
   { id: 'google/gemma-3-4b-it', label: 'Gemma 3 4B', desc: 'Fastest fallback' },
+  { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super 120B (Vision)', desc: 'Strong analysis + images' },
+  { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', label: 'Nemotron 3 Nano 30B Reasoning', desc: 'Slower reasoning model' },
+  { id: 'nvidia/nemotron-3-ultra-550b-a55b', label: 'Nemotron 3 Ultra 550B', desc: 'Deepest flagship (slower)' },
 ];
 
 const AUTO_MODEL_ID = 'auto';
-const MAX_MESSAGES = 16;
+const MAX_MESSAGES = 14;
 const MAX_THREADS = 25;
 const MAX_SAVED_MSGS_PER_THREAD = 36;
-const MAX_CHARS = 8000;
-const MAX_PAGE_CTX_CHARS = 5200;
-const MAX_DATA_CTX_CHARS = 6400;
+const MAX_CHARS = 7000;
+const MAX_PAGE_CTX_CHARS = 4200;
+const MAX_DATA_CTX_CHARS = 5000;
 const MAX_MEDIA_PER_MSG = 3;
 const MAX_FULL_DATA_URL_LEN = 1_400_000;
 const MAX_THUMB_LEN = 36_000;
-const MAX_FALLBACK_ATTEMPTS = 5;
+const MAX_FALLBACK_ATTEMPTS = 3;
+const TOTAL_BUDGET_MS = 19_000;
+const CTX_BUDGET_MS = 3_500;
+const MODEL_TIMEOUT_MS = 10_500;
+const SAVE_BUDGET_MS = 2_200;
 const RATE_LIMIT = 24;
 const RATE_WINDOW_MS = 60_000;
-const SNAPSHOT_TTL_MS = 60_000;
+const SNAPSHOT_TTL_MS = 120_000;
+
+function withTimeout(promise, ms, fallback) {
+  return Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(fallback), Math.max(200, ms)))]);
+}
 
 let rotationCursor = 0;
 const modelCooldown = new Map();
@@ -496,7 +504,8 @@ async function loadSegmentSummary(terms) {
     })());
   }
 
-  await Promise.all(tasks);
+  // Hard cap on background data reads so slow Google Sheets never cause a 504 Gateway Timeout.
+  await withTimeout(Promise.allSettled(tasks), CTX_BUDGET_MS, null);
 
   if (/(tool|page|dashboard|menu|feature|what\s+can\s+you|access|available)/i.test(q) || (!sections.length && !askRakePlan)) {
     const allowed = TOOL_CATALOG.filter((t) => canAccessPage(access, t.page));
@@ -878,8 +887,10 @@ export default async function handler(req) {
     ? body.pageContext.title.trim().slice(0, 80) : '';
   const lastUserText = String(built.savedMsgs[built.savedMsgs.length - 1]?.content || '');
 
+  // Hard wall-clock budget guarantees JSON replies well under Vercel Edge (25s) & Amplify (30s) limits.
+  const reqStart = Date.now();
   const dataCtx = useDashboardCtx
-    ? await buildDashboardDataContext(`${pageCtxTitle} ${lastUserText}`, access)
+    ? await withTimeout(buildDashboardDataContext(`${pageCtxTitle} ${lastUserText}`, access), CTX_BUDGET_MS + 300, { text: '', sources: [] })
     : { text: '', sources: [] };
 
   const sourceLabels = [];
@@ -897,12 +908,21 @@ export default async function handler(req) {
   const threadId = String(body?.threadId || crypto.randomUUID()).slice(0, 40);
   const requestedModel = String(body?.model || AUTO_MODEL_ID).trim();
   const candidates = orderedCandidates(requestedModel, built.hasImages).slice(0, MAX_FALLBACK_ATTEMPTS);
+  // Pre-load user's D1 thread store in parallel with the NVIDIA call (zero added latency!).
+  const storePromise = readCloudStore(session.email).catch(() => ({ threads: [] }));
   const start = Date.now();
   let lastError = 'All free models are currently busy.';
   let lastStatus = 502;
   const tried = [];
 
   for (const model of candidates) {
+    const remaining = TOTAL_BUDGET_MS - (Date.now() - reqStart);
+    if (remaining < 3_000) {
+      lastError = 'Request time budget reached before trying next model.';
+      lastStatus = 504;
+      break;
+    }
+    const attemptTimeout = Math.min(MODEL_TIMEOUT_MS, Math.max(2_500, remaining - SAVE_BUDGET_MS - 300));
     const st = statsFor(model);
     try {
       const upstream = await fetch(NVIDIA_ENDPOINT, {
@@ -911,16 +931,16 @@ export default async function handler(req) {
         body: JSON.stringify({
           model,
           messages: [{ role: 'system', content: systemContent }, ...built.apiMsgs],
-          temperature: 0.35, top_p: 0.9, max_tokens: 1024, stream: false,
+          temperature: 0.35, top_p: 0.9, max_tokens: 700, stream: false,
         }),
-        signal: AbortSignal.timeout(24000),
+        signal: AbortSignal.timeout(attemptTimeout),
       });
       const text = await upstream.text();
       let data = null;
       try { data = JSON.parse(text); } catch { /* non-JSON */ }
 
       if (upstream.status === 401) {
-        await recordAiUsage({ ts: Date.now(), email: session.email, threadId, threadTitle: deriveTitle(built.savedMsgs), model, modelLabel: shortLabel(model), ok: false, error: 'HTTP 401', latencyMs: Date.now() - start, sources: sourceLabels, visionUsed: built.hasImages, fileCount: built.lastFileCount });
+        withTimeout(recordAiUsage({ ts: Date.now(), email: session.email, threadId, threadTitle: deriveTitle(built.savedMsgs), model, modelLabel: shortLabel(model), ok: false, error: 'HTTP 401', latencyMs: Date.now() - start, sources: sourceLabels, visionUsed: built.hasImages, fileCount: built.lastFileCount }), 1200, null);
         return reply({ error: 'NVIDIA_API_KEY was rejected (HTTP 401).', code: 'unauthorized' }, 502);
       }
       if (!upstream.ok) {
@@ -946,8 +966,8 @@ export default async function handler(req) {
       const tokens = data?.usage?.total_tokens || (promptTokens + completionTokens) || null;
       const modelLabel = shortLabel(model);
 
-      const store = await readCloudStore(session.email);
-      const existing = store.threads.find((t) => t.id === threadId);
+      const store = await withTimeout(storePromise, 1_000, { threads: [] });
+      const existing = (store.threads || []).find((t) => t.id === threadId);
       const baseMsgs = Array.isArray(body?.allHistory) && body.allHistory.length
         ? body.allHistory.slice(-MAX_SAVED_MSGS_PER_THREAD).map(compactMsg)
         : (existing ? existing.messages : []);
@@ -962,17 +982,22 @@ export default async function handler(req) {
         updatedAt: Date.now(),
         messages: nextMsgs,
       };
-      const nextThreads = [threadObj, ...store.threads.filter((t) => t.id !== threadId)].slice(0, MAX_THREADS);
-      const [cloud] = await Promise.all([
-        writeCloudStore(session.email, nextThreads),
-        recordAiUsage({
-          ts: Date.now(), email: session.email, threadId, threadTitle: threadObj.title,
-          model, modelLabel, ok: true, fallbackUsed: tried.length > 0,
-          visionUsed: built.hasImages, fileCount: built.lastFileCount,
-          sources: sourceLabels, latencyMs,
-          promptTokens, completionTokens, totalTokens: tokens || 0,
-        }),
-      ]);
+      const nextThreads = [threadObj, ...(store.threads || []).filter((t) => t.id !== threadId)].slice(0, MAX_THREADS);
+      const cloudRes = await withTimeout(
+        Promise.all([
+          writeCloudStore(session.email, nextThreads),
+          recordAiUsage({
+            ts: Date.now(), email: session.email, threadId, threadTitle: threadObj.title,
+            model, modelLabel, ok: true, fallbackUsed: tried.length > 0,
+            visionUsed: built.hasImages, fileCount: built.lastFileCount,
+            sources: sourceLabels, latencyMs,
+            promptTokens, completionTokens, totalTokens: tokens || 0,
+          }),
+        ]),
+        SAVE_BUDGET_MS,
+        [{ synced: false }]
+      );
+      const cloud = Array.isArray(cloudRes) ? cloudRes[0] : { synced: false };
 
       return reply({
         reply: content, actions, threadId, threadTitle: threadObj.title, model, modelLabel, sources: sourceLabels,
@@ -987,15 +1012,16 @@ export default async function handler(req) {
     }
   }
 
-  await recordAiUsage({
+  await withTimeout(recordAiUsage({
     ts: Date.now(), email: session.email, threadId, threadTitle: deriveTitle(built.savedMsgs),
     model: candidates[0] || requestedModel, modelLabel: shortLabel(candidates[0] || requestedModel),
     ok: false, fallbackUsed: tried.length > 1, visionUsed: built.hasImages, fileCount: built.lastFileCount,
     sources: sourceLabels, latencyMs: Date.now() - start, error: lastError,
-  });
+  }), 1_200, null);
 
   return reply({
-    error: `All tried models failed (${tried.join(' → ')}). Last error: ${lastError}`,
-    code: 'all_models_failed', healthyModels: healthyCount(), totalModels: MODEL_POOL.length,
-  }, lastStatus === 429 ? 429 : 502);
+    error: `Timed out waiting for a fast free model (${tried.join(' → ') || 'budget reached'}). Try again or switch to Nemotron 3.5 Lightning / Bolt E4B.`,
+    code: lastStatus === 504 ? 'timeout' : 'all_models_failed',
+    healthyModels: healthyCount(), totalModels: MODEL_POOL.length,
+  }, lastStatus === 429 ? 429 : 504);
 }

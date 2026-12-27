@@ -6620,6 +6620,34 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     setTimeout(function () { input.focus(); }, 60);
   }
 
+  async function safeJson(res) {
+    var txt = await res.text();
+    try { return JSON.parse(txt); }
+    catch (e) {
+      var clean = String(txt || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+      return { error: res.status === 504 ? 'Server timed out (504). Retrying with a faster model…' : (clean || ('HTTP ' + res.status)), _nonJson: true };
+    }
+  }
+
+  async function postChat(payload) {
+    var r = await fetch('/api/ai/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    var d = await safeJson(r);
+    // Automatic single fast-model retry on gateway 502/504!
+    if ((r.status === 502 || r.status === 504 || d._nonJson) && payload.model === 'auto') {
+      r = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({}, payload, { model: 'nvidia/nemotron-3.5-lightning-30b-a3b' })),
+      });
+      d = await safeJson(r);
+    }
+    return { r: r, d: d };
+  }
+
   async function sendMessage() {
     if (busy) return;
     var text = (input.value || '').trim();
@@ -6633,19 +6661,15 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     history.push(userMsg);
     busy = true; updateSendState(); draw();
     try {
-      var r = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          threadId: activeThreadId,
-          model: selectedModel,
-          includeDashboard: includeDashboard,
-          pageContext: pageContext,
-          messages: prevHistory.slice(-12).concat([userMsg]),
-          allHistory: prevHistory.slice(-34),
-        }),
+      var resp = await postChat({
+        threadId: activeThreadId,
+        model: selectedModel,
+        includeDashboard: includeDashboard,
+        pageContext: pageContext,
+        messages: prevHistory.slice(-12).concat([userMsg]),
+        allHistory: prevHistory.slice(-34),
       });
-      var d = await r.json();
+      var r = resp.r, d = resp.d;
       if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
       if (d.threadId) activeThreadId = d.threadId;
       var actRes = Array.isArray(d.actions) && d.actions.length ? await runAiActions(d.actions) : { log: [], needsReread: false };
@@ -6666,19 +6690,15 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
         var freshCtx = readActivePageContext();
         if (freshCtx) {
           var followUser = { role: 'user', content: 'I executed those actions (' + actRes.log.join(', ') + '). Now summarize the relevant information directly from the freshly loaded page.', ts: Date.now() };
-          var r2 = await fetch('/api/ai/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              threadId: activeThreadId,
-              model: selectedModel,
-              includeDashboard: true,
-              pageContext: freshCtx,
-              messages: history.filter(function (m) { return !m.error; }).slice(-10).concat([followUser]),
-              allHistory: history.filter(function (m) { return !m.error; }).slice(-34),
-            }),
+          var resp2 = await postChat({
+            threadId: activeThreadId,
+            model: selectedModel,
+            includeDashboard: true,
+            pageContext: freshCtx,
+            messages: history.filter(function (m) { return !m.error; }).slice(-10).concat([followUser]),
+            allHistory: history.filter(function (m) { return !m.error; }).slice(-34),
           });
-          var d2 = await r2.json();
+          var r2 = resp2.r, d2 = resp2.d;
           if (r2.ok && d2.reply) {
             history.push({
               role: 'assistant',
