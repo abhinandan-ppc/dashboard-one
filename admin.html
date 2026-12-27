@@ -320,6 +320,15 @@ a { color: var(--primary); }
 .kbd-strip{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--tm);margin-top:6px}
 .kbd{padding:1px 6px;border-radius:4px;border:1px solid var(--glass-border);background:var(--input-bg);font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--tx)}
 .json-pre{max-height:280px;overflow:auto;padding:12px;border-radius:var(--radius-sm);background:var(--input-bg);border:1px solid var(--br);font-family:'JetBrains Mono',monospace;font-size:11px;line-height:1.45;white-space:pre-wrap;word-break:break-word;margin-top:8px}
+.health-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:var(--radius-m);border:1px solid rgba(74,222,128,0.35);background:rgba(74,222,128,0.08);margin-bottom:var(--admin-block-gap);font-size:13px;font-weight:700;color:var(--good)}
+.health-banner.warn{border-color:rgba(251,191,36,0.45);background:rgba(251,191,36,0.09);color:var(--warn)}
+.health-banner.down{border-color:rgba(248,113,113,0.45);background:rgba(248,113,113,0.1);color:var(--bad)}
+.inc-list{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;margin-top:8px}
+.inc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:var(--radius-sm);border:1px solid var(--br);background:var(--input-bg);font-size:12px}
+.inc-row.down{border-left:3px solid var(--bad)}.inc-row.warn{border-left:3px solid var(--warn)}.inc-row.up{border-left:3px solid var(--good)}
+.chk-list{display:flex;flex-direction:column;gap:7px;margin-top:8px;font-size:12.5px}
+.chk-item{display:flex;align-items:center;gap:8px;color:var(--tx)}
+.chk-item input{accent-color:var(--primary);width:15px;height:15px}
 
 </style>
 </head>
@@ -467,6 +476,7 @@ a { color: var(--primary); }
       <span><span class="kbd">P</span> Pause/Resume</span>
     </div>
 
+    <div class="health-banner" id="stHealthBanner"><span id="stHealthText">Waiting for first live check…</span><span id="stWinnerBadge" style="font-size:11.5px;font-weight:600;color:var(--tm)"></span></div>
     <div class="stat-row">
       <div class="stat"><div class="num" id="stSitesUp">—</div><div class="lbl">Endpoints online</div></div>
       <div class="stat"><div class="num" id="stAvgLat">—</div><div class="lbl">Avg latency</div></div>
@@ -520,6 +530,28 @@ a { color: var(--primary); }
       </div>
     </div>
 
+    <div class="stats-grid">
+      <div class="panel" style="margin-bottom:0">
+        <h2>Latency Distribution Histogram (All Samples)</h2>
+        <div id="stHistogram"><div class="sub">Collecting samples…</div></div>
+      </div>
+      <div class="panel" style="margin-bottom:0">
+        <h2>Browser Session &amp; Polling Telemetry</h2>
+        <div id="stBrowserTelemetry"><div class="sub">Loading…</div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <h2 style="margin:0">Live Incident &amp; Threshold Alert Log (Last 30 Events)</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="mini-btn" id="btnExportIncidents">Export JSON</button>
+          <button type="button" class="mini-btn" id="btnClearIncidents">Clear Log</button>
+        </div>
+      </div>
+      <div class="inc-list" id="stIncidents"><div class="sub">No incidents detected in this session.</div></div>
+    </div>
+
     <div class="panel">
       <h2>Per-Page Access Distribution</h2>
       <div id="stPages"><div class="sub">Loading…</div></div>
@@ -555,6 +587,48 @@ a { color: var(--primary); }
       </div>
     </div>
 
+    <div class="stats-grid">
+      <div class="panel" style="margin-bottom:0">
+        <h2>Security Headers Audit</h2>
+        <div class="sub">Checks live HTTPS hardening headers on this host.</div>
+        <div class="pill-row" style="margin-top:10px"><button type="button" class="btn primary" id="btnAuditHeaders">Audit Headers</button></div>
+        <div id="toolsHeadersOut" style="margin-top:8px"></div>
+      </div>
+      <div class="panel" style="margin-bottom:0">
+        <h2>Active Session &amp; Account</h2>
+        <div id="toolsSessionOut" class="sub" style="margin-top:6px">Loading session…</div>
+        <div class="pill-row" style="margin-top:10px">
+          <button type="button" class="btn" id="btnCheckSession">Check My Session</button>
+          <a class="btn" href="/api/auth/login?next=/admin%23tools">Switch Account</a>
+          <a class="btn" href="/api/auth/logout">Sign Out</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="panel" style="margin-bottom:0">
+        <h2>Watchtower Alert Preferences</h2>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px;font-size:12.5px">
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <span>Slow-latency threshold (ms)</span>
+            <input type="number" id="prefSlowMs" min="300" max="10000" step="100" value="1500" style="width:96px;padding:6px 10px;border-radius:999px;border:1px solid var(--glass-border);background:var(--input-bg);color:var(--tx);font-weight:700">
+          </label>
+          <label class="switch-chip"><input type="checkbox" id="prefSoundAlert"> Play beep when an endpoint goes DOWN</label>
+          <div><button type="button" class="mini-btn" id="btnResetPrefs">Reset Preferences</button></div>
+        </div>
+      </div>
+      <div class="panel" style="margin-bottom:0">
+        <h2>Admin Operations Checklist</h2>
+        <div class="chk-list" id="toolsChecklist">
+          <label class="chk-item"><input type="checkbox" data-chk="oauth"> Verify Google OAuth Audience for all 4 domains</label>
+          <label class="chk-item"><input type="checkbox" data-chk="spend"> Lower AWS Spend Limit in Billing settings</label>
+          <label class="chk-item"><input type="checkbox" data-chk="vercel"> Remove stale Dec 24 Preview-only BLOB_STORE_* on Vercel</label>
+          <label class="chk-item"><input type="checkbox" data-chk="freight"> Upload Rail Freight workbook in Rake Planner</label>
+          <label class="chk-item"><input type="checkbox" data-chk="backup"> Export weekly ACL JSON/CSV backup</label>
+        </div>
+      </div>
+    </div>
+
     <div class="panel">
       <h2>Live Self-Test / Smoke Suite</h2>
       <div class="sub">Tests core pages &amp; API endpoints on this exact host right now using your current admin session.</div>
@@ -564,6 +638,7 @@ a { color: var(--primary); }
 
     <div class="panel">
       <h2>Environment &amp; Integration Diagnostics (Values Hidden)</h2>
+      <input type="search" id="envSearchInput" placeholder="Filter variables…" style="margin-top:8px;width:100%;max-width:260px;padding:7px 12px;border-radius:999px;border:1px solid var(--glass-border);background:var(--input-bg);color:var(--tx);font-size:12.5px">
       <div class="filter-pills" id="envFilterPills">
         <button type="button" class="filter-pill on" data-f="all">All</button>
         <button type="button" class="filter-pill" data-f="required">Required</button>
@@ -1851,6 +1926,201 @@ refresh();
   var h = window.location.hash;
   if (h === '#stats') setTab('stats', false);
   else if (h === '#tools') setTab('tools', false);
+
+  // ── Watchtower v4: Health Banner, Incidents, Histogram, Browser Telemetry, Security Audit ──
+  var prevState = {};
+  var incidents = [];
+  var pollCount = 0;
+  var sessionBytes = 0;
+  var slowThreshold = 1500;
+  var soundAlert = false;
+  var envSearch = '';
+
+  try {
+    var savedSlow = Number(localStorage.getItem('wtSlowMs'));
+    if (savedSlow >= 300 && savedSlow <= 10000) slowThreshold = savedSlow;
+    soundAlert = localStorage.getItem('wtSound') === '1';
+    var prefSlowEl = document.getElementById('prefSlowMs');
+    var prefSoundEl = document.getElementById('prefSoundAlert');
+    if (prefSlowEl) prefSlowEl.value = String(slowThreshold);
+    if (prefSoundEl) prefSoundEl.checked = soundAlert;
+    var chkState = JSON.parse(localStorage.getItem('wtChecklist') || '{}');
+    document.querySelectorAll('#toolsChecklist [data-chk]').forEach(function (cb) {
+      cb.checked = !!chkState[cb.getAttribute('data-chk')];
+      cb.addEventListener('change', function () {
+        chkState[cb.getAttribute('data-chk')] = cb.checked;
+        try { localStorage.setItem('wtChecklist', JSON.stringify(chkState)); } catch (e) {}
+      });
+    });
+  } catch (e) {}
+
+  function beepDown() {
+    if (!soundAlert) return;
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = 520; g.gain.value = 0.08;
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(); setTimeout(function () { osc.stop(); ctx.close(); }, 180);
+    } catch (e) {}
+  }
+
+  function pushIncident(level, msg) {
+    incidents.unshift({ at: new Date().toISOString(), level: level, msg: msg });
+    if (incidents.length > 30) incidents.pop();
+    renderIncidents();
+  }
+
+  function renderIncidents() {
+    var box = document.getElementById('stIncidents');
+    if (!box) return;
+    if (!incidents.length) { box.innerHTML = '<div class="sub">No incidents detected in this session.</div>'; return; }
+    box.innerHTML = incidents.map(function (i) {
+      return '<div class="inc-row ' + escS(i.level) + '"><span>' + escS(i.msg) + '</span><span style="color:var(--tm);white-space:nowrap">' + escS(new Date(i.at).toLocaleTimeString()) + '</span></div>';
+    }).join('');
+  }
+
+  function renderHistogram() {
+    var box = document.getElementById('stHistogram');
+    if (!box) return;
+    var bins = [['<200ms', 0, '#4ade80'], ['200–400', 0, '#22d3ee'], ['400–800', 0, '#a78bfa'], ['800–1.5s', 0, '#fbbf24'], ['>1.5s', 0, '#f87171']];
+    var total = 0;
+    Object.keys(historyByEp).forEach(function (k) {
+      (historyByEp[k] || []).forEach(function (s) {
+        var ms = s.ms || 0; total++;
+        if (ms < 200) bins[0][1]++; else if (ms < 400) bins[1][1]++; else if (ms < 800) bins[2][1]++; else if (ms < 1500) bins[3][1]++; else bins[4][1]++;
+      });
+    });
+    if (!total) { box.innerHTML = '<div class="sub">Collecting samples…</div>'; return; }
+    var maxB = Math.max(1, Math.max.apply(null, bins.map(function (b) { return b[1]; })));
+    box.innerHTML = '<svg viewBox="0 0 360 120" style="width:100%;height:auto;display:block" role="img" aria-label="Latency histogram">' +
+      bins.map(function (b, i) {
+        var x = 14 + i * 68, bw = 52, h = Math.round((b[1] / maxB) * 76), y = 92 - h;
+        return '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + Math.max(2, h) + '" rx="5" fill="' + b[2] + '" opacity="0.9"/>' +
+          '<text x="' + (x + bw / 2) + '" y="' + (y - 4) + '" text-anchor="middle" fill="var(--tx)" font-size="10" font-weight="700">' + b[1] + '</text>' +
+          '<text x="' + (x + bw / 2) + '" y="109" text-anchor="middle" fill="var(--tm)" font-size="9.5">' + b[0] + '</text>';
+      }).join('') + '</svg>';
+  }
+
+  function renderBrowserTelemetry() {
+    var box = document.getElementById('stBrowserTelemetry');
+    if (!box) return;
+    var conn = navigator.connection || {};
+    var mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : 'N/A';
+    box.innerHTML = '<table class="kv-table"><tbody>' +
+      '<tr><td>Stats polls this session</td><td><b>' + pollCount + '</b></td></tr>' +
+      '<tr><td>Session JSON transferred</td><td><b>' + fmtBytes(sessionBytes) + '</b></td></tr>' +
+      '<tr><td>Tab visibility</td><td><b>' + escS(document.visibilityState) + '</b></td></tr>' +
+      '<tr><td>Network type / RTT</td><td><b>' + escS(conn.effectiveType || 'unknown') + '</b>' + (conn.rtt ? ' · ' + conn.rtt + ' ms' : '') + '</td></tr>' +
+      '<tr><td>Browser JS heap</td><td><b>' + escS(mem) + '</b></td></tr>' +
+      '<tr><td>Slow-latency threshold</td><td><b>' + slowThreshold + ' ms</b></td></tr>' +
+    '</tbody></table>';
+  }
+
+  var origRenderEnv = renderEnvChecks;
+  renderEnvChecks = function () {
+    origRenderEnv();
+    if (!envSearch) return;
+    var box = document.getElementById('toolsEnvChecks');
+    if (!box) return;
+    box.querySelectorAll('tbody tr').forEach(function (tr) {
+      tr.style.display = tr.textContent.toLowerCase().indexOf(envSearch) >= 0 ? '' : 'none';
+    });
+  };
+
+  var origRenderStats = renderStats;
+  renderStats = function (d) {
+    pollCount++;
+    try { sessionBytes += JSON.stringify(d).length; } catch (e) {}
+    origRenderStats(d);
+    var eps = d.endpoints || [];
+    var downList = [], slowList = [];
+    eps.forEach(function (e) {
+      var prev = prevState[e.id];
+      if (prev === true && !e.up) { pushIncident('down', e.label + ' went DOWN (' + (e.status || e.error || 'ERR') + ')'); beepDown(); }
+      else if (prev === false && e.up) { pushIncident('up', e.label + ' recovered (' + e.latencyMs + ' ms)'); }
+      prevState[e.id] = !!e.up;
+      if (!e.up) downList.push(e.label);
+      else if ((e.latencyMs || 0) > slowThreshold) { slowList.push(e.label + ' ' + e.latencyMs + 'ms'); }
+    });
+    if (slowList.length && pollCount > 1) pushIncident('warn', 'Slow: ' + slowList.join(', '));
+    var bannerEl = document.getElementById('stHealthBanner');
+    var txtEl = document.getElementById('stHealthText');
+    var winEl = document.getElementById('stWinnerBadge');
+    if (bannerEl && txtEl) {
+      bannerEl.classList.remove('warn', 'down');
+      if (downList.length) { bannerEl.classList.add('down'); txtEl.textContent = 'OUTAGE: ' + downList.join(', '); }
+      else if (slowList.length) { bannerEl.classList.add('warn'); txtEl.textContent = 'Degraded latency: ' + slowList.join(', '); }
+      else { txtEl.textContent = 'All ' + eps.length + ' systems operational · $0.00 free mode'; }
+    }
+    if (winEl) {
+      var byId = {}; eps.forEach(function (e) { byId[e.id] = e; });
+      if (byId['aws-prod'] && byId['vercel-prod']) {
+        var diff = (byId['vercel-prod'].latencyMs || 0) - (byId['aws-prod'].latencyMs || 0);
+        winEl.textContent = diff > 0 ? 'AWS Prod faster by ' + diff + ' ms' : (diff < 0 ? 'Vercel Prod faster by ' + Math.abs(diff) + ' ms' : 'AWS & Vercel Prod tied');
+      }
+    }
+    renderHistogram();
+    renderBrowserTelemetry();
+  };
+
+  var origReset = document.getElementById('btnResetCharts');
+  if (origReset) origReset.addEventListener('click', function () { prevState = {}; renderHistogram(); });
+
+  document.getElementById('btnClearIncidents').addEventListener('click', function () { incidents = []; renderIncidents(); });
+  document.getElementById('btnExportIncidents').addEventListener('click', function () {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(incidents, null, 2)], { type: 'application/json' }));
+    a.download = 'dashboard-one-incidents-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  document.getElementById('envSearchInput').addEventListener('input', function () {
+    envSearch = (this.value || '').trim().toLowerCase();
+    renderEnvChecks();
+  });
+  document.getElementById('prefSlowMs').addEventListener('change', function () {
+    slowThreshold = Math.max(300, Math.min(10000, Number(this.value) || 1500));
+    this.value = String(slowThreshold);
+    try { localStorage.setItem('wtSlowMs', String(slowThreshold)); } catch (e) {}
+    renderBrowserTelemetry();
+  });
+  document.getElementById('prefSoundAlert').addEventListener('change', function () {
+    soundAlert = this.checked;
+    try { localStorage.setItem('wtSound', soundAlert ? '1' : '0'); } catch (e) {}
+  });
+  document.getElementById('btnResetPrefs').addEventListener('click', function () {
+    slowThreshold = 1500; soundAlert = false;
+    document.getElementById('prefSlowMs').value = '1500';
+    document.getElementById('prefSoundAlert').checked = false;
+    try { localStorage.removeItem('wtSlowMs'); localStorage.removeItem('wtSound'); localStorage.removeItem('adminStatsCompact'); localStorage.removeItem('wtChecklist'); } catch (e) {}
+    document.querySelectorAll('#toolsChecklist [data-chk]').forEach(function (cb) { cb.checked = false; });
+    renderBrowserTelemetry();
+    document.getElementById('toolsActionMsg').textContent = 'Watchtower preferences reset.';
+  });
+  document.getElementById('btnAuditHeaders').addEventListener('click', async function () {
+    var out = document.getElementById('toolsHeadersOut');
+    out.innerHTML = '<div class="sub">Checking live response headers…</div>';
+    try {
+      var r = await fetch('/', { cache: 'no-store' });
+      var want = ['strict-transport-security', 'x-content-type-options', 'referrer-policy', 'content-security-policy', 'x-frame-options'];
+      out.innerHTML = '<table class="kv-table"><thead><tr><th>Header</th><th>Value</th><th>Status</th></tr></thead><tbody>' +
+        want.map(function (h) {
+          var v = r.headers.get(h);
+          return '<tr><td><code>' + escS(h) + '</code></td><td>' + escS(v || '—') + '</td><td><span class="ep-code ' + (v ? 'up' : '') + '">' + (v ? 'PASS' : 'MISSING') + '</span></td></tr>';
+        }).join('') + '</tbody></table>';
+    } catch (e) { out.innerHTML = '<div class="sub" style="color:var(--bad)">Failed: ' + escS(e.message) + '</div>'; }
+  });
+  async function checkMySession() {
+    var out = document.getElementById('toolsSessionOut');
+    try {
+      var r = await fetch('/api/auth/me', { cache: 'no-store' });
+      var j = await r.json();
+      if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      out.innerHTML = 'Signed in as <b>' + escS(j.email || j.user?.email || 'unknown') + '</b> · Admin: <b>' + (j.admin ? 'YES' : 'NO') + '</b> · Host: <b>' + escS(location.host) + '</b>';
+    } catch (e) { out.textContent = 'Session check failed: ' + e.message; }
+  }
+  document.getElementById('btnCheckSession').addEventListener('click', checkMySession);
+  checkMySession();
 })();
 </script>
 <script src="public/js/glow.js"></script>
