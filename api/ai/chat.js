@@ -14,13 +14,13 @@ const SHEETS_RO = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const USAGE_KEY = 'ai-chat/_usage.json';
 
 const MODEL_POOL = [
-  { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B', desc: 'Fast & sharp default' },
-  { id: 'nvidia/nemotron-3.5-bolt-e4b', label: 'Nemotron 3.5 Bolt E4B', desc: 'Ultra-fast lightweight' },
-  { id: 'google/gemma-3-12b-it', label: 'Gemma 3 12B', desc: 'Clean concise answers' },
-  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Strong multilingual & code' },
-  { id: 'google/gemma-3-4b-it', label: 'Gemma 3 4B', desc: 'Fastest fallback' },
+  { id: 'google/gemma-3-12b-it', label: 'Gemma 3 12B', desc: 'Fast & reliable default' },
+  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Strong data, code & math' },
+  { id: 'google/gemma-3-4b-it', label: 'Gemma 3 4B', desc: 'Ultra-fast direct answers' },
+  { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B', desc: 'Fast Nemotron (no-think)' },
+  { id: 'nvidia/nemotron-3.5-bolt-e4b', label: 'Nemotron 3.5 Bolt E4B', desc: 'Lightweight Nemotron' },
   { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super 120B (Vision)', desc: 'Strong analysis + images' },
-  { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', label: 'Nemotron 3 Nano 30B Reasoning', desc: 'Slower reasoning model' },
+  { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', label: 'Nemotron 3 Nano 30B Reasoning', desc: 'Reasoning model (slower)' },
   { id: 'nvidia/nemotron-3-ultra-550b-a55b', label: 'Nemotron 3 Ultra 550B', desc: 'Deepest flagship (slower)' },
 ];
 
@@ -965,7 +965,7 @@ export default async function handler(req) {
 
   const threadId = String(body?.threadId || crypto.randomUUID()).slice(0, 40);
   const requestedModel = String(body?.model || AUTO_MODEL_ID).trim();
-  const candidates = orderedCandidates(requestedModel, built.hasImages).slice(0, MAX_FALLBACK_ATTEMPTS);
+  const candidates = orderedCandidates(requestedModel, built.hasImages).slice(0, 4);
   // Pre-load user's D1 thread store in parallel with the NVIDIA call (zero added latency!).
   const storePromise = readCloudStore(session.email).catch(() => ({ threads: [] }));
   const start = Date.now();
@@ -973,105 +973,144 @@ export default async function handler(req) {
   let lastStatus = 502;
   const tried = [];
 
-  for (const model of candidates) {
-    const remaining = TOTAL_BUDGET_MS - (Date.now() - reqStart);
-    if (remaining < 3_000) {
-      lastError = 'Request time budget reached before trying next model.';
-      lastStatus = 504;
-      break;
-    }
-    const attemptTimeout = Math.min(MODEL_TIMEOUT_MS, Math.max(2_500, remaining - SAVE_BUDGET_MS - 300));
+  async function callModelOnce(model, timeoutMs, extSignal) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new Error('Timed out')), timeoutMs);
+    const onExt = () => ctrl.abort(new Error('Canceled'));
+    if (extSignal) extSignal.addEventListener('abort', onExt, { once: true });
     const st = statsFor(model);
     try {
+      const reqBody = {
+        model,
+        messages: [{ role: 'system', content: systemContent }, ...built.apiMsgs],
+        temperature: 0.35, top_p: 0.9, max_tokens: 1024, stream: false,
+      };
+      // Prevent Nemotron 3.5 models from burning all tokens in hidden reasoning_content and returning empty content!
+      if (/nemotron-3\.5/i.test(model) && !built.hasImages) {
+        reqBody.chat_template_kwargs = { enable_thinking: false };
+      }
       const upstream = await fetch(NVIDIA_ENDPOINT, {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          model,
-          messages: [{ role: 'system', content: systemContent }, ...built.apiMsgs],
-          temperature: 0.35, top_p: 0.9, max_tokens: 700, stream: false,
-        }),
-        signal: AbortSignal.timeout(attemptTimeout),
+        body: JSON.stringify(reqBody),
+        signal: ctrl.signal,
       });
       const text = await upstream.text();
       let data = null;
       try { data = JSON.parse(text); } catch { /* non-JSON */ }
-
-      if (upstream.status === 401) {
-        withTimeout(recordAiUsage({ ts: Date.now(), email: session.email, threadId, threadTitle: deriveTitle(built.savedMsgs), model, modelLabel: shortLabel(model), ok: false, error: 'HTTP 401', latencyMs: Date.now() - start, sources: sourceLabels, visionUsed: built.hasImages, fileCount: built.lastFileCount }), 1200, null);
-        return reply({ error: 'NVIDIA_API_KEY was rejected (HTTP 401).', code: 'unauthorized' }, 502);
-      }
+      if (upstream.status === 401) throw Object.assign(new Error('HTTP 401'), { status: 401, fatal: true });
       if (!upstream.ok) {
-        st.errors += 1; lastStatus = upstream.status;
-        lastError = data?.error?.message || data?.detail || data?.message || `HTTP ${upstream.status}`;
+        st.errors += 1;
         st.until = Date.now() + (upstream.status === 429 ? 90_000 : upstream.status === 404 ? 600_000 : 30_000);
+        const msg = data?.error?.message || data?.detail || data?.message || `HTTP ${upstream.status}`;
         tried.push(`${shortLabel(model)} (${upstream.status})`);
-        continue;
+        throw Object.assign(new Error(msg), { status: upstream.status });
       }
-
-      const rawContent = data?.choices?.[0]?.message?.content;
-      if (typeof rawContent !== 'string' || !rawContent.trim()) {
-        st.errors += 1; st.until = Date.now() + 20_000; tried.push(`${shortLabel(model)} (empty)`); continue;
+      const msgObj = data?.choices?.[0]?.message || {};
+      const rawContent = (typeof msgObj.content === 'string' && msgObj.content.trim()) ? msgObj.content : '';
+      if (!rawContent) {
+        st.errors += 1; st.until = Date.now() + 25_000;
+        tried.push(`${shortLabel(model)} (empty)`);
+        throw new Error('empty response');
       }
       const parsedOut = extractActions(rawContent);
       // HARD GATE: never open pages / click UI unless user explicitly asked to navigate!
       const actions = allowUiActions(lastUserText) ? parsedOut.actions : [];
       const content = parsedOut.text || (actions.length ? 'Opening that for you…' : '');
       if (!content) {
-        st.errors += 1; st.until = Date.now() + 15_000; tried.push(`${shortLabel(model)} (action-only)`); continue;
+        st.errors += 1; st.until = Date.now() + 15_000;
+        tried.push(`${shortLabel(model)} (action-only)`);
+        throw new Error('action-only');
       }
-
       st.uses += 1; st.lastUsed = Date.now(); st.until = 0;
-      const latencyMs = Date.now() - start;
-      const promptTokens = data?.usage?.prompt_tokens || 0;
-      const completionTokens = data?.usage?.completion_tokens || 0;
-      const tokens = data?.usage?.total_tokens || (promptTokens + completionTokens) || null;
-      const modelLabel = shortLabel(model);
-
-      const store = await withTimeout(storePromise, 1_000, { threads: [] });
-      const existing = (store.threads || []).find((t) => t.id === threadId);
-      const baseMsgs = Array.isArray(body?.allHistory) && body.allHistory.length
-        ? body.allHistory.slice(-MAX_SAVED_MSGS_PER_THREAD).map(compactMsg)
-        : (existing ? existing.messages : []);
-      const nextMsgs = [
-        ...baseMsgs,
-        built.savedMsgs[built.savedMsgs.length - 1],
-        compactMsg({ role: 'assistant', content, modelLabel, sources: sourceLabels, latencyMs, tokens, fallbackUsed: tried.length > 0, ts: Date.now() }),
-      ].slice(-MAX_SAVED_MSGS_PER_THREAD);
-      const threadObj = {
-        id: threadId,
-        title: existing?.title || deriveTitle(nextMsgs),
-        updatedAt: Date.now(),
-        messages: nextMsgs,
-      };
-      const nextThreads = [threadObj, ...(store.threads || []).filter((t) => t.id !== threadId)].slice(0, MAX_THREADS);
-      const cloudRes = await withTimeout(
-        Promise.all([
-          writeCloudStore(session.email, nextThreads),
-          recordAiUsage({
-            ts: Date.now(), email: session.email, threadId, threadTitle: threadObj.title,
-            model, modelLabel, ok: true, fallbackUsed: tried.length > 0,
-            visionUsed: built.hasImages, fileCount: built.lastFileCount,
-            sources: sourceLabels, latencyMs,
-            promptTokens, completionTokens, totalTokens: tokens || 0,
-          }),
-        ]),
-        SAVE_BUDGET_MS,
-        [{ synced: false }]
-      );
-      const cloud = Array.isArray(cloudRes) ? cloudRes[0] : { synced: false };
-
-      return reply({
-        reply: content, actions, threadId, threadTitle: threadObj.title, model, modelLabel, sources: sourceLabels,
-        autoRotated: tried.length > 0 || requestedModel === AUTO_MODEL_ID, fallbackUsed: tried.length > 0,
-        visionUsed: built.hasImages, tried, healthyModels: healthyCount(), totalModels: MODEL_POOL.length,
-        latencyMs, usage: data?.usage || null, remaining: rate.remaining, cloud,
-      });
+      return { model, content, actions, data };
     } catch (e) {
-      st.errors += 1; st.until = Date.now() + 30_000;
-      lastError = e?.name === 'TimeoutError' ? 'Timed out' : 'Network error';
-      tried.push(`${shortLabel(model)} (${lastError})`);
+      if (!e.status && ctrl.signal.aborted && e.message !== 'Canceled') {
+        st.errors += 1; st.until = Date.now() + 25_000;
+        tried.push(`${shortLabel(model)} (Timed out)`);
+      }
+      throw e;
+    } finally {
+      clearTimeout(timer);
+      if (extSignal) extSignal.removeEventListener('abort', onExt);
     }
+  }
+
+  // Hedged parallel racing in waves of 2 (auto) or 1 (manual/vision first): first valid reply wins & aborts the loser!
+  const waves = (!built.hasImages && requestedModel === AUTO_MODEL_ID)
+    ? [candidates.slice(0, 2), candidates.slice(2, 4)].filter((w) => w.length)
+    : candidates.slice(0, MAX_FALLBACK_ATTEMPTS).map((m) => [m]);
+
+  let winner = null;
+  for (const wave of waves) {
+    const remaining = TOTAL_BUDGET_MS - (Date.now() - reqStart);
+    if (remaining < 3_000) { lastError = 'Request time budget reached.'; lastStatus = 504; break; }
+    const waveTimeout = Math.min(MODEL_TIMEOUT_MS, Math.max(3_000, remaining - SAVE_BUDGET_MS - 300));
+    const raceCtrl = new AbortController();
+    try {
+      winner = await Promise.any(wave.map((m) => callModelOnce(m, waveTimeout, raceCtrl.signal)));
+      raceCtrl.abort();
+      break;
+    } catch (aggErr) {
+      raceCtrl.abort();
+      const errs = Array.isArray(aggErr?.errors) ? aggErr.errors : [aggErr];
+      const fatal = errs.find((e) => e?.fatal);
+      if (fatal) {
+        withTimeout(recordAiUsage({ ts: Date.now(), email: session.email, threadId, threadTitle: deriveTitle(built.savedMsgs), model: wave[0], modelLabel: shortLabel(wave[0]), ok: false, error: 'HTTP 401', latencyMs: Date.now() - start, sources: sourceLabels, visionUsed: built.hasImages, fileCount: built.lastFileCount }), 1200, null);
+        return reply({ error: 'NVIDIA_API_KEY was rejected (HTTP 401).', code: 'unauthorized' }, 502);
+      }
+      lastError = errs.map((e) => e?.message).filter(Boolean).join('; ') || 'Timed out';
+      lastStatus = errs.some((e) => e?.status === 429) ? 429 : 504;
+    }
+  }
+
+  if (winner) {
+    const { model, content, actions, data } = winner;
+    const latencyMs = Date.now() - start;
+    const promptTokens = data?.usage?.prompt_tokens || 0;
+    const completionTokens = data?.usage?.completion_tokens || 0;
+    const tokens = data?.usage?.total_tokens || (promptTokens + completionTokens) || null;
+    const modelLabel = shortLabel(model);
+
+    const store = await withTimeout(storePromise, 1_000, { threads: [] });
+    const existing = (store.threads || []).find((t) => t.id === threadId);
+    const baseMsgs = Array.isArray(body?.allHistory) && body.allHistory.length
+      ? body.allHistory.slice(-MAX_SAVED_MSGS_PER_THREAD).map(compactMsg)
+      : (existing ? existing.messages : []);
+    const nextMsgs = [
+      ...baseMsgs,
+      built.savedMsgs[built.savedMsgs.length - 1],
+      compactMsg({ role: 'assistant', content, modelLabel, sources: sourceLabels, latencyMs, tokens, fallbackUsed: tried.length > 0, ts: Date.now() }),
+    ].slice(-MAX_SAVED_MSGS_PER_THREAD);
+    const threadObj = {
+      id: threadId,
+      title: existing?.title || deriveTitle(nextMsgs),
+      updatedAt: Date.now(),
+      messages: nextMsgs,
+    };
+    const nextThreads = [threadObj, ...(store.threads || []).filter((t) => t.id !== threadId)].slice(0, MAX_THREADS);
+    const cloudRes = await withTimeout(
+      Promise.all([
+        writeCloudStore(session.email, nextThreads),
+        recordAiUsage({
+          ts: Date.now(), email: session.email, threadId, threadTitle: threadObj.title,
+          model, modelLabel, ok: true, fallbackUsed: tried.length > 0,
+          visionUsed: built.hasImages, fileCount: built.lastFileCount,
+          sources: sourceLabels, latencyMs,
+          promptTokens, completionTokens, totalTokens: tokens || 0,
+        }),
+      ]),
+      SAVE_BUDGET_MS,
+      [{ synced: false }]
+    );
+    const cloud = Array.isArray(cloudRes) ? cloudRes[0] : { synced: false };
+
+    return reply({
+      reply: content, actions, threadId, threadTitle: threadObj.title, model, modelLabel, sources: sourceLabels,
+      autoRotated: tried.length > 0 || requestedModel === AUTO_MODEL_ID, fallbackUsed: tried.length > 0,
+      visionUsed: built.hasImages, tried, healthyModels: healthyCount(), totalModels: MODEL_POOL.length,
+      latencyMs, usage: data?.usage || null, remaining: rate.remaining, cloud,
+    });
   }
 
   await withTimeout(recordAiUsage({

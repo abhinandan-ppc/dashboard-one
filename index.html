@@ -6738,7 +6738,7 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
       r = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.assign({}, payload, { model: 'nvidia/nemotron-3.5-lightning-30b-a3b' })),
+        body: JSON.stringify(Object.assign({}, payload, { model: 'google/gemma-3-12b-it' })),
       });
       d = await safeJson(r);
     }
