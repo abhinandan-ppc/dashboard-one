@@ -5484,66 +5484,38 @@ html body #aiChatFab.ai-fab {
   min-height: 44px !important; height: 44px !important; padding: 0 16px !important;
   border-radius: var(--cg-r-btn) !important; border: 1px solid var(--cg-bdr-hi) !important;
   background: var(--cg-send-bg) !important; color: var(--cg-send-fg) !important;
-  font: 600 13px/1 var(--cg-font) !important; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28) !important;
-  cursor: pointer; transform: none !important; transition: opacity 0.14s ease, transform 0.14s ease !important;
+  font: 600 13px/1 var(--cg-font) !important; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  cursor: pointer; transform: none; transition: opacity 0.14s ease, transform 0.14s ease, border-color 0.28s ease !important;
+  overflow: visible !important;
 }
 html body #aiChatFab.ai-fab:hover { opacity: 0.92 !important; transform: translate3d(0, -1px, 0) !important; background: var(--cg-send-bg) !important; color: var(--cg-send-fg) !important; }
 html body #aiChatFab.ai-fab:active { transform: scale(0.97) !important; }
 html body #aiChatFab.ai-fab:focus-visible { outline: 2px solid var(--cg-bdr-hi) !important; outline-offset: 2px !important; }
-/* Unread Glow Notification on Ask AI FAB */
-#aiChatFab .ai-fab-dot {
-  position: absolute; top: -3px; right: -3px; width: 11px; height: 11px;
-  border-radius: 50%; background: var(--cg-accent, #3b82f6);
-  border: 2px solid var(--cg-send-bg, #111); opacity: 0; transform: scale(0.4);
-  pointer-events: none; transition: opacity 0.2s ease, transform 0.24s cubic-bezier(.16, 1, .3, 1);
-  box-shadow: 0 0 8px var(--cg-accent, #3b82f6);
-}
+/* Unread backlit breathing glow on Ask AI button (no dots, no toast text) */
 html body #aiChatFab.ai-fab.has-unread {
-  border-color: var(--cg-accent, #3b82f6) !important;
-  animation: aiFabUnreadGlow 1.9s ease-in-out infinite;
+  border-color: color-mix(in srgb, var(--cg-accent, #3b82f6) 72%, var(--cg-bdr-hi)) !important;
+  animation: aiFabBreathe 2.6s ease-in-out infinite;
 }
-#aiChatFab.has-unread .ai-fab-dot { opacity: 1; transform: scale(1); }
-#aiChatFab.has-unread .ai-fab-dot::after {
-  content: ''; position: absolute; inset: -4px; border-radius: 50%;
-  border: 1.5px solid var(--cg-accent, #3b82f6); opacity: 0;
-  animation: aiFabDotPing 1.9s ease-out infinite;
-}
-@keyframes aiFabUnreadGlow {
+@keyframes aiFabBreathe {
   0%, 100% {
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28),
-                0 0 0 0 color-mix(in srgb, var(--cg-accent, #3b82f6) 55%, transparent),
-                0 0 14px color-mix(in srgb, var(--cg-accent, #3b82f6) 45%, transparent);
+    transform: scale(1);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28),
+                0 0 12px 1px color-mix(in srgb, var(--cg-accent, #3b82f6) 40%, transparent),
+                0 0 26px 4px color-mix(in srgb, var(--cg-accent, #3b82f6) 24%, transparent);
   }
   50% {
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3),
-                0 0 0 7px color-mix(in srgb, var(--cg-accent, #3b82f6) 0%, transparent),
-                0 0 26px color-mix(in srgb, var(--cg-accent, #3b82f6) 72%, transparent);
+    transform: scale(1.035);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34),
+                0 0 20px 5px color-mix(in srgb, var(--cg-accent, #3b82f6) 76%, transparent),
+                0 0 46px 12px color-mix(in srgb, var(--cg-accent, #3b82f6) 46%, transparent);
   }
 }
-@keyframes aiFabDotPing {
-  0% { transform: scale(0.75); opacity: 0.85; }
-  85%, 100% { transform: scale(2.1); opacity: 0; }
-}
-/* Subtle floating insight toast above FAB when closed */
-#aiFabToast.ai-fab-toast {
-  position: fixed;
-  right: max(var(--page-gutter, 24px), env(safe-area-inset-right));
-  bottom: max(calc(var(--page-gutter, 24px) + 66px), calc(env(safe-area-inset-bottom) + 66px));
-  z-index: 1105; max-width: min(290px, calc(100vw - 48px));
-  padding: 9px 13px; border-radius: var(--cg-r-code, 12px);
-  background: var(--cg-menu-bg); backdrop-filter: blur(22px) saturate(165%); -webkit-backdrop-filter: blur(22px) saturate(165%);
-  border: 1px solid color-mix(in srgb, var(--cg-accent, #3b82f6) 45%, var(--cg-bdr));
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), 0 0 16px color-mix(in srgb, var(--cg-accent, #3b82f6) 24%, transparent);
-  color: var(--cg-tx); font: 500 12px/1.38 var(--cg-font); cursor: pointer;
-  opacity: 0; transform: translate3d(0, 8px, 0) scale(0.96); pointer-events: none;
-  transition: opacity 0.22s ease, transform 0.26s cubic-bezier(.16, 1, .3, 1);
-  display: flex; align-items: center; gap: 8px;
-}
-#aiFabToast.ai-fab-toast.show { opacity: 1; transform: translate3d(0, 0, 0) scale(1); pointer-events: auto; }
-#aiFabToast .ai-ft-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cg-accent, #3b82f6); flex-shrink: 0; box-shadow: 0 0 6px var(--cg-accent, #3b82f6); }
-#aiFabToast .ai-ft-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
-  html body #aiChatFab.ai-fab.has-unread, #aiChatFab.has-unread .ai-fab-dot::after { animation: none; }
+  html body #aiChatFab.ai-fab.has-unread {
+    animation: none;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28),
+                0 0 18px 4px color-mix(in srgb, var(--cg-accent, #3b82f6) 62%, transparent);
+  }
 }
 /* Exact monochrome Jindal ribbon mark extracted pixel-for-pixel from public/assets/favicon.png */
 .ai-jindal-mark {
@@ -6405,9 +6377,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
 <button type="button" class="ai-fab" id="aiChatFab" aria-label="Open AI Assistant" aria-expanded="false" aria-controls="aiChatDrawer" title="AI Assistant (Dashboard One · Jindal Steel)">
   <img class="ai-jindal-mark" src="public/assets/jindal-mark-mono.png" alt="" aria-hidden="true">
   <span>Ask AI</span>
-  <i class="ai-fab-dot" aria-hidden="true"></i>
 </button>
-<div class="ai-fab-toast" id="aiFabToast" role="status" aria-live="polite"><i class="ai-ft-dot" aria-hidden="true"></i><span class="ai-ft-txt" id="aiFabToastTxt">New AI insight</span></div>
 
 <section class="ai-drawer" id="aiChatDrawer" role="dialog" aria-label="AI Assistant powered by NVIDIA Nemotron">
   <div class="ai-hd">
@@ -8175,13 +8145,11 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
         : 'Ready to help';
       if (d.cloud && d.cloud.synced) showSync(d.cloud);
       succeeded = true;
-      // If user closed the drawer while waiting for a reply, glow the Ask AI button!
-      if (!drawer.classList.contains('open')) {
-        markFabUnread('New reply ready — tap to read');
-      }
+      // If user closed the drawer while waiting for a reply, breathe-glow the Ask AI button
+      if (!drawer.classList.contains('open')) markFabUnread();
     } catch (e) {
       history.push({ role: 'assistant', error: true, content: isAdminUser ? (e.message || 'Request failed.') : FRIENDLY_ERR });
-      if (!drawer.classList.contains('open')) markFabUnread('AI needs a quick retry');
+      if (!drawer.classList.contains('open')) markFabUnread();
     } finally {
       if (succeeded && userMsg.media) userMsg.media = userMsg.media.map(function (x) { return x.kind === 'image' ? { kind: 'image', name: x.name, thumb: x.thumb, size: x.size } : { kind: 'file', name: x.name, size: x.size, preview: x.preview }; });
       busy = false; stopThinking(); saveLocal(); updateHeaderTitle(); renderHistMenu(); draw(); updateSendState();
@@ -8189,10 +8157,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
     }
   }
 
-  // ── Unread Glow Notification + Gentle Proactive Page Insights ──
-  var fabToast = document.getElementById('aiFabToast');
-  var fabToastTxt = document.getElementById('aiFabToastTxt');
-  var fabToastTimer = null;
+  // ── Unread Backlit Breathing Glow + Gentle Proactive Page Insights ──
   var proactiveTimer = null;
   var proactiveCount = 0;
   var lastProactiveAt = 0;
@@ -8200,24 +8165,15 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
   var MAX_PROACTIVE_PER_SESSION = 3;
   var PROACTIVE_COOLDOWN_MS = 3 * 60 * 1000;
 
-  function markFabUnread(toastMsg) {
+  function markFabUnread() {
     if (drawer.classList.contains('open')) return;
     fab.classList.add('has-unread');
     fab.setAttribute('aria-label', 'Open AI Assistant — new message');
-    if (toastMsg && fabToast && fabToastTxt) {
-      fabToastTxt.textContent = String(toastMsg).slice(0, 68);
-      fabToast.classList.add('show');
-      if (fabToastTimer) clearTimeout(fabToastTimer);
-      fabToastTimer = setTimeout(function () { fabToast.classList.remove('show'); }, 6500);
-    }
   }
   function clearFabUnread() {
     fab.classList.remove('has-unread');
     fab.setAttribute('aria-label', 'Open AI Assistant');
-    if (fabToast) fabToast.classList.remove('show');
-    if (fabToastTimer) { clearTimeout(fabToastTimer); fabToastTimer = null; }
   }
-  if (fabToast) fabToast.addEventListener('click', function () { clearFabUnread(); setOpen(true); });
 
   async function runProactiveInsight(pageFile, pageTitle) {
     if (busy || drawer.classList.contains('open') || !includeDashboard) return;
@@ -8271,7 +8227,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
         draw();
       } else {
         draw();
-        markFabUnread('Insight on ' + pageTitle);
+        markFabUnread();
       }
     } catch (e) { /* silent non-fatal */ }
   }
