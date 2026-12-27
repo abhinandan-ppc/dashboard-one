@@ -400,9 +400,16 @@ export default async function handler(req) {
 
 async function fetchAiUsage() {
   try {
-    const res = await blobGet('ai-chat/_usage.json', { fresh: true });
+    const [res, memRes] = await Promise.all([
+      blobGet('ai-chat/_usage.json', { fresh: true }),
+      blobGet('ai-chat/_memory.json', { fresh: true }).catch(() => null),
+    ]);
+    let lessons = [];
+    if (memRes) {
+      try { const m = JSON.parse(await new Response(memRes.body).text()); lessons = Array.isArray(m?.lessons) ? m.lessons : []; } catch {}
+    }
     if (!res) {
-      return { configured: Boolean((process.env.NVIDIA_API_KEY || '').trim()), hasData: false, totals: {}, users: [], sessions: [], models: [], daily: [], recent: [] };
+      return { configured: Boolean((process.env.NVIDIA_API_KEY || '').trim()), hasData: false, totals: {}, users: [], sessions: [], models: [], daily: [], recent: [], lessons };
     }
     const db = JSON.parse(await new Response(res.body).text());
     const t = db.totals || {};
@@ -484,9 +491,10 @@ async function fetchAiUsage() {
       models,
       daily,
       recent: Array.isArray(db.recent) ? db.recent.slice(0, 80) : [],
+      lessons,
     };
   } catch (e) {
-    return { configured: Boolean((process.env.NVIDIA_API_KEY || '').trim()), hasData: false, error: String(e?.message || 'Read failed'), totals: {}, users: [], sessions: [], models: [], daily: [], recent: [] };
+    return { configured: Boolean((process.env.NVIDIA_API_KEY || '').trim()), hasData: false, error: String(e?.message || 'Read failed'), totals: {}, users: [], sessions: [], models: [], daily: [], recent: [], lessons: [] };
   }
 }
 

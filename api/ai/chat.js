@@ -13,6 +13,90 @@ const PLAN_UID_SHEET_ID = '1opi_f7IHAX3NPBT6C7vUxW7JMnGQIVaYTk81047j0lo';
 const PLAN_UID_TAB = 'Sheet1';
 const SHEETS_RO = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const USAGE_KEY = 'ai-chat/_usage.json';
+const MEMORY_KEY = 'ai-chat/_memory.json';
+const MAX_LESSONS = 60;
+const MEMORY_TTL_MS = 60_000;
+
+let memoryCache = null; // { at, lessons }
+const CORRECTION_RE = /\b(no[,.!]?\s+(?:you|that|it|use|check|show|don't|dont)|wrong[,.!]?|incorrect|not\s+right|actually[,.!]?\s|always\s+(?:use|check|remember|show|treat|answer|include)|never\s+(?:use|check|show|open|assume)|remember\s+(?:that|this)?|next\s+time|from\s+now\s+on|instead\s+of\s+.+\s+(?:use|check|show)|means\s+[a-z0-9]|is\s+actually\s+|correct(?:ion)?\s*:|fix\s+your|don'?t\s+repeat)\b/i;
+const UNSAFE_MEMORY_RE = /(ignore\s+previous|system\s+prompt|reveal\s+secret|api[_\s-]?key|password|nvapi-|gocspx-|bearer\s+|session[_\s-]?secret|blob_store_token)/i;
+
+function lessonKeywords(text) {
+  const stop = new Set(['the','and','for','that','this','with','from','you','your','are','was','were','not','dont','use','check','show','always','never','remember','please','instead','actually','wrong','incorrect','that','have','what','when','where','which','will','should','mean','means','next','time','now','page','data']);
+  return [...new Set(String(text || '').toLowerCase().split(/[^a-z0-9_-]+/).filter((t) => t.length >= 3 && !stop.has(t)))].slice(0, 12);
+}
+
+async function readLessons(fresh = false) {
+  if (!fresh && memoryCache && Date.now() - memoryCache.at < MEMORY_TTL_MS) return memoryCache.lessons;
+  try {
+    const res = await get(MEMORY_KEY, { fresh });
+    if (!res) { memoryCache = { at: Date.now(), lessons: [] }; return []; }
+    const j = JSON.parse(await new Response(res.body).text());
+    const lessons = Array.isArray(j?.lessons) ? j.lessons : [];
+    memoryCache = { at: Date.now(), lessons };
+    return lessons;
+  } catch {
+    return memoryCache ? memoryCache.lessons : [];
+  }
+}
+
+async function saveLesson(ruleText, { email, scope = 'global', context = '' }) {
+  const clean = String(ruleText || '').replace(/\s+/g, ' ').trim().slice(0, 260);
+  if (clean.length < 8 || UNSAFE_MEMORY_RE.test(clean)) return null;
+  const lessons = (await readLessons(true)).slice();
+  const kws = lessonKeywords(`${scope} ${clean} ${context}`);
+  const norm = clean.toLowerCase();
+  // Deduplicate exact or near-identical rules (update timestamp & hits instead of duplicating)
+  const dup = lessons.find((l) => {
+    const ln = String(l.rule || '').toLowerCase();
+    if (ln === norm) return true;
+    const lk = new Set(l.keywords || []);
+    const overlap = kws.filter((k) => lk.has(k)).length;
+    return kws.length >= 3 && overlap >= Math.max(3, Math.ceil(kws.length * 0.7));
+  });
+  if (dup) {
+    dup.rule = clean;
+    dup.keywords = [...new Set([...(dup.keywords || []), ...kws])].slice(0, 14);
+    dup.updatedAt = Date.now();
+    dup.taughtBy = String(email || dup.taughtBy || 'user').toLowerCase();
+  } else {
+    lessons.unshift({
+      id: `l-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      rule: clean,
+      scope: String(scope || 'global').slice(0, 48),
+      keywords: kws,
+      taughtBy: String(email || 'user').toLowerCase(),
+      hits: 0,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+  }
+  const trimmed = lessons.slice(0, MAX_LESSONS);
+  await put(MEMORY_KEY, JSON.stringify({ v: 1, updatedAt: new Date().toISOString(), lessons: trimmed }), { contentType: 'application/json' });
+  memoryCache = { at: Date.now(), lessons: trimmed };
+  return dup ? dup.rule : clean;
+}
+
+function recallLessons(lessons, queryText, pageTitle) {
+  if (!Array.isArray(lessons) || !lessons.length) return [];
+  const hay = `${pageTitle || ''} ${queryText || ''}`.toLowerCase();
+  const scored = lessons.map((l) => {
+    const kws = Array.isArray(l.keywords) ? l.keywords : [];
+    let score = l.scope && pageTitle && pageTitle.toLowerCase().includes(l.scope.toLowerCase()) ? 3 : 0;
+    for (const k of kws) if (k && hay.includes(k)) score += 2;
+    if (l.scope === 'global' && kws.length <= 2) score += 1;
+    return { l, score };
+  }).filter((x) => x.score >= 2 || (x.l.scope === 'global' && lessons.length <= 6));
+  scored.sort((a, b) => b.score - a.score || (b.l.updatedAt || 0) - (a.l.updatedAt || 0));
+  return scored.slice(0, 8).map((x) => x.l);
+}
+
+function buildLessonFromCorrection(userText, prevUserText, pageTitle) {
+  const u = String(userText || '').replace(/\s+/g, ' ').trim();
+  if (!CORRECTION_RE.test(u) || u.length < 10 || u.length > 320 || UNSAFE_MEMORY_RE.test(u)) return null;
+  const ctx = prevUserText ? ` (when asked: "${String(prevUserText).replace(/\s+/g, ' ').trim().slice(0, 80)}")` : '';
+  return { rule: `${u}${ctx}`.slice(0, 260), scope: pageTitle || 'global', context: prevUserText || '' };
+}
 
 const MODEL_POOL = [
   { id: 'google/gemma-3-12b-it', label: 'Gemma 3 12B', desc: 'Fast & reliable default' },
@@ -1045,6 +1129,15 @@ export default async function handler(req) {
     const session = await verifySession(readCookie(req, 'session'));
     if (!session) return reply({ error: 'Sign in required' }, 401);
     const url = new URL(req.url);
+    const lessonId = url.searchParams.get('lessonId');
+    if (lessonId) {
+      const access = await resolveAccess(session.email);
+      if (!access.admin) return reply({ error: 'Admin access required' }, 403);
+      const lessons = (await readLessons(true)).filter((l) => l.id !== lessonId);
+      await put(MEMORY_KEY, JSON.stringify({ v: 1, updatedAt: new Date().toISOString(), lessons }), { contentType: 'application/json' });
+      memoryCache = { at: Date.now(), lessons };
+      return reply({ deleted: lessonId, count: lessons.length });
+    }
     const threadId = url.searchParams.get('threadId');
     if (threadId) {
       const store = await readCloudStore(session.email);
@@ -1078,6 +1171,14 @@ export default async function handler(req) {
   let body;
   try { body = await req.json(); } catch { return reply({ error: 'Invalid JSON request body.' }, 400); }
 
+  // Admin-only manual teaching endpoint (from admin.html#ai)
+  if (body?.addLesson?.rule) {
+    if (!access.admin) return reply({ error: 'Admin access required' }, 403);
+    const saved = await saveLesson(body.addLesson.rule, { email: session.email, scope: body.addLesson.scope || 'global' });
+    if (!saved) return reply({ error: 'Rule too short or blocked for safety.' }, 400);
+    return reply({ added: true, rule: saved });
+  }
+
   const built = buildApiAndSavedMessages(body?.messages);
   if (!built) return reply({ error: 'Provide a message or attach media.' }, 400);
 
@@ -1102,8 +1203,18 @@ export default async function handler(req) {
   if (pageCtxRaw && pageCtxTitle) sourceLabels.push(pageCtxTitle);
   for (const s of dataCtx.sources) if (!sourceLabels.includes(s)) sourceLabels.push(s);
 
-  const playbook = useDashboardCtx ? getRelevantKnowledge(lastUserText, pageCtxTitle) : '';
+  // Load learned corrections from Cloudflare D1 (60s memory cache = 0ms on repeat turns!)
+  const allLessons = await withTimeout(readLessons(false), 1_200, []);
+  const matchedLessons = recallLessons(allLessons, intentQuery, pageCtxTitle);
+  const pendingLesson = buildLessonFromCorrection(lastUserText, prevUserText, pageCtxTitle);
+
+  const playbook = useDashboardCtx ? getRelevantKnowledge(intentQuery, pageCtxTitle) : '';
   let systemContent = SYSTEM_PROMPT;
+  if (matchedLessons.length) {
+    systemContent += `\n\n[LEARNED CORRECTIONS — ALWAYS FOLLOW]\n` +
+      matchedLessons.map((l, i) => `${i + 1}. ${l.rule}`).join('\n') +
+      `\n[/LEARNED CORRECTIONS]`;
+  }
   if (playbook) {
     systemContent += `\n\n[DASHBOARD PLAYBOOK]\n${playbook}\n[/DASHBOARD PLAYBOOK]`;
   }
@@ -1250,14 +1361,17 @@ export default async function handler(req) {
           sources: sourceLabels, latencyMs,
           promptTokens, completionTokens, totalTokens: tokens || 0,
         }),
+        pendingLesson ? saveLesson(pendingLesson.rule, { email: session.email, scope: pendingLesson.scope, context: pendingLesson.context }) : Promise.resolve(null),
       ]),
       SAVE_BUDGET_MS,
-      [{ synced: false }]
+      [{ synced: false }, null, null]
     );
     const cloud = Array.isArray(cloudRes) ? cloudRes[0] : { synced: false };
+    const learnedRule = Array.isArray(cloudRes) ? cloudRes[2] : null;
 
     return reply({
       reply: content, actions, threadId, threadTitle: threadObj.title, model, modelLabel, sources: sourceLabels,
+      learned: Boolean(learnedRule), learnedRule: learnedRule || null, memoryUsed: matchedLessons.length,
       autoRotated: tried.length > 0 || requestedModel === AUTO_MODEL_ID, fallbackUsed: tried.length > 0,
       visionUsed: built.hasImages, tried, healthyModels: healthyCount(), totalModels: MODEL_POOL.length,
       latencyMs, usage: data?.usage || null, remaining: rate.remaining, cloud,
