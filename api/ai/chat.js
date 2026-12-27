@@ -14,8 +14,45 @@ const PLAN_UID_TAB = 'Sheet1';
 const SHEETS_RO = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache.json';
+const SHEET_CACHE_TTL_MS = 10 * 60_000; // 10 min persistent D1 digest cache for instant cold starts
 const MAX_LESSONS = 60;
 const MEMORY_TTL_MS = 60_000;
+
+let d1SheetCache = null; // { at, entries: { [id]: { at, text } } }
+let d1LoadPromise = null;
+
+async function loadD1SheetCache() {
+  if (d1SheetCache && Date.now() - d1SheetCache.at < 60_000) return d1SheetCache.entries;
+  if (d1LoadPromise) return d1LoadPromise;
+  d1LoadPromise = (async () => {
+    try {
+      const res = await get(SHEET_CACHE_KEY, { fresh: false });
+      if (!res) { d1SheetCache = { at: Date.now(), entries: {} }; return d1SheetCache.entries; }
+      const j = JSON.parse(await new Response(res.body).text());
+      d1SheetCache = { at: Date.now(), entries: (j && typeof j.entries === 'object') ? j.entries : {} };
+      return d1SheetCache.entries;
+    } catch {
+      return d1SheetCache ? d1SheetCache.entries : {};
+    } finally {
+      d1LoadPromise = null;
+    }
+  })();
+  return d1LoadPromise;
+}
+
+async function saveD1SheetCache(deltaEntries) {
+  try {
+    const base = { ...(d1SheetCache?.entries || {}), ...deltaEntries };
+    const pruned = {};
+    const keys = Object.keys(base).sort((a, b) => (base[b]?.at || 0) - (base[a]?.at || 0)).slice(0, 12);
+    for (const k of keys) pruned[k] = { at: base[k].at, text: String(base[k].text || '').slice(0, 4200) };
+    d1SheetCache = { at: Date.now(), entries: pruned };
+    await put(SHEET_CACHE_KEY, JSON.stringify({ v: 1, updatedAt: new Date().toISOString(), entries: pruned }), { contentType: 'application/json' });
+  } catch { /* non-fatal */ }
+}
+
+const FRIENDLY_ERROR = "I couldn't respond just now — please tap Retry and I'll give it another shot.";
 
 let memoryCache = null; // { at, lessons }
 const CORRECTION_RE = /\b(no[,.!]?\s+(?:you|that|it|use|check|show|don't|dont)|wrong[,.!]?|incorrect|not\s+right|actually[,.!]?\s|always\s+(?:use|check|remember|show|treat|answer|include)|never\s+(?:use|check|show|open|assume)|remember\s+(?:that|this)?|next\s+time|from\s+now\s+on|instead\s+of\s+.+\s+(?:use|check|show)|means\s+[a-z0-9]|is\s+actually\s+|correct(?:ion)?\s*:|fix\s+your|don'?t\s+repeat)\b/i;
@@ -225,48 +262,48 @@ function allowUiActions(userText) {
 }
 
 const SYSTEM_PROMPT = [
-  'You are the Dashboard One AI Assistant for Jindal Steel Angul — Plate Mill PPC.',
-  'You handle BOTH (a) anything inside Dashboard One using live data & navigation knowledge below, and (b) ANY general question (coding, Excel/Sheets, math, writing, science, translation, everyday help). Never refuse a general question.',
-  'Be concise, accurate, and practical. Use short bullet points, code blocks, or compact tables when helpful.',
-  '## Dashboard One Map (always available — where everything lives)',
+  'You are the Dashboard One teammate for Jindal Steel Angul — Plate Mill PPC.',
+  'Sound like a sharp, warm, down-to-earth human colleague — NOT a robot. Never say "Certainly!", "As an AI", "Based on the provided context", or "Consequently". Be natural, direct, calm, and helpful.',
+  'You handle BOTH (a) anything inside Dashboard One using the raw data sheets & knowledge below, and (b) ANY general question (coding, Excel/Sheets, math, writing, science, translation, everyday help). Never refuse a general question.',
+  '## Data Priority (Raw Sheets FIRST)',
+  '- Always trust **Raw Live Data Sheets** (ZSTK Plate Stock, EBTP/Orderbook, Slab Stock, Balance Heat, Plan UID Bot × EBTP, Segment Map, Truck DB) as your primary source of truth over any open-page DOM snapshot.',
+  '- Never invent plant figures, dates, or customer numbers that are not in the data given to you. If a number is missing, say so plainly like a teammate.',
+  '## Dashboard One Map (always available)',
   '- Hub (`index.html`): Tool cards, live sync chips, theme switcher (Modern M3, IBM Carbon, Win11 Fluent — dark/light).',
   '- `Rake-Planner.html`: Rail rake planning & map. Actual Plan = live Google Sheet "Plan UID Bot" (UID→MODE) joined with EBTP. Freight rates live in D1 (`freight/index.json`).',
   '- `SMS-Heat-Planner.html` (embeds `SMS Heat Planner Daily.html` & `SMS Heat Planner Monthly.html`): SMS & mills heat planning from Balance Heat (`SAP` tab).',
   '- `PM-Yard.html`: 3D Plate Mill yard live inventory (ZSTK + AutoBTR + Slab Stock).',
   '- `Plate-Tagging-Tool.html`: Match/tag free-stock plates to orders (ZSTK + EBTP).',
-  '- `Thickness-Tolerance.html`: Plate thickness tolerance calculator & standards.',
+  '- `Thickness-Tolerance.html`: Plate thickness tolerance calculator (`ASME SA-20M / ASTM A6M (SI)`).',
   '- `Plate-Mill-Orderbook-Studio.html`: Orderbook, mill TPH & 3D throughput studio (EBTP + Slab Stock).',
   '- `VDO-Generator.html`: Value of Delayed Orders calculator (EBTP).',
   '- `Grade-Clubbing-Matrix.html`: Steel grade compatibility & clubbing rules (SEGMENT map).',
   '- `Order-Status-Report.html`: Customer order progress & pending tonnage (ZSTK + EBTP).',
   '- `Plate-Tracker.html`: Plate traceability & ticket submission (ZSTK).',
-  '- `Auto-BTP.html`: Auto BTR/BTP workbook analysis (`sheets/autobtr.xlsx`).',
+  '- `Auto-BTP.html`: SAP automation control center & BTR/BTP workbook (`sheets/autobtr.xlsx`).',
   '- `Truck-Dashboard.html`: Road dispatch plan, freight, transporter SOB & unloading delays (`TruckDashboard-DataBase` Drive folder).',
-  '- `admin.html` (admins only): `#users` (Users & Access, open access), `#stats` (Platform Stats & Traffic), `#ai` (AI Usage: user-wise, session-wise, models, daily), `#tools` (Tools, Config & live readiness checks).',
+  '- `admin.html` (admins only): `#users` (Users & Access), `#stats` (Platform Stats & Traffic), `#ai` (AI Usage & Learned Memory), `#tools` (Tools & Config).',
   '- Steel plate weight formula: `MT = T(mm) * W(mm) * L(mm) * 7.85 / 1,000,000,000`.',
-  '- Hosting: Vercel (`pmppc.vercel.app`) & AWS Amplify Gen 3 (`pmppc.amplify.app`, `pmppc-dev.amplify.app`), shared Cloudflare D1 + KV storage.',
-  '## Response Formatting (tables, KPIs & actionables)',
-  '- For ANY data, stock, order, rake, heat, ranking, or summary answer, format cleanly like an executive dashboard card — never dump raw pipe text or walls of prose:',
-  '  1. Start with a crisp 1-line headline takeaway.',
-  '  2. When 2–4 key numeric totals exist, emit a compact KPI block:',
+  '## Formatting (clean cards, tables & actionables)',
+  '- For ANY data, stock, order, rake, heat, ranking, or summary answer, present it cleanly:',
+  '  1. Crisp 1-line headline takeaway.',
+  '  2. Compact KPI block when 2–4 key totals exist:',
   '     ```kpi',
   '     Total Orders | 14,374 | Open across top customer',
-  '     Pending MT | 28,450 | Live snapshot',
+  '     Pending MT | 28,450 | Live sheet snapshot',
   '     ```',
-  '  3. Present rankings, comparisons, and lists as clean Markdown tables (`| Col 1 | Col 2 | Col 3 |` with `| --- | --- | --- |` separator row). Keep headers short and cell values concise.',
-  '  4. Follow with 2–3 short bullet insights under `### Key Insights`.',
-  '  5. End data answers with 2–3 clickable next-step buttons in an actions block (`Label | Prompt`):',
+  '  3. Clean Markdown table (`| Col 1 | Col 2 | Col 3 |` with `| --- | --- | --- |` separator) for rankings, lists, and comparisons.',
+  '  4. 2–3 short, genuinely useful takeaways under `### Key Insights`.',
+  '  5. 2–3 clickable next-step pills at the end:',
   '     ```actions',
   '     GRI Towers details | Show breakdown for GRI Towers from Order Status Report',
   '     Compare stock | Compare ZSTK plate stock with slab stock',
   '     ```',
-  '- For simple casual/general questions, reply naturally and concisely without forcing KPI/table blocks.',
-  '## Grounding & Background Rules',
-  '- ALWAYS answer data questions directly in the background using [DASHBOARD CONTEXT] — do NOT emit <action> tags just to answer a question.',
-  '- Ground plant figures strictly in [DASHBOARD CONTEXT]; never invent live numbers not present there.',
-  '- ONLY emit <action> tags when the user EXPLICITLY asks to navigate/open a page, switch a tab, or click/filter the UI:',
-  '  <action>{"type":"open_page","page":"Rake-Planner.html"}</action> (exact filename or "home")',
-  '  <action>{"type":"click","text":"Tab Name"}</action> (safe non-destructive controls only)',
+  '- For casual or general questions, just reply naturally in short clear prose — skip forced KPI/table blocks.',
+  '## Background Rules',
+  '- Answer data questions directly in the background — do NOT emit <action> tags unless the user EXPLICITLY asks you to open/navigate to a page, switch a tab, or click/filter the UI:',
+  '  <action>{"type":"open_page","page":"Rake-Planner.html"}</action>',
+  '  <action>{"type":"click","text":"Tab Name"}</action>',
   '  <action>{"type":"set_filter","target":"search","value":"JSW"}</action>',
   '  <action>{"type":"read_page"}</action>',
 ].join('\n');
@@ -743,13 +780,29 @@ async function loadSegmentSummary(terms) {
     wanted.push({ key: 'sheets/ebtp.csv', kind: 'csv', label: 'EBTP / Orderbook', pages: ['Auto-BTP.html', 'Order-Status-Report.html', 'Plate-Mill-Orderbook-Studio.html', 'VDO-Generator.html'] });
   }
 
+  const dirtySheetCache = {};
+  const forceFresh = /\b(refresh|latest|fresh|reload|just\s+updated)\b/i.test(q);
+  const topNMatch = /\btop\s*(\d{1,2})\b/i.exec(q)?.[1] || '';
+  const intentKey = (/(oldest|newest|thickest|thinnest|heaviest|widest|longest|top|customer|grade|loc|status)/i.exec(q)?.[0] || 'base').toLowerCase();
+
   for (const w of wanted.filter((x) => x.pages.some((p) => canAccessPage(access, p))).slice(0, 2)) {
     tasks.push((async () => {
       try {
+        // Check persistent D1 sheet digest cache FIRST for instant cold-start replies!
+        const cacheKey = `${w.key}::${terms.slice(0, 3).join(',') || 'summary'}::${intentKey}${topNMatch ? ':' + topNMatch : ''}${negatesSlab ? ':noslab' : ''}`;
+        const d1Entries = !forceFresh ? await loadD1SheetCache() : {};
+        const hit = d1Entries[cacheKey];
+        if (hit && hit.text && (Date.now() - (hit.at || 0) < SHEET_CACHE_TTL_MS)) {
+          sections.push(hit.text);
+          sources.push(w.label);
+          return;
+        }
         const rows = await loadBlobRows(w.key, w.kind);
         if (rows && rows.length) {
-          sections.push(summarizeTable(w.label, rows, terms, q));
+          const digest = summarizeTable(w.label, rows, terms, q);
+          sections.push(digest);
           sources.push(w.label);
+          dirtySheetCache[cacheKey] = { at: Date.now(), text: digest };
         }
       } catch { /* skip */ }
     })());
@@ -791,6 +844,9 @@ async function loadSegmentSummary(terms) {
 
   // Hard cap on background data reads so slow Google Sheets never cause a 504 Gateway Timeout.
   await withTimeout(Promise.allSettled(tasks), CTX_BUDGET_MS, null);
+  if (Object.keys(dirtySheetCache).length) {
+    await withTimeout(saveD1SheetCache(dirtySheetCache), 700, null);
+  }
 
   if (/(where\s+is|which\s+page|tool|dashboard|menu|feature|what\s+can\s+you|my\s+access|available\s+pages|find\s+the)/i.test(q)) {
     const allowed = TOOL_CATALOG.filter((t) => canAccessPage(access, t.page));
@@ -1116,9 +1172,11 @@ export default async function handler(req) {
       const store = await readCloudStore(session.email);
       return reply({ ...store, storage: 'cloudflare-d1' });
     }
+    let isAdmin = false;
+    try { const acc = await resolveAccess(session.email); isAdmin = Boolean(acc.admin); } catch {}
     const configured = Boolean((process.env.NVIDIA_API_KEY || '').trim());
     return reply({
-      configured, defaultModel: AUTO_MODEL_ID, visionModel: VISION_MODEL_ID,
+      configured, isAdmin, defaultModel: AUTO_MODEL_ID, visionModel: VISION_MODEL_ID,
       models: [{ id: AUTO_MODEL_ID, label: 'Nemotron Auto', desc: `Rotates ${MODEL_POOL.length} healthy free models` }, ...MODEL_POOL],
       healthyModels: healthyCount(), totalModels: MODEL_POOL.length, rateLimitPerMin: RATE_LIMIT, storage: 'cloudflare-d1',
     });
@@ -1163,10 +1221,20 @@ export default async function handler(req) {
   } catch { return reply({ error: 'Unable to verify account access right now.' }, 503); }
 
   const apiKey = (process.env.NVIDIA_API_KEY || '').trim();
-  if (!apiKey) return reply({ error: 'NVIDIA_API_KEY is not configured yet.', code: 'not_configured' }, 503);
+  if (!apiKey) {
+    return reply({
+      error: access.admin ? 'NVIDIA_API_KEY is not configured yet.' : FRIENDLY_ERROR,
+      code: access.admin ? 'not_configured' : 'ai_unavailable',
+    }, 503);
+  }
 
   const rate = checkRateLimit(session.email);
-  if (!rate.allowed) return reply({ error: `Rate limit reached (${RATE_LIMIT}/min). Wait ${rate.retryAfterSec}s.`, code: 'rate_limited' }, 429);
+  if (!rate.allowed) {
+    return reply({
+      error: access.admin ? `Rate limit reached (${RATE_LIMIT}/min). Wait ${rate.retryAfterSec}s.` : 'Give me a few seconds to catch my breath, then please retry.',
+      code: 'rate_limited',
+    }, 429);
+  }
 
   let body;
   try { body = await req.json(); } catch { return reply({ error: 'Invalid JSON request body.' }, 400); }
@@ -1220,8 +1288,9 @@ export default async function handler(req) {
   }
   if (pageCtxRaw || dataCtx.text) {
     const parts = [];
-    if (pageCtxRaw) parts.push(`## Currently Open Page: ${pageCtxTitle || 'Dashboard Page'}\n${pageCtxRaw}`);
-    if (dataCtx.text) parts.push(`## Authorized Dashboard Datasets\n${dataCtx.text}`);
+    // RAW DATA SHEETS FIRST (primary source of truth); open-page DOM is secondary context only!
+    if (dataCtx.text) parts.push(`## Raw Live Data Sheets (Primary Source of Truth)\n${dataCtx.text}`);
+    if (pageCtxRaw) parts.push(`## Currently Open Page DOM (Secondary Reference — ${pageCtxTitle || 'Dashboard Page'})\n${pageCtxRaw}`);
     systemContent += `\n\n[DASHBOARD CONTEXT]\n${parts.join('\n\n')}\n[/DASHBOARD CONTEXT]`;
   }
 
@@ -1319,7 +1388,10 @@ export default async function handler(req) {
       const fatal = errs.find((e) => e?.fatal);
       if (fatal) {
         withTimeout(recordAiUsage({ ts: Date.now(), email: session.email, threadId, threadTitle: deriveTitle(built.savedMsgs), model: wave[0], modelLabel: shortLabel(wave[0]), ok: false, error: 'HTTP 401', latencyMs: Date.now() - start, sources: sourceLabels, visionUsed: built.hasImages, fileCount: built.lastFileCount }), 1200, null);
-        return reply({ error: 'NVIDIA_API_KEY was rejected (HTTP 401).', code: 'unauthorized' }, 502);
+        return reply({
+          error: access.admin ? 'NVIDIA_API_KEY was rejected (HTTP 401).' : FRIENDLY_ERROR,
+          code: access.admin ? 'unauthorized' : 'ai_unavailable',
+        }, 502);
       }
       lastError = errs.map((e) => e?.message).filter(Boolean).join('; ') || 'Timed out';
       lastStatus = errs.some((e) => e?.status === 429) ? 429 : 504;
@@ -1386,8 +1458,10 @@ export default async function handler(req) {
   }), 1_200, null);
 
   return reply({
-    error: `Timed out waiting for a fast free model (${tried.join(' → ') || 'budget reached'}). Try again or switch to Nemotron 3.5 Lightning / Bolt E4B.`,
-    code: lastStatus === 504 ? 'timeout' : 'all_models_failed',
-    healthyModels: healthyCount(), totalModels: MODEL_POOL.length,
+    error: access.admin
+      ? `Timed out waiting for a fast free model (${tried.join(' → ') || 'budget reached'}). Try again or switch to Gemma 3 12B / Qwen 4 35B.`
+      : FRIENDLY_ERROR,
+    code: access.admin ? (lastStatus === 504 ? 'timeout' : 'all_models_failed') : 'ai_unavailable',
+    ...(access.admin ? { healthyModels: healthyCount(), totalModels: MODEL_POOL.length } : {}),
   }, lastStatus === 429 ? 429 : 504);
 }
