@@ -362,6 +362,7 @@ a { color: var(--primary); }
   <div class="admin-tabs" role="tablist" aria-label="Admin sections">
     <button type="button" class="admin-tab active" role="tab" id="tabBtnUsers" aria-selected="true" aria-controls="tabPanelUsers">Users &amp; Access</button>
     <button type="button" class="admin-tab" role="tab" id="tabBtnStats" aria-selected="false" aria-controls="tabPanelStats">Platform Stats &amp; Traffic</button>
+    <button type="button" class="admin-tab" role="tab" id="tabBtnAi" aria-selected="false" aria-controls="tabPanelAi">AI Usage</button>
     <button type="button" class="admin-tab" role="tab" id="tabBtnTools" aria-selected="false" aria-controls="tabPanelTools">Tools &amp; Config</button>
   </div>
 
@@ -555,6 +556,64 @@ a { color: var(--primary); }
     <div class="panel">
       <h2>Per-Page Access Distribution</h2>
       <div id="stPages"><div class="sub">Loading…</div></div>
+    </div>
+  </div>
+
+  <div id="tabPanelAi" role="tabpanel" aria-labelledby="tabBtnAi" style="display:none">
+    <div class="panel" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <div>
+        <h2 style="margin-bottom:4px">AI Assistant Usage · NVIDIA Nemotron</h2>
+        <div class="sub" id="aiUsageMeta">Live telemetry from Cloudflare D1 (<code>ai-chat/_usage.json</code>) · $0.00 free tier</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn" id="aiUsageRefreshBtn">Refresh</button>
+        <button type="button" class="btn" id="aiUsageExportUsersBtn">Export Users CSV</button>
+        <button type="button" class="btn" id="aiUsageExportSessionsBtn">Export Sessions CSV</button>
+      </div>
+    </div>
+
+    <div class="stats-grid" id="aiUsageKpis">
+      <div class="panel" style="margin-bottom:0"><div class="sub">Loading AI usage…</div></div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="panel" style="margin-bottom:0">
+        <h2>Daily Requests &amp; Tokens (Last 14 Days)</h2>
+        <div id="aiDailyChart"><div class="sub">No data yet.</div></div>
+      </div>
+      <div class="panel" style="margin-bottom:0">
+        <h2>Model Usage &amp; Failover</h2>
+        <div id="aiModelsBox"><div class="sub">No data yet.</div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+        <h2 style="margin:0">User-Wise AI Usage</h2>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <input type="search" id="aiUserSearch" placeholder="Filter user email…" style="padding:6px 10px;border-radius:999px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font-size:12px">
+          <select id="aiUserSort" style="padding:6px 10px;border-radius:999px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font-size:12px">
+            <option value="tokens">Sort: Tokens</option>
+            <option value="requests">Sort: Requests</option>
+            <option value="latency">Sort: Avg Latency</option>
+            <option value="recent">Sort: Last Active</option>
+          </select>
+        </div>
+      </div>
+      <div style="overflow-x:auto" id="aiUsersTable"><div class="sub">No user telemetry recorded yet. Send a chat message in the dashboard to populate this view.</div></div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+        <h2 style="margin:0">Session-Wise Usage (Threads)</h2>
+        <input type="search" id="aiSessionSearch" placeholder="Search title, user, or session ID…" style="padding:6px 10px;border-radius:999px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font-size:12px;min-width:220px">
+      </div>
+      <div style="overflow-x:auto" id="aiSessionsTable"><div class="sub">No sessions recorded yet.</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Recent Requests (Last 80)</h2>
+      <div style="overflow-x:auto" id="aiRecentTable"><div class="sub">No requests recorded yet.</div></div>
     </div>
   </div>
 
@@ -1367,11 +1426,13 @@ refresh();
 (function () {
   var btnUsers = document.getElementById('tabBtnUsers');
   var btnStats = document.getElementById('tabBtnStats');
+  var btnAi = document.getElementById('tabBtnAi');
   var btnTools = document.getElementById('tabBtnTools');
   var panelUsers = document.getElementById('tabPanelUsers');
   var panelStats = document.getElementById('tabPanelStats');
+  var panelAi = document.getElementById('tabPanelAi');
   var panelTools = document.getElementById('tabPanelTools');
-  if (!btnUsers || !btnStats || !btnTools || !panelUsers || !panelStats || !panelTools) return;
+  if (!btnUsers || !btnStats || !btnAi || !btnTools || !panelUsers || !panelStats || !panelAi || !panelTools) return;
 
   var timer = null;
   var intervalSec = 5;
@@ -1562,7 +1623,7 @@ refresh();
 
   function setTab(which, updateHash) {
     activeTab = which;
-    var map = { users: [btnUsers, panelUsers], stats: [btnStats, panelStats], tools: [btnTools, panelTools] };
+    var map = { users: [btnUsers, panelUsers], stats: [btnStats, panelStats], ai: [btnAi, panelAi], tools: [btnTools, panelTools] };
     Object.keys(map).forEach(function (k) {
       var on = k === which;
       map[k][0].classList.toggle('active', on);
@@ -1572,8 +1633,8 @@ refresh();
     if (updateHash) {
       try { history.replaceState(null, '', which === 'users' ? window.location.pathname + window.location.search : '#' + which); } catch (e) {}
     }
-    if ((which === 'stats' || which === 'tools') && !loadedOnce) loadStats(false);
-    if (which === 'stats') startTimer(); else stopTimer();
+    if ((which === 'stats' || which === 'ai' || which === 'tools') && !loadedOnce) loadStats(false);
+    if (which === 'stats' || which === 'ai') startTimer(); else stopTimer();
   }
 
   function updateCountdown() {
@@ -1795,6 +1856,7 @@ refresh();
 
   btnUsers.addEventListener('click', function () { setTab('users', true); });
   btnStats.addEventListener('click', function () { setTab('stats', true); });
+  btnAi.addEventListener('click', function () { setTab('ai', true); });
   btnTools.addEventListener('click', function () { setTab('tools', true); });
   document.getElementById('statsRefreshBtn').addEventListener('click', function () { loadStats(true); });
   document.getElementById('statsPauseBtn').addEventListener('click', function () {
@@ -1919,6 +1981,7 @@ refresh();
   });
   var h = window.location.hash;
   if (h === '#stats') setTab('stats', false);
+  else if (h === '#ai') setTab('ai', false);
   else if (h === '#tools') setTab('tools', false);
 
   // ── Watchtower v4: Health Banner, Incidents, Histogram, Browser Telemetry, Security Audit ──
@@ -2049,7 +2112,166 @@ refresh();
     renderHistogram();
     renderBrowserTelemetry();
     renderAutoChecks(d);
+    renderAiUsage(d.aiUsage);
   };
+
+  // ── AI Usage Telemetry Renderer (User-wise, Session-wise, Model-wise, Daily, Recent) ──
+  var lastAiUsage = null;
+  var aiUserFilter = '';
+  var aiUserSort = 'tokens';
+  var aiSessionFilter = '';
+  function fmtNum(n) { n = Number(n) || 0; return n.toLocaleString(); }
+  function renderAiUsage(ai) {
+    lastAiUsage = ai || { hasData: false, totals: {}, users: [], sessions: [], models: [], daily: [], recent: [] };
+    var t = lastAiUsage.totals || {};
+    var meta = document.getElementById('aiUsageMeta');
+    if (meta) {
+      meta.innerHTML = (lastAiUsage.configured ? 'NVIDIA_API_KEY: <b>SET</b>' : '<span style="color:var(--warn)">NVIDIA_API_KEY missing</span>') +
+        ' · D1 telemetry (<code>ai-chat/_usage.json</code>)' + (t.updatedAt ? ' · Updated ' + escS(fmtAge(t.updatedAt)) : '');
+    }
+    var errRate = t.requests ? ((t.errors || 0) * 100 / t.requests).toFixed(1) : '0.0';
+    var kpis = [
+      ['Total Requests', fmtNum(t.requests), (t.errors || 0) + ' errors (' + errRate + '%)'],
+      ['Total Tokens', fmtNum(t.totalTokens), 'In ' + fmtNum(t.promptTokens) + ' · Out ' + fmtNum(t.completionTokens)],
+      ['Active Users', fmtNum(t.uniqueUsers), 'Unique employees'],
+      ['Chat Sessions', fmtNum(t.totalSessions), (t.fallbacks || 0) + ' auto-rotations'],
+      ['Vision / Docs / Dash', (t.visionRequests || 0) + ' / ' + (t.fileAttachments || 0) + ' / ' + (t.dashboardReads || 0), 'Images · Files · Live Reads'],
+      ['Avg Latency', ((t.avgLatencyMs || 0) / 1000).toFixed(2) + 's', (t.avgLatencyMs || 0) + ' ms mean'],
+    ];
+    var kpiEl = document.getElementById('aiUsageKpis');
+    if (kpiEl) {
+      kpiEl.innerHTML = kpis.map(function (k) {
+        return '<div class="panel" style="margin-bottom:0;padding:14px 16px"><div class="sub" style="margin-bottom:4px">' + escS(k[0]) +
+          '</div><div style="font-size:22px;font-weight:800;line-height:1.15">' + escS(k[1]) +
+          '</div><div class="sub" style="margin-top:4px;font-size:11px">' + escS(k[2]) + '</div></div>';
+      }).join('');
+    }
+    var daily = lastAiUsage.daily || [];
+    var dailyEl = document.getElementById('aiDailyChart');
+    if (dailyEl) {
+      if (!daily.length) dailyEl.innerHTML = '<div class="sub">No daily usage recorded yet.</div>';
+      else {
+        var maxR = Math.max.apply(null, daily.map(function (x) { return x.requests || 0; }).concat([1]));
+        var w = 480, h = 150, pad = 22, bw = Math.max(8, Math.floor((w - pad * 2) / daily.length) - 6);
+        var bars = daily.map(function (d, i) {
+          var bh = Math.max(4, Math.round(((d.requests || 0) / maxR) * (h - 42)));
+          var x = pad + i * ((w - pad * 2) / daily.length);
+          var y = h - 22 - bh;
+          return '<g><title>' + escS(d.day + ': ' + d.requests + ' req, ' + fmtNum(d.tokens) + ' tok, ' + d.uniqueUsers + ' users, ' + d.errors + ' err') + '</title>' +
+            '<rect x="' + x.toFixed(1) + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="4" fill="#10a37f" opacity="0.88"/>' +
+            '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 6) + '" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.6">' + escS(d.day.slice(5)) + '</text></g>';
+        }).join('');
+        dailyEl.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto;max-height:175px;color:var(--tx)">' + bars + '</svg>';
+      }
+    }
+    var models = lastAiUsage.models || [];
+    var modEl = document.getElementById('aiModelsBox');
+    if (modEl) {
+      if (!models.length) modEl.innerHTML = '<div class="sub">No model calls recorded yet.</div>';
+      else {
+        var maxM = Math.max.apply(null, models.map(function (m) { return m.requests || 0; }).concat([1]));
+        modEl.innerHTML = models.map(function (m) {
+          var pct = Math.max(4, Math.round((m.requests / maxM) * 100));
+          return '<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span><b>' + escS(m.label) + '</b></span><span style="color:var(--tm)">' +
+            m.requests + ' req · ' + fmtNum(m.totalTokens) + ' tok · ' + (m.avgLatencyMs / 1000).toFixed(1) + 's' + (m.errors ? ' · <span style="color:var(--bad)">' + m.errors + ' err</span>' : '') + '</span></div>' +
+            '<div style="height:7px;border-radius:99px;background:rgba(148,163,184,0.16);overflow:hidden"><div style="width:' + pct + '%;height:100%;border-radius:99px;background:var(--primary)"></div></div></div>';
+        }).join('');
+      }
+    }
+    renderAiUsers();
+    renderAiSessions();
+    var rec = lastAiUsage.recent || [];
+    var recEl = document.getElementById('aiRecentTable');
+    if (recEl) {
+      if (!rec.length) recEl.innerHTML = '<div class="sub">No requests recorded yet.</div>';
+      else {
+        recEl.innerHTML = '<table class="kv-table"><thead><tr><th>Time</th><th>User</th><th>Model</th><th>Tokens</th><th>Latency</th><th>Context</th><th>Status</th></tr></thead><tbody>' +
+          rec.map(function (r) {
+            var ctx = [];
+            if (r.visionUsed) ctx.push('Vision');
+            if (r.fileCount) ctx.push(r.fileCount + ' file');
+            if (r.sources && r.sources.length) ctx.push(r.sources.join(', '));
+            return '<tr><td style="white-space:nowrap;color:var(--tm)">' + escS(fmtAge(r.ts)) + '</td>' +
+              '<td>' + escS(r.email) + '</td>' +
+              '<td>' + escS(r.modelLabel) + (r.fallbackUsed ? ' <span class="ep-code">ROT</span>' : '') + '</td>' +
+              '<td style="font-variant-numeric:tabular-nums">' + fmtNum(r.totalTokens) + ' <span style="color:var(--tm);font-size:10.5px">(' + fmtNum(r.promptTokens) + '/' + fmtNum(r.completionTokens) + ')</span></td>' +
+              '<td style="font-variant-numeric:tabular-nums">' + ((r.latencyMs || 0) / 1000).toFixed(2) + 's</td>' +
+              '<td style="max-width:200px;color:var(--tm);font-size:11.5px">' + escS(ctx.join(' · ') || '—') + '</td>' +
+              '<td><span class="ep-code ' + (r.ok ? 'up' : 'down') + '" title="' + escS(r.error || '') + '">' + (r.ok ? 'OK' : 'ERR') + '</span></td></tr>';
+          }).join('') + '</tbody></table>';
+      }
+    }
+  }
+  function renderAiUsers() {
+    var el = document.getElementById('aiUsersTable');
+    if (!el || !lastAiUsage) return;
+    var list = (lastAiUsage.users || []).filter(function (u) {
+      return !aiUserFilter || u.email.toLowerCase().indexOf(aiUserFilter) !== -1;
+    }).slice().sort(function (a, b) {
+      if (aiUserSort === 'requests') return b.requests - a.requests;
+      if (aiUserSort === 'latency') return b.avgLatencyMs - a.avgLatencyMs;
+      if (aiUserSort === 'recent') return (b.lastActive || 0) - (a.lastActive || 0);
+      return b.totalTokens - a.totalTokens;
+    });
+    if (!list.length) { el.innerHTML = '<div class="sub">No matching users.</div>'; return; }
+    el.innerHTML = '<table class="kv-table"><thead><tr><th>User Email</th><th>Requests</th><th>Errors</th><th>Tokens (In / Out)</th><th>Sessions</th><th>Vision / Docs / Dash</th><th>Avg Latency</th><th>Top Model</th><th>Last Active</th></tr></thead><tbody>' +
+      list.map(function (u) {
+        return '<tr><td><b>' + escS(u.email) + '</b></td>' +
+          '<td>' + fmtNum(u.requests) + '</td>' +
+          '<td style="color:' + (u.errors ? 'var(--bad)' : 'var(--tm)') + '">' + u.errors + '</td>' +
+          '<td><b>' + fmtNum(u.totalTokens) + '</b> <span style="color:var(--tm);font-size:11px">(' + fmtNum(u.promptTokens) + '/' + fmtNum(u.completionTokens) + ')</span></td>' +
+          '<td>' + u.sessions + '</td>' +
+          '<td>' + u.visionCount + ' / ' + u.fileCount + ' / ' + u.dashboardReads + '</td>' +
+          '<td>' + ((u.avgLatencyMs || 0) / 1000).toFixed(2) + 's</td>' +
+          '<td>' + escS(u.topModel) + '</td>' +
+          '<td style="color:var(--tm)">' + escS(fmtAge(u.lastActive)) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function renderAiSessions() {
+    var el = document.getElementById('aiSessionsTable');
+    if (!el || !lastAiUsage) return;
+    var list = (lastAiUsage.sessions || []).filter(function (s) {
+      if (!aiSessionFilter) return true;
+      var hay = (s.title + ' ' + s.email + ' ' + s.sessionId + ' ' + (s.sources || []).join(' ')).toLowerCase();
+      return hay.indexOf(aiSessionFilter) !== -1;
+    });
+    if (!list.length) { el.innerHTML = '<div class="sub">No matching sessions.</div>'; return; }
+    el.innerHTML = '<table class="kv-table"><thead><tr><th>Session Title</th><th>Session ID</th><th>User</th><th>Turns</th><th>Tokens</th><th>Avg Lat</th><th>Dash Sources</th><th>Status</th><th>Last Active</th></tr></thead><tbody>' +
+      list.map(function (s) {
+        return '<tr><td><b>' + escS(s.title) + '</b></td>' +
+          '<td><code style="font-size:10.5px">' + escS(String(s.sessionId).slice(0, 12)) + '</code></td>' +
+          '<td>' + escS(s.email) + '</td>' +
+          '<td>' + s.turns + (s.errors ? ' <span style="color:var(--bad)">(' + s.errors + ' err)</span>' : '') + '</td>' +
+          '<td>' + fmtNum(s.totalTokens) + '</td>' +
+          '<td>' + ((s.avgLatencyMs || 0) / 1000).toFixed(2) + 's</td>' +
+          '<td style="color:var(--tm);font-size:11.5px;max-width:190px">' + escS((s.sources || []).join(', ') || '—') + '</td>' +
+          '<td><span class="ep-code ' + (s.lastStatus === 'OK' ? 'up' : 'down') + '">' + escS(s.lastStatus) + '</span></td>' +
+          '<td style="color:var(--tm)">' + escS(fmtAge(s.lastActive)) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function dlCsv(filename, headers, rows) {
+    var escC = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+    var csv = [headers.map(escC).join(',')].concat(rows.map(function (r) { return r.map(escC).join(','); })).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  }
+  document.getElementById('aiUsageRefreshBtn').addEventListener('click', function () { loadStats(true); });
+  document.getElementById('aiUserSearch').addEventListener('input', function () { aiUserFilter = (this.value || '').trim().toLowerCase(); renderAiUsers(); });
+  document.getElementById('aiUserSort').addEventListener('change', function () { aiUserSort = this.value; renderAiUsers(); });
+  document.getElementById('aiSessionSearch').addEventListener('input', function () { aiSessionFilter = (this.value || '').trim().toLowerCase(); renderAiSessions(); });
+  document.getElementById('aiUsageExportUsersBtn').addEventListener('click', function () {
+    var u = (lastAiUsage && lastAiUsage.users) || [];
+    dlCsv('ai-usage-users-' + new Date().toISOString().slice(0, 10) + '.csv',
+      ['email', 'requests', 'errors', 'promptTokens', 'completionTokens', 'totalTokens', 'sessions', 'visionCount', 'fileCount', 'dashboardReads', 'avgLatencyMs', 'topModel', 'lastActive'],
+      u.map(function (x) { return [x.email, x.requests, x.errors, x.promptTokens, x.completionTokens, x.totalTokens, x.sessions, x.visionCount, x.fileCount, x.dashboardReads, x.avgLatencyMs, x.topModel, x.lastActive ? new Date(x.lastActive).toISOString() : '']; }));
+  });
+  document.getElementById('aiUsageExportSessionsBtn').addEventListener('click', function () {
+    var s = (lastAiUsage && lastAiUsage.sessions) || [];
+    dlCsv('ai-usage-sessions-' + new Date().toISOString().slice(0, 10) + '.csv',
+      ['sessionId', 'title', 'email', 'turns', 'errors', 'totalTokens', 'avgLatencyMs', 'visionTurns', 'dashboardReads', 'sources', 'lastStatus', 'lastActive'],
+      s.map(function (x) { return [x.sessionId, x.title, x.email, x.turns, x.errors, x.totalTokens, x.avgLatencyMs, x.visionTurns, x.dashboardReads, (x.sources || []).join('; '), x.lastStatus, x.lastActive ? new Date(x.lastActive).toISOString() : '']; }));
+  });
 
 
   function renderAutoChecks(d) {

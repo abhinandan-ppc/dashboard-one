@@ -5341,26 +5341,26 @@ function fetchAndCacheSegment(force){
 #aiChatDrawer, #aiChatFab, #aiLightbox {
   --cg-font: var(--font-body, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif);
   --cg-mono: var(--font-data, "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-  --cg-bg: #212121;
-  --cg-surface: #2a2a2a;
-  --cg-elev: #2f2f2f;
-  --cg-hover: rgba(255, 255, 255, 0.08);
-  --cg-user-bg: #2f2f2f;
-  --cg-user-tx: #ececec;
-  --cg-tx: #ececec;
-  --cg-tx-sub: #a0a0a0;
-  --cg-bdr: rgba(255, 255, 255, 0.09);
-  --cg-bdr-hi: rgba(255, 255, 255, 0.22);
-  --cg-code-bg: #141414;
-  --cg-code-hdr: #262626;
-  --cg-send-bg: #ececec;
+  --cg-bg: color-mix(in srgb, var(--overlay-fill, rgba(24, 24, 28, 0.72)) 92%, rgba(24, 24, 28, 0.66));
+  --cg-surface: rgba(255, 255, 255, 0.06);
+  --cg-elev: rgba(255, 255, 255, 0.075);
+  --cg-hover: rgba(255, 255, 255, 0.10);
+  --cg-user-bg: rgba(255, 255, 255, 0.11);
+  --cg-user-tx: #f3f4f6;
+  --cg-tx: #f3f4f6;
+  --cg-tx-sub: #a8b0bc;
+  --cg-bdr: rgba(255, 255, 255, 0.11);
+  --cg-bdr-hi: rgba(255, 255, 255, 0.24);
+  --cg-code-bg: rgba(8, 12, 20, 0.62);
+  --cg-code-hdr: rgba(255, 255, 255, 0.07);
+  --cg-send-bg: #f3f4f6;
   --cg-send-fg: #141414;
   --cg-send-dis: rgba(255, 255, 255, 0.14);
-  --cg-send-dis-fg: #6b6b6b;
+  --cg-send-dis-fg: #767d87;
   --cg-thumb-bg: #ffffff;
-  --cg-menu-bg: #2b2b2b;
-  --cg-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --cg-blur: none;
+  --cg-menu-bg: rgba(26, 28, 34, 0.88);
+  --cg-shadow: 0 24px 64px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --cg-blur: blur(26px) saturate(165%);
   --cg-r-drawer: 22px;
   --cg-r-composer: 22px;
   --cg-r-bubble: 18px;
@@ -5377,25 +5377,26 @@ function fetchAndCacheSegment(force){
 }
 html[data-theme="light"] #aiChatDrawer,
 html[data-theme="light"] #aiChatFab {
-  --cg-bg: #ffffff;
-  --cg-surface: #f7f7f8;
-  --cg-elev: #f4f4f4;
-  --cg-hover: rgba(0, 0, 0, 0.055);
-  --cg-user-bg: #f4f4f4;
+  --cg-bg: color-mix(in srgb, var(--overlay-fill, rgba(255, 255, 255, 0.78)) 90%, rgba(255, 255, 255, 0.72));
+  --cg-surface: rgba(15, 23, 42, 0.045);
+  --cg-elev: rgba(255, 255, 255, 0.66);
+  --cg-hover: rgba(15, 23, 42, 0.065);
+  --cg-user-bg: rgba(15, 23, 42, 0.075);
   --cg-user-tx: #0d0d0d;
   --cg-tx: #0d0d0d;
-  --cg-tx-sub: #6b6b6b;
-  --cg-bdr: rgba(0, 0, 0, 0.09);
-  --cg-bdr-hi: rgba(0, 0, 0, 0.22);
-  --cg-code-bg: #f6f6f6;
-  --cg-code-hdr: #ececec;
+  --cg-tx-sub: #5c6470;
+  --cg-bdr: rgba(15, 23, 42, 0.10);
+  --cg-bdr-hi: rgba(15, 23, 42, 0.22);
+  --cg-code-bg: rgba(15, 23, 42, 0.055);
+  --cg-code-hdr: rgba(15, 23, 42, 0.08);
   --cg-send-bg: #0d0d0d;
   --cg-send-fg: #ffffff;
-  --cg-send-dis: #e5e5e5;
-  --cg-send-dis-fg: #9a9a9a;
-  --cg-thumb-bg: #f4f4f4;
-  --cg-menu-bg: #ffffff;
-  --cg-shadow: 0 22px 58px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.07);
+  --cg-send-dis: rgba(15, 23, 42, 0.10);
+  --cg-send-dis-fg: #8c95a3;
+  --cg-thumb-bg: #ffffff;
+  --cg-menu-bg: rgba(255, 255, 255, 0.90);
+  --cg-shadow: 0 22px 58px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --cg-blur: blur(26px) saturate(165%);
   --cg-err-bg: rgba(239, 68, 68, 0.07);
   --cg-err-bdr: rgba(239, 68, 68, 0.3);
   --cg-err-tx: #b91c1c;
@@ -5403,46 +5404,48 @@ html[data-theme="light"] #aiChatFab {
 /* Carbon (sharp 0px) */
 html[data-theme-style="carbon"] #aiChatDrawer,
 html[data-theme-style="carbon"] #aiChatFab {
-  --cg-bg: #161616; --cg-surface: #262626; --cg-elev: #262626; --cg-hover: #353535;
-  --cg-user-bg: #393939; --cg-user-tx: #f4f4f4; --cg-tx: #f4f4f4; --cg-tx-sub: #a8a8a8;
-  --cg-bdr: #393939; --cg-bdr-hi: #8d8d8d; --cg-code-bg: #0f0f0f; --cg-code-hdr: #262626;
+  --cg-bg: rgba(22, 22, 22, 0.78); --cg-surface: rgba(38, 38, 38, 0.72); --cg-elev: rgba(38, 38, 38, 0.76); --cg-hover: rgba(255, 255, 255, 0.09);
+  --cg-user-bg: rgba(57, 57, 57, 0.82); --cg-user-tx: #f4f4f4; --cg-tx: #f4f4f4; --cg-tx-sub: #b0b0b0;
+  --cg-bdr: rgba(255, 255, 255, 0.12); --cg-bdr-hi: #8d8d8d; --cg-code-bg: rgba(12, 12, 12, 0.72); --cg-code-hdr: rgba(38, 38, 38, 0.84);
   --cg-send-bg: #f4f4f4; --cg-send-fg: #161616; --cg-send-dis: #393939; --cg-send-dis-fg: #6f6f6f;
-  --cg-menu-bg: #262626; --cg-shadow: 0 20px 52px rgba(0, 0, 0, 0.65), 0 0 0 1px #393939;
+  --cg-menu-bg: rgba(30, 30, 30, 0.90); --cg-shadow: 0 20px 52px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.10);
+  --cg-blur: blur(22px) saturate(140%);
   --cg-r-drawer: 0px; --cg-r-composer: 0px; --cg-r-bubble: 0px; --cg-r-thumb: 0px;
   --cg-r-btn: 0px; --cg-r-send: 0px; --cg-r-menu: 0px; --cg-r-code: 0px;
 }
 html[data-theme-style="carbon"][data-theme="light"] #aiChatDrawer,
 html[data-theme-style="carbon"][data-theme="light"] #aiChatFab {
-  --cg-bg: #ffffff; --cg-surface: #f4f4f4; --cg-elev: #f4f4f4; --cg-hover: #e5e5e5;
-  --cg-user-bg: #e8e8e8; --cg-user-tx: #161616; --cg-tx: #161616; --cg-tx-sub: #525252;
-  --cg-bdr: #e0e0e0; --cg-bdr-hi: #6f6f6f; --cg-code-bg: #f4f4f4; --cg-code-hdr: #e5e5e5;
+  --cg-bg: rgba(255, 255, 255, 0.80); --cg-surface: rgba(244, 244, 244, 0.78); --cg-elev: rgba(255, 255, 255, 0.72); --cg-hover: rgba(0, 0, 0, 0.06);
+  --cg-user-bg: rgba(232, 232, 232, 0.82); --cg-user-tx: #161616; --cg-tx: #161616; --cg-tx-sub: #525252;
+  --cg-bdr: rgba(0, 0, 0, 0.12); --cg-bdr-hi: #6f6f6f; --cg-code-bg: rgba(244, 244, 244, 0.82); --cg-code-hdr: rgba(229, 229, 229, 0.88);
   --cg-send-bg: #161616; --cg-send-fg: #ffffff; --cg-send-dis: #e0e0e0; --cg-send-dis-fg: #8d8d8d;
-  --cg-menu-bg: #ffffff; --cg-shadow: 0 18px 46px rgba(0, 0, 0, 0.14), 0 0 0 1px #d0d0d0;
+  --cg-menu-bg: rgba(255, 255, 255, 0.92); --cg-shadow: 0 18px 46px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.12);
+  --cg-blur: blur(22px) saturate(140%);
 }
 /* Win11 Fluent */
 html[data-theme-style="win11"] #aiChatDrawer,
 html[data-theme-style="win11"] #aiChatFab {
-  --cg-bg: rgba(32, 32, 32, 0.94); --cg-surface: rgba(45, 45, 45, 0.92); --cg-elev: rgba(48, 48, 48, 0.95);
-  --cg-hover: rgba(255, 255, 255, 0.08); --cg-user-bg: rgba(255, 255, 255, 0.10);
-  --cg-user-tx: #ffffff; --cg-tx: #ffffff; --cg-tx-sub: #b0b0b0;
-  --cg-bdr: rgba(255, 255, 255, 0.10); --cg-bdr-hi: rgba(255, 255, 255, 0.24);
-  --cg-code-bg: rgba(16, 16, 16, 0.85); --cg-code-hdr: rgba(42, 42, 42, 0.95);
+  --cg-bg: rgba(32, 32, 32, 0.72); --cg-surface: rgba(255, 255, 255, 0.06); --cg-elev: rgba(255, 255, 255, 0.08);
+  --cg-hover: rgba(255, 255, 255, 0.10); --cg-user-bg: rgba(255, 255, 255, 0.12);
+  --cg-user-tx: #ffffff; --cg-tx: #ffffff; --cg-tx-sub: #b6b6b6;
+  --cg-bdr: rgba(255, 255, 255, 0.12); --cg-bdr-hi: rgba(255, 255, 255, 0.26);
+  --cg-code-bg: rgba(16, 16, 16, 0.65); --cg-code-hdr: rgba(255, 255, 255, 0.07);
   --cg-send-bg: #f5f5f5; --cg-send-fg: #181818; --cg-send-dis: rgba(255, 255, 255, 0.10); --cg-send-dis-fg: #707070;
-  --cg-menu-bg: rgba(40, 40, 40, 0.97); --cg-blur: blur(28px) saturate(140%);
-  --cg-shadow: 0 24px 60px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.10);
+  --cg-menu-bg: rgba(36, 36, 36, 0.88); --cg-blur: blur(32px) saturate(165%);
+  --cg-shadow: 0 24px 60px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.09);
   --cg-r-drawer: 12px; --cg-r-composer: 10px; --cg-r-bubble: 8px; --cg-r-thumb: 8px;
   --cg-r-btn: 6px; --cg-r-send: 6px; --cg-r-menu: 8px; --cg-r-code: 6px;
 }
 html[data-theme-style="win11"][data-theme="light"] #aiChatDrawer,
 html[data-theme-style="win11"][data-theme="light"] #aiChatFab {
-  --cg-bg: rgba(249, 249, 249, 0.95); --cg-surface: rgba(243, 243, 243, 0.94); --cg-elev: #ffffff;
-  --cg-hover: rgba(0, 0, 0, 0.05); --cg-user-bg: rgba(0, 0, 0, 0.055);
-  --cg-user-tx: #1a1a1a; --cg-tx: #1a1a1a; --cg-tx-sub: #616161;
-  --cg-bdr: rgba(0, 0, 0, 0.09); --cg-bdr-hi: rgba(0, 0, 0, 0.20);
-  --cg-code-bg: #f3f3f3; --cg-code-hdr: #e8e8e8;
+  --cg-bg: rgba(249, 249, 249, 0.76); --cg-surface: rgba(0, 0, 0, 0.045); --cg-elev: rgba(255, 255, 255, 0.68);
+  --cg-hover: rgba(0, 0, 0, 0.06); --cg-user-bg: rgba(0, 0, 0, 0.065);
+  --cg-user-tx: #1a1a1a; --cg-tx: #1a1a1a; --cg-tx-sub: #5c5c5c;
+  --cg-bdr: rgba(0, 0, 0, 0.10); --cg-bdr-hi: rgba(0, 0, 0, 0.22);
+  --cg-code-bg: rgba(0, 0, 0, 0.05); --cg-code-hdr: rgba(0, 0, 0, 0.08);
   --cg-send-bg: #1a1a1a; --cg-send-fg: #ffffff; --cg-send-dis: rgba(0, 0, 0, 0.08); --cg-send-dis-fg: #8c8c8c;
-  --cg-menu-bg: rgba(252, 252, 252, 0.98);
-  --cg-shadow: 0 20px 52px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.08);
+  --cg-menu-bg: rgba(252, 252, 252, 0.90); --cg-blur: blur(32px) saturate(165%);
+  --cg-shadow: 0 20px 52px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 html[data-theme-style="classic"] #aiChatDrawer,
 html[data-theme-style="classic"] #aiChatFab {
@@ -5513,6 +5516,7 @@ html body #aiChatDrawer button.ai-hist-btn[aria-expanded="true"] {
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 35;
   width: min(320px, calc(100vw - 44px)); padding: 8px;
   border-radius: var(--cg-r-menu); background: var(--cg-menu-bg);
+  backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
   border: 1px solid var(--cg-bdr-hi); box-shadow: 0 18px 46px rgba(0, 0, 0, 0.38);
   display: none; flex-direction: column; gap: 6px; max-height: 410px;
 }
@@ -5778,6 +5782,7 @@ html body #aiChatDrawer button.ai-model-btn[aria-expanded="true"] {
   position: absolute; bottom: calc(100% + 10px); left: 0; z-index: 36;
   width: min(295px, calc(100vw - 44px)); padding: 6px;
   border-radius: var(--cg-r-menu); background: var(--cg-menu-bg);
+  backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
   border: 1px solid var(--cg-bdr-hi); box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.36);
   display: none; flex-direction: column; gap: 2px; max-height: 330px; overflow-y: auto;
 }
