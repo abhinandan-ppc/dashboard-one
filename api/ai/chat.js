@@ -5,6 +5,7 @@ import { fetchWithSheetsAuth } from '../_sheets-sa.js';
 import { jsonResponse as reply, sameOrigin } from '../_http.js';
 import { getRelevantKnowledge } from './_knowledge.js';
 import { getRelevantSchemaContext, CORE_SCHEMA_LESSONS, RELEASED_REMARKS } from './_schema-catalog.js';
+import { buildLiveWebContext, formatIstNow, istDayKey } from './_live-web.js';
 
 export const config = { runtime: 'edge' };
 
@@ -361,6 +362,10 @@ const SYSTEM_PROMPT = [
   '- `Truck-Dashboard.html`: Road dispatch plan, freight, transporter SOB & unloading delays (`TruckDashboard-DataBase` Drive folder).',
   '- `admin.html` (admins only): `#users` (Users & Access), `#stats` (Platform Stats & Traffic), `#ai` (AI Usage & Learned Memory), `#tools` (Tools & Config).',
   '- Steel plate weight formula: `MT = T(mm) * W(mm) * L(mm) * 7.85 / 1,000,000,000`.',
+  '## Timezone & Live World Info (Weather, News, Markets)',
+  '- Always use **Indian Standard Time (IST, Asia/Kolkata, UTC+05:30)** for all dates, times, "today", "yesterday", timestamps, and market hours unless the user explicitly asks for another timezone.',
+  '- For **weather, news, stock/market prices, commodities, forex, or general questions**, answer naturally and directly like a modern AI assistant using `[LIVE WEB CONTEXT]` whenever provided — include exact figures, units, source names, and IST timestamps. Use compact tables/KPIs when helpful (e.g., multi-day forecast or market snapshot), and skip forced dashboard blocks.',
+  '- Never say "I cannot browse the internet" or "I don\'t have real-time data" when `[LIVE WEB CONTEXT]` is present. If a live web lookup returned no data for a specific city/ticker/topic, say plainly what could not be fetched.',
   '## Formatting (visual cards, charts, tables & actionables)',
   '- For ANY data, stock, order, rake, heat, ranking, or summary answer, present it richly — never dump raw pipe text or walls of prose:',
   '  1. Crisp 1-line headline takeaway.',
@@ -589,7 +594,7 @@ function buildEbtpPipelineBlock(headers, data, q) {
     const n = Number(String(r[i] ?? '').replace(/,/g, '').trim());
     return Number.isFinite(n) && n > 0 ? n : 0;
   };
-  const todayIst = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const todayIst = istDayKey();
 
   let ord = 0, del = 0, bal = 0, fg = 0, ps = 0, btr = 0, btrTol = 0, btr2 = 0, btrRows = 0;
   let slab = 0, noPlan = 0, btc = 0, iss = 0, ready = 0, btp = 0, bts = 0;
@@ -1307,7 +1312,7 @@ async function recordAiUsage(ev) {
     const tid = String(ev.threadId || 'unknown').slice(0, 40);
     const model = String(ev.model || 'unknown').slice(0, 64);
     const modelLabel = String(ev.modelLabel || model).slice(0, 48);
-    const day = new Date(ev.ts).toISOString().slice(0, 10);
+    const day = istDayKey(ev.ts);
     const pTok = Number(ev.promptTokens) || 0;
     const cTok = Number(ev.completionTokens) || 0;
     const tTok = Number(ev.totalTokens) || (pTok + cTok);
@@ -1710,25 +1715,30 @@ export default async function handler(req) {
 
   // Hard wall-clock budget guarantees JSON replies well under Vercel Edge (25s) & Amplify (30s) limits.
   const reqStart = Date.now();
-  const dataCtx = useDashboardCtx
-    ? await withTimeout(buildDashboardDataContext(`${pageCtxTitle} ${intentQuery}`, access), CTX_BUDGET_MS + 300, { text: '', sources: [] })
-    : { text: '', sources: [] };
+  const isProactive = body?.proactive === true;
+  const [dataCtx, webCtx, allLessons] = await Promise.all([
+    useDashboardCtx
+      ? withTimeout(buildDashboardDataContext(`${pageCtxTitle} ${intentQuery}`, access), CTX_BUDGET_MS + 300, { text: '', sources: [] })
+      : Promise.resolve({ text: '', sources: [] }),
+    withTimeout(buildLiveWebContext(lastUserText, { isProactive }), CTX_BUDGET_MS + 300, { text: '', sources: [] }),
+    withTimeout(readLessons(false), 1_200, []),
+  ]);
 
   const sourceLabels = [];
   if (pageCtxRaw && pageCtxTitle) sourceLabels.push(pageCtxTitle);
   for (const s of dataCtx.sources) if (!sourceLabels.includes(s)) sourceLabels.push(s);
+  for (const s of webCtx.sources) if (!sourceLabels.includes(s)) sourceLabels.push(s);
 
-  // Load learned corrections from Cloudflare D1 (60s memory cache = 0ms on repeat turns!)
-  const allLessons = await withTimeout(readLessons(false), 1_200, []);
   const matchedLessons = recallLessons(allLessons, intentQuery, pageCtxTitle);
-  const isProactive = body?.proactive === true;
   const pendingLesson = isProactive ? null : buildLessonFromCorrection(lastUserText, prevUserText, pageCtxTitle);
 
+  const istNow = formatIstNow(reqStart);
   const playbook = useDashboardCtx ? getRelevantKnowledge(intentQuery, pageCtxTitle) : '';
   const profileName = String(session.name || access?.user?.name || '').trim() ||
     String(session.email || '').split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   const firstName = profileName.split(/\s+/)[0] || '';
-  let systemContent = SYSTEM_PROMPT;
+  let systemContent = SYSTEM_PROMPT +
+    `\n\n[LIVE CLOCK — INDIAN STANDARD TIME]\nCurrent date & time: ${istNow.display}\nISO date (IST): ${istNow.dateIso}\nNSE equity market hours: Mon–Fri 09:15–15:30 IST (currently ${istNow.isNseOpen ? 'OPEN' : 'CLOSED'}).\nAlways answer time/date questions in IST.\n[/LIVE CLOCK]`;
   if (isProactive) {
     systemContent += `\n\n[PROACTIVE INSIGHT MODE]\nShare ONE crisp, genuinely useful insight or suggestion (2–3 short lines max) about the currently open page using real data below — no fluff, no greetings, no forced KPI/table blocks. Optionally add 1 clickable follow-up in \`\`\`actions.\n[/PROACTIVE INSIGHT MODE]`;
   }
@@ -1739,6 +1749,9 @@ export default async function handler(req) {
     systemContent += `\n\n[LEARNED CORRECTIONS — ALWAYS FOLLOW]\n` +
       matchedLessons.map((l, i) => `${i + 1}. ${l.rule}`).join('\n') +
       `\n[/LEARNED CORRECTIONS]`;
+  }
+  if (webCtx.text) {
+    systemContent += `\n\n[LIVE WEB CONTEXT — REAL-TIME GROUNDING]\n${webCtx.text}\n[/LIVE WEB CONTEXT]`;
   }
   if (playbook) {
     systemContent += `\n\n[DASHBOARD PLAYBOOK]\n${playbook}\n[/DASHBOARD PLAYBOOK]`;
