@@ -5569,7 +5569,7 @@ html body #aiHistMenu button.ai-hist-new {
 }
 html body #aiHistMenu button.ai-hist-new:hover { background: var(--cg-hover) !important; transform: none !important; }
 #aiHistMenu .ai-hist-new svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; flex-shrink: 0; }
-#aiHistMenu .ai-hist-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; max-height: 260px; scrollbar-width: thin; }
+#aiHistMenu .ai-hist-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; max-height: min(260px, 38dvh); overscroll-behavior: contain; scrollbar-width: thin; }
 #aiHistMenu .ai-hist-item {
   display: flex; align-items: center; gap: 4px; border-radius: calc(var(--cg-r-menu) - 6px); padding-right: 4px;
 }
@@ -5615,6 +5615,7 @@ html body #aiChatDrawer button.ai-icon-btn:focus-visible { outline: 1.5px solid 
 #aiChatDrawer .ai-msgs {
   flex: 1; overflow-y: auto; overflow-x: hidden; padding: 18px 16px 12px;
   display: flex; flex-direction: column; gap: 20px; scroll-behavior: smooth;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   scrollbar-width: thin; scrollbar-color: var(--cg-bdr-hi) transparent;
 }
 #aiChatDrawer .ai-msgs::-webkit-scrollbar { width: 6px; }
@@ -5808,7 +5809,7 @@ html body #aiChatDrawer button.ai-model-btn[aria-expanded="true"] {
   border-radius: var(--cg-r-menu); background: var(--cg-menu-bg);
   backdrop-filter: blur(28px) saturate(180%) !important; -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
   border: 1px solid var(--cg-bdr-hi); box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  display: none; flex-direction: column; gap: 2px; max-height: 340px; overflow-y: auto;
+  display: none; flex-direction: column; gap: 2px; max-height: min(340px, 50dvh); overflow-y: auto; overscroll-behavior: contain;
   color: var(--cg-tx); font-family: var(--cg-font);
 }
 #aiModelMenu.ai-menu.open { display: flex; }
@@ -5880,10 +5881,22 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
     width: auto;
     bottom: max(calc(var(--page-gutter, 16px) + 56px), calc(env(safe-area-inset-bottom) + 60px));
     height: min(76dvh, 620px);
+    max-height: calc(100dvh - var(--frame-top, 72px) - 84px);
   }
+  html body #aiChatDrawer #aiExpandBtn { display: none !important; }
+  html body #aiChatDrawer textarea.ai-input,
+  html body #aiHistMenu input.ai-hist-search { font-size: 16px !important; }
+  #aiChatDrawer .ai-composer-l { overflow: hidden; flex-wrap: nowrap; }
+  html body #aiChatDrawer button.ai-model-btn { max-width: 132px; padding: 0 7px !important; }
+  html body #aiChatDrawer button.ai-ctx-btn { max-width: 92px; padding: 0 7px !important; }
+  #aiChatDrawer .ai-hist-label { max-width: 185px; }
   html body #aiChatFab.ai-fab span { display: none; }
   html body #aiChatFab.ai-fab { padding: 0 14px !important; width: 44px !important; }
-  #aiChatDrawer .ai-ctx-btn { max-width: 96px; }
+}
+@media (max-width: 380px) {
+  html body #aiChatDrawer button.ai-model-btn { max-width: 112px; }
+  html body #aiChatDrawer button.ai-ctx-btn { max-width: 78px; }
+  #aiChatDrawer .ai-hist-label { max-width: 145px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #aiChatDrawer.ai-drawer.open, #aiChatDrawer .ai-row, #aiChatDrawer .ai-thinking i { animation: none; }
@@ -6003,17 +6016,33 @@ html body #aiChatDrawer button.ai-send:disabled { background: var(--cg-send-dis)
   function positionMenu(menuEl, anchorEl, above) {
     if (!menuEl || !anchorEl) return;
     var r = anchorEl.getBoundingClientRect();
-    var vw = window.innerWidth, vh = window.innerHeight;
-    var mw = Math.min(300, vw - 24);
-    var left = Math.max(12, Math.min(r.left, vw - mw - 12));
-    menuEl.style.left = left + 'px';
+    var vv = window.visualViewport;
+    var vw = vv ? vv.width : window.innerWidth;
+    var vh = vv ? vv.height : window.innerHeight;
+    var ox = vv ? vv.offsetLeft : 0;
+    var oy = vv ? vv.offsetTop : 0;
+    var mw = menuEl.offsetWidth || Math.min(300, vw - 32);
+    var left = Math.max(ox + 16, Math.min(r.left, ox + vw - mw - 16));
+    menuEl.style.left = Math.round(left) + 'px';
+    menuEl.style.maxWidth = Math.max(200, Math.round(vw - 32)) + 'px';
     if (above) {
       menuEl.style.top = 'auto';
-      menuEl.style.bottom = Math.max(12, vh - r.top + 10) + 'px';
+      menuEl.style.bottom = Math.max(12, Math.round(window.innerHeight - r.top + 8)) + 'px';
+      menuEl.style.maxHeight = Math.max(140, Math.min(340, Math.round(r.top - oy - 24))) + 'px';
     } else {
       menuEl.style.bottom = 'auto';
-      menuEl.style.top = Math.min(vh - 120, r.bottom + 8) + 'px';
+      var topPos = Math.max(oy + 12, Math.round(r.bottom + 8));
+      menuEl.style.top = topPos + 'px';
+      menuEl.style.maxHeight = Math.max(160, Math.min(380, Math.round(oy + vh - topPos - 16))) + 'px';
     }
+  }
+  if (window.visualViewport) {
+    var onVv = function () {
+      if (histMenu.classList.contains('open')) positionMenu(histMenu, histBtn, false);
+      if (modelMenu.classList.contains('open')) positionMenu(modelMenu, modelBtn.closest('.ai-composer') || modelBtn, true);
+    };
+    window.visualViewport.addEventListener('resize', onVv);
+    window.visualViewport.addEventListener('scroll', onVv);
   }
 
   var STORE_KEY = 'jspl-ai-threads-v2';
