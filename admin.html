@@ -302,6 +302,24 @@ a { color: var(--primary); }
 .pill-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .free-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;color:var(--good);border:1px solid rgba(74,222,128,0.35);background:rgba(74,222,128,0.08)}
 .hint-box{margin-top:10px;padding:10px 12px;border-radius:var(--radius-sm);border:1px dashed var(--glass-border);font-size:12px;color:var(--tm);line-height:1.55}
+.chart-legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.legend-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--input-bg);border:1px solid var(--br);color:var(--tx);cursor:pointer;opacity:1;transition:opacity .15s}
+.legend-pill.off{opacity:.38}
+.legend-swatch{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.stack-bar{display:flex;width:100%;height:12px;border-radius:999px;overflow:hidden;background:rgba(148,163,184,0.16);margin-top:8px}
+.stack-seg{height:100%;transition:width .25s ease}
+.donut-wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:10px}
+.donut-legend{display:flex;flex-direction:column;gap:5px;font-size:12px}
+.donut-item{display:flex;align-items:center;gap:8px}
+.cmp-row{display:grid;grid-template-columns:130px minmax(0,1fr) 60px;gap:10px;align-items:center;font-size:12px;margin-top:8px}
+.filter-pills{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.filter-pill{padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--input-bg);border:1px solid var(--br);color:var(--tm);cursor:pointer}
+.filter-pill.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.compact-stats .kv-table td,.compact-stats .kv-table th{padding:4px 6px;font-size:11px}
+.compact-stats .ep-row{padding:7px 10px}
+.kbd-strip{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--tm);margin-top:6px}
+.kbd{padding:1px 6px;border-radius:4px;border:1px solid var(--glass-border);background:var(--input-bg);font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--tx)}
+.json-pre{max-height:280px;overflow:auto;padding:12px;border-radius:var(--radius-sm);background:var(--input-bg);border:1px solid var(--br);font-family:'JetBrains Mono',monospace;font-size:11px;line-height:1.45;white-space:pre-wrap;word-break:break-word;margin-top:8px}
 
 </style>
 </head>
@@ -428,14 +446,25 @@ a { color: var(--primary); }
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <select id="statsIntervalSel" aria-label="Refresh interval" style="padding:8px 12px;border-radius:999px;border:1px solid var(--glass-border);background:var(--input-bg);color:var(--tx);font-size:12.5px;font-weight:700">
+          <option value="2">Every 2s</option>
           <option value="3">Every 3s</option>
           <option value="5" selected>Every 5s</option>
           <option value="10">Every 10s</option>
           <option value="30">Every 30s</option>
+          <option value="60">Every 60s</option>
         </select>
+        <button type="button" class="btn" id="statsCompactBtn">Compact</button>
         <button type="button" class="btn" id="statsPauseBtn">Pause</button>
         <button type="button" class="btn primary" id="statsRefreshBtn">Refresh</button>
       </div>
+    </div>
+    <div class="kbd-strip" style="margin-bottom:var(--admin-block-gap)">
+      <span>Shortcuts:</span>
+      <span><span class="kbd">1</span> Users</span>
+      <span><span class="kbd">2</span> Stats</span>
+      <span><span class="kbd">3</span> Tools</span>
+      <span><span class="kbd">R</span> Refresh</span>
+      <span><span class="kbd">P</span> Pause/Resume</span>
     </div>
 
     <div class="stat-row">
@@ -445,6 +474,23 @@ a { color: var(--primary); }
       <div class="stat"><div class="num" id="stStorageUsed">—</div><div class="lbl">CF D1 + KV used</div></div>
       <div class="stat"><div class="num" id="stHost" style="font-size:15px">—</div><div class="lbl">Serving host</div></div>
       <div class="stat"><div class="num" id="stSelfMs">—</div><div class="lbl">Stats fetch time</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Real-Time Latency Comparison Chart (Click Pills to Toggle Series)</h2>
+      <div id="stMultiChart"><div class="sub">Collecting samples…</div></div>
+      <div class="chart-legend" id="stMultiLegend"></div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="panel" style="margin-bottom:0">
+        <h2>AWS vs Vercel Latency Parity</h2>
+        <div id="stParityChart"><div class="sub">Loading…</div></div>
+      </div>
+      <div class="panel" style="margin-bottom:0">
+        <h2>User Status Breakdown</h2>
+        <div id="stUserDonut"><div class="sub">Loading…</div></div>
+      </div>
     </div>
 
     <div class="panel">
@@ -465,7 +511,7 @@ a { color: var(--primary); }
 
     <div class="stats-grid">
       <div class="panel" style="margin-bottom:0">
-        <h2>AWS Amplify Runtime &amp; Free Quotas</h2>
+        <h2>AWS Amplify Runtime &amp; HTTP Status Mix</h2>
         <div id="stAmplify"><div class="sub">Loading…</div></div>
       </div>
       <div class="panel" style="margin-bottom:0">
@@ -496,24 +542,48 @@ a { color: var(--primary); }
         </div>
       </div>
       <div class="panel" style="margin-bottom:0">
-        <h2>Admin Maintenance &amp; Backups</h2>
-        <div class="sub">Download a snapshot of your user &amp; ACL registry directly in your browser (zero server cost), or reload the latest registry from Cloudflare D1.</div>
+        <h2>Admin Controls, Exports &amp; Backups</h2>
+        <div class="sub">All actions run client-side or against existing free APIs ($0.00 cost).</div>
         <div class="pill-row" style="margin-top:12px">
-          <button type="button" class="btn primary" id="btnExportRegistry">Export ACL Backup (JSON)</button>
-          <button type="button" class="btn" id="btnReloadRegistry">Reload Users Registry</button>
+          <button type="button" class="btn primary" id="btnExportRegistry">Export ACL JSON</button>
+          <button type="button" class="btn" id="btnExportUsersCsv">Export Users CSV</button>
+          <button type="button" class="btn" id="btnReloadRegistry">Reload Users</button>
+          <button type="button" class="btn" id="btnResetCharts">Reset Sparklines</button>
           <button type="button" class="btn" id="btnCopyConfigReport">Copy Diagnostics</button>
         </div>
         <div class="sub" id="toolsActionMsg" style="margin-top:10px"></div>
       </div>
     </div>
+
+    <div class="panel">
+      <h2>Live Self-Test / Smoke Suite</h2>
+      <div class="sub">Tests core pages &amp; API endpoints on this exact host right now using your current admin session.</div>
+      <div class="pill-row" style="margin-top:10px"><button type="button" class="btn primary" id="btnRunSmoke">Run Smoke Tests</button></div>
+      <div id="toolsSmokeOut" style="margin-top:8px"></div>
+    </div>
+
     <div class="panel">
       <h2>Environment &amp; Integration Diagnostics (Values Hidden)</h2>
-      <div class="sub">Green = configured on the serving host. Add missing optional keys only if you use that feature.</div>
+      <div class="filter-pills" id="envFilterPills">
+        <button type="button" class="filter-pill on" data-f="all">All</button>
+        <button type="button" class="filter-pill" data-f="required">Required</button>
+        <button type="button" class="filter-pill" data-f="missing">Missing</button>
+        <button type="button" class="filter-pill" data-f="optional">Optional</button>
+      </div>
       <div id="toolsEnvChecks"><div class="sub" style="margin-top:8px">Loading…</div></div>
     </div>
+
     <div class="panel">
       <h2>Live Sheet Snapshots Freshness (Cloudflare KV)</h2>
       <div id="toolsSheets"><div class="sub">Loading…</div></div>
+    </div>
+
+    <div class="panel">
+      <details>
+        <summary style="cursor:pointer;font-weight:700;font-size:13px;color:var(--tx)">Raw /api/admin/stats JSON Inspector</summary>
+        <div class="pill-row"><button type="button" class="btn" id="btnCopyRawJson">Copy Raw JSON</button></div>
+        <pre class="json-pre" id="toolsRawJson">Open Platform Stats first to populate.</pre>
+      </details>
     </div>
   </div>
 </div>
@@ -1224,7 +1294,7 @@ document.getElementById('searchInput').addEventListener('input', function(){
 refresh();
 </script>
 <script>
-// Platform Stats & Traffic + Tools & Config tabs — 100% free telemetry (no paid CloudWatch metrics, no log ingestion).
+// Platform Stats & Traffic + Tools & Config tabs — 100% free telemetry, charts, controls & diagnostics.
 (function () {
   var btnUsers = document.getElementById('tabBtnUsers');
   var btnStats = document.getElementById('tabBtnStats');
@@ -1242,7 +1312,17 @@ refresh();
   var loading = false;
   var activeTab = 'users';
   var lastData = null;
+  var envFilter = 'all';
+  var hiddenSeries = {};
   var historyByEp = {};
+  var seriesColors = {
+    'aws-prod': '#4ade80',
+    'aws-dev': '#22d3ee',
+    'vercel-prod': '#a78bfa',
+    'vercel-dev': '#f472b6',
+    'cf-blob': '#fbbf24',
+    'cf-relay': '#fb923c',
+  };
 
   function escS(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -1274,6 +1354,7 @@ refresh();
   }
   function latClass(ms) { return ms < 400 ? '' : (ms < 1200 ? 'mid' : 'slow'); }
   function pct(val, max) { return Math.max(0, Math.min(100, max > 0 ? (val / max) * 100 : 0)); }
+
   function sparkSvg(samples) {
     if (!samples || samples.length < 2) return '';
     var w = 110, h = 24, pad = 2;
@@ -1288,6 +1369,126 @@ refresh();
     var stroke = !last.up ? 'var(--bad)' : (last.ms < 400 ? 'var(--good)' : last.ms < 1200 ? 'var(--warn)' : 'var(--bad)');
     return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" style="display:block" aria-hidden="true">' +
       '<polyline fill="none" stroke="' + stroke + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="' + pts + '"/></svg>';
+  }
+
+  function renderMultiChart(eps) {
+    var box = document.getElementById('stMultiChart');
+    var leg = document.getElementById('stMultiLegend');
+    if (!box || !leg) return;
+    var visibleEps = eps.filter(function (e) { return !hiddenSeries[e.id]; });
+    var maxLen = Math.max.apply(null, eps.map(function (e) { return (historyByEp[e.id] || []).length; }).concat([0]));
+    if (maxLen < 2) {
+      box.innerHTML = '<div class="sub">Collecting samples (' + maxLen + '/2)… next refresh draws the live line chart.</div>';
+    } else {
+      var W = 820, H = 175, pL = 44, pR = 14, pT = 10, pB = 22;
+      var allVals = [];
+      visibleEps.forEach(function (e) { (historyByEp[e.id] || []).forEach(function (s) { allVals.push(s.ms || 0); }); });
+      var maxY = Math.max(200, Math.ceil((Math.max.apply(null, allVals.concat([200])) * 1.15) / 50) * 50);
+      var grid = [0, 0.25, 0.5, 0.75, 1].map(function (t) {
+        var y = (H - pB - t * (H - pT - pB)).toFixed(1);
+        var val = Math.round(t * maxY);
+        return '<line x1="' + pL + '" y1="' + y + '" x2="' + (W - pR) + '" y2="' + y + '" stroke="rgba(148,163,184,0.2)" stroke-dasharray="3,3"/>' +
+          '<text x="' + (pL - 6) + '" y="' + (+y + 3) + '" text-anchor="end" fill="var(--tm)" font-size="10">' + val + '</text>';
+      }).join('');
+      var lines = visibleEps.map(function (e) {
+        var arr = historyByEp[e.id] || [];
+        if (arr.length < 2) return '';
+        var col = seriesColors[e.id] || '#38bdf8';
+        var pts = arr.map(function (s, i) {
+          var x = pL + (i / Math.max(1, maxLen - 1)) * (W - pL - pR);
+          var y = H - pB - ((s.ms || 0) / maxY) * (H - pT - pB);
+          return x.toFixed(1) + ',' + y.toFixed(1);
+        }).join(' ');
+        var last = arr[arr.length - 1];
+        var lx = pL + ((arr.length - 1) / Math.max(1, maxLen - 1)) * (W - pL - pR);
+        var ly = H - pB - ((last.ms || 0) / maxY) * (H - pT - pB);
+        return '<polyline fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="' + pts + '"/>' +
+          '<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="3.2" fill="' + col + '"/>';
+      }).join('');
+      box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" role="img" aria-label="Latency history chart">' +
+        grid + lines + '<text x="' + (W - pR) + '" y="' + (H - 5) + '" text-anchor="end" fill="var(--tm)" font-size="10">ms · ' + maxLen + ' samples</text></svg>';
+    }
+    leg.innerHTML = eps.map(function (e) {
+      var col = seriesColors[e.id] || '#38bdf8';
+      var off = hiddenSeries[e.id] ? ' off' : '';
+      return '<button type="button" class="legend-pill' + off + '" data-series="' + escS(e.id) + '">' +
+        '<span class="legend-swatch" style="background:' + col + '"></span>' + escS(e.label) + ' (' + (e.latencyMs || 0) + 'ms)</button>';
+    }).join('');
+    leg.querySelectorAll('[data-series]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = this.getAttribute('data-series');
+        hiddenSeries[id] = !hiddenSeries[id];
+        if (lastData) renderMultiChart(lastData.endpoints || []);
+      });
+    });
+  }
+
+  function renderParityChart(eps) {
+    var byId = {}; eps.forEach(function (e) { byId[e.id] = e; });
+    var pairs = [
+      ['AWS Prod', 'aws-prod', '#4ade80'],
+      ['Vercel Prod', 'vercel-prod', '#a78bfa'],
+      ['AWS Dev', 'aws-dev', '#22d3ee'],
+      ['Vercel Dev', 'vercel-dev', '#f472b6'],
+      ['CF Blob D1+KV', 'cf-blob', '#fbbf24'],
+    ];
+    var maxMs = Math.max(100, Math.max.apply(null, pairs.map(function (p) { return (byId[p[1]] && byId[p[1]].latencyMs) || 0; })));
+    document.getElementById('stParityChart').innerHTML = pairs.map(function (p) {
+      var e = byId[p[1]];
+      var ms = e ? (e.latencyMs || 0) : 0;
+      var w = Math.max(3, Math.round((ms / maxMs) * 100));
+      return '<div class="cmp-row"><span>' + escS(p[0]) + '</span>' +
+        '<div class="quota-bar" style="margin:0"><div class="quota-fill" style="width:' + w + '%;background:' + p[2] + '"></div></div>' +
+        '<b style="text-align:right;font-variant-numeric:tabular-nums">' + (e ? ms + ' ms' : '—') + '</b></div>';
+    }).join('');
+  }
+
+  function renderUserDonut(users) {
+    var a = users.approved || 0, p = users.pending || 0, b = users.blocked || 0;
+    var tot = Math.max(1, a + p + b);
+    var R = 36, C = 2 * Math.PI * R;
+    var segs = [
+      ['Approved', a, 'var(--good)'],
+      ['Pending', p, 'var(--warn)'],
+      ['Blocked', b, 'var(--bad)'],
+    ];
+    var off = 0;
+    var arcs = segs.map(function (s) {
+      var len = (s[1] / tot) * C;
+      var svg = '<circle cx="48" cy="48" r="' + R + '" fill="none" stroke="' + s[2] + '" stroke-width="11" stroke-dasharray="' + len.toFixed(1) + ' ' + (C - len).toFixed(1) + '" stroke-dashoffset="' + (-off).toFixed(1) + '" transform="rotate(-90 48 48)"/>';
+      off += len;
+      return svg;
+    }).join('');
+    document.getElementById('stUserDonut').innerHTML = '<div class="donut-wrap">' +
+      '<svg width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="User status donut">' +
+        '<circle cx="48" cy="48" r="' + R + '" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="11"/>' + arcs +
+        '<text x="48" y="47" text-anchor="middle" fill="var(--tx)" font-size="16" font-weight="800">' + (users.total || 0) + '</text>' +
+        '<text x="48" y="60" text-anchor="middle" fill="var(--tm)" font-size="9">users</text></svg>' +
+      '<div class="donut-legend">' +
+        segs.map(function (s) {
+          return '<div class="donut-item"><span class="legend-swatch" style="background:' + s[2] + '"></span><span>' + s[0] + ': <b>' + s[1] + '</b> (' + Math.round((s[1] / tot) * 100) + '%)</span></div>';
+        }).join('') +
+        '<div class="donut-item" style="margin-top:4px;color:var(--tm)">Open access: <b>' + (users.openAccess ? 'ON' : 'OFF') + '</b></div>' +
+      '</div></div>';
+  }
+
+  function renderEnvChecks() {
+    var box = document.getElementById('toolsEnvChecks');
+    if (!box) return;
+    var checks = (lastData && lastData.configChecks) || [];
+    var filtered = checks.filter(function (c) {
+      if (envFilter === 'required') return c.required;
+      if (envFilter === 'missing') return !c.set;
+      if (envFilter === 'optional') return !c.required;
+      return true;
+    });
+    box.innerHTML = filtered.length
+      ? '<table class="kv-table"><thead><tr><th>Variable</th><th>Group</th><th>Type</th><th>Status</th></tr></thead><tbody>' +
+        filtered.map(function (c) {
+          var badge = c.set ? '<span class="ep-code up">SET</span>' : (c.required ? '<span class="ep-code down">MISSING</span>' : '<span class="ep-code">OPTIONAL</span>');
+          return '<tr><td><code>' + escS(c.key) + '</code></td><td>' + escS(c.group) + '</td><td>' + (c.required ? 'Required' : 'Optional') + '</td><td>' + badge + '</td></tr>';
+        }).join('') + '</tbody></table>'
+      : '<div class="sub" style="margin-top:8px">No matching variables.</div>';
   }
 
   function setTab(which, updateHash) {
@@ -1342,13 +1543,19 @@ refresh();
     document.getElementById('stSelfMs').textContent = (d.selfMs != null ? d.selfMs : '—') + ' ms';
     document.getElementById('statsUpdatedAt').textContent = 'Updated ' + new Date(d.generatedAt || Date.now()).toLocaleTimeString() + (d.cached ? ' (cached)' : '');
 
-    var epHtml = eps.map(function (e) {
+    eps.forEach(function (e) {
       var arr = historyByEp[e.id] || (historyByEp[e.id] = []);
       arr.push({ ms: e.latencyMs || 0, up: !!e.up });
       if (arr.length > 20) arr.shift();
+    });
+    renderMultiChart(eps);
+    renderParityChart(eps);
+    renderUserDonut(users);
+
+    document.getElementById('stEndpoints').innerHTML = eps.map(function (e) {
+      var arr = historyByEp[e.id] || [];
       var vals = arr.map(function (x) { return x.ms; }).sort(function (a, b) { return a - b; });
-      var minMs = vals[0] || 0;
-      var maxMs = vals[vals.length - 1] || 0;
+      var minMs = vals[0] || 0, maxMs = vals[vals.length - 1] || 0;
       var p95 = vals[Math.min(vals.length - 1, Math.floor(vals.length * 0.95))] || 0;
       var upPct = arr.length ? Math.round((arr.filter(function (x) { return x.up; }).length / arr.length) * 100) : 0;
       var barPct = Math.min(100, Math.round(((e.latencyMs || 0) / 1800) * 100));
@@ -1356,27 +1563,23 @@ refresh();
       return '<div class="ep-row">' +
         '<div class="ep-name"><span class="ep-dot ' + cls + '"></span><a href="' + escS(e.url) + '" target="_blank" rel="noopener">' + escS(e.label) + '</a></div>' +
         '<div class="ep-sub">' + escS(e.platform) + ' · ' + escS(e.env) + ' · ' + escS(e.edge || e.error || '') +
-          (e.cacheStatus ? ' · ' + escS(e.cacheStatus) : '') +
-          ' · uptime <b>' + upPct + '%</b> · min ' + minMs + ' / p95 ' + p95 + ' / max ' + maxMs + ' ms</div>' +
+          (e.cacheStatus ? ' · ' + escS(e.cacheStatus) : '') + ' · uptime <b>' + upPct + '%</b> · min ' + minMs + ' / p95 ' + p95 + ' / max ' + maxMs + ' ms</div>' +
         '<div class="ep-right">' +
           '<div style="display:flex;align-items:center;gap:6px">' + sparkSvg(arr) + '<span class="ep-code ' + cls + '">' + (e.status ? 'HTTP ' + e.status : 'ERR') + '</span></div>' +
           '<div style="display:flex;align-items:center;gap:6px"><span class="ep-lat">' + (e.latencyMs || 0) + ' ms</span><div class="lat-bar"><div class="lat-fill ' + latClass(e.latencyMs || 0) + '" style="width:' + Math.max(6, barPct) + '%"></div></div></div>' +
-        '</div>' +
-      '</div>';
-    }).join('');
-    document.getElementById('stEndpoints').innerHTML = epHtml || '<div class="sub">No endpoints configured.</div>';
+        '</div></div>';
+    }).join('') || '<div class="sub">No endpoints configured.</div>';
 
     var cfHtml = '';
     var cfQ = (d.cloudflare && d.cloudflare.quotas) || {};
     if (!st.ok) {
       cfHtml += '<div class="sub" style="color:var(--bad)">Cloudflare storage unavailable: ' + escS(st.error || 'unknown') + '</div>';
     } else {
-      var d1Pct = pct(st.d1.bytes, st.d1.freeLimitBytes);
-      var kvPct = pct(st.kv.keys, st.kv.freeLimitKeys);
-      cfHtml += '<div class="sub">Worker ping: <b>' + st.latencyMs + ' ms</b> · D1: <b>' + st.d1.rows + ' rows</b> (' + fmtBytes(st.d1.bytes) + ' / 5 GB free)</div>' +
-        '<div class="quota-bar"><div class="quota-fill" style="width:' + Math.max(1, d1Pct) + '%"></div></div>' +
-        '<div class="sub" style="margin-top:8px">KV: <b>' + st.kv.keys + ' keys</b> (' + fmtBytes(st.kv.bytes) + ') · Free/day: ' + (cfQ.workerReqDay || 100000).toLocaleString() + ' req, ' + (cfQ.d1ReadDay || 5000000).toLocaleString() + ' D1 reads, zero egress</div>' +
-        '<div class="quota-bar"><div class="quota-fill" style="width:' + Math.max(1, kvPct) + '%"></div></div>';
+      var d1Share = cfBytes ? Math.max(2, Math.round((st.d1.bytes / cfBytes) * 100)) : 0;
+      var kvShare = cfBytes ? Math.max(0, 100 - d1Share) : 0;
+      cfHtml += '<div class="sub">Worker ping: <b>' + st.latencyMs + ' ms</b> · D1: <b>' + st.d1.rows + ' rows</b> (' + fmtBytes(st.d1.bytes) + ') · KV: <b>' + st.kv.keys + ' keys</b> (' + fmtBytes(st.kv.bytes) + ')</div>' +
+        '<div class="stack-bar" title="D1 vs KV share"><div class="stack-seg" style="width:' + d1Share + '%;background:#22d3ee"></div><div class="stack-seg" style="width:' + kvShare + '%;background:#fbbf24"></div></div>' +
+        '<div class="sub" style="font-size:11px;margin-top:4px"><span style="color:#22d3ee">■</span> D1 ' + d1Share + '% · <span style="color:#fbbf24">■</span> KV ' + kvShare + '% · Free/day: ' + (cfQ.workerReqDay || 100000).toLocaleString() + ' req, zero egress</div>';
       var rowsHtml = (st.d1.items || []).map(function (r) {
         return '<tr><td>D1</td><td>' + escS(r.key) + '</td><td>' + fmtBytes(r.size) + '</td><td>' + escS(fmtAge(r.updatedAt)) + '</td></tr>';
       }).join('') + (st.kv.items || []).map(function (b) {
@@ -1390,73 +1593,68 @@ refresh();
         return '<tr><td>' + escS(w.name) + '</td><td>' + w.requests.toLocaleString() + '</td><td>' + w.errors.toLocaleString() + '</td><td>' + (Math.round((w.cpuP50Us || 0) / 100) / 10) + 'ms</td></tr>';
       }).join('');
       var tot7 = (an.workers7d || []).reduce(function (s, w) { return s + (w.requests || 0); }, 0);
-      cfHtml += '<div class="section-label" style="margin-top:12px">24h Traffic (Cloudflare GraphQL · 7d: ' + tot7.toLocaleString() + ')</div>' +
-        '<table class="kv-table"><thead><tr><th>Worker</th><th>Req</th><th>Err</th><th>CPU p50</th></tr></thead><tbody>' + wRows + '</tbody></table>' +
-        '<div class="sub" style="margin-top:6px">D1 24h: <b>' + an.d1.readQueries + '</b> reads / <b>' + an.d1.writeQueries + '</b> writes · KV: ' +
-        escS(Object.keys(an.kv || {}).map(function (k) { return k + '=' + an.kv[k]; }).join(', ') || '0 ops') + '</div>';
+      cfHtml += '<div class="section-label" style="margin-top:12px">24h Traffic (7d total: ' + tot7.toLocaleString() + ')</div>' +
+        '<table class="kv-table"><thead><tr><th>Worker</th><th>Req</th><th>Err</th><th>CPU p50</th></tr></thead><tbody>' + wRows + '</tbody></table>';
     } else if (an && an.configured && !an.ok) {
       cfHtml += '<div class="hint-box">Cloudflare GraphQL error: ' + escS(an.error || 'failed') + '</div>';
     } else {
-      cfHtml += '<div class="hint-box">Optional ($0.00): add read-only <code>CF_API_TOKEN</code> + <code>CF_ACCOUNT_ID</code> for live 24h/7d Worker requests, CPU p50/p99, D1 &amp; KV op counts.</div>';
+      cfHtml += '<div class="hint-box">Optional ($0.00): add read-only <code>CF_API_TOKEN</code> + <code>CF_ACCOUNT_ID</code> for 24h/7d Worker requests, CPU &amp; D1/KV op counts.</div>';
     }
     document.getElementById('stCloudflare').innerHTML = cfHtml;
 
-    var v = d.vercel || {};
-    var vq = v.quotas || {};
+    var v = d.vercel || {}, vq = v.quotas || {};
     var vHtml = '<div class="sub">Plan: <b>' + escS(v.plan || 'hobby') + ' (free)</b> · Monthly limits: <b>' + (vq.fastDataTransferGb || 100) + ' GB</b> FDT · <b>' + ((vq.functionInvocations || 100000) / 1000) + 'k</b> fn · <b>' + ((vq.edgeRequests || 1000000) / 1000000) + 'M</b> edge · <b>' + (vq.buildHours || 4) + 'h</b> build</div>';
-    if (v.project) {
-      vHtml += '<div class="sub" style="margin-top:6px">Project: <b>' + escS(v.project.name) + '</b> · Node <b>' + escS(v.project.nodeVersion || 'auto') + '</b>' + (v.project.envCount != null ? ' · ' + v.project.envCount + ' env vars' : '') + '</div>';
-    }
+    if (v.project) vHtml += '<div class="sub" style="margin-top:6px">Project: <b>' + escS(v.project.name) + '</b> · Node <b>' + escS(v.project.nodeVersion || 'auto') + '</b>' + (v.project.envCount != null ? ' · ' + v.project.envCount + ' env vars' : '') + '</div>';
     if (v.usage) {
       vHtml += '<table class="kv-table"><thead><tr><th>Month-to-date Usage</th><th>Value</th></tr></thead><tbody>' +
         '<tr><td>Requests</td><td>' + v.usage.requests.toLocaleString() + '</td></tr>' +
         '<tr><td>Bandwidth</td><td>' + fmtBytes(v.usage.bandwidthBytes) + ' / ' + (vq.fastDataTransferGb || 100) + ' GB</td></tr>' +
         '<tr><td>Function Invocations</td><td>' + v.usage.fnInvocations.toLocaleString() + ' / ' + (vq.functionInvocations || 100000).toLocaleString() + '</td></tr>' +
-        '<tr><td>Build Time</td><td>' + Math.round(v.usage.buildSeconds) + 's / ' + ((vq.buildHours || 4) * 3600).toLocaleString() + 's</td></tr>' +
-        '</tbody></table>';
+        '<tr><td>Build Time</td><td>' + Math.round(v.usage.buildSeconds) + 's / ' + ((vq.buildHours || 4) * 3600).toLocaleString() + 's</td></tr></tbody></table>';
     } else if (v.configured && v.usageError) {
       vHtml += '<div class="hint-box">Usage API: ' + escS(v.usageError) + ' (normal on Hobby — open Vercel Usage ↗)</div>';
     }
     if (v.configured && v.ok && (v.deployments || []).length) {
-      var vRows = v.deployments.slice(0, 6).map(function (x) {
-        return '<tr><td>' + escS(x.target) + '</td><td>' + escS(x.branch) + ' ' + escS(x.sha) + '</td><td>' + escS(x.state) + '</td><td>' + (x.buildMs ? Math.round(x.buildMs / 1000) + 's' : '—') + '</td><td>' + escS(fmtAge(x.createdAt)) + '</td></tr>';
-      }).join('');
-      vHtml += '<table class="kv-table"><thead><tr><th>Env</th><th>Ref</th><th>State</th><th>Build</th><th>Age</th></tr></thead><tbody>' + vRows + '</tbody></table>';
+      vHtml += '<table class="kv-table"><thead><tr><th>Env</th><th>Ref</th><th>State</th><th>Build</th><th>Age</th></tr></thead><tbody>' +
+        v.deployments.slice(0, 6).map(function (x) {
+          return '<tr><td>' + escS(x.target) + '</td><td>' + escS(x.branch) + ' ' + escS(x.sha) + '</td><td>' + escS(x.state) + '</td><td>' + (x.buildMs ? Math.round(x.buildMs / 1000) + 's' : '—') + '</td><td>' + escS(fmtAge(x.createdAt)) + '</td></tr>';
+        }).join('') + '</tbody></table>';
     } else if (!v.configured) {
-      vHtml += '<div class="hint-box">Optional ($0.00): add read-only <code>VERCEL_API_TOKEN</code> to pull live deployments, build times, env count, and usage meters here.</div>';
-    } else if (v.error) {
-      vHtml += '<div class="hint-box">Vercel API: ' + escS(v.error) + '</div>';
+      vHtml += '<div class="hint-box">Optional ($0.00): add read-only <code>VERCEL_API_TOKEN</code> for live deployments, build times, env count &amp; usage meters.</div>';
     }
     vHtml += '<div class="pill-row"><a class="btn" href="' + escS((d.links && d.links.vercelUsage) || 'https://vercel.com') + '" target="_blank" rel="noopener">Vercel Usage ↗</a>' +
       '<a class="btn" href="' + escS((d.links && d.links.vercel) || 'https://vercel.com') + '" target="_blank" rel="noopener">Vercel Project ↗</a></div>';
     document.getElementById('stVercel').innerHTML = vHtml;
 
-    var amp = d.amplify || {};
-    var aq = amp.quotas || {};
-    var rm = d.runtimeMetrics || {};
+    var amp = d.amplify || {}, aq = amp.quotas || {}, rm = d.runtimeMetrics || {};
     var ampHtml = '<div class="sub">Region: <b>' + escS(amp.region || 'ap-south-1') + '</b> · <b>' + escS(amp.plan || 'Basic') + '</b> · CloudWatch: <b>Off ($0.00)</b></div>' +
-      '<div class="sub" style="margin-top:4px">Monthly free tier: <b>' + (aq.buildMinMonth || 1000) + '</b> build min · <b>' + (aq.servedGbMonth || 15) + ' GB</b> served · <b>' + (aq.storedGbMonth || 5) + ' GB</b> stored</div>';
+      '<div class="sub" style="margin-top:4px">Monthly free: <b>' + (aq.buildMinMonth || 1000) + '</b> build min · <b>' + (aq.servedGbMonth || 15) + ' GB</b> served · <b>' + (aq.storedGbMonth || 5) + ' GB</b> stored</div>';
     if (rm.available) {
-      var bs = rm.byStatus || {};
-      ampHtml += '<div class="sub" style="margin-top:8px">Container uptime: <b>' + fmtDur(rm.uptimeSec) + '</b> · Hits: <b>' + (rm.requests || 0) + '</b> ' +
-        '(2xx:' + (bs['2xx'] || 0) + ' · 3xx:' + (bs['3xx'] || 0) + ' · 4xx:' + (bs['4xx'] || 0) + ' · 5xx:' + (bs['5xx'] || 0) + ')' +
-        (rm.mem ? ' · RAM <b>' + rm.mem.rssMb + ' MB</b> (heap ' + rm.mem.heapUsedMb + ' MB)' : '') + '</div>';
+      var bs = rm.byStatus || {}, totalR = Math.max(1, rm.requests || 0);
+      ampHtml += '<div class="sub" style="margin-top:8px">Uptime: <b>' + fmtDur(rm.uptimeSec) + '</b> · Hits: <b>' + (rm.requests || 0) + '</b>' +
+        (rm.mem ? ' · RAM <b>' + rm.mem.rssMb + ' MB</b> (heap ' + rm.mem.heapUsedMb + ' MB)' : '') + '</div>' +
+        '<div class="stack-bar" title="HTTP status breakdown">' +
+          '<div class="stack-seg" style="width:' + pct(bs['2xx'] || 0, totalR) + '%;background:var(--good)"></div>' +
+          '<div class="stack-seg" style="width:' + pct(bs['3xx'] || 0, totalR) + '%;background:#38bdf8"></div>' +
+          '<div class="stack-seg" style="width:' + pct(bs['4xx'] || 0, totalR) + '%;background:var(--warn)"></div>' +
+          '<div class="stack-seg" style="width:' + pct(bs['5xx'] || 0, totalR) + '%;background:var(--bad)"></div>' +
+        '</div>' +
+        '<div class="sub" style="font-size:11px;margin-top:4px">2xx: <b>' + (bs['2xx'] || 0) + '</b> · 3xx: <b>' + (bs['3xx'] || 0) + '</b> · 4xx: <b>' + (bs['4xx'] || 0) + '</b> · 5xx: <b>' + (bs['5xx'] || 0) + '</b></div>';
       if ((rm.topRoutes || []).length) {
-        ampHtml += '<table class="kv-table"><thead><tr><th>Top Route (since boot)</th><th>Hits</th><th>Err</th><th>Avg</th></tr></thead><tbody>' +
+        ampHtml += '<table class="kv-table"><thead><tr><th>Top Route</th><th>Hits</th><th>Err</th><th>Avg</th></tr></thead><tbody>' +
           rm.topRoutes.slice(0, 6).map(function (r) {
             return '<tr><td>' + escS(r.route) + '</td><td>' + r.hits + '</td><td>' + r.errors + '</td><td>' + r.avgMs + ' ms</td></tr>';
           }).join('') + '</tbody></table>';
       }
     } else {
-      ampHtml += '<div class="sub" style="margin-top:8px">Serving host: <b>' + escS(d.runtime.host) + '</b> (' + escS(d.runtime.env) + '). In-memory route hits show automatically when viewing from AWS Amplify.</div>';
+      ampHtml += '<div class="sub" style="margin-top:8px">Serving host: <b>' + escS(d.runtime.host) + '</b> (' + escS(d.runtime.env) + '). Container metrics show live when viewing from AWS Amplify.</div>';
     }
     ampHtml += '<div class="pill-row"><a class="btn" href="' + escS((d.links && d.links.amplifyProd) || '#') + '" target="_blank" rel="noopener">pmppc ↗</a>' +
       '<a class="btn" href="' + escS((d.links && d.links.amplifyDev) || '#') + '" target="_blank" rel="noopener">pmppc-dev ↗</a>' +
       '<a class="btn" href="' + escS(amp.billingUrl || 'https://settings.aws.amazon.com/billing') + '" target="_blank" rel="noopener">Spend Limit ↗</a></div>';
     document.getElementById('stAmplify').innerHTML = ampHtml;
 
-    var uHtml = '<div class="sub">Open access: <b>' + (users.openAccess ? 'ON' : 'OFF') + '</b> · Admins: <b>' + (users.primaryAdmins || 0) + '</b> primary + <b>' + (users.promotedAdmins || 0) + '</b> promoted · Dev access: <b>' + (users.devAccess || 0) + '</b></div>' +
-      '<div class="sub" style="margin-top:4px">Approved: <b>' + (users.approved || 0) + '</b> · Pending: <b>' + (users.pending || 0) + '</b> · Blocked: <b>' + (users.blocked || 0) + '</b> · Active 24h/7d: <b>' + (users.active24h || 0) + ' / ' + (users.active7d || 0) + '</b></div>';
+    var uHtml = '<div class="sub">Active 24h / 7d: <b>' + (users.active24h || 0) + ' / ' + (users.active7d || 0) + '</b> · Admins: <b>' + (users.primaryAdmins || 0) + '+' + (users.promotedAdmins || 0) + '</b> · Dev access: <b>' + (users.devAccess || 0) + '</b></div>';
     if ((users.recentLogins || []).length) {
       uHtml += '<table class="kv-table"><thead><tr><th>Recent Sign-In</th><th>Role</th><th>When</th></tr></thead><tbody>' +
         users.recentLogins.map(function (u) {
@@ -1484,23 +1682,16 @@ refresh();
       '<a class="btn" href="' + escS(lk.vercelUsage || '#') + '" target="_blank" rel="noopener">Vercel Usage ↗</a>' +
       '<a class="btn" href="' + escS(lk.cloudflare || '#') + '" target="_blank" rel="noopener">Cloudflare ↗</a>' +
       '<a class="btn" href="' + escS(lk.googleOAuth || '#') + '" target="_blank" rel="noopener">Google OAuth ↗</a>';
-
-    var checks = d.configChecks || [];
-    document.getElementById('toolsEnvChecks').innerHTML = checks.length
-      ? '<table class="kv-table"><thead><tr><th>Variable</th><th>Group</th><th>Type</th><th>Status</th></tr></thead><tbody>' +
-        checks.map(function (c) {
-          var badge = c.set ? '<span class="ep-code up">SET</span>' : (c.required ? '<span class="ep-code down">MISSING</span>' : '<span class="ep-code">OPTIONAL</span>');
-          return '<tr><td><code>' + escS(c.key) + '</code></td><td>' + escS(c.group) + '</td><td>' + (c.required ? 'Required' : 'Optional') + '</td><td>' + badge + '</td></tr>';
-        }).join('') + '</tbody></table>'
-      : '<div class="sub">No diagnostics returned.</div>';
+    renderEnvChecks();
 
     var sheets = (st.kv && st.kv.items) || [];
     document.getElementById('toolsSheets').innerHTML = sheets.length
       ? '<table class="kv-table"><thead><tr><th>Snapshot Key</th><th>Size</th><th>Last Synced</th></tr></thead><tbody>' +
-        sheets.map(function (s) {
-          return '<tr><td>' + escS(s.key) + '</td><td>' + fmtBytes(s.size) + '</td><td>' + escS(fmtAge(s.updatedAt)) + '</td></tr>';
-        }).join('') + '</tbody></table>'
+        sheets.map(function (s) { return '<tr><td>' + escS(s.key) + '</td><td>' + fmtBytes(s.size) + '</td><td>' + escS(fmtAge(s.updatedAt)) + '</td></tr>'; }).join('') + '</tbody></table>'
       : '<div class="sub">No KV sheet snapshots found.</div>';
+
+    var rawEl = document.getElementById('toolsRawJson');
+    if (rawEl) rawEl.textContent = JSON.stringify(d, null, 2);
   }
 
   async function loadStats(force) {
@@ -1525,35 +1716,72 @@ refresh();
     }
   }
 
+  try {
+    if (localStorage.getItem('adminStatsCompact') === '1') {
+      panelStats.classList.add('compact-stats');
+      panelTools.classList.add('compact-stats');
+      document.getElementById('statsCompactBtn').textContent = 'Comfortable';
+    }
+  } catch (e) {}
+
   btnUsers.addEventListener('click', function () { setTab('users', true); });
   btnStats.addEventListener('click', function () { setTab('stats', true); });
   btnTools.addEventListener('click', function () { setTab('tools', true); });
   document.getElementById('statsRefreshBtn').addEventListener('click', function () { loadStats(true); });
   document.getElementById('statsPauseBtn').addEventListener('click', function () {
-    paused = !paused;
-    this.textContent = paused ? 'Resume' : 'Pause';
-    updateCountdown();
+    paused = !paused; this.textContent = paused ? 'Resume' : 'Pause'; updateCountdown();
+  });
+  document.getElementById('statsCompactBtn').addEventListener('click', function () {
+    var on = panelStats.classList.toggle('compact-stats');
+    panelTools.classList.toggle('compact-stats', on);
+    this.textContent = on ? 'Comfortable' : 'Compact';
+    try { localStorage.setItem('adminStatsCompact', on ? '1' : '0'); } catch (e) {}
   });
   document.getElementById('statsIntervalSel').addEventListener('change', function () {
-    intervalSec = Math.max(3, Number(this.value) || 5);
-    countdown = intervalSec;
-    updateCountdown();
+    intervalSec = Math.max(2, Number(this.value) || 5); countdown = intervalSec; updateCountdown();
   });
+  document.getElementById('envFilterPills').querySelectorAll('.filter-pill').forEach(function (p) {
+    p.addEventListener('click', function () {
+      document.getElementById('envFilterPills').querySelectorAll('.filter-pill').forEach(function (x) { x.classList.remove('on'); });
+      this.classList.add('on');
+      envFilter = this.getAttribute('data-f') || 'all';
+      renderEnvChecks();
+    });
+  });
+
   document.getElementById('btnExportRegistry').addEventListener('click', async function () {
     var msg = document.getElementById('toolsActionMsg');
-    msg.textContent = 'Preparing backup…';
+    msg.textContent = 'Preparing JSON backup…';
     try {
       var res = await fetch('/api/admin/users', { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       var data = await res.json();
-      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
       a.download = 'dashboard-one-acl-backup-' + new Date().toISOString().slice(0, 10) + '.json';
       document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-      msg.textContent = 'Backup downloaded.';
+      msg.textContent = 'JSON backup downloaded.';
     } catch (e) { msg.textContent = 'Export failed: ' + e.message; }
+  });
+  document.getElementById('btnExportUsersCsv').addEventListener('click', async function () {
+    var msg = document.getElementById('toolsActionMsg');
+    msg.textContent = 'Preparing CSV…';
+    try {
+      var res = await fetch('/api/admin/users', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      var data = await res.json();
+      var csvEsc = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+      var lines = ['Email,Name,Status,Role,DevAccess,AllPages,LastLogin,Pages'];
+      Object.entries(data.users || {}).forEach(function (pair) {
+        var email = pair[0], u = pair[1] || {};
+        lines.push([email, u.name || '', u.status || '', u.role || 'user', !!u.devAccess, !!u.allPages, u.lastLogin || '', (u.pages || []).join(';')].map(csvEsc).join(','));
+      });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'dashboard-one-users-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      msg.textContent = 'Users CSV downloaded (' + (lines.length - 1) + ' rows).';
+    } catch (e) { msg.textContent = 'CSV export failed: ' + e.message; }
   });
   document.getElementById('btnReloadRegistry').addEventListener('click', async function () {
     var msg = document.getElementById('toolsActionMsg');
@@ -1561,26 +1789,64 @@ refresh();
     try { await refresh(); msg.textContent = 'Users registry reloaded.'; }
     catch (e) { msg.textContent = 'Reload failed: ' + e.message; }
   });
+  document.getElementById('btnResetCharts').addEventListener('click', function () {
+    historyByEp = {};
+    document.getElementById('toolsActionMsg').textContent = 'Sparkline history cleared.';
+    loadStats(true);
+  });
   document.getElementById('btnCopyConfigReport').addEventListener('click', async function () {
     var msg = document.getElementById('toolsActionMsg');
     if (!lastData) { msg.textContent = 'Open stats first to load diagnostics.'; return; }
     var report = {
-      generatedAt: lastData.generatedAt,
-      runtime: lastData.runtime,
+      generatedAt: lastData.generatedAt, runtime: lastData.runtime,
       endpoints: (lastData.endpoints || []).map(function (e) { return { label: e.label, status: e.status, latencyMs: e.latencyMs, up: e.up }; }),
       configChecks: lastData.configChecks,
       users: { total: lastData.users && lastData.users.total, approved: lastData.users && lastData.users.approved, pending: lastData.users && lastData.users.pending, openAccess: lastData.users && lastData.users.openAccess },
     };
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(report, null, 2));
-      msg.textContent = 'Diagnostics copied (no secret values included).';
-    } catch (e) { msg.textContent = 'Clipboard blocked by browser.'; }
+    try { await navigator.clipboard.writeText(JSON.stringify(report, null, 2)); msg.textContent = 'Diagnostics copied (zero secrets).'; }
+    catch (e) { msg.textContent = 'Clipboard blocked by browser.'; }
+  });
+  document.getElementById('btnCopyRawJson').addEventListener('click', async function () {
+    if (!lastData) return;
+    try { await navigator.clipboard.writeText(JSON.stringify(lastData, null, 2)); document.getElementById('toolsActionMsg').textContent = 'Raw stats JSON copied.'; } catch (e) {}
+  });
+  document.getElementById('btnRunSmoke').addEventListener('click', async function () {
+    var out = document.getElementById('toolsSmokeOut');
+    var tests = [
+      ['/', [200]],
+      ['/public/css/theme.css', [200]],
+      ['/api/auth/me', [200]],
+      ['/api/admin/users', [200]],
+      ['/api/admin/stats?force=1', [200]],
+      ['/api/rake-config', [200]],
+      ['/api/freight-rates', [200]],
+    ];
+    out.innerHTML = '<div class="sub">Running ' + tests.length + ' checks…</div>';
+    var results = await Promise.all(tests.map(async function (t) {
+      var s = Date.now();
+      try {
+        var r = await fetch(t[0], { cache: 'no-store' });
+        return { path: t[0], status: r.status, ms: Date.now() - s, ok: t[1].indexOf(r.status) >= 0 };
+      } catch (e) { return { path: t[0], status: 0, ms: Date.now() - s, ok: false, err: e.message }; }
+    }));
+    out.innerHTML = '<table class="kv-table"><thead><tr><th>Endpoint</th><th>Status</th><th>Latency</th><th>Result</th></tr></thead><tbody>' +
+      results.map(function (r) {
+        return '<tr><td><code>' + escS(r.path) + '</code></td><td>' + (r.status || 'ERR') + '</td><td>' + r.ms + ' ms</td><td><span class="ep-code ' + (r.ok ? 'up' : 'down') + '">' + (r.ok ? 'PASS' : 'FAIL') + '</span></td></tr>';
+      }).join('') + '</tbody></table>';
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = (e.key || '').toLowerCase();
+    if (k === '1') setTab('users', true);
+    else if (k === '2') setTab('stats', true);
+    else if (k === '3') setTab('tools', true);
+    else if (k === 'r' && (activeTab === 'stats' || activeTab === 'tools')) loadStats(true);
+    else if (k === 'p' && activeTab === 'stats') { paused = !paused; document.getElementById('statsPauseBtn').textContent = paused ? 'Resume' : 'Pause'; updateCountdown(); }
   });
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && activeTab === 'stats' && !paused) {
-      countdown = Math.min(countdown, 2);
-      updateCountdown();
-    }
+    if (document.visibilityState === 'visible' && activeTab === 'stats' && !paused) { countdown = Math.min(countdown, 2); updateCountdown(); }
   });
   var h = window.location.hash;
   if (h === '#stats') setTab('stats', false);
