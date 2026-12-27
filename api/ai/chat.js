@@ -1,12 +1,17 @@
 import { verifySession, readCookie } from '../_session.js';
 import { resolveAccess } from '../_acl.js';
 import { get, put } from '../_blob.js';
+import { fetchWithSheetsAuth } from '../_sheets-sa.js';
 import { jsonResponse as reply, sameOrigin } from '../_http.js';
 
 export const config = { runtime: 'edge' };
 
 const NVIDIA_ENDPOINT = 'https://integrate.api.nvidia.com/v1/chat/completions';
 const VISION_MODEL_ID = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
+const PLAN_UID_SHEET_ID = '1opi_f7IHAX3NPBT6C7vUxW7JMnGQIVaYTk81047j0lo';
+const PLAN_UID_TAB = 'Sheet1';
+const SHEETS_RO = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+const USAGE_KEY = 'ai-chat/_usage.json';
 
 const MODEL_POOL = [
   { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B', desc: 'Fast & sharp default' },
@@ -25,7 +30,7 @@ const MAX_THREADS = 25;
 const MAX_SAVED_MSGS_PER_THREAD = 36;
 const MAX_CHARS = 8000;
 const MAX_PAGE_CTX_CHARS = 5200;
-const MAX_DATA_CTX_CHARS = 4800;
+const MAX_DATA_CTX_CHARS = 6400;
 const MAX_MEDIA_PER_MSG = 3;
 const MAX_FULL_DATA_URL_LEN = 1_400_000;
 const MAX_THUMB_LEN = 36_000;
@@ -73,7 +78,7 @@ function shortLabel(id) {
 
 const TOOL_CATALOG = [
   { page: 'SMS-Heat-Planner.html', name: 'SMS Heat Planner', desc: 'Daily & monthly SMS heat planning and balance heat tracking' },
-  { page: 'Rake-Planner.html', name: 'Rake Planner', desc: 'Rail rake planning, freight rates, station geocoding & dispatch map' },
+  { page: 'Rake-Planner.html', name: 'Rake Planner', desc: 'Rail rake planning, actual plan (Plan UID Bot sheet), freight rates & dispatch map' },
   { page: 'PM-Yard.html', name: 'PM Yard', desc: 'Plate Mill yard inventory, slab/plate locations & ageing' },
   { page: 'Plate-Tagging-Tool.html', name: 'Plate Tagging Tool', desc: 'Tagging and matching rolled plates to orders' },
   { page: 'Thickness-Tolerance.html', name: 'Thickness Tolerance', desc: 'Thickness tolerance standards & calculations' },
@@ -89,9 +94,8 @@ const TOOL_CATALOG = [
 const SYSTEM_PROMPT = [
   'You are the Dashboard One AI Assistant for Jindal Steel Angul — Plate Mill PPC.',
   'Be concise, accurate, and practical. Use short bullet points, code blocks, or compact tables when helpful.',
-  'You can read live snapshots from the currently open dashboard page and authorized Dashboard One datasets provided below in [DASHBOARD CONTEXT].',
-  'When [DASHBOARD CONTEXT] is provided, ground your answers strictly in those numbers and rows and clearly note if a detail is not in the provided snapshot (snapshots are sampled/summarized).',
-  'Never invent live plant figures not present in [DASHBOARD CONTEXT].',
+  'You can read live snapshots from the currently open dashboard page, the live Rake Planner actual plan (Plan UID Bot joined with EBTP), and authorized Dashboard One datasets provided below in [DASHBOARD CONTEXT].',
+  'When [DASHBOARD CONTEXT] is provided, ground your answers strictly in those exact numbers, modes, customers, and rows. Never invent plant figures not present in [DASHBOARD CONTEXT].',
 ].join(' ');
 
 const rateBuckets = new Map();
@@ -113,7 +117,6 @@ function checkRateLimit(email) {
   return { allowed: true, remaining: RATE_LIMIT - hits.length };
 }
 
-// ── ACL helper ──
 function canAccessPage(access, page) {
   if (!access) return false;
   if (access.admin) return true;
@@ -122,10 +125,10 @@ function canAccessPage(access, page) {
   return Array.isArray(access.user?.pages) && access.user.pages.includes(page);
 }
 
-// ── Server-side Dashboard Snapshot Cache (60s TTL, zero extra infra) ──
+// ── Server-side Dashboard Snapshot Cache (60s TTL) ──
 const snapshotCache = new Map();
 
-function parseCsvRows(text, maxRows = 5000) {
+function parseCsvRows(text, maxRows = 6000) {
   const rows = [];
   let row = [];
   let cur = '';
@@ -163,7 +166,6 @@ function summarizeTable(label, rows, queryTerms) {
   const colLimit = Math.min(headers.length, 16);
   const hdr = headers.slice(0, colLimit);
 
-  // Numeric totals for likely quantity/weight/tonnage columns
   const numCols = [];
   for (let c = 0; c < colLimit; c++) {
     const name = hdr[c];
@@ -180,7 +182,6 @@ function summarizeTable(label, rows, queryTerms) {
     }
   }
 
-  // Top categorical distributions (up to 2 informative columns)
   const catNotes = [];
   for (let c = 0; c < colLimit && catNotes.length < 2; c++) {
     const name = hdr[c];
@@ -197,7 +198,6 @@ function summarizeTable(label, rows, queryTerms) {
     }
   }
 
-  // Keyword-matching rows first, else sample top rows
   let matched = [];
   if (queryTerms.length) {
     for (let r = 0; r < data.length && matched.length < 8; r++) {
@@ -228,19 +228,165 @@ async function loadBlobRows(path, kind) {
     const j = JSON.parse(text);
     rows = Array.isArray(j?.values) ? j.values : (Array.isArray(j) ? j : null);
   } else {
-    rows = parseCsvRows(text, 4000);
+    rows = parseCsvRows(text, 6000);
   }
   snapshotCache.set(path, { at: Date.now(), rows });
   return rows;
 }
 
+async function loadPlanUidModes() {
+  const key = 'sheets/plan-uid-live';
+  const cached = snapshotCache.get(key);
+  if (cached && Date.now() - cached.at < SNAPSHOT_TTL_MS) return cached.rows;
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${PLAN_UID_SHEET_ID}/values/${PLAN_UID_TAB}!A:B?valueRenderOption=FORMATTED_VALUE`;
+  const res = await fetchWithSheetsAuth(SHEETS_RO, url, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`Plan UID sheet HTTP ${res.status}`);
+  const data = await res.json();
+  const rows = (data.values || []).slice(1);
+  const modes = new Map();
+  for (const [uid, mode] of rows) {
+    const u = String(uid ?? '').trim();
+    const m = String(mode ?? '').trim();
+    if (u && m) modes.set(u, m);
+  }
+  snapshotCache.set(key, { at: Date.now(), rows: modes });
+  return modes;
+}
+
+function findCol(headers, patterns) {
+  for (const p of patterns) {
+    const idx = headers.findIndex((h) => p.test(h));
+    if (idx !== -1) return idx;
+  }
+  return -1;
+}
+
+async function buildRakePlanContext(queryTerms) {
+  const [modes, ebtpRows] = await Promise.all([
+    loadPlanUidModes(),
+    loadBlobRows('sheets/ebtp.csv', 'csv').catch(() => null),
+  ]);
+  if (!modes || !modes.size) {
+    return '### Rake Planner — Actual Plan (Plan UID Bot)\nNo active rake assignments found in the Plan UID Bot sheet.';
+  }
+
+  const byMode = new Map();
+  const ensure = (m) => {
+    if (!byMode.has(m)) byMode.set(m, { mode: m, uids: 0, matched: 0, mt: 0, customers: new Map(), dests: new Map(), grades: new Map() });
+    return byMode.get(m);
+  };
+
+  let matchedCount = 0;
+  let totalMt = 0;
+  const matchedDetails = [];
+
+  if (ebtpRows && ebtpRows.length >= 2) {
+    const hdr = ebtpRows[0].map((h) => String(h ?? '').trim());
+    const iUid = findCol(hdr, [/^uid$/i, /\buid\b/i]);
+    const iCust = findCol(hdr, [/sold\s*to\s*party\s*name/i, /customer|party/i]);
+    const iWt = findCol(hdr, [/pending.*(?:wt|qty|mt|bal)/i, /bal.*(?:wt|qty|mt)/i, /open.*qty/i, /order.*qty/i, /(?:wt|weight|mt|qty|ton)/i]);
+    const iDest = findCol(hdr, [/ship\s*to\s*city|siding|city|dest|location/i]);
+    const iState = findCol(hdr, [/^state$/i, /region/i]);
+    const iGrade = findCol(hdr, [/^internal\s*grade$/i, /\bgrade\b/i]);
+    const iThick = findCol(hdr, [/thick/i]);
+
+    const seenUids = new Set();
+    if (iUid !== -1) {
+      for (let r = 1; r < ebtpRows.length; r++) {
+        const row = ebtpRows[r];
+        const uid = String(row[iUid] ?? '').trim();
+        const mode = modes.get(uid);
+        if (!mode) continue;
+        seenUids.add(uid);
+        matchedCount++;
+        const g = ensure(mode);
+        g.matched++;
+        const rawWt = iWt !== -1 ? String(row[iWt] ?? '').replace(/,/g, '').trim() : '';
+        const wt = Number(rawWt);
+        if (Number.isFinite(wt) && wt > 0) { g.mt += wt; totalMt += wt; }
+        const cust = iCust !== -1 ? String(row[iCust] ?? '').trim() : '';
+        const dest = (iDest !== -1 ? String(row[iDest] ?? '').trim() : '') || (iState !== -1 ? String(row[iState] ?? '').trim() : '');
+        const grade = iGrade !== -1 ? String(row[iGrade] ?? '').trim() : '';
+        if (cust) g.customers.set(cust, (g.customers.get(cust) || 0) + 1);
+        if (dest) g.dests.set(dest, (g.dests.get(dest) || 0) + 1);
+        if (grade) g.grades.set(grade, (g.grades.get(grade) || 0) + 1);
+
+        if (queryTerms.length && matchedDetails.length < 10) {
+          const hay = `${mode} ${uid} ${cust} ${dest} ${grade}`.toLowerCase();
+          if (queryTerms.some((t) => hay.includes(t))) {
+            matchedDetails.push(`${mode} | UID:${uid} | ${cust || '-'} | ${dest || '-'} | ${grade || '-'}${iThick !== -1 && row[iThick] ? ` | ${row[iThick]}mm` : ''}${Number.isFinite(wt) && wt > 0 ? ` | ${wt.toFixed(1)}` : ''}`);
+          }
+        }
+      }
+    }
+    for (const [uid, mode] of modes) {
+      const g = ensure(mode);
+      g.uids++;
+    }
+    const staleCount = Math.max(0, modes.size - seenUids.size);
+    const sorted = [...byMode.values()].sort((a, b) => (b.mt - a.mt) || (b.uids - a.uids));
+    const lines = sorted.slice(0, 25).map((g) => {
+      const topCust = [...g.customers.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, n]) => `${k}(${n})`).join(', ');
+      const topDest = [...g.dests.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k).join(', ');
+      const topGr = [...g.grades.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k).join(', ');
+      const wtLabel = g.mt > 0 ? `${g.mt.toFixed(1)} (${hdr[iWt] || 'qty'})` : 'n/a';
+      return `- ${g.mode}: ${g.uids} UIDs (${g.matched} open in EBTP) | ${wtLabel}${topCust ? ` | Cust: ${topCust}` : ''}${topDest ? ` | Dest: ${topDest}` : ''}${topGr ? ` | Grade: ${topGr}` : ''}`;
+    });
+    return [
+      `### Rake Planner — Live Actual Plan (Plan UID Bot × EBTP)`,
+      `Total assigned UIDs: ${modes.size} across ${sorted.length} mode(s)/rake(s) | Matched open in EBTP: ${matchedCount} | Unmatched/closed: ${staleCount}${totalMt > 0 ? ` | Sum(${hdr[iWt] || 'weight'}): ${totalMt.toFixed(1)}` : ''}`,
+      `Breakdown by MODE (sorted by tonnage/UIDs):\n${lines.join('\n')}`,
+      ...(sorted.length > 25 ? [`...plus ${sorted.length - 25} more mode(s).`] : []),
+      ...(matchedDetails.length ? [`Matching assigned orders:\n${matchedDetails.join('\n')}`] : []),
+    ].join('\n');
+  }
+
+  for (const [, mode] of modes) ensure(mode).uids++;
+  const sorted = [...byMode.values()].sort((a, b) => b.uids - a.uids);
+  return [
+    `### Rake Planner — Live Actual Plan (Plan UID Bot sheet only; EBTP snapshot unavailable)`,
+    `Total assigned UIDs: ${modes.size} across ${sorted.length} mode(s)/rake(s)`,
+    sorted.slice(0, 25).map((g) => `- ${g.mode}: ${g.uids} UIDs`).join('\n'),
+  ].join('\n');
+}
+
 async function buildDashboardDataContext(userText, access) {
   const q = String(userText || '').toLowerCase();
-  const stop = new Set(['what', 'show', 'give', 'tell', 'from', 'with', 'this', 'that', 'have', 'does', 'about', 'many', 'much', 'much', 'list', 'find', 'page', 'dashboard', 'data', 'total', 'count', 'summary', 'please', 'help', 'check', 'read', 'the', 'and', 'for', 'are', 'how']);
+  const stop = new Set(['what', 'show', 'give', 'tell', 'from', 'with', 'this', 'that', 'have', 'does', 'about', 'many', 'much', 'list', 'find', 'page', 'dashboard', 'data', 'total', 'count', 'summary', 'please', 'help', 'check', 'read', 'the', 'and', 'for', 'are', 'how', 'actual', 'plan', 'planned', 'rakes', 'rake', 'have', 'our']);
   const terms = [...new Set(q.split(/[^a-z0-9./-]+/).filter((t) => t.length >= 3 && !stop.has(t)))].slice(0, 6);
 
-  const wanted = [];
+  const sections = [];
+  const sources = [];
+  const tasks = [];
+
   const askAll = /(all\s+data|all\s+dash|overview|across\s+dashboard|every\s+page|everything\s+in|whole\s+dashboard|plant\s+summary)/i.test(q);
+  const askRakePlan = askAll || /(rake|actual\s+plan|plan\s+uid|siding|rail|wagon|mode\s*2|planned)/i.test(q);
+  const askFreight = /(freight|ratelist|rate\s+list|workbook|tariff)/i.test(q);
+
+  if (askRakePlan && canAccessPage(access, 'Rake-Planner.html')) {
+    tasks.push((async () => {
+      try {
+        sections.push(await buildRakePlanContext(terms));
+        sources.push('Rake Plan (Live)');
+      } catch (e) {
+        sections.push(`### Rake Planner — Actual Plan\nCould not read live Plan UID Bot sheet (${String(e?.message || 'error').slice(0, 80)}).`);
+      }
+    })());
+  }
+
+  if (askFreight && canAccessPage(access, 'Rake-Planner.html')) {
+    tasks.push((async () => {
+      try {
+        const res = await get('freight/index.json', { fresh: false });
+        if (!res) { sections.push('### Rail Freight Ratelist\nNo freight workbook uploaded yet in Rake Planner.'); return; }
+        const j = JSON.parse(await new Response(res.body).text());
+        sections.push(`### Rail Freight Ratelist\nActive: ${j?.active || 'none'} · Versions: ${Array.isArray(j?.versions) ? j.versions.length : 0}`);
+        sources.push('Freight Ratelist');
+      } catch { /* skip */ }
+    })());
+  }
+
+  const wanted = [];
   if (askAll || /(zstk|dispatch|stock|plate\s+stock|ready\s+plate|pending\s+plate|yard|order|customer|party|grade)/i.test(q)) {
     wanted.push({ key: 'sheets/zstk.json', kind: 'json', label: 'ZSTK Plate Stock', pages: ['Order-Status-Report.html', 'PM-Yard.html', 'Plate-Tracker.html', 'Rake-Planner.html', 'Truck-Dashboard.html'] });
   }
@@ -253,45 +399,163 @@ async function buildDashboardDataContext(userText, access) {
   if (askAll || /(ebtp|btp|btr|orderbook|order\s+status|tph|studio)/i.test(q)) {
     wanted.push({ key: 'sheets/ebtp.csv', kind: 'csv', label: 'EBTP / Orderbook', pages: ['Auto-BTP.html', 'Order-Status-Report.html', 'Plate-Mill-Orderbook-Studio.html'] });
   }
-  if (askAll || /(rake|freight|rail|siding|wagon|railway)/i.test(q)) {
-    if (canAccessPage(access, 'Rake-Planner.html')) {
-      wanted.push({ key: 'freight/index.json', kind: 'meta', label: 'Rake Freight Index' });
-    }
+
+  for (const w of wanted.filter((x) => x.pages.some((p) => canAccessPage(access, p))).slice(0, 2)) {
+    tasks.push((async () => {
+      try {
+        const rows = await loadBlobRows(w.key, w.kind);
+        if (rows && rows.length) {
+          sections.push(summarizeTable(w.label, rows, terms));
+          sources.push(w.label);
+        }
+      } catch { /* skip */ }
+    })());
   }
 
-  const sections = [];
-  const sources = [];
+  await Promise.all(tasks);
 
-  if (/(tool|page|dashboard|menu|feature|what\s+can\s+you|access|available)/i.test(q) || !wanted.length) {
+  if (/(tool|page|dashboard|menu|feature|what\s+can\s+you|access|available)/i.test(q) || (!sections.length && !askRakePlan)) {
     const allowed = TOOL_CATALOG.filter((t) => canAccessPage(access, t.page));
     if (allowed.length) {
       sections.push(`### Available Dashboard One Pages (${allowed.length})\n` + allowed.map((t) => `- ${t.name} (${t.page}): ${t.desc}`).join('\n'));
     }
   }
 
-  const tasks = wanted.filter((w) => !w.pages || w.pages.some((p) => canAccessPage(access, p))).slice(0, 3);
-  await Promise.all(tasks.map(async (w) => {
-    try {
-      if (w.kind === 'meta') {
-        const res = await get(w.key, { fresh: false });
-        if (!res) { sections.push(`### ${w.label}\nNo freight workbook uploaded yet.`); return; }
-        const j = JSON.parse(await new Response(res.body).text());
-        sections.push(`### ${w.label}\nActive: ${j?.active || 'none'} · Versions: ${Array.isArray(j?.versions) ? j.versions.length : 0}`);
-        sources.push(w.label);
-        return;
-      }
-      const rows = await loadBlobRows(w.key, w.kind);
-      if (rows && rows.length) {
-        sections.push(summarizeTable(w.label, rows, terms));
-        sources.push(w.label);
-      }
-    } catch {
-      // Skip unreadable snapshot silently
-    }
-  }));
+  return { text: sections.join('\n\n').slice(0, MAX_DATA_CTX_CHARS), sources };
+}
 
-  const text = sections.join('\n\n').slice(0, MAX_DATA_CTX_CHARS);
-  return { text, sources };
+// ── Durable AI Usage Telemetry in Cloudflare D1 (ai-chat/_usage.json) ──
+async function recordAiUsage(ev) {
+  try {
+    let db = null;
+    try {
+      const res = await get(USAGE_KEY, { fresh: true });
+      if (res) db = JSON.parse(await new Response(res.body).text());
+    } catch { /* start fresh */ }
+    if (!db || typeof db !== 'object') {
+      db = { v: 1, totals: {}, users: {}, sessions: {}, models: {}, daily: {}, recent: [] };
+    }
+    db.totals = db.totals || {};
+    db.users = db.users || {};
+    db.sessions = db.sessions || {};
+    db.models = db.models || {};
+    db.daily = db.daily || {};
+    db.recent = Array.isArray(db.recent) ? db.recent : [];
+
+    const email = String(ev.email || 'unknown').toLowerCase();
+    const tid = String(ev.threadId || 'unknown').slice(0, 40);
+    const model = String(ev.model || 'unknown').slice(0, 64);
+    const modelLabel = String(ev.modelLabel || model).slice(0, 48);
+    const day = new Date(ev.ts).toISOString().slice(0, 10);
+    const pTok = Number(ev.promptTokens) || 0;
+    const cTok = Number(ev.completionTokens) || 0;
+    const tTok = Number(ev.totalTokens) || (pTok + cTok);
+    const lat = Number(ev.latencyMs) || 0;
+    const ok = Boolean(ev.ok);
+    const vis = ev.visionUsed ? 1 : 0;
+    const files = Number(ev.fileCount) || 0;
+    const dash = ev.sources?.length ? 1 : 0;
+    const fb = ev.fallbackUsed ? 1 : 0;
+
+    // Global totals
+    const T = db.totals;
+    T.requests = (T.requests || 0) + 1;
+    if (!ok) T.errors = (T.errors || 0) + 1;
+    T.promptTokens = (T.promptTokens || 0) + pTok;
+    T.completionTokens = (T.completionTokens || 0) + cTok;
+    T.totalTokens = (T.totalTokens || 0) + tTok;
+    T.visionRequests = (T.visionRequests || 0) + vis;
+    T.fileAttachments = (T.fileAttachments || 0) + files;
+    T.dashboardReads = (T.dashboardReads || 0) + dash;
+    T.fallbacks = (T.fallbacks || 0) + fb;
+    T.totalLatencyMs = (T.totalLatencyMs || 0) + lat;
+    T.updatedAt = ev.ts;
+
+    // User-wise rollup
+    const U = db.users[email] || {
+      requests: 0, errors: 0, promptTokens: 0, completionTokens: 0, totalTokens: 0,
+      visionCount: 0, fileCount: 0, dashboardReads: 0, fallbacks: 0, totalLatencyMs: 0,
+      models: {}, sources: {}, sessionIds: [], lastActive: 0,
+    };
+    U.requests += 1;
+    if (!ok) U.errors += 1;
+    U.promptTokens += pTok;
+    U.completionTokens += cTok;
+    U.totalTokens += tTok;
+    U.visionCount += vis;
+    U.fileCount += files;
+    U.dashboardReads += dash;
+    U.fallbacks += fb;
+    U.totalLatencyMs += lat;
+    U.lastActive = ev.ts;
+    U.models[modelLabel] = (U.models[modelLabel] || 0) + 1;
+    for (const s of (ev.sources || []).slice(0, 4)) U.sources[s] = (U.sources[s] || 0) + 1;
+    if (Array.isArray(U.sessionIds) && !U.sessionIds.includes(tid)) {
+      U.sessionIds.push(tid);
+      if (U.sessionIds.length > 60) U.sessionIds = U.sessionIds.slice(-60);
+    }
+    db.users[email] = U;
+
+    // Session-wise rollup (keep most recent 80 sessions)
+    const S = db.sessions[tid] || {
+      sessionId: tid, email, title: String(ev.threadTitle || 'Chat').slice(0, 56),
+      startedAt: ev.ts, lastActive: ev.ts, turns: 0, errors: 0, totalTokens: 0,
+      totalLatencyMs: 0, visionTurns: 0, dashboardReads: 0, models: {}, sources: [], lastStatus: 'OK',
+    };
+    S.email = email;
+    if (ev.threadTitle) S.title = String(ev.threadTitle).slice(0, 56);
+    S.lastActive = ev.ts;
+    S.turns += 1;
+    if (!ok) S.errors += 1;
+    S.totalTokens += tTok;
+    S.totalLatencyMs += lat;
+    S.visionTurns += vis;
+    S.dashboardReads += dash;
+    S.models[modelLabel] = (S.models[modelLabel] || 0) + 1;
+    for (const s of (ev.sources || []).slice(0, 5)) if (!S.sources.includes(s)) S.sources.push(s);
+    S.lastStatus = ok ? 'OK' : 'ERR';
+    db.sessions[tid] = S;
+    const sKeys = Object.keys(db.sessions);
+    if (sKeys.length > 80) {
+      sKeys.sort((a, b) => (db.sessions[a].lastActive || 0) - (db.sessions[b].lastActive || 0))
+        .slice(0, sKeys.length - 80)
+        .forEach((k) => delete db.sessions[k]);
+    }
+
+    // Model-wise rollup
+    const M = db.models[model] || { label: modelLabel, requests: 0, errors: 0, totalTokens: 0, totalLatencyMs: 0, fallbacks: 0, lastUsed: 0 };
+    M.label = modelLabel;
+    M.requests += 1;
+    if (!ok) M.errors += 1;
+    M.totalTokens += tTok;
+    M.totalLatencyMs += lat;
+    M.fallbacks += fb;
+    M.lastUsed = ev.ts;
+    db.models[model] = M;
+
+    // Daily rollup (last 14 days)
+    const D = db.daily[day] || { requests: 0, errors: 0, tokens: 0, users: [] };
+    D.requests += 1;
+    if (!ok) D.errors += 1;
+    D.tokens += tTok;
+    if (!D.users.includes(email) && D.users.length < 200) D.users.push(email);
+    db.daily[day] = D;
+    const dKeys = Object.keys(db.daily).sort();
+    if (dKeys.length > 14) dKeys.slice(0, dKeys.length - 14).forEach((k) => delete db.daily[k]);
+
+    // Recent ring buffer (last 100 events)
+    db.recent.unshift({
+      ts: ev.ts, email, threadId: tid, modelLabel, ok, fallbackUsed: Boolean(fb),
+      visionUsed: Boolean(vis), fileCount: files, sources: (ev.sources || []).slice(0, 4),
+      latencyMs: lat, promptTokens: pTok, completionTokens: cTok, totalTokens: tTok,
+      error: ok ? '' : String(ev.error || '').slice(0, 120),
+    });
+    if (db.recent.length > 100) db.recent.length = 100;
+
+    await put(USAGE_KEY, JSON.stringify(db), { contentType: 'application/json' });
+  } catch {
+    // Non-fatal: never block user chat reply if telemetry write fails.
+  }
 }
 
 // ── Compressed per-user multi-thread history in Cloudflare D1 (gzip + base64) ──
@@ -301,7 +565,6 @@ async function historyKeyFor(email) {
   const hex = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
   return `ai-chat/${hex}.json`;
 }
-
 function bytesToB64(bytes) {
   let bin = '';
   const chunk = 0x8000;
@@ -314,7 +577,6 @@ function b64ToBytes(b64) {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
-
 function deriveTitle(messages) {
   const firstUser = (messages || []).find((m) => m?.role === 'user' && (m.content || (m.media && m.media.length)));
   if (!firstUser) return 'New chat';
@@ -323,7 +585,6 @@ function deriveTitle(messages) {
   const firstMedia = firstUser.media?.[0];
   return firstMedia?.name ? String(firstMedia.name).slice(0, 40) : 'Image chat';
 }
-
 function compactMsg(m) {
   return {
     role: m?.role === 'assistant' ? 'assistant' : 'user',
@@ -345,7 +606,6 @@ function compactMsg(m) {
     ts: Number(m?.ts) || Date.now(),
   };
 }
-
 function normalizeThreads(inner) {
   if (Array.isArray(inner?.threads)) {
     return inner.threads
@@ -359,14 +619,12 @@ function normalizeThreads(inner) {
       }))
       .sort((a, b) => b.updatedAt - a.updatedAt);
   }
-  // Backward-compatible migration from v1 { messages: [...] }
   if (Array.isArray(inner?.messages) && inner.messages.length) {
     const msgs = inner.messages.slice(-MAX_SAVED_MSGS_PER_THREAD).map(compactMsg);
     return [{ id: 'legacy-1', title: deriveTitle(msgs), updatedAt: Date.now(), messages: msgs }];
   }
   return [];
 }
-
 async function compressStore(threads) {
   const clean = (threads || []).slice(0, MAX_THREADS);
   const raw = JSON.stringify({ v: 2, threads: clean, updatedAt: new Date().toISOString() });
@@ -380,12 +638,9 @@ async function compressStore(threads) {
   }
   return raw;
 }
-
 async function decompressStore(text) {
   const env = JSON.parse(text);
-  let inner = env;
-  let rawBytes = text.length;
-  let storedBytes = text.length;
+  let inner = env, rawBytes = text.length, storedBytes = text.length;
   if (env?.enc === 'gzip-b64' && typeof env.d === 'string' && typeof DecompressionStream === 'function') {
     const ds = new DecompressionStream('gzip');
     const writer = ds.writable.getWriter();
@@ -396,22 +651,16 @@ async function decompressStore(text) {
     rawBytes = env.rawBytes || decoded.length;
     storedBytes = env.storedBytes || text.length;
   }
-  const threads = normalizeThreads(inner);
-  return { threads, rawBytes, storedBytes, updatedAt: inner?.updatedAt || null };
+  return { threads: normalizeThreads(inner), rawBytes, storedBytes, updatedAt: inner?.updatedAt || null };
 }
-
 async function readCloudStore(email) {
   try {
     const key = await historyKeyFor(email);
     const res = await get(key, { fresh: true });
     if (!res) return { threads: [], rawBytes: 0, storedBytes: 0, updatedAt: null };
-    const text = await new Response(res.body).text();
-    return await decompressStore(text);
-  } catch {
-    return { threads: [], rawBytes: 0, storedBytes: 0, updatedAt: null };
-  }
+    return await decompressStore(await new Response(res.body).text());
+  } catch { return { threads: [], rawBytes: 0, storedBytes: 0, updatedAt: null }; }
 }
-
 async function writeCloudStore(email, threads) {
   try {
     const key = await historyKeyFor(email);
@@ -419,9 +668,7 @@ async function writeCloudStore(email, threads) {
     await put(key, payload, { contentType: 'application/json' });
     const p = JSON.parse(payload);
     return { synced: true, rawBytes: p.rawBytes || payload.length, storedBytes: p.storedBytes || payload.length };
-  } catch {
-    return { synced: false };
-  }
+  } catch { return { synced: false }; }
 }
 
 function sanitizeMediaItem(item) {
@@ -440,9 +687,9 @@ function sanitizeMediaItem(item) {
 
 function buildApiAndSavedMessages(rawList) {
   if (!Array.isArray(rawList)) return null;
-  const apiMsgs = [];
-  const savedMsgs = [];
+  const apiMsgs = [], savedMsgs = [];
   let hasImages = false;
+  let lastFileCount = 0;
   const sliced = rawList.slice(-MAX_MESSAGES);
 
   for (let i = 0; i < sliced.length; i++) {
@@ -455,19 +702,15 @@ function buildApiAndSavedMessages(rawList) {
     if (!text && !media.length) continue;
 
     savedMsgs.push(compactMsg({
-      role,
-      content: text,
+      role, content: text,
       media: media.map((x) => (x.kind === 'image' ? { kind: 'image', name: x.name, thumb: x.thumb, size: x.size } : { kind: 'file', name: x.name, size: x.size, preview: x.preview })),
-      modelLabel: m.modelLabel,
-      sources: m.sources,
-      latencyMs: m.latencyMs,
-      tokens: m.tokens,
-      fallbackUsed: m.fallbackUsed,
-      ts: m.ts,
+      modelLabel: m.modelLabel, sources: m.sources, latencyMs: m.latencyMs, tokens: m.tokens, fallbackUsed: m.fallbackUsed, ts: m.ts,
     }));
 
     const isLastTurn = i === sliced.length - 1 && role === 'user';
-    const fileNotes = media.filter((x) => x.kind === 'file' && x.textContent).map((x) => `\n[Attached file: ${x.name}]\n${x.textContent}`).join('');
+    const files = media.filter((x) => x.kind === 'file' && x.textContent);
+    if (isLastTurn) lastFileCount = files.length;
+    const fileNotes = files.map((x) => `\n[Attached file: ${x.name}]\n${x.textContent}`).join('');
     const imgs = isLastTurn ? media.filter((x) => x.kind === 'image' && x.dataUrl) : [];
     if (imgs.length) {
       hasImages = true;
@@ -483,7 +726,7 @@ function buildApiAndSavedMessages(rawList) {
     }
   }
   if (!apiMsgs.length || apiMsgs[apiMsgs.length - 1].role !== 'user') return null;
-  return { apiMsgs, savedMsgs, hasImages };
+  return { apiMsgs, savedMsgs, hasImages, lastFileCount };
 }
 
 export default async function handler(req) {
@@ -497,17 +740,9 @@ export default async function handler(req) {
     }
     const configured = Boolean((process.env.NVIDIA_API_KEY || '').trim());
     return reply({
-      configured,
-      defaultModel: AUTO_MODEL_ID,
-      visionModel: VISION_MODEL_ID,
-      models: [
-        { id: AUTO_MODEL_ID, label: 'Nemotron Auto', desc: `Rotates ${MODEL_POOL.length} healthy free models` },
-        ...MODEL_POOL,
-      ],
-      healthyModels: healthyCount(),
-      totalModels: MODEL_POOL.length,
-      rateLimitPerMin: RATE_LIMIT,
-      storage: 'cloudflare-d1',
+      configured, defaultModel: AUTO_MODEL_ID, visionModel: VISION_MODEL_ID,
+      models: [{ id: AUTO_MODEL_ID, label: 'Nemotron Auto', desc: `Rotates ${MODEL_POOL.length} healthy free models` }, ...MODEL_POOL],
+      healthyModels: healthyCount(), totalModels: MODEL_POOL.length, rateLimitPerMin: RATE_LIMIT, storage: 'cloudflare-d1',
     });
   }
 
@@ -538,9 +773,7 @@ export default async function handler(req) {
     access = await resolveAccess(session.email);
     if (!access.admin && access.user?.status === 'blocked') return reply({ error: 'Your account is blocked.' }, 403);
     if (!access.admin && access.user?.status !== 'approved') return reply({ error: 'Approval required to use AI Assistant.' }, 403);
-  } catch {
-    return reply({ error: 'Unable to verify account access right now.' }, 503);
-  }
+  } catch { return reply({ error: 'Unable to verify account access right now.' }, 503); }
 
   const apiKey = (process.env.NVIDIA_API_KEY || '').trim();
   if (!apiKey) return reply({ error: 'NVIDIA_API_KEY is not configured yet.', code: 'not_configured' }, 503);
@@ -554,14 +787,11 @@ export default async function handler(req) {
   const built = buildApiAndSavedMessages(body?.messages);
   if (!built) return reply({ error: 'Provide a message or attach media.' }, 400);
 
-  // Build grounded Dashboard One context (active iframe snapshot + authorized KV/D1 snapshots)
   const useDashboardCtx = body?.includeDashboard !== false;
   const pageCtxRaw = useDashboardCtx && typeof body?.pageContext?.text === 'string'
-    ? body.pageContext.text.trim().slice(0, MAX_PAGE_CTX_CHARS)
-    : '';
+    ? body.pageContext.text.trim().slice(0, MAX_PAGE_CTX_CHARS) : '';
   const pageCtxTitle = useDashboardCtx && typeof body?.pageContext?.title === 'string'
-    ? body.pageContext.title.trim().slice(0, 80)
-    : '';
+    ? body.pageContext.title.trim().slice(0, 80) : '';
   const lastUserText = String(built.savedMsgs[built.savedMsgs.length - 1]?.content || '');
 
   const dataCtx = useDashboardCtx
@@ -570,9 +800,7 @@ export default async function handler(req) {
 
   const sourceLabels = [];
   if (pageCtxRaw && pageCtxTitle) sourceLabels.push(pageCtxTitle);
-  for (const s of dataCtx.sources) {
-    if (!sourceLabels.includes(s)) sourceLabels.push(s);
-  }
+  for (const s of dataCtx.sources) if (!sourceLabels.includes(s)) sourceLabels.push(s);
 
   let systemContent = SYSTEM_PROMPT;
   if (pageCtxRaw || dataCtx.text) {
@@ -582,6 +810,7 @@ export default async function handler(req) {
     systemContent += `\n\n[DASHBOARD CONTEXT]\n${parts.join('\n\n')}\n[/DASHBOARD CONTEXT]`;
   }
 
+  const threadId = String(body?.threadId || crypto.randomUUID()).slice(0, 40);
   const requestedModel = String(body?.model || AUTO_MODEL_ID).trim();
   const candidates = orderedCandidates(requestedModel, built.hasImages).slice(0, MAX_FALLBACK_ATTEMPTS);
   const start = Date.now();
@@ -598,10 +827,7 @@ export default async function handler(req) {
         body: JSON.stringify({
           model,
           messages: [{ role: 'system', content: systemContent }, ...built.apiMsgs],
-          temperature: 0.35,
-          top_p: 0.9,
-          max_tokens: 1024,
-          stream: false,
+          temperature: 0.35, top_p: 0.9, max_tokens: 1024, stream: false,
         }),
         signal: AbortSignal.timeout(24000),
       });
@@ -609,10 +835,12 @@ export default async function handler(req) {
       let data = null;
       try { data = JSON.parse(text); } catch { /* non-JSON */ }
 
-      if (upstream.status === 401) return reply({ error: 'NVIDIA_API_KEY was rejected (HTTP 401).', code: 'unauthorized' }, 502);
+      if (upstream.status === 401) {
+        await recordAiUsage({ ts: Date.now(), email: session.email, threadId, threadTitle: deriveTitle(built.savedMsgs), model, modelLabel: shortLabel(model), ok: false, error: 'HTTP 401', latencyMs: Date.now() - start, sources: sourceLabels, visionUsed: built.hasImages, fileCount: built.lastFileCount });
+        return reply({ error: 'NVIDIA_API_KEY was rejected (HTTP 401).', code: 'unauthorized' }, 502);
+      }
       if (!upstream.ok) {
-        st.errors += 1;
-        lastStatus = upstream.status;
+        st.errors += 1; lastStatus = upstream.status;
         lastError = data?.error?.message || data?.detail || data?.message || `HTTP ${upstream.status}`;
         st.until = Date.now() + (upstream.status === 429 ? 90_000 : upstream.status === 404 ? 600_000 : 30_000);
         tried.push(`${shortLabel(model)} (${upstream.status})`);
@@ -621,19 +849,16 @@ export default async function handler(req) {
 
       const content = data?.choices?.[0]?.message?.content;
       if (typeof content !== 'string' || !content.trim()) {
-        st.errors += 1;
-        st.until = Date.now() + 20_000;
-        tried.push(`${shortLabel(model)} (empty)`);
-        continue;
+        st.errors += 1; st.until = Date.now() + 20_000; tried.push(`${shortLabel(model)} (empty)`); continue;
       }
 
       st.uses += 1; st.lastUsed = Date.now(); st.until = 0;
       const latencyMs = Date.now() - start;
-      const tokens = data?.usage?.total_tokens || null;
+      const promptTokens = data?.usage?.prompt_tokens || 0;
+      const completionTokens = data?.usage?.completion_tokens || 0;
+      const tokens = data?.usage?.total_tokens || (promptTokens + completionTokens) || null;
       const modelLabel = shortLabel(model);
 
-      // Persist updated thread into compressed multi-thread Cloudflare D1 store.
-      const threadId = String(body?.threadId || crypto.randomUUID()).slice(0, 40);
       const store = await readCloudStore(session.email);
       const existing = store.threads.find((t) => t.id === threadId);
       const baseMsgs = Array.isArray(body?.allHistory) && body.allHistory.length
@@ -651,38 +876,39 @@ export default async function handler(req) {
         messages: nextMsgs,
       };
       const nextThreads = [threadObj, ...store.threads.filter((t) => t.id !== threadId)].slice(0, MAX_THREADS);
-      const cloud = await writeCloudStore(session.email, nextThreads);
+      const [cloud] = await Promise.all([
+        writeCloudStore(session.email, nextThreads),
+        recordAiUsage({
+          ts: Date.now(), email: session.email, threadId, threadTitle: threadObj.title,
+          model, modelLabel, ok: true, fallbackUsed: tried.length > 0,
+          visionUsed: built.hasImages, fileCount: built.lastFileCount,
+          sources: sourceLabels, latencyMs,
+          promptTokens, completionTokens, totalTokens: tokens || 0,
+        }),
+      ]);
 
       return reply({
-        reply: content,
-        threadId,
-        threadTitle: threadObj.title,
-        model,
-        modelLabel,
-        sources: sourceLabels,
-        autoRotated: tried.length > 0 || requestedModel === AUTO_MODEL_ID,
-        fallbackUsed: tried.length > 0,
-        visionUsed: built.hasImages,
-        tried,
-        healthyModels: healthyCount(),
-        totalModels: MODEL_POOL.length,
-        latencyMs,
-        usage: data?.usage || null,
-        remaining: rate.remaining,
-        cloud,
+        reply: content, threadId, threadTitle: threadObj.title, model, modelLabel, sources: sourceLabels,
+        autoRotated: tried.length > 0 || requestedModel === AUTO_MODEL_ID, fallbackUsed: tried.length > 0,
+        visionUsed: built.hasImages, tried, healthyModels: healthyCount(), totalModels: MODEL_POOL.length,
+        latencyMs, usage: data?.usage || null, remaining: rate.remaining, cloud,
       });
     } catch (e) {
-      st.errors += 1;
-      st.until = Date.now() + 30_000;
+      st.errors += 1; st.until = Date.now() + 30_000;
       lastError = e?.name === 'TimeoutError' ? 'Timed out' : 'Network error';
       tried.push(`${shortLabel(model)} (${lastError})`);
     }
   }
 
+  await recordAiUsage({
+    ts: Date.now(), email: session.email, threadId, threadTitle: deriveTitle(built.savedMsgs),
+    model: candidates[0] || requestedModel, modelLabel: shortLabel(candidates[0] || requestedModel),
+    ok: false, fallbackUsed: tried.length > 1, visionUsed: built.hasImages, fileCount: built.lastFileCount,
+    sources: sourceLabels, latencyMs: Date.now() - start, error: lastError,
+  });
+
   return reply({
     error: `All tried models failed (${tried.join(' → ')}). Last error: ${lastError}`,
-    code: 'all_models_failed',
-    healthyModels: healthyCount(),
-    totalModels: MODEL_POOL.length,
+    code: 'all_models_failed', healthyModels: healthyCount(), totalModels: MODEL_POOL.length,
   }, lastStatus === 429 ? 429 : 502);
 }

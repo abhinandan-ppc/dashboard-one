@@ -1,6 +1,6 @@
 import { readCookie, verifySession } from '../_session.js';
 import { resolveAccess, getRegistry, ADMIN_EMAILS, KNOWN_PAGES } from '../_acl.js';
-import { cfBlobConfig } from '../_blob.js';
+import { cfBlobConfig, get as blobGet } from '../_blob.js';
 
 export const config = { runtime: 'edge' };
 
@@ -398,11 +398,104 @@ export default async function handler(req) {
   if (cfCfg?.url) targets.push({ id: 'cf-blob', label: 'Cloudflare Blob Store', platform: 'Cloudflare', env: 'D1 + KV', url: `${cfCfg.url}/`, expectAuth: true });
   if (relayUrl) targets.push({ id: 'cf-relay', label: 'Cloudflare Relay', platform: 'Cloudflare', env: 'Worker', url: `${relayUrl}/`, expectAuth: true });
 
-  const [endpoints, storage, cfAnalytics, vercel] = await Promise.all([
+async function fetchAiUsage() {
+  try {
+    const res = await blobGet('ai-chat/_usage.json', { fresh: true });
+    if (!res) {
+      return { configured: Boolean((process.env.NVIDIA_API_KEY || '').trim()), hasData: false, totals: {}, users: [], sessions: [], models: [], daily: [], recent: [] };
+    }
+    const db = JSON.parse(await new Response(res.body).text());
+    const t = db.totals || {};
+    const users = Object.entries(db.users || {}).map(([email, u]) => ({
+      email,
+      requests: u.requests || 0,
+      errors: u.errors || 0,
+      promptTokens: u.promptTokens || 0,
+      completionTokens: u.completionTokens || 0,
+      totalTokens: u.totalTokens || 0,
+      visionCount: u.visionCount || 0,
+      fileCount: u.fileCount || 0,
+      dashboardReads: u.dashboardReads || 0,
+      fallbacks: u.fallbacks || 0,
+      avgLatencyMs: u.requests ? Math.round((u.totalLatencyMs || 0) / u.requests) : 0,
+      sessions: Array.isArray(u.sessionIds) ? u.sessionIds.length : 0,
+      topModel: Object.entries(u.models || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || '—',
+      models: u.models || {},
+      sources: u.sources || {},
+      lastActive: u.lastActive || 0,
+    })).sort((a, b) => b.totalTokens - a.totalTokens || b.requests - a.requests);
+
+    const sessions = Object.values(db.sessions || {}).map((s) => ({
+      sessionId: s.sessionId,
+      email: s.email,
+      title: s.title || 'Chat',
+      turns: s.turns || 0,
+      errors: s.errors || 0,
+      totalTokens: s.totalTokens || 0,
+      avgLatencyMs: s.turns ? Math.round((s.totalLatencyMs || 0) / s.turns) : 0,
+      visionTurns: s.visionTurns || 0,
+      dashboardReads: s.dashboardReads || 0,
+      models: s.models || {},
+      sources: Array.isArray(s.sources) ? s.sources : [],
+      startedAt: s.startedAt || 0,
+      lastActive: s.lastActive || 0,
+      lastStatus: s.lastStatus || 'OK',
+    })).sort((a, b) => b.lastActive - a.lastActive);
+
+    const models = Object.entries(db.models || {}).map(([id, m]) => ({
+      id,
+      label: m.label || id,
+      requests: m.requests || 0,
+      errors: m.errors || 0,
+      totalTokens: m.totalTokens || 0,
+      avgLatencyMs: m.requests ? Math.round((m.totalLatencyMs || 0) / m.requests) : 0,
+      fallbacks: m.fallbacks || 0,
+      lastUsed: m.lastUsed || 0,
+    })).sort((a, b) => b.requests - a.requests);
+
+    const daily = Object.entries(db.daily || {}).sort((a, b) => a[0].localeCompare(b[0])).map(([day, d]) => ({
+      day,
+      requests: d.requests || 0,
+      errors: d.errors || 0,
+      tokens: d.tokens || 0,
+      uniqueUsers: Array.isArray(d.users) ? d.users.length : 0,
+    }));
+
+    return {
+      configured: Boolean((process.env.NVIDIA_API_KEY || '').trim()),
+      hasData: (t.requests || 0) > 0,
+      totals: {
+        requests: t.requests || 0,
+        errors: t.errors || 0,
+        promptTokens: t.promptTokens || 0,
+        completionTokens: t.completionTokens || 0,
+        totalTokens: t.totalTokens || 0,
+        visionRequests: t.visionRequests || 0,
+        fileAttachments: t.fileAttachments || 0,
+        dashboardReads: t.dashboardReads || 0,
+        fallbacks: t.fallbacks || 0,
+        avgLatencyMs: t.requests ? Math.round((t.totalLatencyMs || 0) / t.requests) : 0,
+        uniqueUsers: users.length,
+        totalSessions: sessions.length,
+        updatedAt: t.updatedAt || null,
+      },
+      users,
+      sessions,
+      models,
+      daily,
+      recent: Array.isArray(db.recent) ? db.recent.slice(0, 80) : [],
+    };
+  } catch (e) {
+    return { configured: Boolean((process.env.NVIDIA_API_KEY || '').trim()), hasData: false, error: String(e?.message || 'Read failed'), totals: {}, users: [], sessions: [], models: [], daily: [], recent: [] };
+  }
+}
+
+  const [endpoints, storage, cfAnalytics, vercel, aiUsage] = await Promise.all([
     Promise.all(targets.map(probeEndpoint)),
     fetchCloudflareStorage(),
     fetchCloudflareAnalytics(),
     fetchVercelData(),
+    fetchAiUsage(),
   ]);
 
   const isAmplify = Boolean(process.env.AMPLIFY_APP_NAME || process.env.AMPLIFY_DEPLOYMENT_ID);
@@ -422,6 +515,7 @@ export default async function handler(req) {
     runtimeMetrics: getRuntimeMetrics(),
     users: summarizeUsers(auth.registry),
     endpoints,
+    aiUsage,
     cloudflare: {
       storage,
       analytics: cfAnalytics,
