@@ -31,7 +31,7 @@ const MAX_THREADS = 25;
 const MAX_SAVED_MSGS_PER_THREAD = 36;
 const MAX_CHARS = 7000;
 const MAX_PAGE_CTX_CHARS = 4200;
-const MAX_DATA_CTX_CHARS = 5000;
+const MAX_DATA_CTX_CHARS = 5800;
 const MAX_MEDIA_PER_MSG = 3;
 const MAX_FULL_DATA_URL_LEN = 1_400_000;
 const MAX_THUMB_LEN = 36_000;
@@ -248,61 +248,185 @@ function parseCsvRows(text, maxRows = 6000) {
   return rows;
 }
 
-function summarizeTable(label, rows, queryTerms) {
+function excelSerialToIso(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 30000 || n > 60000) return String(val ?? '').trim();
+  const d = new Date(Math.round((n - 25569) * 86400 * 1000));
+  return Number.isNaN(d.getTime()) ? String(val ?? '').trim() : d.toISOString().slice(0, 10);
+}
+
+function fmtCell(val, header) {
+  if (/(dt|date|created\s*on)/i.test(header) && /^\d{5}(\.\d+)?$/.test(String(val ?? '').trim())) {
+    return excelSerialToIso(val);
+  }
+  const s = String(val ?? '').trim();
+  if (/^-?\d+\.\d{3,}$/.test(s)) return Number(s).toFixed(2);
+  return s.slice(0, 36);
+}
+
+function summarizeTable(label, rows, queryTerms, fullQuery = '') {
   if (!Array.isArray(rows) || rows.length < 2) return `${label}: empty or unavailable.`;
   const headers = rows[0].map((h) => String(h ?? '').trim() || 'col');
   const data = rows.slice(1);
-  const colLimit = Math.min(headers.length, 16);
-  const hdr = headers.slice(0, colLimit);
+  const q = String(fullQuery || '').toLowerCase();
 
+  // Select up to 14 highest-value columns (never blindly chop past column 16!)
+  const prioRe = /(batch|plate\s*id|slab\s*id|uid|so\s*no|heat|customer|party|aging|age|last\s*gr|created\s*on|date|total\s*qty|unrestr|qty|weight|wt|mt\b|pending|bal|thick|width|len|int_grade|ext_grade|grade|sloc|storage\s*bin|crane|status|city|dest)/i;
+  let pickedIdx = [];
+  headers.forEach((h, i) => { if (prioRe.test(h)) pickedIdx.push(i); });
+  if (pickedIdx.length < 6) {
+    headers.forEach((_, i) => { if (!pickedIdx.includes(i) && pickedIdx.length < 14) pickedIdx.push(i); });
+  }
+  pickedIdx = pickedIdx.slice(0, 14);
+  const showRow = (r) => pickedIdx.map((ci) => `${headers[ci]}=${fmtCell(r[ci], headers[ci]) || '-'}`).join(' | ');
+  const compactRow = (r) => pickedIdx.map((ci) => fmtCell(r[ci], headers[ci]) || '-').join(' | ');
+
+  // Detect key columns across ALL headers
+  const iAge = findCol(headers, [/aging\s*days?/i, /\bage\b/i]);
+  const iDate = findCol(headers, [/last\s*gr/i, /created\s*on/i, /\bdate\b/i]);
+  const iQty = findCol(headers, [/total\s*qty/i, /unrestr/i, /pending.*(?:wt|qty|mt|bal)/i, /bal.*(?:wt|qty|mt)/i, /weight|wt\b|mt\b|qty/i]);
+  const iThick = findCol(headers, [/batch-v_thick|thick/i]);
+  const iWidth = findCol(headers, [/batch-v_width|width/i]);
+  const iLen = findCol(headers, [/batch-v_length|length|len\b/i]);
+  const iCust = findCol(headers, [/^customer$/i, /sold\s*to\s*party/i, /customer|party/i]);
+  const iGrade = findCol(headers, [/batch-v_int_grade|int.*grade|ext.*grade|casting\s*grade|\bgrade\b/i]);
+  const iLoc = findCol(headers, [/slocation|storage\s*bin|crane\s*area|location|yard/i]);
+  const iStatus = findCol(headers, [/^status$/i, /release\s*status|vag\s*status/i]);
+
+  const numOf = (r, idx) => {
+    if (idx === -1) return NaN;
+    const raw = String(r[idx] ?? '').replace(/,/g, '').trim();
+    return raw === '' ? NaN : Number(raw);
+  };
+
+  // Exact full-table numeric sums across ALL rows
   const numCols = [];
-  for (let c = 0; c < colLimit; c++) {
-    const name = hdr[c];
-    if (!/(wt|weight|ton|mt\b|qty|quantity|count|slab|plate|heat|thick|width|len|amount|val|pending|bal)/i.test(name)) continue;
+  for (let c = 0; c < headers.length && numCols.length < 6; c++) {
+    const name = headers[c];
+    if (!/(total\s*qty|unrestr|wt|weight|ton|mt\b|qty|quantity|pending|bal)/i.test(name)) continue;
     let sum = 0, hits = 0;
     for (let r = 0; r < data.length; r++) {
-      const raw = String(data[r][c] ?? '').replace(/,/g, '').trim();
-      if (!raw) continue;
-      const v = Number(raw);
+      const v = numOf(data[r], c);
       if (Number.isFinite(v)) { sum += v; hits++; }
     }
-    if (hits >= Math.max(1, Math.min(3, data.length)) && !/(thick|width|len)/i.test(name)) {
-      numCols.push(`${name}: sum=${sum.toFixed(1)} (${hits} rows)`);
+    if (hits >= Math.max(1, Math.min(3, data.length))) {
+      numCols.push(`${name}: sum=${sum.toFixed(2)} (${hits} rows)`);
     }
   }
 
-  const catNotes = [];
-  for (let c = 0; c < colLimit && catNotes.length < 2; c++) {
-    const name = hdr[c];
-    if (!/(status|grade|plant|mill|customer|party|zone|state|siding|stage|cat|type|loc|yard)/i.test(name)) continue;
-    const freq = new Map();
+  // Exact Aging Buckets when Aging Days column exists (CRITICAL for ZSTK accuracy!)
+  const extraBlocks = [];
+  if (iAge !== -1) {
+    const buckets = [
+      ['0–7d', 0, 7], ['8–30d', 8, 30], ['31–60d', 31, 60],
+      ['61–90d', 61, 90], ['91–180d', 91, 180], ['>180d', 181, 1e9],
+    ];
+    const stats = buckets.map(([name]) => ({ name, count: 0, qty: 0 }));
+    let maxAge = -1, minAge = 1e9, validAge = 0;
     for (let r = 0; r < data.length; r++) {
-      const v = String(data[r][c] ?? '').trim();
-      if (!v) continue;
-      freq.set(v, (freq.get(v) || 0) + 1);
+      const a = numOf(data[r], iAge);
+      if (!Number.isFinite(a) || a < 0) continue;
+      validAge++;
+      if (a > maxAge) maxAge = a;
+      if (a < minAge) minAge = a;
+      const qv = numOf(data[r], iQty);
+      for (let b = 0; b < buckets.length; b++) {
+        if (a >= buckets[b][1] && a <= buckets[b][2]) {
+          stats[b].count++;
+          if (Number.isFinite(qv) && qv > 0) stats[b].qty += qv;
+          break;
+        }
+      }
     }
-    if (freq.size >= 2 && freq.size <= 400) {
-      const top = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `${k}(${n})`).join(', ');
-      catNotes.push(`${name}: ${top}`);
+    if (validAge > 0) {
+      extraBlocks.push(
+        `EXACT Aging Distribution (${validAge} rows with ${headers[iAge]}, min=${minAge}d, max=${maxAge}d):\n` +
+        stats.map((s) => `- ${s.name}: ${s.count} rows${iQty !== -1 ? `, ${s.qty.toFixed(2)} (${headers[iQty]})` : ''}`).join('\n')
+      );
     }
   }
 
-  let matched = [];
-  if (queryTerms.length) {
-    for (let r = 0; r < data.length && matched.length < 8; r++) {
-      const line = data[r].slice(0, colLimit).join(' ').toLowerCase();
-      if (queryTerms.some((t) => line.includes(t))) matched.push(data[r].slice(0, colLimit));
+  // Exact Top-N Customer / Grade / Location group-by (counts + summed qty!)
+  const groupBlock = (idx, title) => {
+    if (idx === -1) return;
+    const m = new Map();
+    for (let r = 0; r < data.length; r++) {
+      const k = String(data[r][idx] ?? '').trim();
+      if (!k) continue;
+      const g = m.get(k) || { k, n: 0, q: 0 };
+      g.n++;
+      const qv = numOf(data[r], iQty);
+      if (Number.isFinite(qv) && qv > 0) g.q += qv;
+      m.set(k, g);
+    }
+    if (m.size >= 1 && m.size <= 2000) {
+      const byQty = /(ton|mt\b|wt|weight|qty|heaviest|highest)/i.test(q) && iQty !== -1;
+      const top = [...m.values()].sort((a, b) => (byQty ? (b.q - a.q || b.n - a.n) : (b.n - a.n || b.q - a.q))).slice(0, 8);
+      extraBlocks.push(
+        `EXACT Top ${title} (${m.size} unique, sorted by ${byQty ? headers[iQty] : 'row count'}):\n` +
+        top.map((g, i) => `${i + 1}. ${g.k}: ${g.n} rows${iQty !== -1 ? `, ${g.q.toFixed(2)}` : ''}`).join('\n')
+      );
+    }
+  };
+  if (/(customer|party|who|top|buyer|client)/i.test(q)) groupBlock(iCust, 'Customers');
+  if (/(grade|mix|steel)/i.test(q)) groupBlock(iGrade, 'Grades');
+  if (/(loc|bay|bin|crane|yard|area|sloc)/i.test(q)) groupBlock(iLoc, 'Locations/Bins');
+  if (/(status|stage|bucket|ready|block)/i.test(q)) groupBlock(iStatus, 'Statuses');
+
+  // Exact Sorted Top-10 rows for ranking/extreme queries (CRITICAL: never return unsorted slice(0,5)!)
+  let sortCol = -1, sortDir = -1, sortLabel = '';
+  if (/(oldest|aged|aging|longest\s*in|max.*age|stale|90\s*day|180\s*day)/i.test(q)) {
+    if (iAge !== -1) { sortCol = iAge; sortDir = -1; sortLabel = `OLDEST by ${headers[iAge]} (desc)`; }
+    else if (iDate !== -1) { sortCol = iDate; sortDir = 1; sortLabel = `OLDEST by ${headers[iDate]} (asc)`; }
+  } else if (/(newest|latest|recent|fresh|youngest)/i.test(q)) {
+    if (iAge !== -1) { sortCol = iAge; sortDir = 1; sortLabel = `NEWEST by ${headers[iAge]} (asc)`; }
+    else if (iDate !== -1) { sortCol = iDate; sortDir = -1; sortLabel = `NEWEST by ${headers[iDate]} (desc)`; }
+  } else if (/(thickest|max.*thick|highest.*thick)/i.test(q) && iThick !== -1) {
+    sortCol = iThick; sortDir = -1; sortLabel = `THICKEST by ${headers[iThick]}`;
+  } else if (/(thinnest|min.*thick|lowest.*thick)/i.test(q) && iThick !== -1) {
+    sortCol = iThick; sortDir = 1; sortLabel = `THINNEST by ${headers[iThick]}`;
+  } else if (/(widest|max.*width)/i.test(q) && iWidth !== -1) {
+    sortCol = iWidth; sortDir = -1; sortLabel = `WIDEST by ${headers[iWidth]}`;
+  } else if (/(longest|max.*len)/i.test(q) && iLen !== -1) {
+    sortCol = iLen; sortDir = -1; sortLabel = `LONGEST by ${headers[iLen]}`;
+  } else if (/(heaviest|largest|biggest|max.*(?:wt|qty|weight|mt)|highest.*(?:wt|qty|weight|mt))/i.test(q) && iQty !== -1) {
+    sortCol = iQty; sortDir = -1; sortLabel = `HEAVIEST by ${headers[iQty]}`;
+  }
+
+  let sampleTitle = 'Sample rows';
+  let sampleRows = [];
+  if (sortCol !== -1) {
+    const scored = [];
+    for (let r = 0; r < data.length; r++) {
+      const v = numOf(data[r], sortCol);
+      if (Number.isFinite(v)) scored.push({ r: data[r], v });
+    }
+    scored.sort((a, b) => sortDir * (a.v - b.v));
+    sampleTitle = `EXACT Top ${Math.min(10, scored.length)} rows — ${sortLabel}`;
+    sampleRows = scored.slice(0, 10).map((x) => showRow(x.r));
+  } else {
+    let matched = [];
+    if (queryTerms.length) {
+      for (let r = 0; r < data.length && matched.length < 10; r++) {
+        const line = data[r].join(' ').toLowerCase();
+        if (queryTerms.some((t) => line.includes(t))) matched.push(data[r]);
+      }
+    }
+    if (matched.length) {
+      sampleTitle = `Matching rows (${matched.length} shown)`;
+      sampleRows = matched.map(compactRow);
+    } else {
+      sampleTitle = 'Sample rows (first 5)';
+      sampleRows = data.slice(0, 5).map(compactRow);
     }
   }
-  const sample = (matched.length ? matched : data.slice(0, 5))
-    .map((r) => r.map((v) => String(v ?? '').trim().slice(0, 32)).join(' | '));
 
   return [
-    `### ${label} (${data.length} rows, ${headers.length} cols)`,
-    `Columns: ${hdr.join(' | ')}`,
-    ...(numCols.length ? [`Totals: ${numCols.slice(0, 6).join('; ')}`] : []),
-    ...(catNotes.length ? [`Top values: ${catNotes.join(' ; ')}`] : []),
-    `${matched.length ? 'Matching rows' : 'Sample rows'}:\n${sample.join('\n')}`,
+    `### ${label} (EXACT ${data.length} total rows, ${headers.length} cols)`,
+    `Key columns: ${pickedIdx.map((ci) => headers[ci]).join(' | ')}`,
+    ...(numCols.length ? [`Exact full-table totals: ${numCols.join('; ')}`] : []),
+    ...extraBlocks,
+    `${sampleTitle}:\n${sampleRows.join('\n')}`,
   ].join('\n');
 }
 
@@ -317,7 +441,7 @@ async function loadBlobRows(path, kind) {
     const j = JSON.parse(text);
     rows = Array.isArray(j?.values) ? j.values : (Array.isArray(j) ? j : null);
   } else {
-    rows = parseCsvRows(text, 6000);
+    rows = parseCsvRows(text, 25000);
   }
   snapshotCache.set(path, { at: Date.now(), rows });
   return rows;
@@ -520,17 +644,19 @@ async function loadSegmentSummary(terms) {
   }
 
   const wanted = [];
-  if (askAll || /(zstk|dispatch|stock|plate\s+stock|ready\s+plate|pending\s+plate|yard|order|customer|party|grade)/i.test(q)) {
-    wanted.push({ key: 'sheets/zstk.json', kind: 'json', label: 'ZSTK Plate Stock', pages: ['Order-Status-Report.html', 'PM-Yard.html', 'Plate-Tracker.html', 'Rake-Planner.html', 'Truck-Dashboard.html'] });
+  const negatesSlab = /(?:no[,.]?\s+(?:you(?:'re|re)\s+)?checking|not|instead\s+of|don't|dont).{0,26}slab/i.test(q);
+  const onlyZstk = /\bzstk\b|plate\s+stock/i.test(q) && negatesSlab;
+  if (askAll || onlyZstk || /(zstk|dispatch|stock|plate\s+stock|ready\s+plate|pending\s+plate|oldest|newest|aging|aged|thickest|thinnest|heaviest|yard|order|customer|party|grade)/i.test(q)) {
+    wanted.push({ key: 'sheets/zstk.json', kind: 'json', label: 'ZSTK Plate Stock', pages: ['Order-Status-Report.html', 'PM-Yard.html', 'Plate-Tracker.html', 'Rake-Planner.html', 'Truck-Dashboard.html', 'Plate-Tagging-Tool.html'] });
   }
-  if (askAll || /(slab|slab\s+stock|yard|pm\s*yard)/i.test(q)) {
+  if (!negatesSlab && (askAll || /(slab|slab\s+stock)/i.test(q))) {
     wanted.push({ key: 'sheets/slab-stock.json', kind: 'json', label: 'Slab Stock', pages: ['PM-Yard.html', 'SMS-Heat-Planner.html', 'Plate-Mill-Orderbook-Studio.html'] });
   }
-  if (askAll || /(heat|balance\s+heat|sms|caster|ccm)/i.test(q)) {
+  if (!onlyZstk && (askAll || /(heat|balance\s+heat|sms|caster|ccm)/i.test(q))) {
     wanted.push({ key: 'sheets/balance-heat.csv', kind: 'csv', label: 'Balance Heat (SMS)', pages: ['SMS-Heat-Planner.html', 'SMS Heat Planner Daily.html', 'SMS Heat Planner Monthly.html'] });
   }
-  if (askAll || /(ebtp|btp|btr|orderbook|order\s+status|tph|studio)/i.test(q)) {
-    wanted.push({ key: 'sheets/ebtp.csv', kind: 'csv', label: 'EBTP / Orderbook', pages: ['Auto-BTP.html', 'Order-Status-Report.html', 'Plate-Mill-Orderbook-Studio.html'] });
+  if (!onlyZstk && (askAll || /(ebtp|btp|btr|orderbook|order\s+status|tph|studio|open\s+order|pending\s+order)/i.test(q))) {
+    wanted.push({ key: 'sheets/ebtp.csv', kind: 'csv', label: 'EBTP / Orderbook', pages: ['Auto-BTP.html', 'Order-Status-Report.html', 'Plate-Mill-Orderbook-Studio.html', 'VDO-Generator.html'] });
   }
 
   for (const w of wanted.filter((x) => x.pages.some((p) => canAccessPage(access, p))).slice(0, 2)) {
@@ -538,7 +664,7 @@ async function loadSegmentSummary(terms) {
       try {
         const rows = await loadBlobRows(w.key, w.kind);
         if (rows && rows.length) {
-          sections.push(summarizeTable(w.label, rows, terms));
+          sections.push(summarizeTable(w.label, rows, terms, q));
           sources.push(w.label);
         }
       } catch { /* skip */ }
@@ -961,11 +1087,15 @@ export default async function handler(req) {
   const pageCtxTitle = useDashboardCtx && typeof body?.pageContext?.title === 'string'
     ? body.pageContext.title.trim().slice(0, 80) : '';
   const lastUserText = String(built.savedMsgs[built.savedMsgs.length - 1]?.content || '');
+  // Carry forward previous user question intent on short follow-up corrections (e.g. "No, check zstk" -> keeps "oldest plate"!).
+  const prevUserMsgs = built.savedMsgs.slice(0, -1).filter((m) => m.role === 'user');
+  const prevUserText = prevUserMsgs.length ? String(prevUserMsgs[prevUserMsgs.length - 1].content || '').slice(0, 160) : '';
+  const intentQuery = lastUserText.length < 75 && prevUserText ? `${prevUserText} ${lastUserText}` : lastUserText;
 
   // Hard wall-clock budget guarantees JSON replies well under Vercel Edge (25s) & Amplify (30s) limits.
   const reqStart = Date.now();
   const dataCtx = useDashboardCtx
-    ? await withTimeout(buildDashboardDataContext(`${pageCtxTitle} ${lastUserText}`, access), CTX_BUDGET_MS + 300, { text: '', sources: [] })
+    ? await withTimeout(buildDashboardDataContext(`${pageCtxTitle} ${intentQuery}`, access), CTX_BUDGET_MS + 300, { text: '', sources: [] })
     : { text: '', sources: [] };
 
   const sourceLabels = [];
