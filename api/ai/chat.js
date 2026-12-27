@@ -253,7 +253,15 @@ function extractActions(rawText) {
           const t = a.text.trim().slice(0, 60);
           if (t && !BLOCKED_CLICK_RE.test(t)) actions.push({ type: 'click', text: t });
         } else if (type === 'set_filter' && typeof a.value === 'string') {
-          actions.push({ type: 'set_filter', target: String(a.target || '').trim().slice(0, 60), value: a.value.trim().slice(0, 80) });
+          actions.push({
+            type: 'set_filter',
+            ...(typeof a.id === 'string' && a.id.trim() ? { id: a.id.trim().slice(0, 60) } : {}),
+            target: String(a.target || '').trim().slice(0, 60),
+            value: a.value.trim().slice(0, 80),
+          });
+        } else if (type === 'yard_find' && typeof a.value === 'string') {
+          const val = a.value.trim().slice(0, 80);
+          if (val) actions.push({ type: 'yard_find', value: val });
         } else if (type === 'read_page') {
           actions.push({ type: 'read_page' });
         }
@@ -264,7 +272,7 @@ function extractActions(rawText) {
   return { text: clean, actions };
 }
 
-const NAV_INTENT_RE = /\b(open|go\s+to|navigate|launch|take\s+me\s+to|bring\s+up|switch\s+(?:to|tab)|click(?:\s+on)?|press|show\s+me\s+the\s+page|open\s+up|close\s+the\s+page|back\s+to\s+home|filter\s+(?:the\s+)?(?:page|table|view)|type\s+in(?:to)?)\b/i;
+const NAV_INTENT_RE = /\b(open|go\s+to|navigate|launch|take\s+me\s+to|bring\s+up|pull\s+(?:it|that|this)?\s*up|jump\s+to|switch\s+(?:to|tab)|click(?:\s+on)?|press|show\s+(?:it|that|this|me\s+(?:it|that|this)?)\s+in|show\s+in\s+(?:the\s+)?(?:yard|3d|tracker|planner|map|page|report|matrix|studio)|locate\s+(?:it|that|this)?\s*in|highlight\s+(?:it|that|this)?|find\s+(?:it|that|this)?\s*in|search\s+(?:it|that|this|for\s+[\w-]+)\s+in|show\s+me\s+the\s+page|open\s+up|close\s+the\s+page|back\s+to\s+home|filter\s+(?:the\s+)?(?:page|table|view)|type\s+in(?:to)?)\b/i;
 
 function allowUiActions(userText) {
   return NAV_INTENT_RE.test(String(userText || ''));
@@ -316,11 +324,13 @@ const SYSTEM_PROMPT = [
   '     Compare stock | Compare ZSTK plate stock with slab stock',
   '     ```',
   '- For casual or general questions, just reply naturally in short clear prose — skip forced KPI/chart/table blocks.',
-  '## Background Rules',
-  '- Answer data questions directly in the background — do NOT emit <action> tags unless the user EXPLICITLY asks you to open/navigate to a page, switch a tab, or click/filter the UI:',
-  '  <action>{"type":"open_page","page":"Rake-Planner.html"}</action>',
+  '## Background Rules & Dashboard Operation',
+  '- On normal data/lookup questions (e.g., "where is plate A0053405A2?"), answer DIRECTLY in the background from the raw sheets — do NOT emit <action> tags. End with a helpful clickable suggestion in ` ```actions ` (e.g., `Show in 3D Yard | Show plate A0053405A2 in the 3D PM Yard`) so the user can launch it with one tap.',
+  '- When the user EXPLICITLY asks to open/navigate to a page, show/highlight/locate a plate/SO/bin in the 3D Yard, switch a tab, or click/filter the UI, emit exact `<action>` tags:',
+  '  <action>{"type":"open_page","page":"PM-Yard.html"}</action>',
+  '  <action>{"type":"yard_find","value":"A0053405A2"}</action> (highlights the plate/bin/grade/customer in 3D glow + opens its bin inspector!)',
   '  <action>{"type":"click","text":"Tab Name"}</action>',
-  '  <action>{"type":"set_filter","target":"search","value":"JSW"}</action>',
+  '  <action>{"type":"set_filter","id":"search-box","target":"search","value":"JSW"}</action>',
   '  <action>{"type":"read_page"}</action>',
 ].join('\n');
 
