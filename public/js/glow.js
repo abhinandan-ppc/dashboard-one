@@ -106,6 +106,8 @@
   function initGlow(el) {
     // Keep the header's perimeter feedback; its controls share that surface.
     if (el.closest('.app-header') && !el.matches('.app-header')) return;
+    // Never inject stray border/edge glow overlays onto AI chat controls or popovers.
+    if (el.closest('#aiChatDrawer, #aiHistMenu, #aiModelMenu, #aiLightbox')) return;
     if (el.dataset.glowReady) return;
     el.dataset.glowReady = 'true';
 

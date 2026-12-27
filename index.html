@@ -5505,9 +5505,18 @@ html[data-theme="light"] #aiChatDrawer .ai-empty-mark .ai-jindal-mark,
 html[data-theme="light"] #aiChatDrawer .ai-bot-mark .ai-jindal-mark { filter: brightness(0); }
 #aiChatFab svg { width: 19px; height: 19px; fill: currentColor; stroke: none; flex-shrink: 0; }
 
-/* Drawer Shell (side margins match --page-gutter identically; grows UP from & shrinks DOWN to the FAB) */
+/* Suppress global glow.js edge overlays inside AI chat shell & popovers across all themes */
+#aiChatDrawer .glow-edge, #aiChatDrawer .glow-sheen, #aiChatDrawer .glow-ripple,
+#aiHistMenu .glow-edge, #aiHistMenu .glow-sheen, #aiHistMenu .glow-ripple,
+#aiModelMenu .glow-edge, #aiModelMenu .glow-sheen, #aiModelMenu .glow-ripple,
+#aiLightbox .glow-edge, #aiLightbox .glow-sheen, #aiLightbox .glow-ripple {
+  display: none !important; opacity: 0 !important;
+}
+
+/* Drawer Shell (explicit right-anchored calc widths so expand/collapse animates smoothly at 60fps) */
 #aiChatDrawer.ai-drawer {
   position: fixed;
+  left: auto;
   right: max(var(--page-gutter, 24px), env(safe-area-inset-right));
   bottom: max(calc(var(--page-gutter, 24px) + 56px), calc(env(safe-area-inset-bottom) + 60px));
   z-index: 1110;
@@ -5521,9 +5530,9 @@ html[data-theme="light"] #aiChatDrawer .ai-bot-mark .ai-jindal-mark { filter: br
   transform: translate3d(0, 22px, 0) scale(0.16);
   pointer-events: none;
   transition: transform 0.28s cubic-bezier(.16, 1, .3, 1), opacity 0.2s ease,
-              left 0.22s cubic-bezier(.16, 1, .3, 1), width 0.22s cubic-bezier(.16, 1, .3, 1),
-              height 0.22s cubic-bezier(.16, 1, .3, 1);
-  will-change: transform, opacity;
+              width 0.34s cubic-bezier(.16, 1, .3, 1),
+              height 0.34s cubic-bezier(.16, 1, .3, 1);
+  will-change: transform, opacity, width, height;
 }
 #aiChatDrawer.ai-drawer.mounted { display: flex; }
 #aiChatDrawer.ai-drawer.open {
@@ -5540,9 +5549,9 @@ html[data-theme="light"] #aiChatDrawer .ai-bot-mark .ai-jindal-mark { filter: br
   transition: transform 0.2s cubic-bezier(.4, 0, .9, .25), opacity 0.16s ease;
 }
 #aiChatDrawer.ai-drawer.wide {
-  left: max(var(--page-gutter, 24px), env(safe-area-inset-left));
+  left: auto;
   right: max(var(--page-gutter, 24px), env(safe-area-inset-right));
-  width: auto;
+  width: calc(100vw - 2 * max(var(--page-gutter, 24px), env(safe-area-inset-right)));
   height: min(780px, calc(100dvh - var(--frame-top, 88px) - var(--page-gutter, 24px) - 70px));
 }
 #aiChatDrawer.ai-drawer.dragover::after {
@@ -5769,11 +5778,16 @@ html body #aiChatDrawer button.ai-img-btn {
   word-break: break-word; border: 1px solid var(--cg-bdr);
 }
 #aiChatDrawer .ai-bot-mark {
-  width: 26px; height: 26px; margin-top: 1px; border-radius: var(--cg-r-btn); border: 1px solid var(--cg-bdr);
+  width: 26px; height: 26px; margin-top: 0; border-radius: var(--cg-r-btn); border: 1px solid var(--cg-bdr);
   background: transparent; color: var(--cg-tx); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
 #aiChatDrawer .ai-bot-mark svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
-#aiChatDrawer .ai-msg-bot { flex: 1; min-width: 0; color: var(--cg-tx); font: 400 14px/1.62 var(--cg-font); word-break: break-word; padding-top: 2px; }
+#aiChatDrawer .ai-msg-bot { flex: 1; min-width: 0; color: var(--cg-tx); font: 400 14px/1.62 var(--cg-font); word-break: break-word; padding-top: 0; }
+#aiChatDrawer .ai-msg-bot .ai-bot-body > :first-child { margin-top: 0 !important; }
+#aiChatDrawer .ai-msg-bot .ai-bot-body > p:first-child { padding-top: 2px; }
+#aiChatDrawer .ai-msg-bot .ai-bot-body > h3:first-child,
+#aiChatDrawer .ai-msg-bot .ai-bot-body > h4:first-child { padding-top: 3px; }
+#aiChatDrawer .ai-msg-bot .ai-bot-body > :last-child { margin-bottom: 0; }
 #aiChatDrawer .ai-msg-bot h3, #aiChatDrawer .ai-msg-bot h4 { margin: 12px 0 5px; font: 600 13.5px/1.35 var(--cg-font); color: var(--cg-tx); letter-spacing: -0.01em; }
 #aiChatDrawer .ai-msg-bot h3:first-child, #aiChatDrawer .ai-msg-bot h4:first-child { margin-top: 0; }
 #aiChatDrawer .ai-msg-bot p { margin: 0 0 8px; }
@@ -6032,24 +6046,77 @@ html body #aiChatDrawer button.ai-copy:hover { background: var(--cg-hover) !impo
   border: 1px solid var(--cg-bdr); background: var(--cg-surface); color: var(--cg-tx-sub); font: 500 10px/1.2 var(--cg-font);
 }
 
+/* Collapsible Footer Drawers: Tip / Note / Action */
+#aiChatDrawer .ai-foot-tabs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+html body #aiChatDrawer button.ai-ftab {
+  display: inline-flex !important; align-items: center !important; gap: 4px !important;
+  width: auto !important; min-height: 0 !important; height: 22px !important;
+  padding: 0 8px !important; border-radius: var(--cg-r-btn) !important;
+  border: 1px solid var(--cg-bdr) !important; background: transparent !important;
+  color: var(--cg-tx-sub) !important; font: 500 10.5px/1 var(--cg-font) !important;
+  box-shadow: none !important; cursor: pointer; transform: none !important; outline: none !important;
+  white-space: nowrap !important; transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease !important;
+}
+html body #aiChatDrawer button.ai-ftab:hover { background: var(--cg-hover) !important; color: var(--cg-tx) !important; border-color: var(--cg-bdr-hi) !important; transform: none !important; }
+html body #aiChatDrawer button.ai-ftab[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--cg-accent) 14%, transparent) !important;
+  border-color: color-mix(in srgb, var(--cg-accent) 55%, var(--cg-bdr)) !important;
+  color: var(--cg-accent) !important;
+}
+#aiChatDrawer .ai-ftab .ai-ftab-chev { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 2.2; transition: transform 0.2s cubic-bezier(.16, 1, .3, 1); }
+#aiChatDrawer .ai-ftab[aria-expanded="true"] .ai-ftab-chev { transform: rotate(180deg); }
+#aiChatDrawer .ai-drawer-panel {
+  display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: 0;
+  transition: grid-template-rows 0.26s cubic-bezier(.16, 1, .3, 1), opacity 0.2s ease, margin-top 0.22s ease;
+}
+#aiChatDrawer .ai-drawer-panel.open { grid-template-rows: 1fr; opacity: 1; margin-top: 7px; }
+#aiChatDrawer .ai-drawer-inner { overflow: hidden; }
+#aiChatDrawer .ai-drawer-card {
+  padding: 9px 11px; border-radius: var(--cg-r-code);
+  border: 1px solid var(--cg-bdr); background: var(--cg-surface);
+  font: 400 12px/1.48 var(--cg-font); color: var(--cg-tx);
+  display: flex; flex-direction: column; gap: 6px;
+}
+#aiChatDrawer .ai-drawer-item { display: flex; flex-direction: column; gap: 2px; }
+#aiChatDrawer .ai-drawer-k { font: 700 9.5px/1 var(--cg-font); text-transform: uppercase; letter-spacing: 0.05em; color: var(--cg-accent); }
+#aiChatDrawer .ai-drawer-src { display: flex; flex-wrap: wrap; gap: 5px; }
+#aiChatDrawer .ai-drawer-acts { display: flex; flex-wrap: wrap; gap: 5px; }
+@media (prefers-reduced-motion: reduce) {
+  #aiChatDrawer .ai-drawer-panel, #aiChatDrawer .ai-ftab .ai-ftab-chev { transition: none; }
+}
+
 @property --ai-orb-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-/* Animated Thinking State — Exact 0px midline alignment, orbital halo, harmonic wave, shimmer & progress beam */
+/* Animated Thinking State — Exact 0px midline alignment, glowing single-accent halo ring, shimmer & progress beam */
 #aiChatDrawer .ai-row.bot.is-thinking { align-items: flex-start; }
 #aiChatDrawer .ai-row.bot.is-thinking .ai-bot-mark {
   position: relative; margin-top: 0; border-color: transparent;
   background: var(--cg-surface); overflow: visible;
-  animation: aiMarkPulse 2.2s ease-in-out infinite;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--cg-accent) 42%, transparent),
+              0 0 24px color-mix(in srgb, var(--cg-accent) 18%, transparent);
+  animation: aiMarkGlow 2s ease-in-out infinite;
 }
 #aiChatDrawer .ai-row.bot.is-thinking .ai-bot-mark::before {
-  content: ''; position: absolute; inset: -2px; border-radius: inherit; padding: 1.75px;
-  background: conic-gradient(from var(--ai-orb-angle), var(--cg-accent), var(--cg-info), var(--cg-ok), transparent 62%, var(--cg-accent));
+  content: ''; position: absolute; inset: -2px; border-radius: inherit; padding: 1.85px;
+  background: conic-gradient(from var(--ai-orb-angle), var(--cg-accent) 0deg, var(--cg-accent) 70deg, transparent 150deg, transparent 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor; mask-composite: exclude;
-  animation: aiOrbAngle 1.5s linear infinite;
+  filter: drop-shadow(0 0 5px var(--cg-accent));
+  animation: aiOrbAngle 1.4s linear infinite;
   pointer-events: none;
 }
 @keyframes aiOrbAngle { to { --ai-orb-angle: 360deg; } }
-@keyframes aiMarkPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.055); } }
+@keyframes aiMarkGlow {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--cg-accent) 34%, transparent),
+                0 0 20px color-mix(in srgb, var(--cg-accent) 12%, transparent);
+  }
+  50% {
+    transform: scale(1.045);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--cg-accent) 58%, transparent),
+                0 0 30px color-mix(in srgb, var(--cg-accent) 26%, transparent);
+  }
+}
 
 #aiChatDrawer .ai-thinking {
   display: flex; flex-direction: column; justify-content: flex-start; gap: 3px;
@@ -6057,21 +6124,6 @@ html body #aiChatDrawer button.ai-copy:hover { background: var(--cg-hover) !impo
 }
 #aiChatDrawer .ai-think-row {
   display: flex; align-items: center; gap: 8px; height: 26px; min-width: 0;
-}
-#aiChatDrawer .ai-think-wave {
-  display: inline-flex; align-items: center; gap: 2.5px; height: 14px; flex-shrink: 0;
-}
-#aiChatDrawer .ai-think-wave i {
-  display: block; width: 2.5px; height: 5px; border-radius: 999px;
-  background: linear-gradient(180deg, var(--cg-info), var(--cg-accent));
-  animation: aiWaveBar 1.05s ease-in-out infinite;
-}
-#aiChatDrawer .ai-think-wave i:nth-child(2) { animation-delay: 0.14s; }
-#aiChatDrawer .ai-think-wave i:nth-child(3) { animation-delay: 0.28s; }
-#aiChatDrawer .ai-think-wave i:nth-child(4) { animation-delay: 0.42s; }
-@keyframes aiWaveBar {
-  0%, 100% { height: 4px; opacity: 0.45; }
-  50% { height: 13px; opacity: 1; }
 }
 
 #aiChatDrawer .ai-think-word {
@@ -6099,7 +6151,7 @@ html body #aiChatDrawer button.ai-copy:hover { background: var(--cg-hover) !impo
 }
 #aiChatDrawer .ai-think-bar {
   position: absolute; top: 0; bottom: 0; left: 0; width: 42%; border-radius: 999px;
-  background: linear-gradient(90deg, transparent, var(--cg-accent), var(--cg-info), transparent);
+  background: linear-gradient(90deg, transparent, var(--cg-accent), transparent);
   animation: aiThinkSweep 1.5s cubic-bezier(.4, 0, .2, 1) infinite;
 }
 @keyframes aiShimmer { 0% { background-position: 180% 0; } 100% { background-position: -40% 0; } }
@@ -6109,7 +6161,6 @@ html body #aiChatDrawer button.ai-copy:hover { background: var(--cg-hover) !impo
 @media (prefers-reduced-motion: reduce) {
   #aiChatDrawer .ai-row.bot.is-thinking .ai-bot-mark,
   #aiChatDrawer .ai-row.bot.is-thinking .ai-bot-mark::before,
-  #aiChatDrawer .ai-think-wave i,
   #aiChatDrawer .ai-think-bar { animation: none; }
   #aiChatDrawer .ai-think-word { animation: none; background: none; color: var(--cg-tx-sub); }
 }
@@ -6492,6 +6543,26 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
   var loadedCloud = false;
   var busy = false;
   var isAdminUser = false;
+  var profileFirstName = '';
+  function resolveFirstName() {
+    if (profileFirstName) return profileFirstName;
+    try {
+      var un = document.getElementById('userName');
+      var txt = un ? (un.textContent || '').trim() : '';
+      if (txt && txt.indexOf('@') === -1) {
+        profileFirstName = txt.split(/\s+/)[0];
+        return profileFirstName;
+      }
+      if (txt && txt.indexOf('@') !== -1) {
+        var pre = txt.split('@')[0].replace(/[._-]+/g, ' ').trim().split(/\s+/)[0];
+        if (pre) {
+          profileFirstName = pre.charAt(0).toUpperCase() + pre.slice(1).toLowerCase();
+          return profileFirstName;
+        }
+      }
+    } catch (e) {}
+    return '';
+  }
   var FRIENDLY_ERR = "I couldn't respond just now — please tap Retry and I'll give it another shot.";
   var THINK_USED_KEY = 'jspl-ai-used-think-v1';
   var usedThinkSet = new Set();
@@ -6520,11 +6591,14 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
   var thinkAbort = null;
   var thinkWord = 'Reading your message…';
 
-  function synthesizeUniquePhrase(promptText) {
-    var stop = /^(what|when|where|which|who|why|how|the|and|for|from|with|about|into|that|this|are|was|were|have|has|had|can|could|will|would|should|give|show|tell|list|get|me|my|our|your|all|any|some|now|today|please|check|find|make)$/i;
-    var words = String(promptText || '').replace(/[^a-zA-Z0-9\s-]/g, ' ').split(/\s+/)
-      .filter(function (w) { return w.length >= 3 && !stop.test(w); }).slice(0, 3);
-    var topic = words.length ? words.slice(0, 2).join(' ') : '';
+  function synthesizeUniquePhrase() {
+    var singles = [
+      'Percolating…', 'Mulling it over…', 'Connecting loose threads…', 'Gathering my thoughts…',
+      'Untangling things…', 'Letting ideas simmer…', 'Taking a closer look…', 'Pondering quietly…',
+      'Working through the puzzle…', 'Piecing it together…', 'Reading the room…', 'Checking the fine print…',
+      'Sharpening the response…', 'Sorting signal from noise…', 'Following a hunch…', 'Checking twice…',
+      'Stepping back to look…', 'Framing this cleanly…', 'Thinking out loud…', 'Lining up the facts…',
+    ];
     var verbs = [
       'Unpacking', 'Tracing', 'Evaluating', 'Examining', 'Cross-checking',
       'Weighing', 'Reviewing', 'Comparing', 'Assembling', 'Synthesizing',
@@ -6533,20 +6607,16 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
       'Untangling', 'Verifying', 'Distilling', 'Composing', 'Double-checking',
     ];
     var tails = [
-      'the details', 'every angle', 'the latest snapshot', 'the key points',
-      'the context', 'what matters most', 'the live figures', 'your request',
-      'the cleanest answer', 'the underlying rows', 'the right numbers', 'a crisp summary',
+      'the details', 'every angle', 'the big picture', 'the key points',
+      'the context', 'what matters most', 'the nuance', 'a clean layout',
+      'the cleanest answer', 'a sharper view', 'the subtle bits', 'a crisp summary',
+      'the logic', 'the loose ends', 'a helpful take', 'the moving parts',
     ];
-    // 1. Try topic-based unique line first
-    if (topic) {
-      for (var vi = 0; vi < verbs.length; vi++) {
-        var v = verbs[(vi + Math.floor(Math.random() * verbs.length)) % verbs.length];
-        var cand = v + ' ' + topic + '…';
-        if (!usedThinkSet.has(normThink(cand))) return cand;
-      }
+    var unusedSingles = singles.filter(function (s) { return !usedThinkSet.has(normThink(s)); });
+    if (unusedSingles.length) {
+      return unusedSingles[Math.floor(Math.random() * unusedSingles.length)];
     }
-    // 2. Try fresh verb + tail combination (300 unique pairs, strictly never repeating!)
-    for (var tries = 0; tries < 60; tries++) {
+    for (var tries = 0; tries < 80; tries++) {
       var rv = verbs[Math.floor(Math.random() * verbs.length)];
       var rt = tails[Math.floor(Math.random() * tails.length)];
       var p = rv + ' ' + rt + '…';
@@ -7090,12 +7160,21 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
   }
 
   function renderMd(raw) {
+    var result = renderMdRich(raw);
+    return result.html;
+  }
+
+  function renderMdRich(raw) {
     var blocks = [];
+    var metaTips = [];
+    var metaNotes = [];
+    var metaActions = [];
+    var metaActionBtns = [];
     var fence = String.fromCharCode(96, 96, 96);
     var tick = String.fromCharCode(96);
     var stash = function (html) { var i = blocks.length; blocks.push(html); return '\n%%BLOCK' + i + '%%\n'; };
 
-    // 1. Fenced blocks: ```kpi, ```chart/```bars, ```actions, or code blocks
+    // 1. Fenced blocks: ```kpi, ```chart/```bars, ```actions (moved to footer Tip!), or code blocks
     var text = esc(raw).replace(new RegExp(fence + '([a-z0-9_-]*)\\n?([\\s\\S]*?)' + fence, 'gi'), function (_, lang, body) {
       var l = (lang || 'code').toLowerCase();
       var trimmed = body.trim();
@@ -7149,14 +7228,13 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
         return stash('<div class="ai-chart-card"><div class="ai-chart-hd"><span>' + title + '</span>' + (unit ? '<span class="ai-chart-unit">' + unit + '</span>' : '') + '</div><div class="ai-chart-rows">' + rowsHtml + '</div></div>');
       }
       if (l === 'actions' || l === 'actionables') {
-        var btns = trimmed.split('\n').map(function (line) {
+        trimmed.split('\n').forEach(function (line) {
           var parts = line.split('|').map(function (p) { return p.trim(); });
           var label = parts[0];
           var prompt = parts[1] || parts[0];
-          if (!label) return '';
-          return '<button type="button" class="ai-act-btn" data-ap="' + prompt.replace(/"/g, '&quot;') + '">' + ARROW_SVG + '<span>' + label + '</span></button>';
-        }).filter(Boolean).join('');
-        return btns ? stash('<div class="ai-act-row">' + btns + '</div>') : '';
+          if (label) metaActionBtns.push({ label: label, prompt: prompt });
+        });
+        return '';
       }
       return stash('<div class="ai-codewrap"><div class="ai-code-hdr"><span>' + esc(l) + '</span><button type="button" class="ai-code-cp">' + COPY_SVG + '<span>Copy</span></button></div><pre><code>' + trimmed + '</code></pre></div>');
     });
@@ -7193,12 +7271,27 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
           bq.push(lines[i].trim().replace(/^&gt;\s?/, ''));
           i++;
         }
-        var cm = bq[0] ? bq[0].match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i) : null;
+        var cm = bq[0] ? bq[0].match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|ACTION|ACTIONS)\]\s*(.*)$/i) : null;
         if (cm) {
           var cType = cm[1].toLowerCase();
-          var cIcon = { note: 'ℹ', tip: '✦', important: '◆', warning: '⚠', caution: '⛔' }[cType] || 'ℹ';
           var bodyLines = (cm[2] ? [cm[2]] : []).concat(bq.slice(1)).filter(Boolean);
-          out.push('<div class="ai-callout is-' + cType + '"><div class="ai-callout-hdr">' + cIcon + ' ' + cType.toUpperCase() + '</div><div>' + bodyLines.map(function (bl) { return inlineFmt(bl, tick); }).join('<br>') + '</div></div>');
+          var joinedHtml = bodyLines.map(function (bl) { return inlineFmt(bl, tick); }).join('<br>');
+          if (cType === 'tip') {
+            if (joinedHtml) metaTips.push(joinedHtml);
+          } else if (cType === 'action' || cType === 'actions') {
+            bodyLines.forEach(function (bl) {
+              if (bl.indexOf('|') !== -1) {
+                bl.split('|').map(function (p) { return p.trim(); }).filter(Boolean).forEach(function (p) {
+                  metaActionBtns.push({ label: p, prompt: p });
+                });
+              } else {
+                metaActions.push(inlineFmt(bl, tick));
+              }
+            });
+          } else {
+            var labelPrefix = (cType === 'warning' || cType === 'caution' || cType === 'important') ? (cType.toUpperCase() + ': ') : '';
+            if (joinedHtml) metaNotes.push(labelPrefix + joinedHtml);
+          }
         } else {
           out.push('<blockquote class="ai-quote">' + bq.map(function (bl) { return inlineFmt(bl, tick); }).join('<br>') + '</blockquote>');
         }
@@ -7308,7 +7401,13 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
       }
       out.push('<p>' + para.join('<br>') + '</p>');
     }
-    return out.join('').replace(/%%BLOCK(\d+)%%/g, function (_, idx) { return blocks[Number(idx)] || ''; });
+    return {
+      html: out.join('').replace(/%%BLOCK(\d+)%%/g, function (_, idx) { return blocks[Number(idx)] || ''; }),
+      tips: metaTips,
+      notes: metaNotes,
+      actions: metaActions,
+      actionBtns: metaActionBtns,
+    };
   }
 
   function compressImage(file) {
@@ -7474,7 +7573,9 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
     if (!history.length && !busy) {
       var info = getActiveFrameInfo();
       var starters = getStartersForPage(info);
-      msgsEl.innerHTML = '<div class="ai-empty"><span class="ai-empty-mark">' + SPARK_SVG + '</span><strong>What can I help with?</strong><p>' +
+      var fname = resolveFirstName();
+      var greeting = fname ? ('Hey ' + esc(fname) + ', what can I help with?') : 'What can I help with?';
+      msgsEl.innerHTML = '<div class="ai-empty"><span class="ai-empty-mark">' + SPARK_SVG + '</span><strong>' + greeting + '</strong><p>' +
         (info ? 'Connected to <b>' + esc(info.title) + '</b> and authorized live datasets.' : 'Ask about any Dashboard One page, live stock/heat data, Excel, or upload screenshots.') +
         '</p><div class="ai-chips">' +
         starters.map(function (q) { return '<button type="button" class="ai-chip" data-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') +
@@ -7505,18 +7606,42 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
       if (m.latencyMs) meta.push((m.latencyMs / 1000).toFixed(1) + 's');
       if (m.tokens) meta.push(m.tokens + ' tok');
       if (m.fallbackUsed) meta.push('rotated');
-      var srcBadges = Array.isArray(m.sources) && m.sources.length
-        ? m.sources.map(function (s) { return '<span class="ai-src-tag">' + esc(s) + '</span>'; }).join('')
-        : '';
-      var actBadges = Array.isArray(m.actionLog) && m.actionLog.length
-        ? m.actionLog.map(function (s) { return '<span class="ai-action-chip">✓ ' + esc(s) + '</span>'; }).join('')
-        : '';
-      var learnBadge = m.learned ? '<span class="ai-action-chip" title="Saved to AI correction memory in Cloudflare D1">✓ Learned</span>' : '';
-      var memBadge = m.memoryUsed ? '<span class="ai-src-tag" title="Applied saved correction(s) from memory">Memory · ' + m.memoryUsed + '</span>' : '';
-      return '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-msg-bot"><div>' + renderMd(m.content) + '</div>' +
+      var parsed = renderMdRich(m.content);
+      var fChev = '<svg class="ai-ftab-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+      var tipParts = [];
+      if (parsed.tips.length) tipParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">Suggestion</span><div>' + parsed.tips.join('<br>') + '</div></div>');
+      if (parsed.actionBtns.length) {
+        tipParts.push('<div class="ai-drawer-acts">' + parsed.actionBtns.map(function (ab) {
+          return '<button type="button" class="ai-act-btn" data-ap="' + ab.prompt.replace(/"/g, '&quot;') + '">' + ARROW_SVG + '<span>' + ab.label + '</span></button>';
+        }).join('') + '</div>');
+      }
+      var noteParts = [];
+      if (parsed.notes.length) noteParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">Remarks</span><div>' + parsed.notes.join('<br>') + '</div></div>');
+      var actParts = [];
+      if (Array.isArray(m.sources) && m.sources.length) {
+        actParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">Data Sources</span><div class="ai-drawer-src">' + m.sources.map(function (s) { return '<span class="ai-src-tag">' + esc(s) + '</span>'; }).join('') + '</div></div>');
+      }
+      if (m.memoryUsed) actParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">Memory Applied</span><div>Used ' + m.memoryUsed + ' saved correction' + (m.memoryUsed === 1 ? '' : 's') + ' from Cloudflare D1.</div></div>');
+      if (m.learned) actParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">Learned</span><div>Saved your correction to persistent memory.</div></div>');
+      if (Array.isArray(m.actionLog) && m.actionLog.length) actParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">UI Actions</span><div>' + m.actionLog.map(function (s) { return '✓ ' + esc(s); }).join(' · ') + '</div></div>');
+      if (parsed.actions.length) actParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">Steps</span><div>' + parsed.actions.join('<br>') + '</div></div>');
+      if (!actParts.length && m.modelLabel) actParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">Source</span><div>Answered directly using ' + esc(m.modelLabel) + ' (no external sheet read needed).</div></div>');
+
+      var tabBtns = '';
+      var panelHtml = '';
+      var panelsObj = {};
+      if (tipParts.length) { panelsObj.tip = tipParts.join(''); tabBtns += '<button type="button" class="ai-ftab" data-ftab="tip" aria-expanded="false"><span>Tip</span>' + fChev + '</button>'; }
+      if (noteParts.length) { panelsObj.note = noteParts.join(''); tabBtns += '<button type="button" class="ai-ftab" data-ftab="note" aria-expanded="false"><span>Note</span>' + fChev + '</button>'; }
+      if (actParts.length) { panelsObj.action = actParts.join(''); tabBtns += '<button type="button" class="ai-ftab" data-ftab="action" aria-expanded="false"><span>Action</span>' + fChev + '</button>'; }
+      if (tabBtns) {
+        panelHtml = '<div class="ai-drawer-panel" data-panels="' + esc(JSON.stringify(panelsObj)) + '"><div class="ai-drawer-inner"><div class="ai-drawer-card"></div></div></div>';
+      }
+
+      return '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-msg-bot"><div class="ai-bot-body">' + parsed.html + '</div>' +
         '<div class="ai-msg-meta"><button type="button" class="ai-copy" data-ci="' + i + '" title="Copy response">' + COPY_SVG + '<span>Copy</span></button>' +
-        learnBadge + memBadge + actBadges + srcBadges + '<span>' + esc(meta.join(' · ') || 'Nemotron') + '</span></div></div></div>';
-    }).join('') + (busy ? '<div class="ai-row bot is-thinking"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-thinking" aria-live="polite"><div class="ai-think-row"><span class="ai-think-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="ai-think-word">' + esc(thinkWord) + '</span><span class="ai-think-time">' + esc(thinkElapsed) + '</span></div><div class="ai-think-track" aria-hidden="true"><div class="ai-think-bar"></div></div></div></div>' : '');
+        (tabBtns ? '<span class="ai-foot-tabs">' + tabBtns + '</span>' : '') +
+        '<span>' + esc(meta.join(' · ') || 'Nemotron') + '</span></div>' + panelHtml + '</div></div>';
+    }).join('') + (busy ? '<div class="ai-row bot is-thinking"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-thinking" aria-live="polite"><div class="ai-think-row"><span class="ai-think-word">' + esc(thinkWord) + '</span><span class="ai-think-time">' + esc(thinkElapsed) + '</span></div><div class="ai-think-track" aria-hidden="true"><div class="ai-think-bar"></div></div></div></div>' : '');
 
     msgsEl.querySelectorAll('[data-lb]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -7627,6 +7752,35 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
         navigator.clipboard.writeText(code).then(function () { if (sp) { sp.textContent = 'Copied'; setTimeout(function () { sp.textContent = 'Copy'; }, 1200); } }).catch(function () {});
       });
     });
+    msgsEl.querySelectorAll('.ai-ftab').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var botEl = this.closest('.ai-msg-bot');
+        var panel = botEl && botEl.querySelector('.ai-drawer-panel');
+        var card = panel && panel.querySelector('.ai-drawer-card');
+        if (!panel || !card) return;
+        var key = this.getAttribute('data-ftab');
+        var wasOpen = this.getAttribute('aria-expanded') === 'true';
+        botEl.querySelectorAll('.ai-ftab').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+        if (wasOpen) {
+          panel.classList.remove('open');
+          return;
+        }
+        var data = {};
+        try { data = JSON.parse(panel.getAttribute('data-panels') || '{}'); } catch (e) {}
+        card.innerHTML = data[key] || '';
+        card.querySelectorAll('.ai-act-btn').forEach(function (ab) {
+          ab.addEventListener('click', function () {
+            var pr = this.getAttribute('data-ap') || '';
+            if (!pr || busy) return;
+            input.value = pr;
+            updateSendState();
+            sendMessage();
+          });
+        });
+        this.setAttribute('aria-expanded', 'true');
+        panel.classList.add('open');
+      });
+    });
     msgsEl.querySelectorAll('.ai-act-btn').forEach(function (b) {
       b.addEventListener('click', function () {
         var prompt = this.getAttribute('data-ap') || '';
@@ -7686,6 +7840,10 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
       var d = await r.json();
       if (r.status === 401) { statusDot.className = 'ai-dot warn'; menuStatus.textContent = 'Sign in to chat'; return; }
       isAdminUser = Boolean(d.isAdmin);
+      if (d.userName) {
+        profileFirstName = String(d.userName).trim().split(/\s+/)[0] || '';
+        if (!history.length && !busy) draw();
+      }
       if (Array.isArray(d.models) && d.models.length) { models = d.models; renderModelMenu(); }
       if (d.configured) {
         statusDot.className = 'ai-dot ok';
