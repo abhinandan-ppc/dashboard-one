@@ -3,6 +3,7 @@ import { resolveAccess } from '../_acl.js';
 import { get, put } from '../_blob.js';
 import { fetchWithSheetsAuth } from '../_sheets-sa.js';
 import { jsonResponse as reply, sameOrigin } from '../_http.js';
+import { getRelevantKnowledge } from './_knowledge.js';
 
 export const config = { runtime: 'edge' };
 
@@ -955,7 +956,11 @@ export default async function handler(req) {
   if (pageCtxRaw && pageCtxTitle) sourceLabels.push(pageCtxTitle);
   for (const s of dataCtx.sources) if (!sourceLabels.includes(s)) sourceLabels.push(s);
 
+  const playbook = useDashboardCtx ? getRelevantKnowledge(lastUserText, pageCtxTitle) : '';
   let systemContent = SYSTEM_PROMPT;
+  if (playbook) {
+    systemContent += `\n\n[DASHBOARD PLAYBOOK]\n${playbook}\n[/DASHBOARD PLAYBOOK]`;
+  }
   if (pageCtxRaw || dataCtx.text) {
     const parts = [];
     if (pageCtxRaw) parts.push(`## Currently Open Page: ${pageCtxTitle || 'Dashboard Page'}\n${pageCtxRaw}`);
