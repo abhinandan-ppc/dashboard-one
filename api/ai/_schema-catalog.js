@@ -9,8 +9,9 @@ export const AGENT_DATA_GUIDE_META = {
   source: 'JARVIS team',
   date: '2026-12-28',
   timezone: 'IST (Asia/Kolkata, UTC+05:30)',
+  actualSources: 'This assistant ONLY reads: (1) Synced sheets in Dashboard One (Cloudflare KV / Drive / Google Sheets), (2) Open Dashboard One pages (DOM + playbook), and (3) Internet (Open-Meteo weather, Google News India / BBC India RSS, Yahoo Finance markets). SAP live API, JSPL datalake SQL views, and Instavans are domain reference definitions ONLY — not direct connections.',
   scope: 'Angul Plate Mill (Plant 6107) & SMS (Plant 6103). Raigarh and HSM are NOT covered.',
-  precedence: 'If the same field exists in more than one place: SAP live interfaces FIRST → then JSPL datalake → then Google Sheet.',
+  precedence: 'Within Dashboard One: Synced Sheets FIRST → Open Dashboard DOM → Live Internet (for weather/news/markets). Within the JARVIS reference guide: SAP live FIRST → datalake → Google Sheet.',
   caveat: 'Slab stock per order (`Slab Stock *`) and heats issued in SAP (`ISSUED *`) still come only from Google Sheets, so a late sheet means late figures. `AngulPlantSummary_SMS` is read only to cross-check casting figure (no screen shows it).',
 };
 
@@ -410,8 +411,8 @@ export const PPC_GLOSSARY = [
 export const CORE_SCHEMA_LESSONS = [
   {
     id: 'core-precedence-scope',
-    rule: 'Source-of-truth precedence (JARVIS Data Guide, 28 Dec 2026): SAP live interfaces FIRST → JSPL datalake SECOND → Google Sheet THIRD. Plants: 6103 = SMS, 6107 = Plate Mill Angul. Raigarh & HSM are NOT covered.',
-    keywords: ['source', 'precedence', 'priority', 'sap', 'datalake', 'sheet', 'plant', '6103', '6107', 'angul', 'raigarh', 'hsm', 'guide', 'dataset', 'data'],
+    rule: 'This assistant\'s ONLY live data sources are (1) Synced sheets in Dashboard One, (2) Open Dashboard One pages, and (3) Internet (weather, news, markets). JARVIS Data Guide names (SAP live API, ZSD_OTS_OPEN_100D, FACT_INVENTORY_View, BILL_DOC_MASTER_View, Instavans) are reference definitions & business rules only — never claim direct live SQL/SAP access. Plants: 6103 = SMS, 6107 = Plate Mill Angul. Raigarh & HSM are NOT covered.',
+    keywords: ['source', 'precedence', 'priority', 'sap', 'datalake', 'sheet', 'synced', 'internet', 'dashboard', 'plant', '6103', '6107', 'angul', 'raigarh', 'hsm', 'guide', 'dataset', 'data'],
     scope: 'global',
     source: 'jarvis-data-guide-2026-12-28',
   },
@@ -492,6 +493,7 @@ export function getRelevantSchemaContext(query) {
   if (askOverview) {
     parts.push(
       `#### ${AGENT_DATA_GUIDE_META.title} (${AGENT_DATA_GUIDE_META.source}, ${AGENT_DATA_GUIDE_META.date})\n` +
+      `- Actual Runtime Sources: ${AGENT_DATA_GUIDE_META.actualSources}\n` +
       `- Scope: ${AGENT_DATA_GUIDE_META.scope}\n` +
       `- Precedence: ${AGENT_DATA_GUIDE_META.precedence}\n` +
       `- Caveat: ${AGENT_DATA_GUIDE_META.caveat}\n` +

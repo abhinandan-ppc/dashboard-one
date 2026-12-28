@@ -6550,15 +6550,10 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
   var CHK_SVG = '<svg class="ai-opt-chk" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
 
   var models = [
-    { id: 'auto', label: 'Nemotron Auto', desc: 'Rotates 8 healthy free models' },
-    { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B', desc: 'Fast & sharp default' },
-    { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super 120B (Vision)', desc: 'Strong analysis + images' },
-    { id: 'nvidia/nemotron-3-ultra-550b-a55b', label: 'Nemotron 3 Ultra 550B', desc: 'Deepest flagship' },
-    { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', label: 'Nemotron 3 Nano 30B Reasoning', desc: 'Reasoning model' },
-    { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Strong multilingual & code' },
-    { id: 'google/gemma-3-12b-it', label: 'Gemma 3 12B', desc: 'Clean concise answers' },
-    { id: 'nvidia/nemotron-3.5-bolt-e4b', label: 'Nemotron 3.5 Bolt E4B', desc: 'Ultra-fast lightweight' },
-    { id: 'google/gemma-3-4b-it', label: 'Gemma 3 4B', desc: 'Fastest fallback' },
+    { id: 'auto', label: 'Nemotron Auto', desc: 'Rotates 3 verified working models' },
+    { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super 120B (Vision)', desc: 'Fastest & most reliable (95% OK) + images' },
+    { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Strong data, code & math (78% OK)' },
+    { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B', desc: 'Fast Nemotron no-think (73% OK)' },
   ];
 
   var selectedModel = 'auto';
@@ -8064,7 +8059,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
       r = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.assign({}, payload, { model: 'google/gemma-3-12b-it' })),
+        body: JSON.stringify(Object.assign({}, payload, { model: 'nvidia/nemotron-3.5-super-vl-120b-a12b' })),
       });
       d = await safeJson(r);
     }
