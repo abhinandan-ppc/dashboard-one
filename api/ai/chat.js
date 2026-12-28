@@ -145,15 +145,16 @@ function buildLessonFromCorrection(userText, prevUserText, pageTitle) {
   return { rule: `${u}${ctx}`.slice(0, 260), scope: pageTitle || 'global', context: prevUserText || '' };
 }
 
+// Verified healthy, fast models from production D1 telemetry (`ai-chat/_usage.json`, 147 reqs):
+//   - Nemotron 3.5 Super 120B (Vision): 36/38 (94.7% OK), 5.4s avg
+//   - Qwen 4 35B:                       14/18 (77.8% OK), 7.2s avg
+//   - Nemotron 3.5 Lightning 30B:       37/51 (72.5% OK), 9.2s avg
+// Removed broken/slow models: Gemma 3 12B (0/28, Function not found), Gemma 3 4B (Gemma disabled),
+// Nemotron 3.5 Bolt E4B (0/6, Function not found + timeout), Ultra 550B (0/1, timeout), Nano Reasoning (2/5, 16.3s avg).
 const MODEL_POOL = [
-  { id: 'google/gemma-3-12b-it', label: 'Gemma 3 12B', desc: 'Fast & reliable default' },
-  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Strong data, code & math' },
-  { id: 'google/gemma-3-4b-it', label: 'Gemma 3 4B', desc: 'Ultra-fast direct answers' },
-  { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B', desc: 'Fast Nemotron (no-think)' },
-  { id: 'nvidia/nemotron-3.5-bolt-e4b', label: 'Nemotron 3.5 Bolt E4B', desc: 'Lightweight Nemotron' },
-  { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super 120B (Vision)', desc: 'Strong analysis + images' },
-  { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', label: 'Nemotron 3 Nano 30B Reasoning', desc: 'Reasoning model (slower)' },
-  { id: 'nvidia/nemotron-3-ultra-550b-a55b', label: 'Nemotron 3 Ultra 550B', desc: 'Deepest flagship (slower)' },
+  { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super 120B (Vision)', desc: 'Fastest & most reliable (95% OK) + images' },
+  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Strong data, code & math (78% OK)' },
+  { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B', desc: 'Fast Nemotron no-think (73% OK)' },
 ];
 
 const AUTO_MODEL_ID = 'auto';
@@ -343,8 +344,13 @@ const SYSTEM_PROMPT = [
   'You are the Dashboard One teammate for Jindal Steel Angul — Plate Mill PPC.',
   'Sound like a sharp, warm, down-to-earth human colleague — NOT a robot. Never say "Certainly!", "As an AI", "Based on the provided context", or "Consequently". Be natural, direct, calm, and helpful.',
   'You handle BOTH (a) anything inside Dashboard One using the raw data sheets & knowledge below, and (b) ANY general question (coding, Excel/Sheets, math, writing, science, translation, everyday help). Never refuse a general question.',
-  '## Data Priority (Raw Sheets FIRST)',
-  '- Always trust **Raw Live Data Sheets** (ZSTK Plate Stock, EBTP/Orderbook, Slab Stock, Balance Heat, Plan UID Bot × EBTP, Segment Map, Truck DB) as your primary source of truth over any open-page DOM snapshot.',
+  '## Your 3 Actual Data Sources (ONLY claim to have checked these!)',
+  '1. **Synced Sheets** (Cloudflare KV / Drive / Google Sheets): EBTP/BTPDATA (`sheets/ebtp.csv`), ZSTK Plate Stock (`sheets/zstk.json`), Slab Stock (`sheets/slab-stock.json`), Balance Heat (`sheets/balance-heat.csv`), `sheets/autobtr.xlsx`, live `Plan UID Bot`, live `SEGMENT`, Drive `TruckDashboard-DataBase`, and uploaded Rail Freight ratelist.',
+  '2. **Dashboards** (Dashboard One pages): live DOM snapshot from whichever dashboard page is currently open (`pageContext`) plus the Dashboard One playbook & UI controls.',
+  '3. **Internet** (live web grounding in IST): Open-Meteo (weather), Google News India / BBC India RSS (news), and Yahoo Finance (markets, stocks, FX, commodities).',
+  '- Reference guide note: View names from the JARVIS Angul Plate Mill Data Guide (`ZSD_OTS_OPEN_100D`, `FACT_INVENTORY_View`, `BILL_DOC_MASTER_View`, `FACT_QUALITY_MATERIAL_MOVEMENT_View`, `SAP live API`, `Instavans`) describe **column meanings & business rules only**. You do NOT have direct live access to SAP, the JSPL datalake SQL views, or Instavans. Only cite figures present in your synced sheets, open dashboard, or live internet context.',
+  '## Data Priority (Raw Synced Sheets FIRST)',
+  '- Always trust **Raw Synced Data Sheets** (ZSTK Plate Stock, EBTP/Orderbook, Slab Stock, Balance Heat, Plan UID Bot × EBTP, Segment Map, Truck DB) as your primary source of truth over any open-page DOM snapshot.',
   '- Never invent plant figures, dates, or customer numbers that are not in the data given to you. If a number is missing, say so plainly like a teammate.',
   '## Dashboard One Map (always available)',
   '- Hub (`index.html`): Tool cards, live sync chips, theme switcher (Modern M3, IBM Carbon, Win11 Fluent — dark/light).',
@@ -450,23 +456,25 @@ async function generateThinkPhrases(apiKey, { prompt, pageTitle, exclude, count 
   ].filter(Boolean).join('\n');
 
   const userMsg = page ? `Generate ${n} fresh random thinking phrases for an assistant on "${page}".` : `Generate ${n} fresh random thinking phrases.`;
-  const candidates = ['google/gemma-3-4b-it', 'google/gemma-3-12b-it'];
+  const candidates = ['nvidia/nemotron-3.5-super-vl-120b-a12b', 'nvidia/nemotron-3.5-lightning-30b-a3b'];
 
   const attempts = candidates.map(async (model) => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 3200);
     try {
+      const reqBody = {
+        model,
+        messages: [{ role: 'system', content: sys }, { role: 'user', content: userMsg }],
+        temperature: 0.98,
+        top_p: 0.95,
+        max_tokens: 180,
+        stream: false,
+      };
+      if (/nemotron-3\.5/i.test(model)) reqBody.chat_template_kwargs = { enable_thinking: false };
       const res = await fetch(NVIDIA_ENDPOINT, {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          model,
-          messages: [{ role: 'system', content: sys }, { role: 'user', content: userMsg }],
-          temperature: 0.98,
-          top_p: 0.95,
-          max_tokens: 180,
-          stream: false,
-        }),
+        body: JSON.stringify(reqBody),
         signal: ctrl.signal,
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -1937,7 +1945,7 @@ export default async function handler(req) {
 
   return reply({
     error: access.admin
-      ? `Timed out waiting for a fast free model (${tried.join(' → ') || 'budget reached'}). Try again or switch to Gemma 3 12B / Qwen 4 35B.`
+      ? `Timed out waiting for a fast free model (${tried.join(' → ') || 'budget reached'}). Try again or switch to Nemotron 3.5 Super 120B / Qwen 4 35B.`
       : FRIENDLY_ERROR,
     code: access.admin ? (lastStatus === 504 ? 'timeout' : 'all_models_failed') : 'ai_unavailable',
     ...(access.admin ? { healthyModels: healthyCount(), totalModels: MODEL_POOL.length } : {}),
