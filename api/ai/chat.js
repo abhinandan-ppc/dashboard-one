@@ -16,7 +16,7 @@ const PLAN_UID_TAB = 'Sheet1';
 const SHEETS_RO = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
-const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v5.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v6.json';
 const SHEET_CACHE_TTL_MS = 10 * 60_000; // 10 min persistent D1 digest cache for instant cold starts
 const MAX_LESSONS = 60;
 const MEMORY_TTL_MS = 60_000;
@@ -687,13 +687,13 @@ function buildEbtpPipelineBlock(headers, data, q) {
   }
 
   const fmtBkLine = (name, bk) =>
-    `- **${name}** (${bk.rows} all rows | ${bk.btrPos} BTR>0 | ${bk.btcPos} BTC>0 | ${bk.btpPos} BTP>0): ` +
+    `- **${name}** (${bk.btrPos} BTR>0 | ${bk.btcPos} BTC>0 | ${bk.btpPos} BTP>0 — positive rows default): ` +
     `BTR=${bk.btr.toFixed(2)} MT | BTC=${bk.btc.toFixed(2)} MT | BTP=${bk.btp.toFixed(2)} MT | ` +
     `SlabStock=${bk.slab.toFixed(2)} | ISSUED=${bk.iss.toFixed(2)} | NO_PLAN=${bk.noPlan.toFixed(2)} | READY=${bk.ready.toFixed(2)}` +
     (/(tol|tolerance)/i.test(q) ? ` [TOL: BTR=${bk.btrTol.toFixed(2)}, BTC=${bk.btcTol.toFixed(2)}, BTP=${bk.btpTol.toFixed(2)}]` : '');
   const fmtRemMap = (m) => [...m.entries()]
     .sort((a, b) => b[1].btr - a[1].btr || b[1].rows - a[1].rows)
-    .map(([k, g]) => `  • ${k}: BTR=${g.btr.toFixed(2)} MT (${g.btrPos} BTR>0 / ${g.rows} all), BTC=${g.btc.toFixed(2)} MT (${g.btcPos} BTC>0), BTP=${g.btp.toFixed(2)} MT, Slab=${g.slab.toFixed(2)} MT`)
+    .map(([k, g]) => `  • ${k}: BTR=${g.btr.toFixed(2)} MT (${g.btrPos} rows), BTC=${g.btc.toFixed(2)} MT (${g.btcPos} rows), BTP=${g.btp.toFixed(2)} MT (${g.btpPos} rows), Slab=${g.slab.toFixed(2)} MT`)
     .join('\n');
 
   const sumColPos = (name) => {
@@ -706,12 +706,14 @@ function buildEbtpPipelineBlock(headers, data, q) {
     planSms: sumColPos('Plan SMS Stock'), npSmsApp: sumColPos('No plan SMS Stock(Approved)'), npSmsUnd: sumColPos('No Plan SMS Stock(Under approval)'),
     unpPm: sumColPos('Unplanned PM Slab Stock'), unpSms: sumColPos('Unplanned SMS Slab Stock'),
   };
+  const millSum = slabStg.lev + slabStg.mill + slabStg.rhf + slabStg.btcChg;
+  const yardSum = slabStg.planPm + slabStg.npPmApp + slabStg.npPmUnd + slabStg.planSms + slabStg.npSmsApp + slabStg.npSmsUnd + slabStg.unpPm + slabStg.unpSms;
 
   const out = [
     `EXACT EBTP Order Pipeline (${data.length} rows, IST today=${todayIst}):`,
-    `RULES: Report WITHOUT tolerance by default. Ignore BTR_2. BTR=Balance to Roll, BTC=Balance to Cast, BTP=Balance to Plan (exact max(0,BTC-ISSUED)), BTS=Balance to Schedule. FI Released (1) is UNRELEASED. POR=booked from Ex-Stock. "Released BTR/BTC/BTP today"=LIVE SNAPSHOT total; "Today's BTR/BTC/BTP"=only rows stamped ${todayIst}. ALWAYS quote Remarks row counts (never FI Rel Sta counts).`,
-    `- Totals (MT): OrderQty=${tot.ord.toFixed(2)} | Delivered=${tot.del.toFixed(2)} | BalToDeliver=${tot.bal.toFixed(2)} | FG_UR=${tot.fg.toFixed(2)} | PlateStock=${tot.ps.toFixed(2)} | SlabStock=${tot.slab.toFixed(2)} | BTS=${tot.bts.toFixed(2)}`,
-    `- Slab Stock breakdown (exact sum=SlabStock): Mill stages — Leveller=${slabStg.lev.toFixed(2)}, Mill=${slabStg.mill.toFixed(2)}, RHF=${slabStg.rhf.toFixed(2)}, BalanceToCharge=${slabStg.btcChg.toFixed(2)} | Buckets — PlanPM=${slabStg.planPm.toFixed(2)}, NoPlanPM(app)=${slabStg.npPmApp.toFixed(2)}, PlanSMS=${slabStg.planSms.toFixed(2)}, NoPlanSMS(app)=${slabStg.npSmsApp.toFixed(2)}, UnplannedSMS=${slabStg.unpSms.toFixed(2)}`,
+    `RULES: Report WITHOUT tolerance & POSITIVE rows (BTR>0/BTC>0/BTP>0) by default. Ignore BTR_2. BTR=Balance to Roll, BTC=Balance to Cast, BTP=Balance to Plan (exact max(0,BTC-ISSUED)), BTS=Balance to Schedule. FI Released (1) is UNRELEASED. Captive=Released overall (excluded from commercial rake planning). POR=booked from Ex-Stock. "Released BTR/BTC/BTP today"=LIVE SNAPSHOT total; "Today's BTR/BTC/BTP"=only rows stamped ${todayIst}. Report DECT separately as Defective/DECT (not inside FG/WIP).`,
+    `- Totals (MT): OrderQty=${tot.ord.toFixed(2)} | Delivered=${tot.del.toFixed(2)} | BalToDeliver=${tot.bal.toFixed(2)} | FG_UR=${tot.fg.toFixed(2)} | PlateStock=${tot.ps.toFixed(2)} | WIP=${Math.max(0, tot.ps - tot.fg).toFixed(2)} | SlabStock=${tot.slab.toFixed(2)} | BTS=${tot.bts.toFixed(2)}`,
+    `- Slab Stock — **In Mill Stages (${millSum.toFixed(2)} MT)**: Leveller=${slabStg.lev.toFixed(2)}, Mill=${slabStg.mill.toFixed(2)}, RHF=${slabStg.rhf.toFixed(2)}, BalanceToCharge=${slabStg.btcChg.toFixed(2)} | **In Slab Yard (${yardSum.toFixed(2)} MT)**: PlanPM=${slabStg.planPm.toFixed(2)}, NoPlanPM(app)=${slabStg.npPmApp.toFixed(2)}, PlanSMS=${slabStg.planSms.toFixed(2)}, NoPlanSMS(app)=${slabStg.npSmsApp.toFixed(2)}, UnplannedSMS=${slabStg.unpSms.toFixed(2)}`,
     fmtBkLine('ALL ORDERS (TOTAL)', tot),
     fmtBkLine('RELEASED (Remarks ∈ {Captive, SBU Released, FI Released, FI Released(2)})', rel),
     fmtBkLine('UNRELEASED (all other Remarks values)', unrel),
@@ -891,7 +893,8 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
   // Detect key columns across ALL headers
   const iAge = findCol(headers, [/aging\s*days?/i, /\bage\b/i]);
   const iDate = findCol(headers, [/last\s*gr/i, /created\s*on/i, /\bdate\b/i]);
-  const iQty = findCol(headers, [/total\s*qty/i, /slab\s*wt/i, /pending.*(?:wt|qty|mt|bal)/i, /bal.*(?:wt|qty|mt)/i, /weight|wt\b|mt\b|qty/i]);
+  const useUnrestr = /(plate\s*tag|free\s*stock|unrestr)/i.test(q);
+  const iQty = findCol(headers, useUnrestr ? [/unrestr/i, /total\s*qty/i, /slab\s*wt/i, /qty/i] : [/total\s*qty/i, /slab\s*wt/i, /pending.*(?:wt|qty|mt|bal)/i, /bal.*(?:wt|qty|mt)/i, /weight|wt\b|mt\b|qty/i]);
   const iThick = findCol(headers, [/so-v_thick/i, /batch-v_thick|thick/i]);
   const iWidth = findCol(headers, [/so-v_width/i, /batch-v_width|width/i]);
   const iLen = findCol(headers, [/so-v_length/i, /batch-v_length|length|len\b/i]);
