@@ -16,7 +16,7 @@ const PLAN_UID_TAB = 'Sheet1';
 const SHEETS_RO = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
-const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v6.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v7.json';
 const SHEET_CACHE_TTL_MS = 10 * 60_000; // 10 min persistent D1 digest cache for instant cold starts
 const MAX_LESSONS = 60;
 const MEMORY_TTL_MS = 60_000;
@@ -279,7 +279,7 @@ function extractActions(rawText) {
     .replace(/<action>\s*([\s\S]*?)\s*<\/action>/gi, (_, j) => parseBlock(j))
     .replace(/```actions?\s*\n([\s\S]*?)```/gi, (full, j) => (j.trim().startsWith('{') || j.trim().startsWith('[') ? parseBlock(j) : full))
     .trim();
-  return { text: clean, actions };
+  return { text: clean.replace(/^\s*\[!ACTION(?:S)?\][^\n]*$/gim, '').trim(), actions };
 }
 
 const NAV_INTENT_RE = /\b(open|go\s+to|navigate|launch|take\s+me\s+to|bring\s+up|pull\s+(?:it|that|this|[\w-]+)?\s*up|jump\s+to|switch\s+(?:to|tab)|click(?:\s+on)?|press|show\s+(?:it|that|this|plate|batch|so|me\s+(?:it|that|this)?)\s+in|show\s+in\s+(?:the\s+)?(?:yard|3d|tracker|planner|map|page|report|matrix|studio)|locate\s+(?:it|that|this|plate|batch|[\w-]+)?\s*in|highlight\s+(?:it|that|this|plate|batch|[\w-]+)|find\s+(?:it|that|this)?\s*in|search\s+(?:it|that|this|for\s+[\w-]+)\s+in|show\s+me\s+the\s+page|open\s+up|close\s+the\s+page|back\s+to\s+home|filter\s+(?:the\s+)?(?:page|table|view)|type\s+in(?:to)?)\b/i;
@@ -320,12 +320,13 @@ function extractTargetId(text) {
   return '';
 }
 
-function synthesizeUiActions(userText, prevAssistantText, llmActions) {
+function synthesizeUiActions(userText, prevAssistantText, llmActions, extraCtxText = '') {
   const out = Array.isArray(llmActions) ? llmActions.slice() : [];
   const u = String(userText || '');
   const p = String(prevAssistantText || '');
-  const combinedPageHit = PAGE_MATCHERS.find((m) => m.re.test(u)) || PAGE_MATCHERS.find((m) => m.re.test(p));
-  const idHit = extractTargetId(u) || extractTargetId(p);
+  const e = String(extraCtxText || '');
+  const combinedPageHit = PAGE_MATCHERS.find((m) => m.re.test(u)) || PAGE_MATCHERS.find((m) => m.re.test(p)) || PAGE_MATCHERS.find((m) => m.re.test(e));
+  const idHit = extractTargetId(u) || extractTargetId(p) || extractTargetId(e);
 
   // If the LLM failed to emit open_page when user explicitly asked to open/highlight/show in a dashboard:
   if (!out.some((a) => a.type === 'open_page') && combinedPageHit) {
@@ -635,7 +636,8 @@ function buildEbtpPipelineBlock(headers, data, q) {
 
   const tot = makeBucket(), rel = makeBucket(), unrel = makeBucket();
   const byRemRel = new Map(), byRemUnrel = new Map();
-  const relByMode = new Map(), relByDate = new Map(), relByCust = new Map();
+  const relByMode = new Map(), relByDate = new Map(), relByCust = new Map(), openByCust = new Map();
+  const iSoNo = ci('SO No.');
   const countMap = () => new Map();
   const mFiSta = countMap(), mRmSta = countMap(), mVag = countMap(), mFin = countMap(), mAge = countMap(), mCur = countMap();
   const addCount = (m, val, b) => {
@@ -658,6 +660,15 @@ function buildEbtpPipelineBlock(headers, data, q) {
 
     const remRaw = String(r[iRem] ?? '').trim() || '(blank)';
     const isRel = RELEASED_REMARKS.has(remRaw.toLowerCase());
+    const balDel = num(r, iBal);
+    const custAll = String(r[iCust] ?? '').replace(/,+$/, '').trim();
+    if (custAll && balDel > 0) {
+      const oc = openByCust.get(custAll) || { lines: 0, soSet: new Set(), balMt: 0 };
+      oc.lines++;
+      if (iSoNo !== -1 && r[iSoNo]) oc.soSet.add(String(r[iSoNo]).trim());
+      oc.balMt += balDel;
+      openByCust.set(custAll, oc);
+    }
     if (isRel) {
       addRow(rel, r);
       addRem(byRemRel, remRaw, r);
@@ -746,7 +757,15 @@ function buildEbtpPipelineBlock(headers, data, q) {
     out.push(`- Aging Bucket: ${fmtMap(mAge)}`);
     out.push(`- Current Order Status: ${fmtMap(mCur, 6)}`);
   }
-  if (/(customer|party|top|who|buyer|client)/i.test(q)) {
+  if (/(customer|party|top|who|buyer|client|open\s*order)/i.test(q)) {
+    const topOpen = [...openByCust.entries()].sort((a, b) => b[1].lines - a[1].lines || b[1].balMt - a[1].balMt).slice(0, 10);
+    if (topOpen.length) {
+      out.push(`- Top Customers by Open Order Lines (Bal To deliver > 0 — SORTED desc; NEVER call Order Qty−Delivered "order count"):\n` + topOpen.map(([k, g], idx) => `  ${idx + 1}. ${k}: ${g.lines} open lines (${g.soSet.size} unique SOs), BalToDeliver=${g.balMt.toFixed(2)} MT`).join('\n'));
+    }
+    const topOpenMt = [...openByCust.entries()].sort((a, b) => b[1].balMt - a[1].balMt).slice(0, 10);
+    if (topOpenMt.length) {
+      out.push(`- Top Customers by Open Tonnage (Bal To deliver MT — SORTED desc):\n` + topOpenMt.map(([k, g], idx) => `  ${idx + 1}. ${k}: ${g.balMt.toFixed(2)} MT (${g.lines} lines, ${g.soSet.size} SOs)`).join('\n'));
+    }
     const topC = [...relByCust.entries()].sort((a, b) => b[1].btr - a[1].btr).slice(0, 8);
     if (topC.length) {
       out.push(`- Top Customers by Released BTR:\n` + topC.map(([k, g], idx) => `  ${idx + 1}. ${k}: BTR=${g.btr.toFixed(2)} MT, BTC=${g.btc.toFixed(2)} MT (${g.n} rows)`).join('\n'));
@@ -867,7 +886,7 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
   const q = String(fullQuery || '').toLowerCase();
 
   const ebtpBlock = buildEbtpPipelineBlock(headers, rawData, q);
-  if (ebtpBlock && /(btr|btp|btc|bts|released|fi\s*rel|sbu\s*rel|rm\s*rel|vag|no\s*plan|pipeline|ebtp)/i.test(q)) {
+  if (ebtpBlock && /(btr|btp|btc|bts|released|release|fi\s*rel|sbu\s*rel|rm\s*rel|vag|no\s*plan|pipeline|ebtp|open\s*order|top\s*\d*|customer|party|today)/i.test(q)) {
     // Lead with EXACT computed EBTP BTR & pipeline figures (no dilution from generic sample rows!)
     return `### ${label} (EXACT ${rawData.length} total rows, ${headers.length} cols)\n${ebtpBlock}`;
   }
@@ -890,9 +909,28 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
   if (pickedIdx.length < 6) {
     headers.forEach((_, i) => { if (!pickedIdx.includes(i) && pickedIdx.length < 16) pickedIdx.push(i); });
   }
+  // Coalesce blank SO-V_* cells from their BATCH-V_* / BATCH-P_Ext_Grade fallback (user rule: PREFER SO-V over BATCH-V, never leave blank when batch dim exists!)
+  const fallbackMap = new Map();
+  const pairCols = [
+    [/^so-v_thick/i, /batch-v_thick/i],
+    [/^so-v_width/i, /batch-v_width/i],
+    [/^so-v_len/i, /batch-v_len/i],
+    [/^so-v_ext_grade/i, /batch-p_ext_grade|batch-v_ext_grade/i],
+  ];
+  for (const [prefRe, fbRe] of pairCols) {
+    const pi = headers.findIndex((h) => prefRe.test(h));
+    const fi = headers.findIndex((h) => fbRe.test(h));
+    if (pi !== -1 && fi !== -1) fallbackMap.set(pi, fi);
+  }
+  const cellVal = (r, ci) => {
+    const v = r[ci];
+    if (String(v ?? '').trim() !== '') return v;
+    const fi = fallbackMap.get(ci);
+    return fi !== undefined ? r[fi] : v;
+  };
   pickedIdx = pickedIdx.slice(0, 16);
-  const showRow = (r) => pickedIdx.map((ci) => `${headers[ci]}=${fmtCell(r[ci], headers[ci]) || '-'}`).join(' | ');
-  const compactRow = (r) => pickedIdx.map((ci) => fmtCell(r[ci], headers[ci]) || '-').join(' | ');
+  const showRow = (r) => pickedIdx.map((ci) => `${headers[ci]}=${fmtCell(cellVal(r, ci), headers[ci]) || '-'}`).join(' | ');
+  const compactRow = (r) => pickedIdx.map((ci) => fmtCell(cellVal(r, ci), headers[ci]) || '-').join(' | ');
 
   // Detect key columns across ALL headers
   const iAge = findCol(headers, [/aging\s*days?/i, /\bage\b/i]);
@@ -986,6 +1024,28 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
   if (/(grade|mix|steel)/i.test(q)) groupBlock(iGrade, 'Grades');
   if (/(loc|bay|bin|crane|yard|area|sloc)/i.test(q)) groupBlock(iLoc, 'Locations/Bins');
   if (/(status|stage|bucket|ready|block)/i.test(q)) groupBlock(iStatus, 'Statuses');
+
+  // Always emit exact SLocation / FG / WIP / DECT breakdown when SLocation exists (prevents hallucinating "0 plates in FG"!)
+  const iSlocExact = findCol(headers, [/^slocation$/i, /^sloc$/i]);
+  if (iSlocExact !== -1 && data.length > 0) {
+    const sm = new Map();
+    let fgN = 0, fgMt = 0, dectN = 0, dectMt = 0, wipN = 0, wipMt = 0;
+    const FG_SET = new Set(['FG', 'ZFST', 'NCOS']);
+    for (let r = 0; r < data.length; r++) {
+      const sl = String(data[r][iSlocExact] ?? '').trim().toUpperCase() || '(BLANK)';
+      const qv = numOf(data[r], iQty);
+      const mt = Number.isFinite(qv) && qv > 0 ? qv : 0;
+      const g = sm.get(sl) || { n: 0, mt: 0 };
+      g.n++; g.mt += mt; sm.set(sl, g);
+      if (FG_SET.has(sl)) { fgN++; fgMt += mt; }
+      else if (sl === 'DECT') { dectN++; dectMt += mt; }
+      else { wipN++; wipMt += mt; }
+    }
+    const topSl = [...sm.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 8).map(([k, g]) => `${k}: ${g.n} (${g.mt.toFixed(2)} MT)`).join(' | ');
+    extraBlocks.push(
+      `EXACT SLocation Breakdown (${data.length} rows): **FG (FG/ZFST/NCOS)** = ${fgN} rows (${fgMt.toFixed(2)} MT) | **WIP/Other** = ${wipN} rows (${wipMt.toFixed(2)} MT) | **DECT (Defective)** = ${dectN} rows (${dectMt.toFixed(2)} MT)\n  By SLoc: ${topSl}`
+    );
+  }
 
   // Exact Sorted Top-10 rows for ranking/extreme queries (CRITICAL: never return unsorted slice(0,5)!)
   let sortCol = -1, sortDir = -1, sortLabel = '';
@@ -1461,14 +1521,16 @@ async function loadSegmentSummary(terms) {
 
   const dirtySheetCache = {};
   const forceFresh = /\b(refresh|latest|fresh|reload|just\s+updated)\b/i.test(q);
+  const cacheTerms = [...new Set(q.split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !CUST_GENERIC_STOP.has(t)))].sort().slice(0, 6);
   const topNMatch = /\btop\s*(\d{1,2})\b/i.exec(q)?.[1] || '';
-  const intentKey = (/(btr|btp|btc|bts|released|oldest|newest|thickest|thinnest|heaviest|widest|longest|top|customer|grade|loc|status)/i.exec(q)?.[0] || 'base').toLowerCase();
+  const intentKey = (/(btr|btp|btc|bts|released|oldest|newest|thickest|thinnest|heaviest|widest|longest|top|open\s*order|customer|grade|loc|status)/i.exec(q)?.[0] || 'base').toLowerCase().replace(/\s+/g, '');
 
   for (const w of wanted.filter((x) => x.pages.some((p) => canAccessPage(access, p))).slice(0, 2)) {
     tasks.push((async () => {
       try {
         // Check persistent D1 sheet digest cache FIRST for instant cold-start replies!
-        const cacheKey = `${w.key}::${terms.slice(0, 3).join(',') || 'summary'}::${intentKey}${topNMatch ? ':' + topNMatch : ''}${negatesSlab ? ':noslab' : ''}`;
+        // Include ALL sorted non-generic tokens (customer/grade/etc.) so e.g. Suzlon never collides with GRI Towers!
+        const cacheKey = `${w.key}::${cacheTerms.join(',') || 'summary'}::${intentKey}${topNMatch ? ':' + topNMatch : ''}${negatesSlab ? ':noslab' : ''}`;
         const d1Entries = !forceFresh ? await loadD1SheetCache() : {};
         const hit = d1Entries[cacheKey];
         if (hit && hit.text && (Date.now() - (hit.at || 0) < SHEET_CACHE_TTL_MS)) {
@@ -2150,8 +2212,9 @@ export default async function handler(req) {
       // HARD GATE: never open pages / click UI unless user explicitly asked (or confirmed an offer to open).
       const prevAst = [...built.savedMsgs].slice(0, -1).reverse().find((m) => m.role === 'assistant');
       const prevAstText = prevAst ? String(prevAst.content || '') : '';
+      const recentCtxText = built.savedMsgs.slice(-5, -1).map((m) => String(m.content || '')).join(' ').slice(0, 800);
       const actions = (!isProactive && allowUiActions(lastUserText, prevAstText))
-        ? synthesizeUiActions(lastUserText, prevAstText, parsedOut.actions)
+        ? synthesizeUiActions(lastUserText, prevAstText, parsedOut.actions, recentCtxText)
         : [];
       const content = parsedOut.text || (actions.length ? 'Opening that for you…' : '');
       if (!content) {
