@@ -212,7 +212,7 @@ async function fetchVercelData() {
   };
   if (!token) return { configured: false, plan: 'hobby', quotas };
 
-  const teamId = process.env.VERCEL_TEAM_ID || '';
+  const teamId = process.env.VERCEL_TEAM_ID || 'team_LQZpglzpdbUrKni7qBGLIyKX';
   const project = process.env.VERCEL_PROJECT_NAME || 'dashboard-one';
   const headers = { Authorization: `Bearer ${token}` };
   const qsDep = new URLSearchParams({ projectId: project, limit: '10' });
@@ -221,13 +221,16 @@ async function fetchVercelData() {
 
   const monthStart = new Date();
   monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
-  const qsUsage = new URLSearchParams({ from: monthStart.toISOString(), to: new Date().toISOString() });
-  if (teamId) qsUsage.set('teamId', teamId);
+  const baseUsage = { from: monthStart.toISOString(), to: new Date().toISOString() };
+  if (teamId) baseUsage.teamId = teamId;
+  const qsReqUsage = new URLSearchParams({ ...baseUsage, type: 'requests' });
+  const qsBuildUsage = new URLSearchParams({ ...baseUsage, type: 'builds' });
 
-  const [depRes, projRes, usageRes] = await Promise.allSettled([
+  const [depRes, projRes, reqUsageRes, buildUsageRes] = await Promise.allSettled([
     fetch(`https://api.vercel.com/v6/deployments?${qsDep}`, { headers, signal: AbortSignal.timeout(4500) }),
     fetch(`https://api.vercel.com/v9/projects/${encodeURIComponent(project)}${qsProj.toString() ? `?${qsProj}` : ''}`, { headers, signal: AbortSignal.timeout(4500) }),
-    fetch(`https://api.vercel.com/v2/usage?${qsUsage}`, { headers, signal: AbortSignal.timeout(4500) }),
+    fetch(`https://api.vercel.com/v2/usage?${qsReqUsage}`, { headers, signal: AbortSignal.timeout(4500) }),
+    fetch(`https://api.vercel.com/v2/usage?${qsBuildUsage}`, { headers, signal: AbortSignal.timeout(4500) }),
   ]);
 
   let deployments = [];
@@ -263,19 +266,36 @@ async function fetchVercelData() {
 
   let usage = null;
   let usageError = null;
-  if (usageRes.status === 'fulfilled' && usageRes.value.ok) {
-    const u = await usageRes.value.json();
+  const totals = { requests: 0, bandwidthBytes: 0, buildSeconds: 0, fnInvocations: 0, buildsCompleted: 0, buildsFailed: 0 };
+  let gotUsage = false;
+  if (reqUsageRes.status === 'fulfilled' && reqUsageRes.value.ok) {
+    const u = await reqUsageRes.value.json();
     const data = Array.isArray(u.data) ? u.data : [];
-    const totals = data.reduce((acc, row) => ({
-      requests: acc.requests + (Number(row.requests_hit_count || 0) + Number(row.requests_miss_count || 0) || Number(row.requests || 0)),
-      bandwidthBytes: acc.bandwidthBytes + (Number(row.bandwidth_tx_bytes || 0) + Number(row.bandwidth_rx_bytes || 0) || Number(row.bandwidth || 0)),
-      buildSeconds: acc.buildSeconds + (Number(row.build_duration_ms || 0) / 1000),
-      fnInvocations: acc.fnInvocations + Number(row.lambda_invocations || 0),
-    }), { requests: 0, bandwidthBytes: 0, buildSeconds: 0, fnInvocations: 0 });
-    usage = totals;
+    for (const row of data) {
+      totals.requests += Number(row.request_hit_count || 0) + Number(row.request_miss_count || 0);
+      totals.bandwidthBytes += Number(row.bandwidth_outgoing_bytes || 0) + Number(row.bandwidth_incoming_bytes || 0);
+      totals.fnInvocations += Number(row.function_invocation_successful_count || 0)
+        + Number(row.function_invocation_error_count || 0)
+        + Number(row.function_invocation_timeout_count || 0)
+        + Number(row.function_invocation_throttle_count || 0);
+    }
+    gotUsage = true;
   } else {
-    usageError = usageRes.status === 'fulfilled' ? `Plan/scope HTTP ${usageRes.value.status}` : 'Unavailable';
+    usageError = reqUsageRes.status === 'fulfilled' ? `Requests HTTP ${reqUsageRes.value.status}` : 'Unavailable';
   }
+  if (buildUsageRes.status === 'fulfilled' && buildUsageRes.value.ok) {
+    const b = await buildUsageRes.value.json();
+    const data = Array.isArray(b.data) ? b.data : [];
+    for (const row of data) {
+      totals.buildSeconds += Number(row.build_build_seconds || 0);
+      totals.buildsCompleted += Number(row.build_completed_count || 0);
+      totals.buildsFailed += Number(row.build_failed_count || 0);
+    }
+    gotUsage = true;
+  } else if (!usageError) {
+    usageError = buildUsageRes.status === 'fulfilled' ? `Builds HTTP ${buildUsageRes.value.status}` : 'Unavailable';
+  }
+  if (gotUsage) usage = totals;
 
   return {
     configured: true,
