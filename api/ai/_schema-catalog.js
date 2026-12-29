@@ -394,9 +394,9 @@ export const FEATURE_DATA_MAP = [
 ];
 
 export const DASHBOARD_KPI_RULES = [
-  'VDO (Value of Delayed Orders): Use **`Ass Rate`** (col 131) × **`Bal to bill`** (col 22, Balance to Bill) / `1e7` (Cr ₹).',
+  'VDO (Value of Delayed Orders): AI uses **`Ass Rate`** (col 131) × **`Bal to bill`** (col 22, Balance to Bill) / `1e7` (Cr ₹). *(Note: `VDO-Generator.html` UI itself intentionally keeps `Bal to PGI` × `Ass Rate`.)*',
   'PM TPH Studio (`Plate-Mill-Orderbook-Studio.html`, exact code): **Super** ≥ 200 TPH · **High** 170–200 TPH · **Mid** 130–170 TPH · **Low** < 130 TPH. **2-wide Slit-Eligible**: `(thickness ≤ 12 mm AND width ≤ 1,700 mm) OR (thickness ≤ 80 mm AND width ≤ 2,200 mm)`.',
-  'Rake Planner (`rake-planner.js`, exact code + user-confirmed): **Full Rake** = `3,200 MT` (`±3%` tol). **Carrying capacity = `67 MT/wagon`** for **`BOSM`**, **`BRN`**, and **`LONG`**. Wagon limits: `BOSM` (`w ≤ 2,580 mm`, `l ≤ 12.5 m`), `BRN` (`w ≤ 3,180 mm`, `l ≤ 13.5 m`), `LONG` (`w ≤ 3,180 mm`, `l ≤ 14.2 m`), `ROAD-ODC` (`w > 3,150 mm` or `l > 14.2 m`). **`Captive`** is Released overall, **excluded from rake planning**.',
+  'Rake Planner (`rake-planner.js`, exact code + user-confirmed): **Full Rake** = `3,200 MT` (`±3%` tol). **Carrying capacity = `67 MT/wagon`** for **`BOSM`**, **`BRN`**, and **`LONG`**. Intended `ROAD-ODC` cutoff: **`width > 3,150 mm` OR `length > 14.2 m`** (`BOSM`: `w ≤ 2,580, l ≤ 12.5 m`; `BRN`: `w ≤ 3,150, l ≤ 13.5 m`; `LONG`: `w ≤ 3,150, l ≤ 14.2 m`). **`Captive`** is Released overall, **excluded from rake planning**.',
   'SMS Angul (`6103`): Standard heat weight = **`230 MT/heat`**; daily heat target depends on Blast Furnace (BF) hot metal production.',
   'WIP = `max(0, Plate Stock − FG UR Stock)` = sum of WIP stage columns. **`DECT`** is reported **separately as Defective / DECT** (NOT lumped into FG or WIP).',
   'Plate Tagging / Free Stock: use **`Unrestr.`** ONLY there; everywhere else use **`Total Qty`**.',
