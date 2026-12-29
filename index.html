@@ -5644,28 +5644,40 @@ html body #aiHistMenu button.ai-hist-new {
 }
 html body #aiHistMenu button.ai-hist-new:hover { background: var(--cg-hover) !important; transform: none !important; }
 #aiHistMenu .ai-hist-new svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; flex-shrink: 0; }
-#aiHistMenu .ai-hist-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; max-height: min(260px, 38dvh); overscroll-behavior: contain; scrollbar-width: thin; }
+#aiHistMenu .ai-hist-list {
+  display: flex; flex-direction: column; gap: 2px; overflow-y: auto; max-height: min(260px, 38dvh);
+  overscroll-behavior: contain; padding-right: 2px;
+  scrollbar-width: thin; scrollbar-color: var(--cg-bdr-hi) transparent;
+}
+#aiHistMenu .ai-hist-list::-webkit-scrollbar { width: 5px; }
+#aiHistMenu .ai-hist-list::-webkit-scrollbar-track { background: transparent; }
+#aiHistMenu .ai-hist-list::-webkit-scrollbar-thumb { background: var(--cg-bdr-hi); border-radius: 999px; }
 #aiHistMenu .ai-hist-item {
-  display: flex; align-items: center; gap: 4px; border-radius: calc(var(--cg-r-menu) - 6px); padding-right: 4px;
+  display: flex; align-items: center; gap: 4px; border-radius: calc(var(--cg-r-menu) - 6px);
+  padding-right: 4px; border: 0; outline: none; box-shadow: none; overflow: hidden;
 }
 #aiHistMenu .ai-hist-item:hover, #aiHistMenu .ai-hist-item.active { background: var(--cg-hover); }
-html body #aiHistMenu button.ai-hist-pick {
+html body #aiHistMenu button.ai-hist-pick,
+html body #aiHistMenu button.ai-hist-pick:hover,
+html body #aiHistMenu button.ai-hist-pick:focus,
+html body #aiHistMenu button.ai-hist-pick:focus-visible {
   flex: 1 1 auto !important; min-width: 0 !important; min-height: 0 !important; width: auto !important;
   padding: 7px 8px !important; border: 0 !important; border-radius: 6px !important;
   background: transparent !important; color: var(--cg-tx) !important; box-shadow: none !important;
   text-align: left !important; cursor: pointer; transform: none !important; outline: none !important;
-  display: flex !important; flex-direction: column !important; gap: 2px !important;
+  display: flex !important; flex-direction: column !important; gap: 2px !important; overflow: hidden !important;
 }
-html body #aiHistMenu button.ai-hist-pick:hover { background: transparent !important; transform: none !important; }
-#aiHistMenu .ai-hp-t { font: 500 12.5px/1.25 var(--cg-font); color: var(--cg-tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 235px; }
-#aiHistMenu .ai-hp-m { font: 400 10.5px/1.2 var(--cg-font); color: var(--cg-tx-sub); }
-html body #aiHistMenu button.ai-hist-del {
+#aiHistMenu .ai-hp-t { font: 500 12.5px/1.25 var(--cg-font); color: var(--cg-tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#aiHistMenu .ai-hp-m { font: 400 10.5px/1.2 var(--cg-font); color: var(--cg-tx-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body #aiHistMenu button.ai-hist-del,
+html body #aiHistMenu button.ai-hist-del:focus,
+html body #aiHistMenu button.ai-hist-del:focus-visible {
   width: 24px !important; height: 24px !important; min-height: 24px !important; padding: 0 !important;
   border: 0 !important; border-radius: 5px !important; background: transparent !important;
   color: var(--cg-tx-sub) !important; box-shadow: none !important; font: 500 14px/1 var(--cg-font) !important;
   cursor: pointer; opacity: 0.65; flex-shrink: 0; transform: none !important; outline: none !important;
 }
-html body #aiHistMenu button.ai-hist-del:hover { opacity: 1; background: rgba(239,68,68,0.16) !important; color: #f87171 !important; transform: none !important; }
+html body #aiHistMenu button.ai-hist-del:hover { opacity: 1; background: rgba(239,68,68,0.16) !important; color: #f87171 !important; border: 0 !important; box-shadow: none !important; transform: none !important; }
 #aiHistMenu .ai-hist-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   padding: 5px 6px 2px; border-top: 1px solid var(--cg-bdr); font: 400 10.5px/1.2 var(--cg-font); color: var(--cg-tx-sub);
@@ -5860,6 +5872,14 @@ html body #aiChatDrawer button.ai-tbl-btn:hover { background: var(--cg-hover) !i
   overflow-x: auto; max-height: 310px; overflow-y: auto; overscroll-behavior: contain;
   scrollbar-width: thin; scrollbar-color: var(--cg-bdr-hi) transparent;
 }
+#aiChatDrawer .ai-tbl-wrap::-webkit-scrollbar,
+#aiChatDrawer .ai-codewrap pre::-webkit-scrollbar { width: 5px; height: 5px; }
+#aiChatDrawer .ai-tbl-wrap::-webkit-scrollbar-track,
+#aiChatDrawer .ai-codewrap pre::-webkit-scrollbar-track { background: transparent; }
+#aiChatDrawer .ai-tbl-wrap::-webkit-scrollbar-thumb,
+#aiChatDrawer .ai-codewrap pre::-webkit-scrollbar-thumb { background: var(--cg-bdr-hi); border-radius: 999px; }
+#aiChatDrawer .ai-tbl-wrap::-webkit-scrollbar-corner,
+#aiChatDrawer .ai-codewrap pre::-webkit-scrollbar-corner { background: transparent; }
 #aiChatDrawer .ai-tbl {
   width: 100%; border-collapse: collapse; font: 400 12px/1.35 var(--cg-font);
   font-variant-numeric: tabular-nums;
@@ -6036,7 +6056,7 @@ html body #aiChatDrawer button.ai-code-cp {
 html body #aiChatDrawer button.ai-code-cp:hover { background: var(--cg-hover) !important; color: var(--cg-tx) !important; transform: none !important; }
 #aiChatDrawer .ai-code-cp svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 1.9; flex-shrink: 0; }
 #aiChatDrawer .ai-code-cp span { white-space: nowrap; }
-#aiChatDrawer .ai-codewrap pre { margin: 0; padding: 11px 13px; overflow-x: auto; font: 400 12px/1.5 var(--cg-mono); color: var(--cg-tx); background: transparent; }
+#aiChatDrawer .ai-codewrap pre { margin: 0; padding: 11px 13px; overflow-x: auto; font: 400 12px/1.5 var(--cg-mono); color: var(--cg-tx); background: transparent; scrollbar-width: thin; scrollbar-color: var(--cg-bdr-hi) transparent; }
 #aiChatDrawer .ai-codewrap pre code { padding: 0; background: transparent; font-size: inherit; }
 
 #aiChatDrawer .ai-msg-err {
@@ -6113,22 +6133,21 @@ html body #aiChatDrawer button.ai-ftab[aria-expanded="true"] {
 /* Animated Thinking State — Exact 0px midline alignment, glowing single-accent halo ring, shimmer & progress beam */
 #aiChatDrawer .ai-row.bot.is-thinking { align-items: flex-start; }
 #aiChatDrawer .ai-row.bot.is-thinking .ai-bot-mark {
-  position: relative; margin-top: 0; border-color: transparent;
+  position: relative; margin-top: 0; border-color: color-mix(in srgb, var(--cg-accent) 22%, var(--cg-bdr));
   background: var(--cg-surface); overflow: visible;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--cg-accent) 42%, transparent),
-              0 0 24px color-mix(in srgb, var(--cg-accent) 18%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--cg-accent) 34%, transparent),
+              0 0 22px color-mix(in srgb, var(--cg-accent) 14%, transparent);
   animation: aiMarkGlow 2s ease-in-out infinite;
 }
 #aiChatDrawer .ai-row.bot.is-thinking .ai-bot-mark::before {
-  content: ''; position: absolute; inset: -2px; border-radius: inherit; padding: 1.85px;
-  background: conic-gradient(from var(--ai-orb-angle), transparent 0deg, transparent 210deg, color-mix(in srgb, var(--cg-accent) 45%, transparent) 280deg, var(--cg-accent) 345deg, var(--cg-accent) 360deg);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor; mask-composite: exclude;
-  filter: drop-shadow(0 0 5px var(--cg-accent));
-  animation: aiOrbAngle 1.4s linear infinite;
-  pointer-events: none;
+  content: ''; position: absolute; inset: -3.5px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--cg-accent) 14%, transparent);
+  border-top-color: var(--cg-accent);
+  border-right-color: color-mix(in srgb, var(--cg-accent) 55%, transparent);
+  animation: aiOrbSpin 0.95s linear infinite;
+  pointer-events: none; will-change: transform;
 }
-@keyframes aiOrbAngle { to { --ai-orb-angle: 360deg; } }
+@keyframes aiOrbSpin { to { transform: rotate(360deg); } }
 @keyframes aiMarkGlow {
   0%, 100% {
     transform: scale(1);
@@ -6938,9 +6957,23 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
     });
   }
 
+  function showAiNavToast(msg) {
+    try {
+      var old = document.getElementById('aiNavToast');
+      if (old) old.remove();
+      var el = document.createElement('div');
+      el.id = 'aiNavToast';
+      el.textContent = msg;
+      el.style.cssText = 'position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:1300;padding:8px 16px;border-radius:999px;background:rgba(15,23,42,0.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.18);color:#fff;font:600 12.5px/1.2 var(--font-sans,system-ui,sans-serif);box-shadow:0 10px 28px rgba(0,0,0,0.36);pointer-events:none;transition:opacity 0.25s ease;';
+      document.body.appendChild(el);
+      setTimeout(function () { el.style.opacity = '0'; setTimeout(function () { if (el.parentNode) el.remove(); }, 260); }, 3600);
+    } catch (e) {}
+  }
+
   async function runAiActions(actions) {
     var log = [];
     var needsReread = false;
+    var revealedPage = false;
     var pFrame = document.getElementById('pageFrame');
     for (var i = 0; i < (actions || []).length; i++) {
       var a = actions[i];
@@ -6952,6 +6985,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
           log.push('Opened Home');
           await new Promise(function (r) { setTimeout(r, 400); });
         } else {
+          revealedPage = true;
           var curSrc = (pFrame && pFrame.getAttribute('src')) || '';
           var alreadyOpen = pFrame && curSrc && (curSrc.toLowerCase() === a.page.toLowerCase() || curSrc.toLowerCase().endsWith('/' + a.page.toLowerCase()));
           var fStage = document.getElementById('frameStage');
@@ -7082,6 +7116,14 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
       }
     }
     updateCtxBadge();
+    if (revealedPage && log.length) {
+      // Minimize chat drawer (and exit wide mode) so the opened dashboard + PM-Yard right-side inspector are immediately visible!
+      if (drawer.classList.contains('wide')) { drawer.classList.remove('wide'); }
+      if (drawer.classList.contains('open')) {
+        setTimeout(function () { setOpen(false); }, 350);
+      }
+      showAiNavToast(log.join(' · '));
+    }
     return { log: log, needsReread: needsReread };
   }
   window.__runAiActions = runAiActions;
@@ -7341,7 +7383,30 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
       return stash('<div class="ai-codewrap"><div class="ai-code-hdr"><span>' + esc(l) + '</span><button type="button" class="ai-code-cp">' + COPY_SVG + '<span>Copy</span></button></div><pre><code>' + trimmed + '</code></pre></div>');
     });
 
-    // 2. Line-by-line block parser: headings, images, callouts, blockquotes, interactive tables, task lists, lists, hr, paragraphs
+    // Helper: route [!TIP] / [!NOTE] / [!WARNING] / [!IMPORTANT] / [!CAUTION] / [!ACTION] blocks to collapsed footer drawers
+    var routeCallout = function (rawType, bodyLines) {
+      var cType = String(rawType || '').toLowerCase();
+      var cleanLines = (bodyLines || []).filter(Boolean);
+      var joinedHtml = cleanLines.map(function (bl) { return inlineFmt(bl, tick); }).join('<br>');
+      if (cType === 'tip') {
+        if (joinedHtml) metaTips.push(joinedHtml);
+      } else if (cType === 'action' || cType === 'actions') {
+        cleanLines.forEach(function (bl) {
+          if (bl.indexOf('|') !== -1) {
+            bl.split('|').map(function (p) { return p.trim(); }).filter(Boolean).forEach(function (p) {
+              metaActionBtns.push({ label: p, prompt: p });
+            });
+          } else {
+            metaActions.push(inlineFmt(bl, tick));
+          }
+        });
+      } else {
+        var labelPrefix = (cType === 'warning' || cType === 'caution' || cType === 'important') ? (cType.toUpperCase() + ': ') : '';
+        if (joinedHtml) metaNotes.push(labelPrefix + joinedHtml);
+      }
+    };
+
+    // 2. Line-by-line block parser: headings, images, callouts (blockquote & bare [!TYPE]), interactive tables, task lists, lists, hr, paragraphs
     var lines = text.split('\n');
     var out = [];
     var i = 0;
@@ -7350,6 +7415,22 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
       if (!line) { i++; continue; }
       if (/^%%BLOCK\d+%%$/.test(line)) { out.push(line); i++; continue; }
       if (/^-{3,}$/.test(line)) { out.push('<hr>'); i++; continue; }
+
+      // Bare [!TIP|NOTE|IMPORTANT|WARNING|CAUTION|ACTION] line (LLM sometimes omits leading `> `)
+      var bareCm = line.match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|ACTION|ACTIONS)\]\s*(.*)$/i);
+      if (bareCm) {
+        var bLines = bareCm[2] ? [bareCm[2]] : [];
+        i++;
+        while (i < lines.length) {
+          var bl = lines[i].trim();
+          if (!bl || /^%%BLOCK\d+%%$/.test(bl) || /^#{1,4}\s+/.test(bl) || /^&gt;\s?/.test(bl) || /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|ACTION|ACTIONS)\]/i.test(bl) || /^-{3,}$/.test(bl)) break;
+          if (bl.indexOf('|') !== -1 && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1])) break;
+          bLines.push(bl);
+          i++;
+        }
+        routeCallout(bareCm[1], bLines);
+        continue;
+      }
 
       // Standalone safe Markdown image ![alt](url)
       var imgM = line.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
@@ -7366,7 +7447,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
       var hm = line.match(/^#{1,4}\s+(.+)$/);
       if (hm) { out.push('<h4>' + inlineFmt(hm[1], tick) + '</h4>'); i++; continue; }
 
-      // Blockquote / GitHub-style Callout (> [!NOTE|TIP|WARNING|IMPORTANT|CAUTION])
+      // Blockquote / GitHub-style Callout (> [!NOTE|TIP|WARNING|IMPORTANT|CAUTION|ACTION])
       if (/^&gt;\s?/.test(line)) {
         var bq = [];
         while (i < lines.length && /^&gt;\s?/.test(lines[i].trim())) {
@@ -7375,25 +7456,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
         }
         var cm = bq[0] ? bq[0].match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|ACTION|ACTIONS)\]\s*(.*)$/i) : null;
         if (cm) {
-          var cType = cm[1].toLowerCase();
-          var bodyLines = (cm[2] ? [cm[2]] : []).concat(bq.slice(1)).filter(Boolean);
-          var joinedHtml = bodyLines.map(function (bl) { return inlineFmt(bl, tick); }).join('<br>');
-          if (cType === 'tip') {
-            if (joinedHtml) metaTips.push(joinedHtml);
-          } else if (cType === 'action' || cType === 'actions') {
-            bodyLines.forEach(function (bl) {
-              if (bl.indexOf('|') !== -1) {
-                bl.split('|').map(function (p) { return p.trim(); }).filter(Boolean).forEach(function (p) {
-                  metaActionBtns.push({ label: p, prompt: p });
-                });
-              } else {
-                metaActions.push(inlineFmt(bl, tick));
-              }
-            });
-          } else {
-            var labelPrefix = (cType === 'warning' || cType === 'caution' || cType === 'important') ? (cType.toUpperCase() + ': ') : '';
-            if (joinedHtml) metaNotes.push(labelPrefix + joinedHtml);
-          }
+          routeCallout(cm[1], (cm[2] ? [cm[2]] : []).concat(bq.slice(1)));
         } else {
           out.push('<blockquote class="ai-quote">' + bq.map(function (bl) { return inlineFmt(bl, tick); }).join('<br>') + '</blockquote>');
         }
@@ -7497,7 +7560,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
       i++;
       while (i < lines.length) {
         var nl = lines[i].trim();
-        if (!nl || /^%%BLOCK\d+%%$/.test(nl) || /^#{1,4}\s+/.test(nl) || /^&gt;\s?/.test(nl) || /^!\[[^\]]*\]\([^)\s]+\)$/.test(nl) || /^(?:[-*•]|\d+\.)\s+/.test(nl) || /^-{3,}$/.test(nl) || (nl.indexOf('|') !== -1 && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1]))) break;
+        if (!nl || /^%%BLOCK\d+%%$/.test(nl) || /^#{1,4}\s+/.test(nl) || /^&gt;\s?/.test(nl) || /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|ACTION|ACTIONS)\]/i.test(nl) || /^!\[[^\]]*\]\([^)\s]+\)$/.test(nl) || /^(?:[-*•]|\d+\.)\s+/.test(nl) || /^-{3,}$/.test(nl) || (nl.indexOf('|') !== -1 && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1]))) break;
         para.push(inlineFmt(nl, tick));
         i++;
       }
