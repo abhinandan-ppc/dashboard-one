@@ -16,7 +16,7 @@ const PLAN_UID_TAB = 'Sheet1';
 const SHEETS_RO = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
-const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v3.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v4.json';
 const SHEET_CACHE_TTL_MS = 10 * 60_000; // 10 min persistent D1 digest cache for instant cold starts
 const MAX_LESSONS = 60;
 const MEMORY_TTL_MS = 60_000;
@@ -351,6 +351,9 @@ const SYSTEM_PROMPT = [
   '- Reference guide note: View names from the JARVIS Angul Plate Mill Data Guide (`ZSD_OTS_OPEN_100D`, `FACT_INVENTORY_View`, `BILL_DOC_MASTER_View`, `FACT_QUALITY_MATERIAL_MOVEMENT_View`, `SAP live API`, `Instavans`) describe **column meanings & business rules only**. You do NOT have direct live access to SAP, the JSPL datalake SQL views, or Instavans. Only cite figures present in your synced sheets, open dashboard, or live internet context.',
   '## Data Priority (Raw Synced Sheets FIRST)',
   '- Always trust **Raw Synced Data Sheets** (ZSTK Plate Stock, EBTP/Orderbook, Slab Stock, Balance Heat, Plan UID Bot × EBTP, Segment Map, Truck DB) as your primary source of truth over any open-page DOM snapshot.',
+  '- NEVER invent plant figures, dates, or excuses about missing columns. `BTC`, `BTP`, `Slab Stock`, `ISSUED`, `READY`, and `NO PLAN` ARE all tracked per order row in EBTP (`sheets/ebtp.csv`).',
+  '- For EBTP Released vs Unreleased counts, ALWAYS use the exact `Remarks` row counts (distinguishing `all rows` vs `rows with BTR > 0`) — NEVER substitute `FI Rel Sta` counts for `Remarks` counts.',
+  '- When an `[EXACT ENTITY LOOKUP]` block is present (for an SO, UID, plate, batch, or heat), answer directly from it across ALL listed sheets (EBTP, ZSTK, Slab Stock, Balance Heat, Plan UID Bot).',
   '- Never invent plant figures, dates, or customer numbers that are not in the data given to you. If a number is missing, say so plainly like a teammate.',
   '## Dashboard One Map (always available)',
   '- Hub (`index.html`): Tool cards, live sync chips, theme switcher (Modern M3, IBM Carbon, Win11 Fluent — dark/light).',
@@ -572,6 +575,8 @@ function buildEbtpPipelineBlock(headers, data, q) {
   const iRem = ci('Remarks');
   if (iBtr === -1 || iRem === -1) return '';
   const iBtrTol = ci('BTR TOL');
+  const iBtcTol = ci('BTC TOL');
+  const iBtpTol = ci('BTP TOL');
   const iBtr2 = ci('BTR_2');
   const iOrd = ci('Order Qty_Live');
   const iDel = ci('Delivered');
@@ -604,50 +609,74 @@ function buildEbtpPipelineBlock(headers, data, q) {
   };
   const todayIst = istDayKey();
 
-  let ord = 0, del = 0, bal = 0, fg = 0, ps = 0, btr = 0, btrTol = 0, btr2 = 0, btrRows = 0;
-  let slab = 0, noPlan = 0, btc = 0, iss = 0, ready = 0, btp = 0, bts = 0;
-  let relBtr = 0, relBtrRows = 0, relBal = 0;
-  const relByRem = new Map(), relByMode = new Map(), relByDate = new Map(), relByCust = new Map();
+  const makeBucket = () => ({
+    rows: 0, btrPos: 0, btcPos: 0, btpPos: 0,
+    ord: 0, del: 0, bal: 0, fg: 0, ps: 0, slab: 0, noPlan: 0,
+    btr: 0, btrTol: 0, btr2: 0, btc: 0, btcTol: 0, btp: 0, btpTol: 0,
+    iss: 0, ready: 0, bts: 0,
+  });
+  const addRow = (bk, r) => {
+    const btr = num(r, iBtr), btc = num(r, iBtc), btp = num(r, iBtp);
+    bk.rows++;
+    if (btr > 0) bk.btrPos++;
+    if (btc > 0) bk.btcPos++;
+    if (btp > 0) bk.btpPos++;
+    bk.ord += num(r, iOrd); bk.del += num(r, iDel); bk.bal += num(r, iBal);
+    bk.fg += num(r, iFg); bk.ps += num(r, iPs); bk.slab += num(r, iSlab);
+    bk.noPlan += num(r, iNoPlan); bk.btr += btr; bk.btrTol += num(r, iBtrTol);
+    bk.btr2 += num(r, iBtr2); bk.btc += btc; bk.btcTol += num(r, iBtcTol);
+    bk.btp += btp; bk.btpTol += num(r, iBtpTol); bk.iss += num(r, iIss);
+    bk.ready += num(r, iReady); bk.bts += num(r, iBts);
+  };
+
+  const tot = makeBucket(), rel = makeBucket(), unrel = makeBucket();
+  const byRemRel = new Map(), byRemUnrel = new Map();
+  const relByMode = new Map(), relByDate = new Map(), relByCust = new Map();
   const countMap = () => new Map();
   const mFiSta = countMap(), mRmSta = countMap(), mVag = countMap(), mFin = countMap(), mAge = countMap(), mCur = countMap();
   const addCount = (m, val, b) => {
     const k = String(val ?? '').trim();
     if (!k) return;
-    const g = m.get(k) || { n: 0, btr: 0 };
-    g.n++; g.btr += b; m.set(k, g);
+    const g = m.get(k) || { n: 0, nPos: 0, btr: 0 };
+    g.n++; if (b > 0) g.nPos++; g.btr += b; m.set(k, g);
+  };
+  const addRem = (map, k, r) => {
+    let g = map.get(k);
+    if (!g) { g = makeBucket(); map.set(k, g); }
+    addRow(g, r);
   };
 
   for (let i = 0; i < data.length; i++) {
     const r = data[i];
     const b = num(r, iBtr);
-    ord += num(r, iOrd); del += num(r, iDel); bal += num(r, iBal);
-    fg += num(r, iFg); ps += num(r, iPs); btr += b;
-    btrTol += num(r, iBtrTol); btr2 += num(r, iBtr2);
-    slab += num(r, iSlab); noPlan += num(r, iNoPlan); btc += num(r, iBtc);
-    iss += num(r, iIss); ready += num(r, iReady); btp += num(r, iBtp); bts += num(r, iBts);
-    if (b > 0) btrRows++;
+    const btc = num(r, iBtc);
+    addRow(tot, r);
 
-    const remRaw = String(r[iRem] ?? '').trim();
+    const remRaw = String(r[iRem] ?? '').trim() || '(blank)';
     const isRel = RELEASED_REMARKS.has(remRaw.toLowerCase());
     if (isRel) {
-      relBtr += b; relBal += num(r, iBal);
-      if (b > 0) {
-        relBtrRows++;
-        relByRem.set(remRaw, (relByRem.get(remRaw) || 0) + b);
+      addRow(rel, r);
+      addRem(byRemRel, remRaw, r);
+      if (b > 0 || btc > 0) {
         const mode = String(r[iMode] ?? 'Unknown').trim() || 'Unknown';
-        relByMode.set(mode, (relByMode.get(mode) || 0) + b);
+        const mg = relByMode.get(mode) || { btr: 0, btc: 0, btp: 0, n: 0 };
+        mg.btr += b; mg.btc += btc; mg.btp += num(r, iBtp); mg.n++;
+        relByMode.set(mode, mg);
         const cust = String(r[iCust] ?? '').trim();
         if (cust) {
-          const cg = relByCust.get(cust) || { n: 0, btr: 0 };
-          cg.n++; cg.btr += b; relByCust.set(cust, cg);
+          const cg = relByCust.get(cust) || { n: 0, btr: 0, btc: 0 };
+          cg.n++; cg.btr += b; cg.btc += btc; relByCust.set(cust, cg);
         }
         const latestRelDt = [excelSerialToIso(r[iSbuDt]), excelSerialToIso(r[iFi2Dt]), excelSerialToIso(r[iFi1Dt])]
           .filter(Boolean).sort().pop() || '';
         if (latestRelDt) {
-          const dg = relByDate.get(latestRelDt) || { n: 0, btr: 0 };
-          dg.n++; dg.btr += b; relByDate.set(latestRelDt, dg);
+          const dg = relByDate.get(latestRelDt) || { n: 0, btr: 0, btc: 0, btp: 0 };
+          dg.n++; dg.btr += b; dg.btc += btc; dg.btp += num(r, iBtp); relByDate.set(latestRelDt, dg);
         }
       }
+    } else {
+      addRow(unrel, r);
+      addRem(byRemUnrel, remRaw, r);
     }
     addCount(mFiSta, r[iFiSta], b);
     addCount(mRmSta, r[iRmSta], b);
@@ -657,39 +686,53 @@ function buildEbtpPipelineBlock(headers, data, q) {
     addCount(mCur, r[iCur], b);
   }
 
+  const fmtBkLine = (name, bk) =>
+    `- **${name}** (${bk.rows} all rows | ${bk.btrPos} BTR>0 | ${bk.btcPos} BTC>0 | ${bk.btpPos} BTP>0): ` +
+    `BTR=${bk.btr.toFixed(2)} MT (TOL=${bk.btrTol.toFixed(2)}, BTR_2=${bk.btr2.toFixed(2)}) | ` +
+    `BTC=${bk.btc.toFixed(2)} MT (TOL=${bk.btcTol.toFixed(2)}) | ` +
+    `BTP=${bk.btp.toFixed(2)} MT (TOL=${bk.btpTol.toFixed(2)}) | ` +
+    `SlabStock=${bk.slab.toFixed(2)} | ISSUED=${bk.iss.toFixed(2)} | NO_PLAN=${bk.noPlan.toFixed(2)} | READY=${bk.ready.toFixed(2)}`;
+  const fmtRemMap = (m) => [...m.entries()]
+    .sort((a, b) => b[1].btr - a[1].btr || b[1].rows - a[1].rows)
+    .map(([k, g]) => `  • ${k}: BTR=${g.btr.toFixed(2)} MT (${g.btrPos} BTR>0 / ${g.rows} all), BTC=${g.btc.toFixed(2)} MT (${g.btcPos} BTC>0), BTP=${g.btp.toFixed(2)} MT, Slab=${g.slab.toFixed(2)} MT`)
+    .join('\n');
+
   const out = [
     `EXACT EBTP Order Pipeline (${data.length} rows, IST today=${todayIst}):`,
-    `- Totals (MT): OrderQty=${ord.toFixed(2)} | Delivered=${del.toFixed(2)} | BalToDeliver=${bal.toFixed(2)} | FG_UR=${fg.toFixed(2)} | PlateStock=${ps.toFixed(2)} | SlabStock=${slab.toFixed(2)}`,
-    `- Balance Stages (MT): BTR=${btr.toFixed(2)} (${btrRows} rows>0, BTR_TOL=${btrTol.toFixed(2)}, BTR_2=${btr2.toFixed(2)}) | NO_PLAN=${noPlan.toFixed(2)} | BTC=${btc.toFixed(2)} | ISSUED=${iss.toFixed(2)} | READY=${ready.toFixed(2)} | BTP=${btp.toFixed(2)} | BTS=${bts.toFixed(2)}`,
-    `- EXACT RELEASED BTR (OSR rule: Remarks in {Captive, SBU Released, FI Released, FI Released(2)}): ${relBtr.toFixed(2)} MT (${relBtrRows} rows>0, BalToDeliver=${relBal.toFixed(2)} MT)`,
-    `- Released BTR by Remarks: ${[...relByRem.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v.toFixed(2)} MT`).join(' | ')}`,
-    `- Released BTR by MODE: ${[...relByMode.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v.toFixed(2)} MT`).join(' | ')}`,
+    `IMPORTANT: BTC, BTP, Slab Stock, ISSUED, NO PLAN, and READY are ALL tracked per order row in EBTP! NEVER claim Slab Stock is only a plant-level pool. ALWAYS quote Remarks row counts (not FI Rel Sta counts) when breaking down Released vs Unreleased.`,
+    `- Totals (MT): OrderQty=${tot.ord.toFixed(2)} | Delivered=${tot.del.toFixed(2)} | BalToDeliver=${tot.bal.toFixed(2)} | FG_UR=${tot.fg.toFixed(2)} | PlateStock=${tot.ps.toFixed(2)} | SlabStock=${tot.slab.toFixed(2)} | BTS=${tot.bts.toFixed(2)}`,
+    fmtBkLine('ALL ORDERS (TOTAL)', tot),
+    fmtBkLine('RELEASED (Remarks ∈ {Captive, SBU Released, FI Released, FI Released(2)})', rel),
+    fmtBkLine('UNRELEASED (all other Remarks values)', unrel),
+    `- RELEASED breakdown by Remarks (exact):\n${fmtRemMap(byRemRel)}`,
+    `- UNRELEASED breakdown by Remarks (exact):\n${fmtRemMap(byRemUnrel)}`,
+    `- Released by MODE: ${[...relByMode.entries()].sort((a, b) => b[1].btr - a[1].btr).map(([k, g]) => `${k}: BTR=${g.btr.toFixed(2)}, BTC=${g.btc.toFixed(2)}, BTP=${g.btp.toFixed(2)} MT (${g.n} rows)`).join(' | ')}`,
   ];
 
   const recentDates = [...relByDate.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7);
   const todayHit = relByDate.get(todayIst);
   out.push(
     todayHit
-      ? `- Released BTR dated TODAY (${todayIst}): ${todayHit.btr.toFixed(2)} MT (${todayHit.n} rows)`
-      : `- Released BTR dated TODAY (${todayIst}): 0.00 MT (no rows stamped ${todayIst} yet; latest release date is ${recentDates[0]?.[0] || 'unknown'} with ${(recentDates[0]?.[1]?.btr || 0).toFixed(2)} MT across ${recentDates[0]?.[1]?.n || 0} rows)`
+      ? `- Released rows STAMPED with today's SBU/FI release date (${todayIst}): BTR=${todayHit.btr.toFixed(2)} MT, BTC=${todayHit.btc.toFixed(2)} MT, BTP=${todayHit.btp.toFixed(2)} MT (${todayHit.n} rows)`
+      : `- Released rows STAMPED with today's SBU/FI release date (${todayIst}): 0.00 MT (no rows stamped ${todayIst} yet; latest release date is ${recentDates[0]?.[0] || 'unknown'} with BTR=${(recentDates[0]?.[1]?.btr || 0).toFixed(2)} MT, BTC=${(recentDates[0]?.[1]?.btc || 0).toFixed(2)} MT across ${recentDates[0]?.[1]?.n || 0} rows)`
   );
   if (recentDates.length) {
-    out.push(`- Released BTR by Latest Release Date (SBU/FI): ${recentDates.map(([d, g]) => `${d}=${g.btr.toFixed(2)} MT (${g.n})`).join(' | ')}`);
+    out.push(`- Recent release dates (SBU/FI): ${recentDates.map(([d, g]) => `${d}: BTR=${g.btr.toFixed(2)} / BTC=${g.btc.toFixed(2)} MT (${g.n})`).join(' | ')}`);
   }
 
-  const fmtMap = (m, lim = 6) => [...m.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, lim).map(([k, g]) => `${k}: ${g.n} rows (${g.btr.toFixed(1)} MT BTR)`).join(' | ');
-  if (/(fi\s*rel|release|status|vag|finance|payment|aging|bucket|rm\s*rel|btr)/i.test(q)) {
-    out.push(`- FI Rel Sta: ${fmtMap(mFiSta)}`);
+  const fmtMap = (m, lim = 6) => [...m.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, lim).map(([k, g]) => `${k}: ${g.nPos} BTR>0 / ${g.n} all (${g.btr.toFixed(1)} MT BTR)`).join(' | ');
+  if (/(fi\s*rel|release|status|vag|finance|payment|aging|bucket|rm\s*rel)/i.test(q)) {
+    out.push(`- FI Rel Sta column (NOTE: different column from Remarks!): ${fmtMap(mFiSta)}`);
     out.push(`- RM Rel Sta: ${fmtMap(mRmSta)}`);
     out.push(`- VAG Status: ${fmtMap(mVag)}`);
     out.push(`- Finance Status: ${fmtMap(mFin)}`);
     out.push(`- Aging Bucket: ${fmtMap(mAge)}`);
-    out.push(`- Top Current Order Status: ${fmtMap(mCur, 6)}`);
+    out.push(`- Current Order Status: ${fmtMap(mCur, 6)}`);
   }
-  if (/(customer|party|top|who|buyer|client|btr)/i.test(q)) {
+  if (/(customer|party|top|who|buyer|client)/i.test(q)) {
     const topC = [...relByCust.entries()].sort((a, b) => b[1].btr - a[1].btr).slice(0, 8);
     if (topC.length) {
-      out.push(`- Top Customers by Released BTR:\n` + topC.map(([k, g], idx) => `  ${idx + 1}. ${k}: ${g.btr.toFixed(2)} MT (${g.n} rows)`).join('\n'));
+      out.push(`- Top Customers by Released BTR:\n` + topC.map(([k, g], idx) => `  ${idx + 1}. ${k}: BTR=${g.btr.toFixed(2)} MT, BTC=${g.btc.toFixed(2)} MT (${g.n} rows)`).join('\n'));
     }
   }
   return out.join('\n');
@@ -1114,6 +1157,188 @@ async function buildRakePlanContext(queryTerms) {
     `Total assigned UIDs: ${modes.size} across ${sorted.length} mode(s)/rake(s)`,
     sorted.slice(0, 25).map((g) => `- ${g.mode}: ${g.uids} UIDs`).join('\n'),
   ].join('\n');
+}
+
+function extractEntityIds(text) {
+  const s = String(text || '');
+  const ids = new Set();
+  // Sales Orders (8–10 digits), UIDs (10–13 digits), Batch/Plate/Slab IDs (e.g. A0053405A2, F6609906F0, F6145712)
+  for (const m of s.matchAll(/\b(\d{8,13})\b/g)) ids.add(m[1]);
+  for (const m of s.matchAll(/\b([A-Za-z]\d{6,8}[A-Za-z0-9]{1,3})\b/g)) {
+    if (/\d{5}/.test(m[1])) ids.add(m[1].toUpperCase());
+  }
+  return [...ids].slice(0, 4);
+}
+
+async function buildEntityLookupContext(entityIds, access) {
+  if (!entityIds.length) return { text: '', sources: [] };
+  const needles = entityIds.map((x) => x.toUpperCase());
+  const numNeedles = needles.map((x) => x.replace(/^0+/, '')).filter(Boolean);
+  const hitCell = (val) => {
+    const s = String(val ?? '').trim().toUpperCase().replace(/\.0+$/, '');
+    if (!s) return false;
+    const sn = s.replace(/^0+/, '');
+    return needles.some((n) => s === n || s.includes(n)) || (sn && numNeedles.some((n) => sn === n));
+  };
+  const blocks = [];
+  const sources = [];
+  const matchedUids = new Set();
+
+  const tasks = [];
+  if (canAccessPage(access, 'Order-Status-Report.html') || canAccessPage(access, 'Auto-BTP.html')) {
+    tasks.push((async () => {
+      const rows = await loadBlobRows('sheets/ebtp.csv', 'csv').catch(() => null);
+      if (!rows || rows.length < 2) return;
+      const hdr = rows[0].map((h) => String(h ?? '').trim());
+      const ci = (n) => hdr.findIndex((h) => h.toLowerCase() === n.toLowerCase());
+      const iSo = ci('SO No.'), iItm = ci('SOItm'), iUid = ci('UID'), iSto = ci('STO No.'), iConv = ci('Conv.Sales Order');
+      const matches = [];
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (hitCell(r[iSo]) || hitCell(r[iUid]) || hitCell(r[iSto]) || hitCell(r[iConv])) matches.push(r);
+      }
+      if (!matches.length) {
+        blocks.push(`#### EBTP / Orderbook (\`sheets/ebtp.csv\`, ${rows.length - 1} rows)\n- 0 matching rows for ${entityIds.join(', ')}.`);
+        sources.push('EBTP / Orderbook');
+        return;
+      }
+      const num = (r, i) => { if (i === -1) return 0; const v = Number(String(r[i] ?? '').replace(/,/g, '').trim()); return Number.isFinite(v) ? v : 0; };
+      const iRem = ci('Remarks'), iCust = ci('Sold To Party Name'), iCity = ci('Ship To Party City');
+      const iCur = ci('Current Order Status'), iFi = ci('FI Rel Sta'), iFin = ci('Finance Status'), iMode = ci('MODE');
+      const iExt = ci('Ext Grade'), iInt = ci('Int Grade'), iT = ci('Thick'), iW = ci('Width'), iL = ci('Length Plan');
+      const iOrd = ci('Order Qty_Live'), iDel = ci('Delivered'), iBal = ci('Bal To deliver'), iPgi = ci('PGI QTY1');
+      const iFg = ci('FG UR Stock'), iPs = ci('Plate Stock'), iSlab = ci('Slab Stock');
+      const iBtr = ci('BTR'), iBtc = ci('BTC'), iBtp = ci('BTP'), iIss = ci('ISSUED'), iReady = ci('READY');
+      const iSbu = ci('SBU Rel. DT'), iFi2 = ci('FI Rel Dt(2)'), iPr = ci('SO Pr Date');
+
+      const sum = (i) => matches.reduce((a, r) => a + Math.max(0, num(r, i)), 0);
+      const countBy = (i) => {
+        const m = new Map();
+        for (const r of matches) {
+          const k = String(r[i] ?? '').trim() || '(blank)';
+          m.set(k, (m.get(k) || 0) + 1);
+          if (iUid !== -1 && r[iUid]) matchedUids.add(String(r[iUid]).trim());
+        }
+        return [...m.entries()].map(([k, n]) => `${k} (${n})`).join(', ');
+      };
+      const uniq = (i, lim = 4) => [...new Set(matches.map((r) => String(r[i] ?? '').trim()).filter(Boolean))].slice(0, lim).join(', ');
+      const relCount = matches.filter((r) => RELEASED_REMARKS.has(String(r[iRem] ?? '').trim().toLowerCase())).length;
+
+      const lines = [
+        `#### EBTP / Orderbook — FOUND ${matches.length} matching line item(s) for ${entityIds.join(', ')}`,
+        `- Customer: **${uniq(iCust) || '-'}** · Ship-to: **${uniq(iCity) || '-'}** · Grades: ${uniq(iInt)} / ${uniq(iExt)}`,
+        `- Status: **Remarks** = ${countBy(iRem)} (${relCount} Released / ${matches.length - relCount} Unreleased per OSR rule)`,
+        `- **Current Order Status** = ${countBy(iCur)} · **FI Rel Sta** = ${countBy(iFi)} · **Finance Status** = ${countBy(iFin)} · **MODE** = ${countBy(iMode)}`,
+        `- Totals (MT): OrderQty=${sum(iOrd).toFixed(2)} | Delivered=${sum(iDel).toFixed(2)} | PGI=${sum(iPgi).toFixed(2)} | BalToDeliver=${sum(iBal).toFixed(2)} | FG_UR=${sum(iFg).toFixed(2)} | PlateStock=${sum(iPs).toFixed(2)} | SlabStock=${sum(iSlab).toFixed(2)} | BTR=${sum(iBtr).toFixed(2)} | BTC=${sum(iBtc).toFixed(2)} | BTP=${sum(iBtp).toFixed(2)} | ISSUED=${sum(iIss).toFixed(2)} | READY=${sum(iReady).toFixed(2)}`,
+        `- Line items (${Math.min(12, matches.length)} of ${matches.length} shown):`,
+      ];
+      for (const r of matches.slice(0, 12)) {
+        const dtStr = [excelSerialToIso(r[iSbu]), excelSerialToIso(r[iFi2]), excelSerialToIso(r[iPr])].filter(Boolean).join('/');
+        lines.push(`  • SO ${r[iSo]}/${r[iItm]} (UID ${r[iUid]}): ${r[iT]}×${r[iW]}×${r[iL]} ${r[iInt]} | Ord=${num(r, iOrd).toFixed(2)} Del=${num(r, iDel).toFixed(2)} FG=${num(r, iFg).toFixed(2)} PS=${num(r, iPs).toFixed(2)} Slab=${num(r, iSlab).toFixed(2)} BTR=${num(r, iBtr).toFixed(2)} BTC=${num(r, iBtc).toFixed(2)} BTP=${num(r, iBtp).toFixed(2)} | ${r[iRem] || '-'} | ${r[iMode] || '-'}${dtStr ? ` | dt=${dtStr}` : ''}`);
+      }
+      blocks.push(lines.join('\n'));
+      sources.push('EBTP / Orderbook');
+    })());
+  }
+
+  tasks.push((async () => {
+    const rows = await loadBlobRows('sheets/zstk.json', 'json').catch(() => null);
+    if (!rows || rows.length < 2) return;
+    let hi = 0;
+    for (let r = 0; r < Math.min(5, rows.length); r++) {
+      if ((rows[r] || []).filter((c) => String(c ?? '').trim()).length >= 3) { hi = r; break; }
+    }
+    const hdr = rows[hi].map((h) => String(h ?? '').trim());
+    const ci = (re) => hdr.findIndex((h) => re.test(h));
+    const iSo = ci(/^so\s*no$/i), iItm = ci(/^so\s*item$/i), iBat = ci(/^batch$/i);
+    const iQty = ci(/total\s*qty/i), iLoc = ci(/^slocation$/i), iBin = ci(/storage\s*bin/i), iLay = ci(/layer/i), iAge = ci(/aging\s*days?/i);
+    const iT = ci(/batch-v_thick/i), iW = ci(/batch-v_width/i), iL = ci(/batch-v_len/i), iG = ci(/batch-p_ext_grade/i);
+    const matches = [];
+    for (let i = hi + 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (hitCell(r[iSo]) || hitCell(r[iBat]) || hitCell(`${r[iSo] ?? ''}${r[iItm] ?? ''}`)) matches.push(r);
+    }
+    if (!matches.length) {
+      blocks.push(`#### ZSTK Plate Stock (\`sheets/zstk.json\`)\n- 0 rolled plates found for ${entityIds.join(', ')}.`);
+      sources.push('ZSTK Plate Stock');
+      return;
+    }
+    const mt = matches.reduce((a, r) => a + (Number(r[iQty]) || 0), 0);
+    const locs = new Map();
+    let maxA = 0, minA = 99999;
+    for (const r of matches) {
+      const lk = String(r[iLoc] ?? '-').trim() || '-';
+      locs.set(lk, (locs.get(lk) || 0) + 1);
+      const a = Number(r[iAge]);
+      if (Number.isFinite(a)) { if (a > maxA) maxA = a; if (a < minA) minA = a; }
+    }
+    const lines = [
+      `#### ZSTK Plate Stock — FOUND ${matches.length} plate(s), Total ${mt.toFixed(2)} MT | SLocs: ${[...locs.entries()].map(([k, n]) => `${k}(${n})`).join(', ')} | Aging: ${minA === 99999 ? '-' : `${minA}–${maxA}d`}`,
+      ...matches.slice(0, 8).map((r) => `  • Batch \`${r[iBat]}\` (SO ${r[iSo]}/${r[iItm]}): ${r[iT]}×${r[iW]}×${r[iL]} ${r[iG]} | ${Number(r[iQty] || 0).toFixed(2)} MT | SLoc=${r[iLoc] || '-'} Bin=${r[iBin] || '-'} Layer=${r[iLay] ?? '-'} Age=${r[iAge] ?? '-'}d`),
+    ];
+    blocks.push(lines.join('\n'));
+    sources.push('ZSTK Plate Stock');
+  })());
+
+  tasks.push((async () => {
+    const rows = await loadBlobRows('sheets/slab-stock.json', 'json').catch(() => null);
+    if (!rows || rows.length < 2) return;
+    const hdr = rows[0].map((h) => String(h ?? '').trim());
+    const ci = (re) => hdr.findIndex((h) => re.test(h));
+    const iSo = ci(/^so\s*no$/i), iBat = ci(/^batch$/i), iUid = ci(/^uid$/i), iHeat = ci(/heat\s*id/i);
+    const iQty = ci(/slab\s*wt|total\s*qty/i), iLoc = ci(/^slocation$/i), iRoll = ci(/rollable\s*status/i);
+    const matches = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (hitCell(r[iSo]) || hitCell(r[iBat]) || hitCell(r[iUid]) || hitCell(r[iHeat])) matches.push(r);
+    }
+    if (!matches.length) return;
+    const mt = matches.reduce((a, r) => a + (Number(r[iQty]) || 0), 0);
+    blocks.push(
+      `#### Slab Stock — FOUND ${matches.length} slab(s), Total ${mt.toFixed(2)} MT\n` +
+      matches.slice(0, 6).map((r) => `  • Slab \`${r[iBat]}\` (SO ${r[iSo]}, Heat ${r[iHeat] || '-'}): ${Number(r[iQty] || 0).toFixed(2)} MT | SLoc=${r[iLoc] || '-'} | Rollable=${r[iRoll] || '-'}`).join('\n')
+    );
+    sources.push('Slab Stock');
+  })());
+
+  tasks.push((async () => {
+    const rows = await loadBlobRows('sheets/balance-heat.csv', 'csv').catch(() => null);
+    if (!rows || rows.length < 2) return;
+    const hdr = rows[0].map((h) => String(h ?? '').trim());
+    const ci = (re) => hdr.findIndex((h) => re.test(h));
+    const iSo = ci(/^sales\s*document\s*no$/i), iSlabSo = ci(/slab\s*sales\s*document\s*number/i), iUid = ci(/^uid$/i), iSlabId = ci(/slab\s*id/i), iCamp = ci(/campaign/i);
+    const iSta = ci(/casting\s*status/i), iBal = ci(/balance\s*qty/i), iSlabs = ci(/balance\s*for\s*cast/i);
+    const matches = [];
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (hitCell(r[iSo]) || hitCell(r[iSlabSo]) || hitCell(r[iUid]) || hitCell(r[iSlabId]) || hitCell(r[iCamp])) matches.push(r);
+    }
+    if (!matches.length) return;
+    blocks.push(
+      `#### Balance Heat (SMS) — FOUND ${matches.length} row(s)\n` +
+      matches.slice(0, 6).map((r) => `  • Camp ${r[iCamp] || '-'} (SO ${r[iSo] || r[iSlabSo] || '-'}, SlabID ${r[iSlabId] || '-'}): status=${r[iSta] || '-'} | BalSlabs=${r[iSlabs] ?? '-'} | BalQty=${r[iBal] ?? '-'} MT`).join('\n')
+    );
+    sources.push('Balance Heat (SMS)');
+  })());
+
+  await withTimeout(Promise.allSettled(tasks), CTX_BUDGET_MS, null);
+  // Check live Plan UID Bot marks if any UIDs matched
+  if (matchedUids.size && canAccessPage(access, 'Rake-Planner.html')) {
+    try {
+      const modes = await withTimeout(loadPlanUidModes(), 1_400, null);
+      if (modes && modes.size) {
+        const hits = [];
+        for (const u of matchedUids) {
+          if (modes.has(u)) hits.push(`${u}=${modes.get(u)}`);
+        }
+        if (hits.length) {
+          blocks.push(`#### Plan UID Bot (Live Rake/Road/Hold marks)\n- Matched: ${hits.slice(0, 12).join(', ')}`);
+          sources.push('Rake Plan (Live)');
+        }
+      }
+    } catch { /* skip */ }
+  }
+  return { text: blocks.length ? `### [EXACT ENTITY LOOKUP] for ${entityIds.join(', ')}\n${blocks.join('\n\n')}` : '', sources };
 }
 
 async function buildDashboardDataContext(userText, access) {
@@ -1716,26 +1941,30 @@ export default async function handler(req) {
   const pageCtxTitle = useDashboardCtx && typeof body?.pageContext?.title === 'string'
     ? body.pageContext.title.trim().slice(0, 80) : '';
   const lastUserText = String(built.savedMsgs[built.savedMsgs.length - 1]?.content || '');
-  // Carry forward previous user question intent on short follow-up corrections (e.g. "No, check zstk" -> keeps "oldest plate"!).
+  const entityIds = extractEntityIds(lastUserText);
+  // Carry forward previous user question intent on short follow-up corrections — NEVER when an explicit SO/UID/Batch ID is asked!
   const prevUserMsgs = built.savedMsgs.slice(0, -1).filter((m) => m.role === 'user');
   const prevUserText = prevUserMsgs.length ? String(prevUserMsgs[prevUserMsgs.length - 1].content || '').slice(0, 160) : '';
-  const intentQuery = lastUserText.length < 75 && prevUserText ? `${prevUserText} ${lastUserText}` : lastUserText;
+  const intentQuery = (!entityIds.length && lastUserText.length < 75 && prevUserText) ? `${prevUserText} ${lastUserText}` : lastUserText;
 
   // Hard wall-clock budget guarantees JSON replies well under Vercel Edge (25s) & Amplify (30s) limits.
   const reqStart = Date.now();
   const isProactive = body?.proactive === true;
-  const [dataCtx, webCtx, allLessons] = await Promise.all([
-    useDashboardCtx
+  const [dataCtx, entityCtx, webCtx, allLessons] = await Promise.all([
+    (useDashboardCtx && !entityIds.length)
       ? withTimeout(buildDashboardDataContext(`${pageCtxTitle} ${intentQuery}`, access), CTX_BUDGET_MS + 300, { text: '', sources: [] })
+      : Promise.resolve({ text: '', sources: [] }),
+    (useDashboardCtx && entityIds.length && !isProactive)
+      ? withTimeout(buildEntityLookupContext(entityIds, access), CTX_BUDGET_MS + 500, { text: '', sources: [] })
       : Promise.resolve({ text: '', sources: [] }),
     withTimeout(buildLiveWebContext(lastUserText, { isProactive }), CTX_BUDGET_MS + 300, { text: '', sources: [] }),
     withTimeout(readLessons(false), 1_200, []),
   ]);
 
+  const combinedDataText = [entityCtx.text, dataCtx.text].filter(Boolean).join('\n\n');
   const sourceLabels = [];
   if (pageCtxRaw && pageCtxTitle) sourceLabels.push(pageCtxTitle);
-  for (const s of dataCtx.sources) if (!sourceLabels.includes(s)) sourceLabels.push(s);
-  for (const s of webCtx.sources) if (!sourceLabels.includes(s)) sourceLabels.push(s);
+  for (const s of [...entityCtx.sources, ...dataCtx.sources, ...webCtx.sources]) if (!sourceLabels.includes(s)) sourceLabels.push(s);
 
   const matchedLessons = recallLessons(allLessons, intentQuery, pageCtxTitle);
   const pendingLesson = isProactive ? null : buildLessonFromCorrection(lastUserText, prevUserText, pageCtxTitle);
@@ -1768,10 +1997,10 @@ export default async function handler(req) {
   if (schemaCtx) {
     systemContent += `\n\n[RAW SHEET SCHEMA & PPC GLOSSARY]\n${schemaCtx}\n[/RAW SHEET SCHEMA & PPC GLOSSARY]`;
   }
-  if (pageCtxRaw || dataCtx.text) {
+  if (pageCtxRaw || combinedDataText) {
     const parts = [];
     // RAW DATA SHEETS FIRST (primary source of truth); open-page DOM is secondary context only!
-    if (dataCtx.text) parts.push(`## Raw Live Data Sheets (Primary Source of Truth)\n${dataCtx.text}`);
+    if (combinedDataText) parts.push(`## Raw Live Data Sheets (Primary Source of Truth)\n${combinedDataText}`);
     if (pageCtxRaw) parts.push(`## Currently Open Page DOM (Secondary Reference — ${pageCtxTitle || 'Dashboard Page'})\n${pageCtxRaw}`);
     systemContent += `\n\n[DASHBOARD CONTEXT]\n${parts.join('\n\n')}\n[/DASHBOARD CONTEXT]`;
   }
