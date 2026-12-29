@@ -207,28 +207,30 @@ function providerHeaders(providerId, apiKey) {
 }
 
 // Keep raw NVIDIA IDs unchanged for backward compatibility; prefix other providers with `<provider>::`.
-// Verified healthy NVIDIA models from D1 telemetry: Super 120B (95.6%), Qwen 4 35B (78%), Lightning 30B (73%).
+// All non-NVIDIA model IDs below were LIVE-TESTED & verified HTTP 200 (zero billing, non-empty reply):
+//   - Gemini: gemini-3.1-flash-lite (983ms), gemini-flash-lite-latest (1.5s), gemini-3-flash-preview (2.1s)
+//     (gemini-2.5-flash is deprecated 404 for new keys)
+//   - Groq:   openai/gpt-oss-120b (668ms), openai/gpt-oss-20b (775ms), qwen/qwen3.8-27b (795ms)
+//   - CF AI:  @cf/openai/gpt-oss-120b (1.4s), @cf/google/gemma-4-26b-a4b-it (2.2s)
+//   - OR:     openrouter/free (2.4s)
+//   - SambaNova & SiliconFlow returned HTTP 402 (payment/balance required) on live probe, kept out of active racing.
 const MODEL_POOL = [
   { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', provider: 'nvidia', apiModel: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super 120B (Vision)', desc: 'NVIDIA · Fast, reliable & images', vision: true, bigCtx: true },
   { id: 'qwen/qwen4-35b-a3b', provider: 'nvidia', apiModel: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'NVIDIA · Strong data, code & math', vision: false, bigCtx: true },
   { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', provider: 'nvidia', apiModel: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B', desc: 'NVIDIA · Fast no-think', vision: false, bigCtx: true },
 
-  { id: 'gemini::gemini-2.5-flash', provider: 'gemini', apiModel: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Vision)', desc: 'Google AI Studio · High quality & huge ctx', vision: true, bigCtx: true },
-  { id: 'gemini::gemini-2.5-flash-lite', provider: 'gemini', apiModel: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite', desc: 'Google AI Studio · Ultra-fast', vision: true, bigCtx: true },
+  { id: 'gemini::gemini-3.1-flash-lite', provider: 'gemini', apiModel: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite (Vision)', desc: 'Google AI Studio · Ultra-fast & huge ctx', vision: true, bigCtx: true },
+  { id: 'gemini::gemini-3-flash-preview', provider: 'gemini', apiModel: 'gemini-3-flash-preview', label: 'Gemini 3 Flash (Vision)', desc: 'Google AI Studio · High quality & huge ctx', vision: true, bigCtx: true },
+  { id: 'gemini::gemini-flash-lite-latest', provider: 'gemini', apiModel: 'gemini-flash-lite-latest', label: 'Gemini Flash-Lite Latest', desc: 'Google AI Studio · Fast auto-updated', vision: true, bigCtx: true },
 
   { id: 'groq::openai/gpt-oss-120b', provider: 'groq', apiModel: 'openai/gpt-oss-120b', label: 'Groq GPT-OSS 120B', desc: 'Groq LPU · Blazing fast 120B', vision: false, bigCtx: false },
   { id: 'groq::openai/gpt-oss-20b', provider: 'groq', apiModel: 'openai/gpt-oss-20b', label: 'Groq GPT-OSS 20B', desc: 'Groq LPU · Instant replies', vision: false, bigCtx: false },
+  { id: 'groq::qwen/qwen3.8-27b', provider: 'groq', apiModel: 'qwen/qwen3.8-27b', label: 'Groq Qwen 3.8 27B', desc: 'Groq LPU · Fast data & code', vision: false, bigCtx: false },
 
   { id: 'openrouter::openrouter/free', provider: 'openrouter', apiModel: 'openrouter/free', label: 'OpenRouter Free Auto', desc: 'OpenRouter · Dynamic :free router', vision: false, bigCtx: true },
 
-  { id: 'cloudflare::@cf/google/gemma-4-26b-a4b-it', provider: 'cloudflare', apiModel: '@cf/google/gemma-4-26b-a4b-it', label: 'CF Gemma 4 26B', desc: 'Cloudflare Workers AI · 10K neurons/day free', vision: false, bigCtx: true },
-  { id: 'cloudflare::@cf/openai/gpt-oss-120b', provider: 'cloudflare', apiModel: '@cf/openai/gpt-oss-120b', label: 'CF GPT-OSS 120B', desc: 'Cloudflare Workers AI · 120B backup', vision: false, bigCtx: true },
-
-  { id: 'siliconflow::Qwen/Qwen3-8B', provider: 'siliconflow', apiModel: 'Qwen/Qwen3-8B', label: 'SF Qwen 3 8B', desc: 'SiliconFlow · Free permanent tier', vision: false, bigCtx: true },
-  { id: 'siliconflow::deepseek-ai/DeepSeek-R1-Distill-Qwen-7B', provider: 'siliconflow', apiModel: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B', label: 'SF DeepSeek R1 7B', desc: 'SiliconFlow · Free reasoning', vision: false, bigCtx: true },
-
-  { id: 'sambanova::gpt-oss-120b', provider: 'sambanova', apiModel: 'gpt-oss-120b', label: 'SambaNova GPT-OSS 120B', desc: 'SambaNova · Emergency 120B (20/day)', vision: false, bigCtx: true },
-  { id: 'sambanova::Gemma-4-31B', provider: 'sambanova', apiModel: 'Gemma-4-31B', label: 'SambaNova Gemma 4 31B', desc: 'SambaNova · Emergency 31B (20/day)', vision: false, bigCtx: true },
+  { id: 'cloudflare::@cf/openai/gpt-oss-120b', provider: 'cloudflare', apiModel: '@cf/openai/gpt-oss-120b', label: 'CF GPT-OSS 120B', desc: 'Cloudflare Workers AI · 10K neurons/day free', vision: false, bigCtx: true },
+  { id: 'cloudflare::@cf/google/gemma-4-26b-a4b-it', provider: 'cloudflare', apiModel: '@cf/google/gemma-4-26b-a4b-it', label: 'CF Gemma 4 26B', desc: 'Cloudflare Workers AI · Free edge backup', vision: false, bigCtx: true },
 ];
 
 function activePool() {
@@ -319,8 +321,8 @@ function orderedCandidates(requestedModel, hasImages, promptChars = 0) {
     const sm = ordered.filter((m) => !m.bigCtx);
     if (big.length) ordered = [...big, ...sm];
   }
-  // Anchor Super 120B or Gemini 2.5 Flash near front when healthy, and diversify Wave 1 across 2 distinct providers!
-  const anchorIdx = ordered.findIndex((m) => statsFor(m.id).until <= now && (m.id === VISION_MODEL_ID || m.id === 'gemini::gemini-2.5-flash'));
+  // Anchor Super 120B or Gemini 3 Flash / Flash-Lite near front when healthy, and diversify Wave 1 across 2 distinct providers!
+  const anchorIdx = ordered.findIndex((m) => statsFor(m.id).until <= now && (m.id === VISION_MODEL_ID || m.id === 'gemini::gemini-3.1-flash-lite' || m.id === 'gemini::gemini-3-flash-preview'));
   if (anchorIdx > 1) {
     const [anchor] = ordered.splice(anchorIdx, 1);
     ordered.unshift(anchor);
@@ -588,7 +590,7 @@ async function generateThinkPhrases({ prompt, pageTitle, exclude, count }) {
 
   const userMsg = page ? `Generate ${n} fresh random thinking phrases for an assistant on "${page}".` : `Generate ${n} fresh random thinking phrases.`;
   const pool = activePool();
-  const preferredOrder = ['groq::openai/gpt-oss-20b', 'gemini::gemini-2.5-flash-lite', 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'nvidia/nemotron-3.5-lightning-30b-a3b'];
+  const preferredOrder = ['groq::openai/gpt-oss-20b', 'gemini::gemini-3.1-flash-lite', 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'nvidia/nemotron-3.5-lightning-30b-a3b'];
   const candidates = [];
   for (const id of preferredOrder) {
     const e = pool.find((m) => m.id === id);
