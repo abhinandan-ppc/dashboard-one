@@ -145,17 +145,117 @@ function buildLessonFromCorrection(userText, prevUserText, pageTitle) {
   return { rule: `${u}${ctx}`.slice(0, 260), scope: pageTitle || 'global', context: prevUserText || '' };
 }
 
-// Verified healthy, fast models from production D1 telemetry (`ai-chat/_usage.json`, 147 reqs):
-//   - Nemotron 3.5 Super 120B (Vision): 36/38 (94.7% OK), 5.4s avg
-//   - Qwen 4 35B:                       14/18 (77.8% OK), 7.2s avg
-//   - Nemotron 3.5 Lightning 30B:       37/51 (72.5% OK), 9.2s avg
-// Removed broken/slow models: Gemma 3 12B (0/28, Function not found), Gemma 3 4B (Gemma disabled),
-// Nemotron 3.5 Bolt E4B (0/6, Function not found + timeout), Ultra 550B (0/1, timeout), Nano Reasoning (2/5, 16.3s avg).
+// ── Multi-Provider Cloud-Hosted Free AI Pool (Zero Local Servers — Direct HTTPS from Edge/Serverless) ──
+// Each provider activates automatically the moment its encrypted env var(s) are set on Vercel / AWS Amplify.
+function getProviderConfig(id) {
+  const env = (k) => String(process.env[k] || '').trim();
+  switch (id) {
+    case 'nvidia': {
+      const key = env('NVIDIA_API_KEY');
+      return { id, label: 'NVIDIA NIM', envHint: 'NVIDIA_API_KEY', key, endpoint: NVIDIA_ENDPOINT };
+    }
+    case 'gemini': {
+      const key = env('GEMINI_API_KEY');
+      return { id, label: 'Google AI Studio', envHint: 'GEMINI_API_KEY', key, endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions' };
+    }
+    case 'groq': {
+      const key = env('GROQ_API_KEY');
+      return { id, label: 'Groq', envHint: 'GROQ_API_KEY', key, endpoint: 'https://api.groq.com/openai/v1/chat/completions' };
+    }
+    case 'openrouter': {
+      const key = env('OPENROUTER_API_KEY');
+      return { id, label: 'OpenRouter', envHint: 'OPENROUTER_API_KEY', key, endpoint: 'https://openrouter.ai/api/v1/chat/completions' };
+    }
+    case 'cloudflare': {
+      const key = env('CF_AI_TOKEN');
+      const acct = env('CF_ACCOUNT_ID') || env('CLOUDFLARE_ACCOUNT_ID');
+      return {
+        id, label: 'Cloudflare AI', envHint: 'CF_AI_TOKEN + CF_ACCOUNT_ID',
+        key: (key && acct) ? key : '',
+        endpoint: acct ? `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(acct)}/ai/v1/chat/completions` : '',
+      };
+    }
+    case 'siliconflow': {
+      const key = env('SILICONFLOW_API_KEY');
+      return { id, label: 'SiliconFlow', envHint: 'SILICONFLOW_API_KEY', key, endpoint: 'https://api.siliconflow.com/v1/chat/completions' };
+    }
+    case 'sambanova': {
+      const key = env('SAMBANOVA_API_KEY');
+      return { id, label: 'SambaNova', envHint: 'SAMBANOVA_API_KEY', key, endpoint: 'https://api.sambanova.ai/v1/chat/completions' };
+    }
+    default:
+      return null;
+  }
+}
+
+const PROVIDER_ORDER = ['nvidia', 'gemini', 'groq', 'openrouter', 'cloudflare', 'siliconflow', 'sambanova'];
+
+function getProvidersSummary() {
+  return PROVIDER_ORDER.map((pid) => {
+    const p = getProviderConfig(pid);
+    return { id: pid, label: p.label, envHint: p.envHint, configured: Boolean(p.key && p.endpoint) };
+  });
+}
+
+function providerHeaders(providerId, apiKey) {
+  const h = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' };
+  if (providerId === 'openrouter') {
+    h['HTTP-Referer'] = 'https://pmppc.vercel.app';
+    h['X-Title'] = 'Dashboard One AI';
+  }
+  return h;
+}
+
+// Keep raw NVIDIA IDs unchanged for backward compatibility; prefix other providers with `<provider>::`.
+// Verified healthy NVIDIA models from D1 telemetry: Super 120B (95.6%), Qwen 4 35B (78%), Lightning 30B (73%).
 const MODEL_POOL = [
-  { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super 120B (Vision)', desc: 'Fastest & most reliable (95% OK) + images' },
-  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Strong data, code & math (78% OK)' },
-  { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B', desc: 'Fast Nemotron no-think (73% OK)' },
+  { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', provider: 'nvidia', apiModel: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super 120B (Vision)', desc: 'NVIDIA · Fast, reliable & images', vision: true, bigCtx: true },
+  { id: 'qwen/qwen4-35b-a3b', provider: 'nvidia', apiModel: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'NVIDIA · Strong data, code & math', vision: false, bigCtx: true },
+  { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', provider: 'nvidia', apiModel: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B', desc: 'NVIDIA · Fast no-think', vision: false, bigCtx: true },
+
+  { id: 'gemini::gemini-2.5-flash', provider: 'gemini', apiModel: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Vision)', desc: 'Google AI Studio · High quality & huge ctx', vision: true, bigCtx: true },
+  { id: 'gemini::gemini-2.5-flash-lite', provider: 'gemini', apiModel: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite', desc: 'Google AI Studio · Ultra-fast', vision: true, bigCtx: true },
+
+  { id: 'groq::openai/gpt-oss-120b', provider: 'groq', apiModel: 'openai/gpt-oss-120b', label: 'Groq GPT-OSS 120B', desc: 'Groq LPU · Blazing fast 120B', vision: false, bigCtx: false },
+  { id: 'groq::openai/gpt-oss-20b', provider: 'groq', apiModel: 'openai/gpt-oss-20b', label: 'Groq GPT-OSS 20B', desc: 'Groq LPU · Instant replies', vision: false, bigCtx: false },
+
+  { id: 'openrouter::openrouter/free', provider: 'openrouter', apiModel: 'openrouter/free', label: 'OpenRouter Free Auto', desc: 'OpenRouter · Dynamic :free router', vision: false, bigCtx: true },
+
+  { id: 'cloudflare::@cf/google/gemma-4-26b-a4b-it', provider: 'cloudflare', apiModel: '@cf/google/gemma-4-26b-a4b-it', label: 'CF Gemma 4 26B', desc: 'Cloudflare Workers AI · 10K neurons/day free', vision: false, bigCtx: true },
+  { id: 'cloudflare::@cf/openai/gpt-oss-120b', provider: 'cloudflare', apiModel: '@cf/openai/gpt-oss-120b', label: 'CF GPT-OSS 120B', desc: 'Cloudflare Workers AI · 120B backup', vision: false, bigCtx: true },
+
+  { id: 'siliconflow::Qwen/Qwen3-8B', provider: 'siliconflow', apiModel: 'Qwen/Qwen3-8B', label: 'SF Qwen 3 8B', desc: 'SiliconFlow · Free permanent tier', vision: false, bigCtx: true },
+  { id: 'siliconflow::deepseek-ai/DeepSeek-R1-Distill-Qwen-7B', provider: 'siliconflow', apiModel: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B', label: 'SF DeepSeek R1 7B', desc: 'SiliconFlow · Free reasoning', vision: false, bigCtx: true },
+
+  { id: 'sambanova::gpt-oss-120b', provider: 'sambanova', apiModel: 'gpt-oss-120b', label: 'SambaNova GPT-OSS 120B', desc: 'SambaNova · Emergency 120B (20/day)', vision: false, bigCtx: true },
+  { id: 'sambanova::Gemma-4-31B', provider: 'sambanova', apiModel: 'Gemma-4-31B', label: 'SambaNova Gemma 4 31B', desc: 'SambaNova · Emergency 31B (20/day)', vision: false, bigCtx: true },
 ];
+
+function activePool() {
+  return MODEL_POOL.filter((m) => {
+    const p = getProviderConfig(m.provider);
+    return Boolean(p && p.key && p.endpoint);
+  });
+}
+
+function getPoolEntry(id) {
+  return MODEL_POOL.find((m) => m.id === id) || null;
+}
+
+function buildProviderReqBody(entry, { messages, temperature, top_p, max_tokens, hasImages }) {
+  const body = {
+    model: entry.apiModel,
+    messages,
+    temperature,
+    max_tokens,
+    stream: false,
+  };
+  if (entry.provider !== 'gemini') body.top_p = top_p;
+  if (entry.provider === 'nvidia' && /nemotron-3\.5/i.test(entry.apiModel) && !hasImages) {
+    body.chat_template_kwargs = { enable_thinking: false };
+  }
+  return body;
+}
 
 const AUTO_MODEL_ID = 'auto';
 const MAX_MESSAGES = 14;
@@ -188,37 +288,61 @@ function statsFor(id) {
   return s;
 }
 
-function orderedCandidates(requestedModel, hasImages) {
+function orderedCandidates(requestedModel, hasImages, promptChars = 0) {
   const now = Date.now();
+  const pool = activePool();
+  if (!pool.length) return [];
+  const sortHealthy = (arr) => {
+    const h = arr.filter((m) => statsFor(m.id).until <= now);
+    const c = arr.filter((m) => statsFor(m.id).until > now).sort((a, b) => statsFor(a.id).until - statsFor(b.id).until);
+    return [...h, ...c];
+  };
   if (hasImages) {
-    const rest = MODEL_POOL.map((m) => m.id).filter((id) => id !== VISION_MODEL_ID);
-    return [VISION_MODEL_ID, ...rest];
+    const vis = pool.filter((m) => m.vision);
+    const rest = pool.filter((m) => !m.vision);
+    return [...sortHealthy(vis), ...sortHealthy(rest)].map((m) => m.id);
   }
-  if (requestedModel && requestedModel !== AUTO_MODEL_ID && MODEL_POOL.some((m) => m.id === requestedModel)) {
-    const rest = MODEL_POOL.map((m) => m.id).filter((id) => id !== requestedModel);
-    return [requestedModel, ...rest];
+  if (requestedModel && requestedModel !== AUTO_MODEL_ID && pool.some((m) => m.id === requestedModel)) {
+    const first = pool.find((m) => m.id === requestedModel);
+    const rest = pool.filter((m) => m.id !== requestedModel);
+    return [first.id, ...sortHealthy(rest).map((m) => m.id)];
   }
-  const n = MODEL_POOL.length;
+  const n = pool.length;
   const rot = [];
-  for (let i = 0; i < n; i++) rot.push(MODEL_POOL[(rotationCursor + i) % n].id);
+  for (let i = 0; i < n; i++) rot.push(pool[(rotationCursor + i) % n]);
   rotationCursor = (rotationCursor + 1) % n;
-  const healthy = rot.filter((id) => statsFor(id).until <= now);
-  const cooling = rot.filter((id) => statsFor(id).until > now).sort((a, b) => statsFor(a).until - statsFor(b).until);
-  // Always anchor our highest-reliability fast model (Super 120B, 95.6% OK) in Wave 1 when healthy!
-  if (healthy.includes(VISION_MODEL_ID) && healthy[0] !== VISION_MODEL_ID && healthy[1] !== VISION_MODEL_ID) {
-    return [VISION_MODEL_ID, ...healthy.filter((id) => id !== VISION_MODEL_ID), ...cooling];
+
+  // Prefer big-context models ahead of tight-TPM providers (e.g. Groq) on large raw-sheet prompts.
+  let ordered = sortHealthy(rot);
+  if (promptChars > 24_000) {
+    const big = ordered.filter((m) => m.bigCtx);
+    const sm = ordered.filter((m) => !m.bigCtx);
+    if (big.length) ordered = [...big, ...sm];
   }
-  return [...healthy, ...cooling];
+  // Anchor Super 120B or Gemini 2.5 Flash near front when healthy, and diversify Wave 1 across 2 distinct providers!
+  const anchorIdx = ordered.findIndex((m) => statsFor(m.id).until <= now && (m.id === VISION_MODEL_ID || m.id === 'gemini::gemini-2.5-flash'));
+  if (anchorIdx > 1) {
+    const [anchor] = ordered.splice(anchorIdx, 1);
+    ordered.unshift(anchor);
+  }
+  if (ordered.length >= 2 && ordered[0].provider === ordered[1].provider) {
+    const diffIdx = ordered.findIndex((m, idx) => idx > 1 && m.provider !== ordered[0].provider && statsFor(m.id).until <= now);
+    if (diffIdx !== -1) {
+      const [other] = ordered.splice(diffIdx, 1);
+      ordered.splice(1, 0, other);
+    }
+  }
+  return ordered.map((m) => m.id);
 }
 
 function healthyCount() {
   const now = Date.now();
-  return MODEL_POOL.filter((m) => statsFor(m.id).until <= now).length;
+  return activePool().filter((m) => statsFor(m.id).until <= now).length;
 }
 
 function shortLabel(id) {
-  const hit = MODEL_POOL.find((m) => m.id === id);
-  return hit ? hit.label : id.split('/').pop();
+  const hit = getPoolEntry(id);
+  return hit ? hit.label : String(id || '').split('/').pop();
 }
 
 const TOOL_CATALOG = [
@@ -448,11 +572,10 @@ function checkThinkRate(email) {
   return true;
 }
 
-async function generateThinkPhrases(apiKey, { prompt, pageTitle, exclude, count }) {
+async function generateThinkPhrases({ prompt, pageTitle, exclude, count }) {
   const n = Math.min(10, Math.max(4, Number(count) || 8));
   const exclList = (Array.isArray(exclude) ? exclude : []).map((s) => String(s || '').trim()).filter(Boolean).slice(-60);
   const exclNorm = new Set(exclList.map((s) => s.toLowerCase().replace(/[….!?\s]+$/g, '').trim()));
-  const topic = String(prompt || '').replace(/\s+/g, ' ').trim().slice(0, 180) || 'a dashboard question';
   const page = String(pageTitle || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
   const sys = [
@@ -464,24 +587,35 @@ async function generateThinkPhrases(apiKey, { prompt, pageTitle, exclude, count 
   ].filter(Boolean).join('\n');
 
   const userMsg = page ? `Generate ${n} fresh random thinking phrases for an assistant on "${page}".` : `Generate ${n} fresh random thinking phrases.`;
-  const candidates = ['nvidia/nemotron-3.5-super-vl-120b-a12b', 'nvidia/nemotron-3.5-lightning-30b-a3b'];
+  const pool = activePool();
+  const preferredOrder = ['groq::openai/gpt-oss-20b', 'gemini::gemini-2.5-flash-lite', 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'nvidia/nemotron-3.5-lightning-30b-a3b'];
+  const candidates = [];
+  for (const id of preferredOrder) {
+    const e = pool.find((m) => m.id === id);
+    if (e) candidates.push(e);
+  }
+  for (const e of pool) {
+    if (candidates.length >= 2) break;
+    if (!candidates.some((c) => c.id === e.id)) candidates.push(e);
+  }
+  if (!candidates.length) return [];
 
-  const attempts = candidates.map(async (model) => {
+  const attempts = candidates.slice(0, 2).map(async (entry) => {
+    const pCfg = getProviderConfig(entry.provider);
+    if (!pCfg?.key || !pCfg?.endpoint) throw new Error('missing key');
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 3200);
     try {
-      const reqBody = {
-        model,
+      const reqBody = buildProviderReqBody(entry, {
         messages: [{ role: 'system', content: sys }, { role: 'user', content: userMsg }],
         temperature: 0.98,
         top_p: 0.95,
         max_tokens: 180,
-        stream: false,
-      };
-      if (/nemotron-3\.5/i.test(model)) reqBody.chat_template_kwargs = { enable_thinking: false };
-      const res = await fetch(NVIDIA_ENDPOINT, {
+        hasImages: false,
+      });
+      const res = await fetch(pCfg.endpoint, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: providerHeaders(entry.provider, pCfg.key),
         body: JSON.stringify(reqBody),
         signal: ctrl.signal,
       });
@@ -1929,11 +2063,19 @@ export default async function handler(req) {
     if (!userName) {
       userName = String(session.email || '').split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
     }
-    const configured = Boolean((process.env.NVIDIA_API_KEY || '').trim());
+    const pool = activePool();
+    const providers = getProvidersSummary();
+    const configuredProviders = providers.filter((p) => p.configured).length;
+    const configured = pool.length > 0;
+    const autoLabel = configuredProviders > 1 ? 'Auto (All Free)' : 'Nemotron Auto';
+    const autoDesc = configuredProviders > 1
+      ? `Rotates ${pool.length} models across ${configuredProviders} free cloud APIs`
+      : `Rotates ${pool.length} healthy free models`;
     return reply({
       configured, isAdmin, userName, defaultModel: AUTO_MODEL_ID, visionModel: VISION_MODEL_ID,
-      models: [{ id: AUTO_MODEL_ID, label: 'Nemotron Auto', desc: `Rotates ${MODEL_POOL.length} healthy free models` }, ...MODEL_POOL],
-      healthyModels: healthyCount(), totalModels: MODEL_POOL.length, rateLimitPerMin: RATE_LIMIT, storage: 'cloudflare-d1',
+      autoLabel, providers, configuredProviders,
+      models: [{ id: AUTO_MODEL_ID, label: autoLabel, desc: autoDesc }, ...pool.map(({ id, label, desc, provider }) => ({ id, label, desc, provider }))],
+      healthyModels: healthyCount(), totalModels: pool.length, rateLimitPerMin: RATE_LIMIT, storage: 'cloudflare-d1',
     });
   }
 
@@ -1975,10 +2117,10 @@ export default async function handler(req) {
     if (!access.admin && access.user?.status !== 'approved') return reply({ error: 'Approval required to use AI Assistant.' }, 403);
   } catch { return reply({ error: 'Unable to verify account access right now.' }, 503); }
 
-  const apiKey = (process.env.NVIDIA_API_KEY || '').trim();
-  if (!apiKey) {
+  const poolNow = activePool();
+  if (!poolNow.length) {
     return reply({
-      error: access.admin ? 'NVIDIA_API_KEY is not configured yet.' : FRIENDLY_ERROR,
+      error: access.admin ? 'No AI provider keys configured (set NVIDIA_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, CF_AI_TOKEN+CF_ACCOUNT_ID, SILICONFLOW_API_KEY, or SAMBANOVA_API_KEY).' : FRIENDLY_ERROR,
       code: access.admin ? 'not_configured' : 'ai_unavailable',
     }, 503);
   }
@@ -1986,44 +2128,57 @@ export default async function handler(req) {
   let body;
   try { body = await req.json(); } catch { return reply({ error: 'Invalid JSON request body.' }, 400); }
 
-  // Admin-only live API key & full NVIDIA catalog probe (never logs secret, never pollutes usage stats)
+  // Admin-only live API key & multi-provider catalog probe (never logs secrets, never pollutes usage stats)
   if (body?.mode === 'probe_models') {
     if (!access.admin) return reply({ error: 'Admin access required' }, 403);
-    const probeList = [
-      'nvidia/nemotron-3.5-super-vl-120b-a12b',
-      'nvidia/nemotron-3.5-lightning-30b-a3b',
-      'qwen/qwen4-35b-a3b',
-      'z-ai/glm-5.3-flash',
-      'minimaxai/minimax-m3.1-flash',
-      'moonshotai/kimi-k3.1-pro',
-      'stepfun-ai/step-5-preview',
-      'thinkingmachines/inkling-2-mini',
-      'thinkingmachines/inkling-2-small',
-      'poolside/laguna-xs-2.1',
-      'nvidia/cosmos-reason2-8b',
-      'nvidia/nemotron-3.5-decision-8b',
-      'nvidia/nemotron-3.5-bolt-e4b',
-      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
-      'nvidia/nemotron-3-ultra-550b-a55b',
-      'google/gemma-3-12b-it',
-      'google/gemma-3-4b-it',
-    ];
-    const results = await Promise.all(probeList.map(async (model) => {
+    const providers = getProvidersSummary();
+    const targets = [];
+    // Include every configured non-NVIDIA pool model
+    for (const entry of poolNow) {
+      if (entry.provider !== 'nvidia') targets.push(entry);
+    }
+    // Include full 17-model NVIDIA catalog when NVIDIA_API_KEY is configured
+    const nvCfg = getProviderConfig('nvidia');
+    if (nvCfg?.key) {
+      const nvProbeIds = [
+        'nvidia/nemotron-3.5-super-vl-120b-a12b',
+        'nvidia/nemotron-3.5-lightning-30b-a3b',
+        'qwen/qwen4-35b-a3b',
+        'z-ai/glm-5.3-flash',
+        'minimaxai/minimax-m3.1-flash',
+        'moonshotai/kimi-k3.1-pro',
+        'stepfun-ai/step-5-preview',
+        'thinkingmachines/inkling-2-mini',
+        'thinkingmachines/inkling-2-small',
+        'poolside/laguna-xs-2.1',
+        'nvidia/cosmos-reason2-8b',
+        'nvidia/nemotron-3.5-decision-8b',
+        'nvidia/nemotron-3.5-bolt-e4b',
+        'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
+        'nvidia/nemotron-3-ultra-550b-a55b',
+        'google/gemma-3-12b-it',
+        'google/gemma-3-4b-it',
+      ];
+      for (const apiModel of nvProbeIds) {
+        targets.push({ id: apiModel, provider: 'nvidia', apiModel });
+      }
+    }
+    const results = await Promise.all(targets.map(async (entry) => {
+      const pCfg = getProviderConfig(entry.provider);
       const t0 = Date.now();
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 6_500);
       try {
-        const reqBody = {
-          model,
+        const reqBody = buildProviderReqBody(entry, {
           messages: [{ role: 'user', content: 'Reply with only: OK' }],
-          max_tokens: 24,
           temperature: 0.1,
-          stream: false,
-        };
-        if (/nemotron-3\.5/i.test(model)) reqBody.chat_template_kwargs = { enable_thinking: false };
-        const res = await fetch(NVIDIA_ENDPOINT, {
+          top_p: 0.9,
+          max_tokens: 24,
+          hasImages: false,
+        });
+        const res = await fetch(pCfg.endpoint, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+          headers: providerHeaders(entry.provider, pCfg.key),
           body: JSON.stringify(reqBody),
           signal: ctrl.signal,
         });
@@ -2033,12 +2188,13 @@ export default async function handler(req) {
         try { data = JSON.parse(txt); } catch { /* non-JSON */ }
         if (!res.ok) {
           const msg = String(data?.error?.message || data?.detail || data?.message || txt).slice(0, 140).replace(/\s+/g, ' ');
-          return { id: model, inPool: MODEL_POOL.some((m) => m.id === model), ok: false, status: res.status, ms, error: msg };
+          return { id: entry.apiModel, provider: pCfg.label, inPool: MODEL_POOL.some((m) => m.id === entry.id), ok: false, status: res.status, ms, error: msg };
         }
         const content = String(data?.choices?.[0]?.message?.content || '').trim();
         return {
-          id: model,
-          inPool: MODEL_POOL.some((m) => m.id === model),
+          id: entry.apiModel,
+          provider: pCfg.label,
+          inPool: MODEL_POOL.some((m) => m.id === entry.id),
           ok: Boolean(content),
           status: res.status,
           ms,
@@ -2046,21 +2202,22 @@ export default async function handler(req) {
           error: content ? '' : 'empty content',
         };
       } catch (e) {
-        return { id: model, inPool: MODEL_POOL.some((m) => m.id === model), ok: false, status: 0, ms: Date.now() - t0, error: e?.name === 'AbortError' ? 'Timed out (>6.5s)' : String(e?.message || 'Error').slice(0, 100) };
+        return { id: entry.apiModel, provider: pCfg.label, inPool: MODEL_POOL.some((m) => m.id === entry.id), ok: false, status: 0, ms: Date.now() - t0, error: e?.name === 'AbortError' ? 'Timed out (>6.5s)' : String(e?.message || 'Error').slice(0, 100) };
       } finally {
         clearTimeout(timer);
       }
     }));
     results.sort((a, b) => (Number(b.ok) - Number(a.ok)) || (a.ms - b.ms));
     const working = results.filter((r) => r.ok).length;
-    const authFail = results.some((r) => r.status === 401);
-    return reply({ checkedAt: new Date().toISOString(), keyValid: !authFail && (working > 0 || !results.every((r) => r.status === 401 || r.status === 403)), authError: authFail, total: results.length, working, results }, 200);
+    const authFail = results.length > 0 && results.every((r) => r.status === 401 || r.status === 403);
+    const badProviders = [...new Set(results.filter((r) => r.status === 401).map((r) => r.provider))];
+    return reply({ checkedAt: new Date().toISOString(), providers, keyValid: !authFail && working > 0, authError: authFail, badProviders, total: results.length, working, results }, 200);
   }
 
   // Lightweight AI-generated, non-repeating thinking phrases (separate quota, never pollutes history/usage)
   if (body?.mode === 'think_phrases') {
     if (!checkThinkRate(session.email)) return reply({ phrases: [] }, 200);
-    const phrases = await generateThinkPhrases(apiKey, {
+    const phrases = await generateThinkPhrases({
       prompt: body.prompt,
       pageTitle: body.pageTitle,
       exclude: body.exclude,
@@ -2160,8 +2317,9 @@ export default async function handler(req) {
 
   const threadId = String(body?.threadId || crypto.randomUUID()).slice(0, 40);
   const requestedModel = String(body?.model || AUTO_MODEL_ID).trim();
-  const candidates = orderedCandidates(requestedModel, built.hasImages).slice(0, 4);
-  // Pre-load user's D1 thread store in parallel with the NVIDIA call (zero added latency!).
+  const promptChars = systemContent.length + built.apiMsgs.reduce((a, m) => a + (typeof m.content === 'string' ? m.content.length : 2000), 0);
+  const candidates = orderedCandidates(requestedModel, built.hasImages, promptChars).slice(0, 6);
+  // Pre-load user's D1 thread store in parallel with the AI call (zero added latency!).
   const storePromise = readCloudStore(session.email).catch(() => ({ threads: [] }));
   const start = Date.now();
   let lastError = 'All free models are currently busy.';
@@ -2169,34 +2327,35 @@ export default async function handler(req) {
   const tried = [];
 
   async function callModelOnce(model, timeoutMs, extSignal) {
+    const entry = getPoolEntry(model);
+    const pCfg = entry ? getProviderConfig(entry.provider) : null;
+    if (!entry || !pCfg?.key || !pCfg?.endpoint) throw new Error('provider unconfigured');
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(new Error('Timed out')), timeoutMs);
     const onExt = () => ctrl.abort(new Error('Canceled'));
     if (extSignal) extSignal.addEventListener('abort', onExt, { once: true });
     const st = statsFor(model);
     try {
-      const reqBody = {
-        model,
+      const reqBody = buildProviderReqBody(entry, {
         messages: [{ role: 'system', content: systemContent }, ...built.apiMsgs],
-        temperature: 0.35, top_p: 0.9, max_tokens: 1024, stream: false,
-      };
-      // Prevent Nemotron 3.5 models from burning all tokens in hidden reasoning_content and returning empty content!
-      if (/nemotron-3\.5/i.test(model) && !built.hasImages) {
-        reqBody.chat_template_kwargs = { enable_thinking: false };
-      }
-      const upstream = await fetch(NVIDIA_ENDPOINT, {
+        temperature: 0.35,
+        top_p: 0.9,
+        max_tokens: 1024,
+        hasImages: built.hasImages,
+      });
+      const upstream = await fetch(pCfg.endpoint, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: providerHeaders(entry.provider, pCfg.key),
         body: JSON.stringify(reqBody),
         signal: ctrl.signal,
       });
       const text = await upstream.text();
       let data = null;
       try { data = JSON.parse(text); } catch { /* non-JSON */ }
-      if (upstream.status === 401) throw Object.assign(new Error('HTTP 401'), { status: 401, fatal: true });
       if (!upstream.ok) {
         st.errors += 1;
-        st.until = Date.now() + (upstream.status === 429 ? 90_000 : upstream.status === 404 ? 600_000 : 30_000);
+        // Cool down just this model/provider so one bad key or 429 never kills the other free APIs!
+        st.until = Date.now() + (upstream.status === 401 || upstream.status === 403 || upstream.status === 404 ? 600_000 : upstream.status === 429 ? 90_000 : 30_000);
         const msg = data?.error?.message || data?.detail || data?.message || `HTTP ${upstream.status}`;
         tried.push(`${shortLabel(model)} (${upstream.status})`);
         throw Object.assign(new Error(msg), { status: upstream.status });
@@ -2238,7 +2397,7 @@ export default async function handler(req) {
 
   // Hedged parallel racing in waves of 2 (auto) or 1 (manual/vision first): first valid reply wins & aborts the loser!
   const waves = (!built.hasImages && requestedModel === AUTO_MODEL_ID)
-    ? [candidates.slice(0, 2), candidates.slice(2, 4)].filter((w) => w.length)
+    ? [candidates.slice(0, 2), candidates.slice(2, 4), candidates.slice(4, 6)].filter((w) => w.length)
     : candidates.slice(0, MAX_FALLBACK_ATTEMPTS).map((m) => [m]);
 
   let winner = null;
@@ -2247,7 +2406,7 @@ export default async function handler(req) {
     const remaining = TOTAL_BUDGET_MS - (Date.now() - reqStart);
     if (remaining < 3_000) { lastError = 'Request time budget reached.'; lastStatus = 504; break; }
     // Cap Wave 1 at 6.5s when a Wave 2 fallback exists so Wave 2 ALWAYS gets time to run!
-    const waveCap = (wi === 0 && waves.length > 1) ? 6_500 : MODEL_TIMEOUT_MS;
+    const waveCap = (wi === 0 && waves.length > 1) ? 6_500 : (wi === 1 && waves.length > 2 ? 5_500 : MODEL_TIMEOUT_MS);
     const waveTimeout = Math.min(waveCap, Math.max(3_000, remaining - SAVE_BUDGET_MS - 300));
     const raceCtrl = new AbortController();
     try {
@@ -2257,16 +2416,8 @@ export default async function handler(req) {
     } catch (aggErr) {
       raceCtrl.abort();
       const errs = Array.isArray(aggErr?.errors) ? aggErr.errors : [aggErr];
-      const fatal = errs.find((e) => e?.fatal);
-      if (fatal) {
-        withTimeout(recordAiUsage({ ts: Date.now(), email: session.email, threadId, threadTitle: deriveTitle(built.savedMsgs), model: wave[0], modelLabel: shortLabel(wave[0]), ok: false, error: 'HTTP 401', latencyMs: Date.now() - start, sources: sourceLabels, visionUsed: built.hasImages, fileCount: built.lastFileCount }), 1200, null);
-        return reply({
-          error: access.admin ? 'NVIDIA_API_KEY was rejected (HTTP 401).' : FRIENDLY_ERROR,
-          code: access.admin ? 'unauthorized' : 'ai_unavailable',
-        }, 502);
-      }
       lastError = errs.map((e) => e?.message).filter(Boolean).join('; ') || 'Timed out';
-      lastStatus = errs.some((e) => e?.status === 429) ? 429 : 504;
+      lastStatus = errs.every((e) => e?.status === 401) ? 401 : errs.some((e) => e?.status === 429) ? 429 : 504;
     }
   }
 
@@ -2317,7 +2468,7 @@ export default async function handler(req) {
       reply: content, actions, threadId, threadTitle: threadObj.title, model, modelLabel, sources: sourceLabels,
       learned: Boolean(learnedRule), learnedRule: learnedRule || null, memoryUsed: matchedLessons.length,
       autoRotated: tried.length > 0 || requestedModel === AUTO_MODEL_ID, fallbackUsed: tried.length > 0,
-      visionUsed: built.hasImages, tried, healthyModels: healthyCount(), totalModels: MODEL_POOL.length,
+      visionUsed: built.hasImages, tried, healthyModels: healthyCount(), totalModels: poolNow.length,
       latencyMs, usage: data?.usage || null, remaining: rate.remaining, cloud,
     });
   }
@@ -2331,9 +2482,11 @@ export default async function handler(req) {
 
   return reply({
     error: access.admin
-      ? `Timed out waiting for a fast free model (${tried.join(' → ') || 'budget reached'}). Try again or switch to Nemotron 3.5 Super 120B / Qwen 4 35B.`
+      ? (lastStatus === 401
+        ? `All configured provider API keys returned HTTP 401 (${tried.join(' → ')}).`
+        : `Timed out waiting for a fast free model (${tried.join(' → ') || 'budget reached'}). Try again or switch model in the selector.`)
       : FRIENDLY_ERROR,
-    code: access.admin ? (lastStatus === 504 ? 'timeout' : 'all_models_failed') : 'ai_unavailable',
-    ...(access.admin ? { healthyModels: healthyCount(), totalModels: MODEL_POOL.length } : {}),
-  }, lastStatus === 429 ? 429 : 504);
+    code: access.admin ? (lastStatus === 401 ? 'unauthorized' : lastStatus === 504 ? 'timeout' : 'all_models_failed') : 'ai_unavailable',
+    ...(access.admin ? { healthyModels: healthyCount(), totalModels: poolNow.length } : {}),
+  }, lastStatus === 429 ? 429 : lastStatus === 401 ? 502 : 504);
 }
