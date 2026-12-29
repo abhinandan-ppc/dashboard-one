@@ -170,7 +170,7 @@ const MAX_THUMB_LEN = 36_000;
 const MAX_FALLBACK_ATTEMPTS = 3;
 const TOTAL_BUDGET_MS = 19_000;
 const CTX_BUDGET_MS = 3_500;
-const MODEL_TIMEOUT_MS = 10_500;
+const MODEL_TIMEOUT_MS = 7_500;
 const SAVE_BUDGET_MS = 2_200;
 const RATE_LIMIT = 24;
 const RATE_WINDOW_MS = 60_000;
@@ -204,6 +204,10 @@ function orderedCandidates(requestedModel, hasImages) {
   rotationCursor = (rotationCursor + 1) % n;
   const healthy = rot.filter((id) => statsFor(id).until <= now);
   const cooling = rot.filter((id) => statsFor(id).until > now).sort((a, b) => statsFor(a).until - statsFor(b).until);
+  // Always anchor our highest-reliability fast model (Super 120B, 95.6% OK) in Wave 1 when healthy!
+  if (healthy.includes(VISION_MODEL_ID) && healthy[0] !== VISION_MODEL_ID && healthy[1] !== VISION_MODEL_ID) {
+    return [VISION_MODEL_ID, ...healthy.filter((id) => id !== VISION_MODEL_ID), ...cooling];
+  }
   return [...healthy, ...cooling];
 }
 
@@ -1920,6 +1924,77 @@ export default async function handler(req) {
   let body;
   try { body = await req.json(); } catch { return reply({ error: 'Invalid JSON request body.' }, 400); }
 
+  // Admin-only live API key & full NVIDIA catalog probe (never logs secret, never pollutes usage stats)
+  if (body?.mode === 'probe_models') {
+    if (!access.admin) return reply({ error: 'Admin access required' }, 403);
+    const probeList = [
+      'nvidia/nemotron-3.5-super-vl-120b-a12b',
+      'nvidia/nemotron-3.5-lightning-30b-a3b',
+      'qwen/qwen4-35b-a3b',
+      'z-ai/glm-5.3-flash',
+      'minimaxai/minimax-m3.1-flash',
+      'moonshotai/kimi-k3.1-pro',
+      'stepfun-ai/step-5-preview',
+      'thinkingmachines/inkling-2-mini',
+      'thinkingmachines/inkling-2-small',
+      'poolside/laguna-xs-2.1',
+      'nvidia/cosmos-reason2-8b',
+      'nvidia/nemotron-3.5-decision-8b',
+      'nvidia/nemotron-3.5-bolt-e4b',
+      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
+      'nvidia/nemotron-3-ultra-550b-a55b',
+      'google/gemma-3-12b-it',
+      'google/gemma-3-4b-it',
+    ];
+    const results = await Promise.all(probeList.map(async (model) => {
+      const t0 = Date.now();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 6_500);
+      try {
+        const reqBody = {
+          model,
+          messages: [{ role: 'user', content: 'Reply with only: OK' }],
+          max_tokens: 24,
+          temperature: 0.1,
+          stream: false,
+        };
+        if (/nemotron-3\.5/i.test(model)) reqBody.chat_template_kwargs = { enable_thinking: false };
+        const res = await fetch(NVIDIA_ENDPOINT, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(reqBody),
+          signal: ctrl.signal,
+        });
+        const txt = await res.text();
+        const ms = Date.now() - t0;
+        let data = null;
+        try { data = JSON.parse(txt); } catch { /* non-JSON */ }
+        if (!res.ok) {
+          const msg = String(data?.error?.message || data?.detail || data?.message || txt).slice(0, 140).replace(/\s+/g, ' ');
+          return { id: model, inPool: MODEL_POOL.some((m) => m.id === model), ok: false, status: res.status, ms, error: msg };
+        }
+        const content = String(data?.choices?.[0]?.message?.content || '').trim();
+        return {
+          id: model,
+          inPool: MODEL_POOL.some((m) => m.id === model),
+          ok: Boolean(content),
+          status: res.status,
+          ms,
+          reply: content.slice(0, 40),
+          error: content ? '' : 'empty content',
+        };
+      } catch (e) {
+        return { id: model, inPool: MODEL_POOL.some((m) => m.id === model), ok: false, status: 0, ms: Date.now() - t0, error: e?.name === 'AbortError' ? 'Timed out (>6.5s)' : String(e?.message || 'Error').slice(0, 100) };
+      } finally {
+        clearTimeout(timer);
+      }
+    }));
+    results.sort((a, b) => (Number(b.ok) - Number(a.ok)) || (a.ms - b.ms));
+    const working = results.filter((r) => r.ok).length;
+    const authFail = results.some((r) => r.status === 401);
+    return reply({ checkedAt: new Date().toISOString(), keyValid: !authFail && (working > 0 || !results.every((r) => r.status === 401 || r.status === 403)), authError: authFail, total: results.length, working, results }, 200);
+  }
+
   // Lightweight AI-generated, non-repeating thinking phrases (separate quota, never pollutes history/usage)
   if (body?.mode === 'think_phrases') {
     if (!checkThinkRate(session.email)) return reply({ phrases: [] }, 200);
@@ -2104,10 +2179,13 @@ export default async function handler(req) {
     : candidates.slice(0, MAX_FALLBACK_ATTEMPTS).map((m) => [m]);
 
   let winner = null;
-  for (const wave of waves) {
+  for (let wi = 0; wi < waves.length; wi++) {
+    const wave = waves[wi];
     const remaining = TOTAL_BUDGET_MS - (Date.now() - reqStart);
     if (remaining < 3_000) { lastError = 'Request time budget reached.'; lastStatus = 504; break; }
-    const waveTimeout = Math.min(MODEL_TIMEOUT_MS, Math.max(3_000, remaining - SAVE_BUDGET_MS - 300));
+    // Cap Wave 1 at 6.5s when a Wave 2 fallback exists so Wave 2 ALWAYS gets time to run!
+    const waveCap = (wi === 0 && waves.length > 1) ? 6_500 : MODEL_TIMEOUT_MS;
+    const waveTimeout = Math.min(waveCap, Math.max(3_000, remaining - SAVE_BUDGET_MS - 300));
     const raceCtrl = new AbortController();
     try {
       winner = await Promise.any(wave.map((m) => callModelOnce(m, waveTimeout, raceCtrl.signal)));
