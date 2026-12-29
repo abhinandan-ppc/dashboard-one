@@ -554,6 +554,11 @@ a { color: var(--primary); }
     </div>
 
     <div class="panel">
+      <h2>AI Memory &amp; Storage Footprint (Cloudflare D1)</h2>
+      <div id="stAiStorage"><div class="sub">Loading…</div></div>
+    </div>
+
+    <div class="panel">
       <h2>Per-Page Access Distribution</h2>
       <div id="stPages"><div class="sub">Loading…</div></div>
     </div>
@@ -1807,6 +1812,40 @@ refresh();
         }).join('') + '</tbody></table>';
     }
     document.getElementById('stUsers').innerHTML = uHtml;
+
+    var am = d.aiStorage || {};
+    var amEl = document.getElementById('stAiStorage');
+    if (amEl) {
+      var amTot = Number(am.totalBytes) || 0;
+      var amLim = Number(am.d1FreeLimitBytes) || (5 * 1024 * 1024 * 1024);
+      var amColors = { memory: '#10b981', schema: '#38bdf8', sheetCache: '#fbbf24', usageLog: '#a78bfa', threads: '#f472b6' };
+      var amBuckets = (am.buckets || []);
+      var amStack = amTot > 0
+        ? '<div class="stack-bar" title="AI storage composition">' + amBuckets.filter(function (b) { return b.bytes > 0; }).map(function (b) {
+            return '<div class="stack-seg" style="width:' + Math.max(2, Math.round((b.bytes / amTot) * 100)) + '%;background:' + (amColors[b.id] || '#60a5fa') + '" title="' + escS(b.label) + ': ' + fmtBytes(b.bytes) + '"></div>';
+          }).join('') + '</div>'
+        : '';
+      var amLegend = '<div class="sub" style="font-size:11px;margin-top:4px;display:flex;flex-wrap:wrap;gap:6px 12px">' + amBuckets.map(function (b) {
+        return '<span><span style="color:' + (amColors[b.id] || '#60a5fa') + '">■</span> ' + escS(b.label) + ': <b>' + fmtBytes(b.bytes) + '</b></span>';
+      }).join('') + '</div>';
+      var amRows = amBuckets.map(function (b) {
+        var share = amTot > 0 ? ((b.bytes / amTot) * 100).toFixed(1) + '%' : '0%';
+        return '<tr><td>' + escS(b.label) + '</td><td>' + b.keys + '</td><td><b>' + fmtBytes(b.bytes) + '</b></td><td>' + share + '</td></tr>';
+      }).join('');
+      var memLine = am.runtimeMem
+        ? ' · Container RAM: <b>' + am.runtimeMem.rssMb + ' MB</b> RSS (heap <b>' + am.runtimeMem.heapUsedMb + ' MB</b>)'
+        : ' · Runtime RAM: <b>Serverless Edge</b> (ephemeral, no persistent process heap)';
+      amEl.innerHTML =
+        '<div class="sub">AI D1 Storage: <b>' + fmtBytes(amTot) + '</b> across <b>' + (am.totalKeys || 0) + ' keys</b> · ' + (am.shareOfD1Pct || 0) + '% of D1 (' + fmtBytes(am.d1TotalBytes || 0) + ') · ' + ((amTot / amLim) * 100).toFixed(5) + '% of 5 GB free' + memLine + '</div>' +
+        '<div class="sub" style="margin-top:4px">Saved user lessons: <b>' + (am.lessonsCount || 0) + '</b> · Chat sessions logged: <b>' + (am.sessionsCount || 0) + '</b> · AI users: <b>' + (am.usersCount || 0) + '</b> · Requests logged: <b>' + (am.requestsLogged || 0) + '</b></div>' +
+        amStack + amLegend +
+        '<table class="kv-table" style="margin-top:10px"><thead><tr><th>AI Store Category</th><th>Keys</th><th>Size</th><th>Share</th></tr></thead><tbody>' + amRows + '</tbody></table>' +
+        ((am.items || []).length
+          ? '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;color:var(--tm)">Show all ' + am.items.length + ' AI D1 keys</summary><table class="kv-table" style="margin-top:6px"><thead><tr><th>Key</th><th>Size</th><th>Updated</th></tr></thead><tbody>' +
+            am.items.map(function (it) { return '<tr><td>' + escS(it.key) + '</td><td>' + fmtBytes(it.size) + '</td><td>' + escS(fmtAge(it.updatedAt)) + '</td></tr>'; }).join('') +
+            '</tbody></table></details>'
+          : '');
+    }
 
     var pd = users.pageDistribution || [];
     var maxC = Math.max(1, Math.max.apply(null, pd.map(function (x) { return x.count; }).concat([1])));

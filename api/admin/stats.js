@@ -527,6 +527,46 @@ async function fetchAiUsage() {
   ]);
 
   const isAmplify = Boolean(process.env.AMPLIFY_APP_NAME || process.env.AMPLIFY_DEPLOYMENT_ID);
+  const rtMetrics = getRuntimeMetrics();
+  // Zero-extra-read AI Memory & Storage breakdown derived from existing D1 listing + aiUsage summary
+  const d1Items = (storage && storage.ok && storage.d1 && Array.isArray(storage.d1.items)) ? storage.d1.items : [];
+  const d1TotalBytes = Number(storage?.d1?.bytes) || 0;
+  const aiItems = d1Items.filter((r) => String(r.key || '').startsWith('ai-chat/'));
+  const bucketOf = (k) => {
+    if (k === 'ai-chat/_memory.json') return 'memory';
+    if (k === 'ai-chat/_schema_catalog.json') return 'schema';
+    if (k.startsWith('ai-chat/_sheet_cache')) return 'sheetCache';
+    if (k === 'ai-chat/_usage.json') return 'usageLog';
+    return 'threads';
+  };
+  const buckets = {
+    memory: { label: 'Learned Memory (user rules)', bytes: 0, keys: 0 },
+    schema: { label: 'Schema & KPI Catalog', bytes: 0, keys: 0 },
+    sheetCache: { label: 'Sheet Digest Cache', bytes: 0, keys: 0 },
+    usageLog: { label: 'AI Usage Telemetry Log', bytes: 0, keys: 0 },
+    threads: { label: 'Compressed Chat History', bytes: 0, keys: 0 },
+  };
+  let aiTotalBytes = 0;
+  for (const it of aiItems) {
+    const b = bucketOf(String(it.key || ''));
+    buckets[b].bytes += Number(it.size) || 0;
+    buckets[b].keys += 1;
+    aiTotalBytes += Number(it.size) || 0;
+  }
+  const aiStorage = {
+    totalBytes: aiTotalBytes,
+    totalKeys: aiItems.length,
+    d1TotalBytes,
+    d1FreeLimitBytes: Number(storage?.d1?.freeLimitBytes) || (5 * 1024 * 1024 * 1024),
+    shareOfD1Pct: d1TotalBytes > 0 ? +((aiTotalBytes / d1TotalBytes) * 100).toFixed(1) : 0,
+    lessonsCount: Array.isArray(aiUsage?.lessons) ? aiUsage.lessons.length : 0,
+    sessionsCount: Array.isArray(aiUsage?.sessions) ? aiUsage.sessions.length : 0,
+    usersCount: Array.isArray(aiUsage?.users) ? aiUsage.users.length : 0,
+    requestsLogged: Number(aiUsage?.totals?.requests) || 0,
+    buckets: Object.entries(buckets).map(([id, v]) => ({ id, ...v })),
+    items: aiItems.slice().sort((a, b) => (b.size || 0) - (a.size || 0)),
+    runtimeMem: rtMetrics?.mem || null,
+  };
   const payload = {
     generatedAt: new Date().toISOString(),
     cached: false,
@@ -540,10 +580,11 @@ async function fetchAiUsage() {
       deploymentId: process.env.AMPLIFY_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || '',
       zeroCostMode: true,
     },
-    runtimeMetrics: getRuntimeMetrics(),
+    runtimeMetrics: rtMetrics,
     users: summarizeUsers(auth.registry),
     endpoints,
     aiUsage,
+    aiStorage,
     cloudflare: {
       storage,
       analytics: cfAnalytics,
