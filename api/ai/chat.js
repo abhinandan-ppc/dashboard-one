@@ -16,7 +16,7 @@ const PLAN_UID_TAB = 'Sheet1';
 const SHEETS_RO = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
-const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v4.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v5.json';
 const SHEET_CACHE_TTL_MS = 10 * 60_000; // 10 min persistent D1 digest cache for instant cold starts
 const MAX_LESSONS = 60;
 const MEMORY_TTL_MS = 60_000;
@@ -688,19 +688,30 @@ function buildEbtpPipelineBlock(headers, data, q) {
 
   const fmtBkLine = (name, bk) =>
     `- **${name}** (${bk.rows} all rows | ${bk.btrPos} BTR>0 | ${bk.btcPos} BTC>0 | ${bk.btpPos} BTP>0): ` +
-    `BTR=${bk.btr.toFixed(2)} MT (TOL=${bk.btrTol.toFixed(2)}, BTR_2=${bk.btr2.toFixed(2)}) | ` +
-    `BTC=${bk.btc.toFixed(2)} MT (TOL=${bk.btcTol.toFixed(2)}) | ` +
-    `BTP=${bk.btp.toFixed(2)} MT (TOL=${bk.btpTol.toFixed(2)}) | ` +
-    `SlabStock=${bk.slab.toFixed(2)} | ISSUED=${bk.iss.toFixed(2)} | NO_PLAN=${bk.noPlan.toFixed(2)} | READY=${bk.ready.toFixed(2)}`;
+    `BTR=${bk.btr.toFixed(2)} MT | BTC=${bk.btc.toFixed(2)} MT | BTP=${bk.btp.toFixed(2)} MT | ` +
+    `SlabStock=${bk.slab.toFixed(2)} | ISSUED=${bk.iss.toFixed(2)} | NO_PLAN=${bk.noPlan.toFixed(2)} | READY=${bk.ready.toFixed(2)}` +
+    (/(tol|tolerance)/i.test(q) ? ` [TOL: BTR=${bk.btrTol.toFixed(2)}, BTC=${bk.btcTol.toFixed(2)}, BTP=${bk.btpTol.toFixed(2)}]` : '');
   const fmtRemMap = (m) => [...m.entries()]
     .sort((a, b) => b[1].btr - a[1].btr || b[1].rows - a[1].rows)
     .map(([k, g]) => `  • ${k}: BTR=${g.btr.toFixed(2)} MT (${g.btrPos} BTR>0 / ${g.rows} all), BTC=${g.btc.toFixed(2)} MT (${g.btcPos} BTC>0), BTP=${g.btp.toFixed(2)} MT, Slab=${g.slab.toFixed(2)} MT`)
     .join('\n');
 
+  const sumColPos = (name) => {
+    const idx = ci(name);
+    return idx === -1 ? 0 : data.reduce((a, r) => a + num(r, idx), 0);
+  };
+  const slabStg = {
+    lev: sumColPos('Leveller'), mill: sumColPos('Mill'), rhf: sumColPos('RHF'), btcChg: sumColPos('Balance to Charge'),
+    planPm: sumColPos('Plan PM STOCK'), npPmApp: sumColPos('No plan PM Stock(approved)'), npPmUnd: sumColPos('No Plan PM Stock(Under approval)'),
+    planSms: sumColPos('Plan SMS Stock'), npSmsApp: sumColPos('No plan SMS Stock(Approved)'), npSmsUnd: sumColPos('No Plan SMS Stock(Under approval)'),
+    unpPm: sumColPos('Unplanned PM Slab Stock'), unpSms: sumColPos('Unplanned SMS Slab Stock'),
+  };
+
   const out = [
     `EXACT EBTP Order Pipeline (${data.length} rows, IST today=${todayIst}):`,
-    `IMPORTANT: BTC, BTP, Slab Stock, ISSUED, NO PLAN, and READY are ALL tracked per order row in EBTP! NEVER claim Slab Stock is only a plant-level pool. ALWAYS quote Remarks row counts (not FI Rel Sta counts) when breaking down Released vs Unreleased.`,
+    `RULES: Report WITHOUT tolerance by default. Ignore BTR_2. BTR=Balance to Roll, BTC=Balance to Cast, BTP=Balance to Plan (exact max(0,BTC-ISSUED)), BTS=Balance to Schedule. FI Released (1) is UNRELEASED. POR=booked from Ex-Stock. "Released BTR/BTC/BTP today"=LIVE SNAPSHOT total; "Today's BTR/BTC/BTP"=only rows stamped ${todayIst}. ALWAYS quote Remarks row counts (never FI Rel Sta counts).`,
     `- Totals (MT): OrderQty=${tot.ord.toFixed(2)} | Delivered=${tot.del.toFixed(2)} | BalToDeliver=${tot.bal.toFixed(2)} | FG_UR=${tot.fg.toFixed(2)} | PlateStock=${tot.ps.toFixed(2)} | SlabStock=${tot.slab.toFixed(2)} | BTS=${tot.bts.toFixed(2)}`,
+    `- Slab Stock breakdown (exact sum=SlabStock): Mill stages — Leveller=${slabStg.lev.toFixed(2)}, Mill=${slabStg.mill.toFixed(2)}, RHF=${slabStg.rhf.toFixed(2)}, BalanceToCharge=${slabStg.btcChg.toFixed(2)} | Buckets — PlanPM=${slabStg.planPm.toFixed(2)}, NoPlanPM(app)=${slabStg.npPmApp.toFixed(2)}, PlanSMS=${slabStg.planSms.toFixed(2)}, NoPlanSMS(app)=${slabStg.npSmsApp.toFixed(2)}, UnplannedSMS=${slabStg.unpSms.toFixed(2)}`,
     fmtBkLine('ALL ORDERS (TOTAL)', tot),
     fmtBkLine('RELEASED (Remarks ∈ {Captive, SBU Released, FI Released, FI Released(2)})', rel),
     fmtBkLine('UNRELEASED (all other Remarks values)', unrel),
@@ -863,11 +874,11 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
     ? ` — FILTERED FOR CUSTOMER: ${custMatch.names.join(' / ')} (${data.length} matching rows out of ${custMatch.totalBefore} total)`
     : '';
 
-  // Select up to 16 highest-value columns (always keep Batch Storage Bin & Batch Layer, skip duplicate SO-V_EXT_GRADE)
-  const prioRe = /(^customer$|batch|plate\s*id|slab\s*id|uid|so\s*no|heat|party|aging|age|last\s*gr|created\s*on|date|total\s*qty|unrestr|qty|weight|wt|mt\b|pending|bal|batch-v_thick|thick|batch-v_width|width|batch-v_len|len|batch-p_ext_grade|int_grade|grade|sloc|storage\s*bin|layer|crane|status|city|dest)/i;
+  // Select up to 16 highest-value columns (user-confirmed: keep SO-V_* over BATCH-V_* in ZSTK, keep Total Qty, Batch Storage Bin & Batch Layer!)
+  const prioRe = /(^customer$|batch$|plate\s*id|slab\s*id|uid|so\s*no|heat|party|aging|age|last\s*gr|created\s*on|date|total\s*qty|qty|weight|wt|mt\b|pending|bal|so-v_thick|so-v_width|so-v_len|so-v_ext_grade|so-v_supply|thick|width|len|grade|sloc|storage\s*bin|layer|crane|final\s*remarks|no\s*plan\s*final|rollable\s*status|casting\s*grade|status|city|dest)/i;
   let pickedIdx = [];
   headers.forEach((h, i) => {
-    if (/^(so-v_ext_grade|so-v_thick|so-v_width|so-v_len|so-v_supply)/i.test(h)) return;
+    if (/^(batch-v_|batch-p_ext_grade|unrestr\.|grade\s*casting|res\s*qty)/i.test(h)) return;
     if (prioRe.test(h)) pickedIdx.push(i);
   });
   if (pickedIdx.length < 6) {
@@ -880,14 +891,14 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
   // Detect key columns across ALL headers
   const iAge = findCol(headers, [/aging\s*days?/i, /\bage\b/i]);
   const iDate = findCol(headers, [/last\s*gr/i, /created\s*on/i, /\bdate\b/i]);
-  const iQty = findCol(headers, [/total\s*qty/i, /unrestr/i, /pending.*(?:wt|qty|mt|bal)/i, /bal.*(?:wt|qty|mt)/i, /weight|wt\b|mt\b|qty/i]);
-  const iThick = findCol(headers, [/batch-v_thick|thick/i]);
-  const iWidth = findCol(headers, [/batch-v_width|width/i]);
-  const iLen = findCol(headers, [/batch-v_length|length|len\b/i]);
+  const iQty = findCol(headers, [/total\s*qty/i, /slab\s*wt/i, /pending.*(?:wt|qty|mt|bal)/i, /bal.*(?:wt|qty|mt)/i, /weight|wt\b|mt\b|qty/i]);
+  const iThick = findCol(headers, [/so-v_thick/i, /batch-v_thick|thick/i]);
+  const iWidth = findCol(headers, [/so-v_width/i, /batch-v_width|width/i]);
+  const iLen = findCol(headers, [/so-v_length/i, /batch-v_length|length|len\b/i]);
   const iCust = findCol(headers, [/^customer$/i, /sold\s*to\s*party/i, /customer|party/i]);
-  const iGrade = findCol(headers, [/batch-v_int_grade|int.*grade|ext.*grade|casting\s*grade|\bgrade\b/i]);
+  const iGrade = findCol(headers, [/so-v_ext_grade/i, /casting\s*grade/i, /batch-v_int_grade|int.*grade|ext.*grade|\bgrade\b/i]);
   const iLoc = findCol(headers, [/slocation|storage\s*bin|crane\s*area|location|yard/i]);
-  const iStatus = findCol(headers, [/^status$/i, /release\s*status|vag\s*status/i]);
+  const iStatus = findCol(headers, [/^final\s*remarks$/i, /^rollable\s*status$/i, /^status$/i, /release\s*status|vag\s*status/i]);
 
   const numOf = (r, idx) => {
     if (idx === -1) return NaN;
@@ -1095,7 +1106,7 @@ async function buildRakePlanContext(queryTerms) {
     const iCust = findCol(hdr, [/sold\s*to\s*party\s*name/i, /customer|party/i]);
     const iWt = findCol(hdr, [/pending.*(?:wt|qty|mt|bal)/i, /bal.*(?:wt|qty|mt)/i, /open.*qty/i, /order.*qty/i, /(?:wt|weight|mt|qty|ton)/i]);
     const iDest = findCol(hdr, [/ship\s*to\s*city|siding|city|dest|location/i]);
-    const iState = findCol(hdr, [/^state$/i, /region/i]);
+    const iState = findCol(hdr, [/^sto$/i, /^state$/i]);
     const iGrade = findCol(hdr, [/^internal\s*grade$/i, /\bgrade\b/i]);
     const iThick = findCol(hdr, [/thick/i]);
 
@@ -1252,7 +1263,9 @@ async function buildEntityLookupContext(entityIds, access) {
     const ci = (re) => hdr.findIndex((h) => re.test(h));
     const iSo = ci(/^so\s*no$/i), iItm = ci(/^so\s*item$/i), iBat = ci(/^batch$/i);
     const iQty = ci(/total\s*qty/i), iLoc = ci(/^slocation$/i), iBin = ci(/storage\s*bin/i), iLay = ci(/layer/i), iAge = ci(/aging\s*days?/i);
-    const iT = ci(/batch-v_thick/i), iW = ci(/batch-v_width/i), iL = ci(/batch-v_len/i), iG = ci(/batch-p_ext_grade/i);
+    const iT = ci(/^so-v_thick/i), iW = ci(/^so-v_width/i), iL = ci(/^so-v_len/i), iG = ci(/^so-v_ext_grade/i);
+    const iTb = ci(/batch-v_thick/i), iWb = ci(/batch-v_width/i), iLb = ci(/batch-v_len/i), iGb = ci(/batch-p_ext_grade/i);
+    const pick = (r, a, b) => String(r[a] ?? '').trim() || String(r[b] ?? '').trim() || '-';
     const matches = [];
     for (let i = hi + 1; i < rows.length; i++) {
       const r = rows[i];
@@ -1274,7 +1287,7 @@ async function buildEntityLookupContext(entityIds, access) {
     }
     const lines = [
       `#### ZSTK Plate Stock — FOUND ${matches.length} plate(s), Total ${mt.toFixed(2)} MT | SLocs: ${[...locs.entries()].map(([k, n]) => `${k}(${n})`).join(', ')} | Aging: ${minA === 99999 ? '-' : `${minA}–${maxA}d`}`,
-      ...matches.slice(0, 8).map((r) => `  • Batch \`${r[iBat]}\` (SO ${r[iSo]}/${r[iItm]}): ${r[iT]}×${r[iW]}×${r[iL]} ${r[iG]} | ${Number(r[iQty] || 0).toFixed(2)} MT | SLoc=${r[iLoc] || '-'} Bin=${r[iBin] || '-'} Layer=${r[iLay] ?? '-'} Age=${r[iAge] ?? '-'}d`),
+      ...matches.slice(0, 8).map((r) => `  • Batch \`${r[iBat]}\` (SO ${r[iSo]}/${r[iItm]}): ${pick(r, iT, iTb)}×${pick(r, iW, iWb)}×${pick(r, iL, iLb)} ${pick(r, iG, iGb)} | ${Number(r[iQty] || 0).toFixed(2)} MT | SLoc=${r[iLoc] || '-'} Bin=${r[iBin] || '-'} Layer=${r[iLay] ?? '-'} Age=${r[iAge] ?? '-'}d`),
     ];
     blocks.push(lines.join('\n'));
     sources.push('ZSTK Plate Stock');
