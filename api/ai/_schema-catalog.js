@@ -495,9 +495,10 @@ export function getRelevantSchemaContext(query) {
   const q = String(query || '').trim();
   if (!q) return '';
   const askOverview = /(all\s+data|data\s*guide|datasets?|all\s+tables|all\s+columns|load\s+time|refresh\s+schedule|which\s+screen|what\s+data|jarvis)/i.test(q);
+  const askKpi = /(vdo|tph|slit|band|rake|bosm|brn|wagon|heat\s*weight|sms\s*heat|kpi|rule|formula|cap\b|carrying|dect|unrestr)/i.test(q);
   const hits = RAW_SHEETS.filter((s) => s.match.test(q));
   const featHits = FEATURE_DATA_MAP.filter((f) => f.match.test(q));
-  if (!askOverview && !hits.length && !featHits.length) return '';
+  if (!askOverview && !askKpi && !hits.length && !featHits.length) return '';
 
   const parts = [];
   if (askOverview) {
@@ -509,6 +510,15 @@ export function getRelevantSchemaContext(query) {
       `- Caveat: ${AGENT_DATA_GUIDE_META.caveat}\n` +
       `- Datasets (IST schedules):\n` +
       RAW_SHEETS.map((s) => `  • **${s.label}** (\`${s.key}\`) — ${s.source} · Loaded: ${s.loadedIst}`).join('\n'),
+    );
+  }
+  if (askKpi) {
+    parts.push(`#### Verified Dashboard KPI Rules\n${DASHBOARD_KPI_RULES.map((r) => `- ${r}`).join('\n')}`);
+  }
+  if (featHits.length) {
+    parts.push(
+      `#### Screen → Data Lookup\n` +
+      featHits.slice(0, 6).map((f) => `- **${f.screen}**: ${f.does} → *${f.data}*`).join('\n'),
     );
   }
   const sheetLimit = askOverview ? 0 : 3;
@@ -523,14 +533,8 @@ export function getRelevantSchemaContext(query) {
       s.notes.map((n) => `- ${n}`).join('\n'),
     );
   }
-  if (featHits.length) {
-    parts.push(
-      `#### Screen → Data Lookup\n` +
-      featHits.slice(0, 6).map((f) => `- **${f.screen}**: ${f.does} → *${f.data}*`).join('\n'),
-    );
-  }
   parts.push(`#### PPC Glossary & Rules\n${PPC_GLOSSARY.map((g) => `- ${g}`).join('\n')}`);
-  return parts.join('\n\n').slice(0, 8200);
+  return parts.join('\n\n').slice(0, 9200);
 }
 
 export function getAllSchemaSummary() {
