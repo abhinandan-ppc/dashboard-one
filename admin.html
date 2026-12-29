@@ -567,11 +567,11 @@ a { color: var(--primary); }
   <div id="tabPanelAi" role="tabpanel" aria-labelledby="tabBtnAi" style="display:none">
     <div class="panel" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
       <div>
-        <h2 style="margin-bottom:4px">AI Assistant Usage · NVIDIA Nemotron</h2>
+        <h2 style="margin-bottom:4px">AI Assistant Usage · Multi-Provider Free Pool</h2>
         <div class="sub" id="aiUsageMeta">Live telemetry from Cloudflare D1 (<code>ai-chat/_usage.json</code>) · $0.00 free tier</div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn primary" id="aiProbeModelsBtn">Test All NVIDIA Models</button>
+        <button type="button" class="btn primary" id="aiProbeModelsBtn">Test All AI Models</button>
         <button type="button" class="btn" id="aiUsageRefreshBtn">Refresh</button>
         <button type="button" class="btn" id="aiUsageExportUsersBtn">Export Users CSV</button>
         <button type="button" class="btn" id="aiUsageExportSessionsBtn">Export Sessions CSV</button>
@@ -580,9 +580,10 @@ a { color: var(--primary); }
 
     <div class="panel" id="aiProbePanel" style="display:none">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px">
-        <h2 style="margin:0">Live NVIDIA API Key &amp; Model Probe</h2>
+        <h2 style="margin:0">Live Multi-Provider API Key &amp; Model Probe</h2>
         <span class="sub" id="aiProbeSummary">Running…</span>
       </div>
+      <div id="aiProbeProviders" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
       <div style="overflow-x:auto" id="aiProbeOut"></div>
     </div>
 
@@ -2369,10 +2370,12 @@ refresh();
   if (probeBtn) probeBtn.addEventListener('click', async function () {
     var panel = document.getElementById('aiProbePanel');
     var sum = document.getElementById('aiProbeSummary');
+    var provEl = document.getElementById('aiProbeProviders');
     var out = document.getElementById('aiProbeOut');
     panel.style.display = 'block';
     probeBtn.disabled = true;
-    sum.textContent = 'Testing 17 NVIDIA models with your live API key (~7s)…';
+    sum.textContent = 'Testing all configured free cloud APIs (~7s)…';
+    if (provEl) provEl.innerHTML = '';
     out.innerHTML = '';
     try {
       var res = await fetch('/api/ai/chat', {
@@ -2385,11 +2388,18 @@ refresh();
         sum.innerHTML = '<span style="color:var(--bad)">' + escS(d.error || ('HTTP ' + res.status)) + '</span>';
         return;
       }
-      sum.innerHTML = (d.authError ? '<span style="color:var(--bad)">API Key Invalid (401)</span>' : ('Key: <b style="color:var(--good)">Valid</b> · <b>' + d.working + '/' + d.total + '</b> models working'));
-      out.innerHTML = '<table class="kv-table"><thead><tr><th>Model ID</th><th>Pool</th><th>Status</th><th>Latency</th><th>Reply / Error</th></tr></thead><tbody>' +
+      if (provEl && Array.isArray(d.providers)) {
+        provEl.innerHTML = d.providers.map(function (p) {
+          var on = p.configured;
+          return '<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11px;border:1px solid ' + (on ? 'var(--good)' : 'var(--line,rgba(148,163,184,0.28))') + ';color:' + (on ? 'var(--good)' : 'var(--sub,#94a3b8)') + '" title="Env var: ' + escS(p.envHint) + '">' + (on ? '● ' : '○ ') + escS(p.label) + (on ? ' · Active' : ' · Set ' + escS(p.envHint)) + '</span>';
+        }).join('');
+      }
+      var badNote = Array.isArray(d.badProviders) && d.badProviders.length ? (' · <span style="color:var(--bad)">401: ' + escS(d.badProviders.join(', ')) + '</span>') : '';
+      sum.innerHTML = (d.authError ? '<span style="color:var(--bad)">All API Keys Invalid (401)</span>' : ('<b>' + d.working + '/' + d.total + '</b> models working')) + badNote;
+      out.innerHTML = '<table class="kv-table"><thead><tr><th>Provider</th><th>Model ID</th><th>Pool</th><th>Status</th><th>Latency</th><th>Reply / Error</th></tr></thead><tbody>' +
         (d.results || []).map(function (r) {
           var badge = r.ok ? '<span style="color:var(--good);font-weight:700">✓ OK</span>' : '<span style="color:var(--bad);font-weight:700">✗ HTTP ' + r.status + '</span>';
-          return '<tr><td><code>' + escS(r.id) + '</code></td><td>' + (r.inPool ? 'Active' : '—') + '</td><td>' + badge + '</td><td>' + r.ms + ' ms</td><td>' + escS(r.ok ? r.reply : r.error) + '</td></tr>';
+          return '<tr><td>' + escS(r.provider || 'NVIDIA NIM') + '</td><td><code>' + escS(r.id) + '</code></td><td>' + (r.inPool ? 'Active' : '—') + '</td><td>' + badge + '</td><td>' + r.ms + ' ms</td><td>' + escS(r.ok ? r.reply : r.error) + '</td></tr>';
         }).join('') + '</tbody></table>';
     } catch (e) {
       sum.innerHTML = '<span style="color:var(--bad)">Probe failed: ' + escS(e.message || 'error') + '</span>';

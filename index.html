@@ -7221,7 +7221,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
         (m.desc ? '<span class="ai-opt-d">' + esc(m.desc) + '</span>' : '') + '</span>' + CHK_SVG + '</button>';
     }).join('');
     var cur = models.find(function (m) { return m.id === selectedModel; }) || models[0];
-    modelLabel.textContent = cur.id === 'auto' ? 'Nemotron Auto' : cur.label;
+    modelLabel.textContent = cur.id === 'auto' ? (cur.label || 'Auto (All Free)') : cur.label;
     modelList.querySelectorAll('[data-mid]').forEach(function (b) {
       b.addEventListener('click', function () {
         selectedModel = this.getAttribute('data-mid') || 'auto';
@@ -8113,12 +8113,12 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
       body: JSON.stringify(payload),
     });
     var d = await safeJson(r);
-    // Automatic single fast-model retry on gateway 502/504!
+    // Automatic single retry on gateway 502/504 across all healthy configured providers!
     if ((r.status === 502 || r.status === 504 || d._nonJson) && payload.model === 'auto') {
       r = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.assign({}, payload, { model: 'nvidia/nemotron-3.5-super-vl-120b-a12b' })),
+        body: JSON.stringify(payload),
       });
       d = await safeJson(r);
     }
