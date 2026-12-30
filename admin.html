@@ -363,6 +363,7 @@ a { color: var(--primary); }
     <button type="button" class="admin-tab active" role="tab" id="tabBtnUsers" aria-selected="true" aria-controls="tabPanelUsers">Users &amp; Access</button>
     <button type="button" class="admin-tab" role="tab" id="tabBtnStats" aria-selected="false" aria-controls="tabPanelStats">Platform Stats &amp; Traffic</button>
     <button type="button" class="admin-tab" role="tab" id="tabBtnAi" aria-selected="false" aria-controls="tabPanelAi">AI Usage</button>
+    <button type="button" class="admin-tab" role="tab" id="tabBtnLearning" aria-selected="false" aria-controls="tabPanelLearning">AI Learning</button>
     <button type="button" class="admin-tab" role="tab" id="tabBtnTools" aria-selected="false" aria-controls="tabPanelTools">Tools &amp; Config</button>
   </div>
 
@@ -468,15 +469,6 @@ a { color: var(--primary); }
         <button type="button" class="btn primary" id="statsRefreshBtn">Refresh</button>
       </div>
     </div>
-    <div class="kbd-strip" style="margin-bottom:var(--admin-block-gap)">
-      <span>Shortcuts:</span>
-      <span><span class="kbd">1</span> Users</span>
-      <span><span class="kbd">2</span> Stats</span>
-      <span><span class="kbd">3</span> Tools</span>
-      <span><span class="kbd">R</span> Refresh</span>
-      <span><span class="kbd">P</span> Pause/Resume</span>
-    </div>
-
     <div class="health-banner" id="stHealthBanner"><span id="stHealthText">Waiting for first live check…</span><span id="stWinnerBadge" style="font-size:11.5px;font-weight:600;color:var(--tm)"></span></div>
     <div class="stat-row">
       <div class="stat"><div class="num" id="stSitesUp">—</div><div class="lbl">Endpoints online</div></div>
@@ -630,17 +622,36 @@ a { color: var(--primary); }
       <h2>Recent Requests (Last 80)</h2>
       <div style="overflow-x:auto" id="aiRecentTable"><div class="sub">No requests recorded yet.</div></div>
     </div>
+  </div>
+
+  <div id="tabPanelLearning" role="tabpanel" aria-labelledby="tabBtnLearning" style="display:none">
+    <div class="panel" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <div>
+        <h2 style="margin-bottom:4px">AI Learning &amp; Persistent Memory (Cloudflare D1)</h2>
+        <div class="sub">Every rule here is shared across all users and injected automatically into matching AI queries.</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn" id="aiLearningRefreshBtn">Refresh</button>
+      </div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat"><div class="num" id="aiLearnCount">—</div><div class="lbl">Active Rules</div></div>
+      <div class="stat"><div class="num" id="aiLearnCore">10</div><div class="lbl">Core Schema Rules</div></div>
+      <div class="stat"><div class="num" id="aiLearnDatasets">15</div><div class="lbl">Trained Datasets</div></div>
+      <div class="stat"><div class="num" id="aiLearnScreens">20</div><div class="lbl">Mapped Screens</div></div>
+    </div>
 
     <div class="panel">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px">
         <div>
-          <h2 style="margin:0">Learned Corrections &amp; Memory (Cloudflare D1)</h2>
-          <div class="sub">Auto-captured whenever users correct the AI in chat — applied across future answers.</div>
+          <h2 style="margin:0">Learned Corrections &amp; Business Rules</h2>
+          <div class="sub">Search, teach, inline-edit, or delete rules saved in <code>ai-chat/_memory.json</code>.</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <input type="search" id="aiLessonSearchInput" placeholder="Search rules or keywords…" style="padding:6px 12px;border-radius:999px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font-size:12px;min-width:190px">
           <input type="text" id="aiNewLessonInput" placeholder="Teach a rule, e.g. Plate stock always means ZSTK" style="padding:6px 12px;border-radius:999px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font-size:12px;min-width:240px">
-          <button type="button" class="btn" id="aiAddLessonBtn">+ Teach Rule</button>
+          <button type="button" class="btn primary" id="aiAddLessonBtn">+ Teach Rule</button>
         </div>
       </div>
       <div id="aiLessonsMsg" class="sub" style="margin-bottom:6px"></div>
@@ -1475,12 +1486,14 @@ refresh();
   var btnUsers = document.getElementById('tabBtnUsers');
   var btnStats = document.getElementById('tabBtnStats');
   var btnAi = document.getElementById('tabBtnAi');
+  var btnLearning = document.getElementById('tabBtnLearning');
   var btnTools = document.getElementById('tabBtnTools');
   var panelUsers = document.getElementById('tabPanelUsers');
   var panelStats = document.getElementById('tabPanelStats');
   var panelAi = document.getElementById('tabPanelAi');
+  var panelLearning = document.getElementById('tabPanelLearning');
   var panelTools = document.getElementById('tabPanelTools');
-  if (!btnUsers || !btnStats || !btnAi || !btnTools || !panelUsers || !panelStats || !panelAi || !panelTools) return;
+  if (!btnUsers || !btnStats || !btnAi || !btnLearning || !btnTools || !panelUsers || !panelStats || !panelAi || !panelLearning || !panelTools) return;
 
   var timer = null;
   var intervalSec = 5;
@@ -1671,7 +1684,7 @@ refresh();
 
   function setTab(which, updateHash) {
     activeTab = which;
-    var map = { users: [btnUsers, panelUsers], stats: [btnStats, panelStats], ai: [btnAi, panelAi], tools: [btnTools, panelTools] };
+    var map = { users: [btnUsers, panelUsers], stats: [btnStats, panelStats], ai: [btnAi, panelAi], learning: [btnLearning, panelLearning], tools: [btnTools, panelTools] };
     Object.keys(map).forEach(function (k) {
       var on = k === which;
       map[k][0].classList.toggle('active', on);
@@ -1681,7 +1694,7 @@ refresh();
     if (updateHash) {
       try { history.replaceState(null, '', which === 'users' ? window.location.pathname + window.location.search : '#' + which); } catch (e) {}
     }
-    if ((which === 'stats' || which === 'ai' || which === 'tools') && !loadedOnce) loadStats(false);
+    if ((which === 'stats' || which === 'ai' || which === 'learning' || which === 'tools') && !loadedOnce) loadStats(false);
     if (which === 'stats' || which === 'ai') startTimer(); else stopTimer();
   }
 
@@ -1947,6 +1960,7 @@ refresh();
   btnUsers.addEventListener('click', function () { setTab('users', true); });
   btnStats.addEventListener('click', function () { setTab('stats', true); });
   btnAi.addEventListener('click', function () { setTab('ai', true); });
+  btnLearning.addEventListener('click', function () { setTab('learning', true); });
   btnTools.addEventListener('click', function () { setTab('tools', true); });
   document.getElementById('statsRefreshBtn').addEventListener('click', function () { loadStats(true); });
   document.getElementById('statsPauseBtn').addEventListener('click', function () {
@@ -2056,22 +2070,13 @@ refresh();
       }).join('') + '</tbody></table>';
   });
 
-  document.addEventListener('keydown', function (e) {
-    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    var k = (e.key || '').toLowerCase();
-    if (k === '1') setTab('users', true);
-    else if (k === '2') setTab('stats', true);
-    else if (k === '3') setTab('tools', true);
-    else if (k === 'r' && (activeTab === 'stats' || activeTab === 'tools')) loadStats(true);
-    else if (k === 'p' && activeTab === 'stats') { paused = !paused; document.getElementById('statsPauseBtn').textContent = paused ? 'Resume' : 'Pause'; updateCountdown(); }
-  });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && activeTab === 'stats' && !paused) { countdown = Math.min(countdown, 2); updateCountdown(); }
   });
   var h = window.location.hash;
   if (h === '#stats') setTab('stats', false);
   else if (h === '#ai') setTab('ai', false);
+  else if (h === '#learning' || h === '#memory') setTab('learning', false);
   else if (h === '#tools') setTab('tools', false);
 
   // ── Watchtower v4: Health Banner, Incidents, Histogram, Browser Telemetry, Security Audit ──
@@ -2353,6 +2358,8 @@ refresh();
     if (!el || !lastAiUsage) return;
     var q = ((document.getElementById('aiLessonSearchInput') || {}).value || '').trim().toLowerCase();
     var all = lastAiUsage.lessons || [];
+    var cntEl = document.getElementById('aiLearnCount');
+    if (cntEl) cntEl.textContent = all.length;
     var list = q ? all.filter(function (l) {
       var hay = [l.rule, l.scope, l.taughtBy, (l.keywords || []).join(' ')].join(' ').toLowerCase();
       return hay.indexOf(q) !== -1;
@@ -2418,6 +2425,8 @@ refresh();
   }
   var lessonSearchEl = document.getElementById('aiLessonSearchInput');
   if (lessonSearchEl) lessonSearchEl.addEventListener('input', renderAiLessons);
+  var learnRefBtn = document.getElementById('aiLearningRefreshBtn');
+  if (learnRefBtn) learnRefBtn.addEventListener('click', function () { loadStats(true); });
   document.getElementById('aiAddLessonBtn').addEventListener('click', async function () {
     var inp = document.getElementById('aiNewLessonInput');
     var msg = document.getElementById('aiLessonsMsg');
