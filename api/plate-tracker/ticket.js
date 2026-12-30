@@ -22,7 +22,7 @@ export default async function handler(request, response) {
     if (!session) return reply(response, 401, { error: 'sign_in_required' });
 
     const { admin, user } = await resolveAccess(session.email);
-    const hostname = String(request.headers.host || '').split(':')[0];
+    const hostname = String(request.headers['x-forwarded-host'] || request.headers.host || '').split(',')[0].trim().split(':')[0];
     if (!admin && DEV_HOSTS.includes(hostname) && !user?.devAccess) {
       return reply(response, 403, { error: 'development_access_required' });
     }

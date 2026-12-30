@@ -581,14 +581,14 @@ async function generateThinkPhrases({ prompt, pageTitle, exclude, count }) {
   const page = String(pageTitle || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 
   const sys = [
-    'Write short, natural, creative, witty human status lines shown while thinking — like Claude.',
+    'Write short, playful, inventive single-word "-ing" verbs shown while thinking — exactly like Claude.',
     `Return ONLY ${n} completely different lines, one per line — no numbering, no bullets, no quotes, no intro.`,
-    'Each line: 2 to 5 words, calm and playful (e.g. "Mulling it over…", "Percolating…", "Untangling the threads…"), ending with "…".',
-    'Do NOT echo, copy, or repeat words from the user prompt. Keep every line surprising and varied.',
-    exclList.length ? `Strictly DO NOT repeat or closely paraphrase any of: ${exclList.slice(-30).join(' | ')}` : '',
+    'Each line MUST be a single creative verb ending in "ing…" (e.g. "Percolating…", "Ruminating…", "Combobulating…", "Noodling…", "Marinating…", "Cogitating…", "Tinkering…", "Simmering…", "Unspooling…", "Spelunking…").',
+    'Never echo words from the user prompt. Surprise with varied, lively English or whimsical verbs.',
+    exclList.length ? `Strictly DO NOT repeat or closely match any of: ${exclList.slice(-40).join(' | ')}` : '',
   ].filter(Boolean).join('\n');
 
-  const userMsg = page ? `Generate ${n} fresh random thinking phrases for an assistant on "${page}".` : `Generate ${n} fresh random thinking phrases.`;
+  const userMsg = `Generate ${n} fresh, random single-word "-ing…" thinking verbs.`;
   const pool = activePool();
   const preferredOrder = ['groq::openai/gpt-oss-20b', 'gemini::gemini-3.1-flash-lite', 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'nvidia/nemotron-3.5-lightning-30b-a3b'];
   const candidates = [];
@@ -628,10 +628,12 @@ async function generateThinkPhrases({ prompt, pageTitle, exclude, count }) {
       const seen = new Set(exclNorm);
       for (const line of raw.split(/\r?\n/)) {
         let s = line.replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '').replace(/^["'`]+|["'`]+$/g, '').trim();
-        if (!s || s.length < 6 || s.length > 62) continue;
+        if (!s || s.length < 5 || s.length > 34) continue;
         const words = s.split(/\s+/);
-        if (words.length < 2 || words.length > 9) continue;
-        s = s.replace(/[.…]+$/, '') + '…';
+        if (words.length < 1 || words.length > 2) continue;
+        s = s.replace(/[.…]+$/, '');
+        if (!/ing$/i.test(s)) continue;
+        s = s.charAt(0).toUpperCase() + s.slice(1) + '…';
         const norm = s.toLowerCase().replace(/[….!?\s]+$/g, '').trim();
         if (seen.has(norm)) continue;
         seen.add(norm);
