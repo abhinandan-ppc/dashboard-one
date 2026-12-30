@@ -19,7 +19,7 @@ const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
 const THINK_VERBS_KEY = 'ai-chat/_think_verbs.json';
 const MAX_THINK_VERBS = 500;
-const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v7.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v8.json';
 const SHEET_CACHE_TTL_MS = 10 * 60_000; // 10 min persistent D1 digest cache for instant cold starts
 const MAX_LESSONS = 60;
 const MEMORY_TTL_MS = 60_000;
@@ -51,7 +51,7 @@ async function saveD1SheetCache(deltaEntries) {
     const base = { ...(d1SheetCache?.entries || {}), ...deltaEntries };
     const pruned = {};
     const keys = Object.keys(base).sort((a, b) => (base[b]?.at || 0) - (base[a]?.at || 0)).slice(0, 12);
-    for (const k of keys) pruned[k] = { at: base[k].at, text: String(base[k].text || '').slice(0, 4200) };
+    for (const k of keys) pruned[k] = { at: base[k].at, text: String(base[k].text || '').slice(0, 5200) };
     d1SheetCache = { at: Date.now(), entries: pruned };
     await put(SHEET_CACHE_KEY, JSON.stringify({ v: 1, updatedAt: new Date().toISOString(), entries: pruned }), { contentType: 'application/json' });
   } catch { /* non-fatal */ }
@@ -268,7 +268,7 @@ const MAX_THREADS = 25;
 const MAX_SAVED_MSGS_PER_THREAD = 36;
 const MAX_CHARS = 7000;
 const MAX_PAGE_CTX_CHARS = 4200;
-const MAX_DATA_CTX_CHARS = 5800;
+const MAX_DATA_CTX_CHARS = 9600;
 const MAX_MEDIA_PER_MSG = 3;
 const MAX_FULL_DATA_URL_LEN = 1_400_000;
 const MAX_THUMB_LEN = 36_000;
@@ -419,20 +419,24 @@ function extractActions(rawText) {
   return { text: clean.replace(/^\s*\[!ACTION(?:S)?\][^\n]*$/gim, '').trim(), actions };
 }
 
-const NAV_INTENT_RE = /\b(open|go\s+to|navigate|launch|take\s+me\s+to|bring\s+up|pull\s+(?:it|that|this|[\w-]+)?\s*up|jump\s+to|switch\s+(?:to|tab)|click(?:\s+on)?|press|show\s+(?:it|that|this|plate|batch|so|me\s+(?:it|that|this)?)\s+in|show\s+in\s+(?:the\s+)?(?:yard|3d|tracker|planner|map|page|report|matrix|studio)|locate\s+(?:it|that|this|plate|batch|[\w-]+)?\s*in|highlight\s+(?:it|that|this|plate|batch|[\w-]+)|find\s+(?:it|that|this)?\s*in|search\s+(?:it|that|this|for\s+[\w-]+)\s+in|show\s+me\s+the\s+page|open\s+up|close\s+the\s+page|back\s+to\s+home|filter\s+(?:the\s+)?(?:page|table|view)|type\s+in(?:to)?)\b/i;
+// STRICT navigation intent: NEVER match bare "open" in "open order lines" / "open Balance Heats" / "open pipeline"!
+const EXPLICIT_OPEN_RE = /\b(open\s+(?:up\s+)?(?:the\s+|this\s+)?(?:pm[\s-]*yard|3d[\s-]*yard|plate\s*mill\s*yard|rake\s*planner|rake\s*dashboard|order\s*status|osr|plate\s*tracker|tracker|grade\s*clubbing|plate\s*tagging|tagging\s*tool|tph\s*studio|orderbook\s*studio|vdo|sms\s*heat|heat\s*planner|truck\s*dashboard|auto[\s-]*bt[pr]|thickness\s*tolerance|admin|home|page|dashboard|report|planner|matrix|studio|map)|go\s+to|navigate\s+to|launch|take\s+me\s+to|bring\s+up|pull\s+(?:it|that|this|[\w-]+)?\s*up|jump\s+to|switch\s+(?:to|tab)|click(?:\s+on)?|show\s+(?:it|that|this|plate|batch|so|me\s+(?:it|that|this)?)\s+in|show\s+in\s+(?:the\s+)?(?:pm\s*yard|3d\s*yard|tracker|planner|map|page|report|matrix|studio)|locate\s+(?:it|that|this|plate|batch|[\w-]+)?\s*in|highlight\s+(?:it|that|this|plate|batch|[\w-]+)|find\s+(?:it|that|this)?\s*in|search\s+(?:it|that|this|for\s+[\w-]+)\s+in|show\s+me\s+the\s+page|open\s+up|close\s+the\s+page|back\s+to\s+home|filter\s+(?:the\s+)?(?:page|table|view)|type\s+in(?:to)?)\b/i;
+const SUMMARY_NO_NAV_RE = /\b(shift\s*brief|morning\s*brief|daily\s*brief|executive\s*summary|plant\s*summary|full\s*summary|summarize|summarise|overview|snapshot|breakdown|compare|report\s+using|using\s+live\s+sheets|released\s+vs\s+unreleased|top\s+\d+\s+customers|kpi\s+cards)\b/i;
 const YES_CONFIRM_RE = /^\s*(?:yes|yep|yeah|yup|sure|ok|okay|please|do\s+it|go\s+ahead|open(?:\s+it)?|show(?:\s+it)?|pull\s+it\s+up)\s*[.!]?\s*$/i;
 const OFFER_OPEN_RE = /\b(want\s+me\s+to\s+(?:open|pull|show|highlight|locate)|shall\s+i\s+(?:open|pull|show|highlight)|open\s+(?:the\s+)?(?:pm\s*yard|3d\s*yard|rake|order|tracker|grade|tagging|tph|vdo|sms|truck|auto\s*bt[pr]|thickness))\b/i;
 
 function allowUiActions(userText, prevAssistantText = '') {
   const u = String(userText || '').trim();
   if (!u || BLOCKED_CLICK_RE.test(u)) return false;
-  if (NAV_INTENT_RE.test(u)) return true;
   if (YES_CONFIRM_RE.test(u) && OFFER_OPEN_RE.test(String(prevAssistantText || ''))) return true;
+  if (SUMMARY_NO_NAV_RE.test(u) && !/\b(go\s+to|navigate\s+to|launch|take\s+me\s+to|open\s+(?:the\s+)?(?:pm[\s-]*yard|3d\s*yard|rake\s*planner|plate\s*tracker))\b/i.test(u)) return false;
+  if (EXPLICIT_OPEN_RE.test(u)) return true;
   return false;
 }
 
 const PAGE_MATCHERS = [
-  { re: /\b(pm[\s-]*yard|3d\s*yard|plate\s*mill\s*(?:3d\s*)?yard|\byard\b)/i, page: 'PM-Yard.html', title: 'PM Yard' },
+  // Do NOT match bare "slab yard" — only explicit PM/3D Yard references!
+  { re: /\b(pm[\s-]*yard|3d\s*yard|plate\s*mill\s*(?:3d\s*)?yard|(?<!slab\s)\byard\b)/i, page: 'PM-Yard.html', title: 'PM Yard' },
   { re: /\b(rake\s*planner|rake\s*dashboard|rake\s*map)\b/i, page: 'Rake-Planner.html', title: 'Rake Planner' },
   { re: /\b(order\s*status(?:\s*report)?|\bosr\b)\b/i, page: 'Order-Status-Report.html', title: 'Order Status Report' },
   { re: /\b(plate\s*tracker|traceability|genealogy)\b/i, page: 'Plate-Tracker.html', title: 'Plate Tracker' },
@@ -924,9 +928,9 @@ function buildEbtpPipelineBlock(headers, data, q) {
 
   const out = [
     `EXACT EBTP Order Pipeline (${data.length} rows, IST today=${todayIst}):`,
+    `- **EBTP Slab Stock = ${tot.slab.toFixed(2)} MT** (**EXACT split** — NEVER invent or mix with ZSTK/slab-stock.json): **In Mill Stages = ${millSum.toFixed(2)} MT** (Leveller=${slabStg.lev.toFixed(2)}, Mill=${slabStg.mill.toFixed(2)}, RHF=${slabStg.rhf.toFixed(2)}, BalToCharge=${slabStg.btcChg.toFixed(2)}) | **In Slab Yard = ${yardSum.toFixed(2)} MT** (PlanPM=${slabStg.planPm.toFixed(2)}, NoPlanPM_app=${slabStg.npPmApp.toFixed(2)}, PlanSMS=${slabStg.planSms.toFixed(2)}, NoPlanSMS_app=${slabStg.npSmsApp.toFixed(2)}, UnplannedSMS=${slabStg.unpSms.toFixed(2)})`,
     `RULES: Report WITHOUT tolerance & POSITIVE rows (BTR>0/BTC>0/BTP>0) by default. Ignore BTR_2. BTR=Balance to Roll, BTC=Balance to Cast, BTP=Balance to Plan (exact max(0,BTC-ISSUED)), BTS=Balance to Schedule. FI Released (1) is UNRELEASED. Captive=Released overall (excluded from commercial rake planning). POR=booked from Ex-Stock. "Released BTR/BTC/BTP today"=LIVE SNAPSHOT total; "Today's BTR/BTC/BTP"=only rows stamped ${todayIst}. Report DECT separately as Defective/DECT (not inside FG/WIP).`,
-    `- Totals (MT): OrderQty=${tot.ord.toFixed(2)} | Delivered=${tot.del.toFixed(2)} | BalToDeliver=${tot.bal.toFixed(2)} | FG_UR=${tot.fg.toFixed(2)} | PlateStock=${tot.ps.toFixed(2)} | WIP=${Math.max(0, tot.ps - tot.fg).toFixed(2)} | SlabStock=${tot.slab.toFixed(2)} | BTS=${tot.bts.toFixed(2)}`,
-    `- Slab Stock — **In Mill Stages (${millSum.toFixed(2)} MT)**: Leveller=${slabStg.lev.toFixed(2)}, Mill=${slabStg.mill.toFixed(2)}, RHF=${slabStg.rhf.toFixed(2)}, BalanceToCharge=${slabStg.btcChg.toFixed(2)} | **In Slab Yard (${yardSum.toFixed(2)} MT)**: PlanPM=${slabStg.planPm.toFixed(2)}, NoPlanPM(app)=${slabStg.npPmApp.toFixed(2)}, PlanSMS=${slabStg.planSms.toFixed(2)}, NoPlanSMS(app)=${slabStg.npSmsApp.toFixed(2)}, UnplannedSMS=${slabStg.unpSms.toFixed(2)}`,
+    `- Totals (MT): OrderQty=${tot.ord.toFixed(2)} | Delivered=${tot.del.toFixed(2)} | BalToDeliver=${tot.bal.toFixed(2)} | FG_UR=${tot.fg.toFixed(2)} | PlateStock=${tot.ps.toFixed(2)} | WIP=${Math.max(0, tot.ps - tot.fg).toFixed(2)} | BTS=${tot.bts.toFixed(2)}`,
     fmtBkLine('ALL ORDERS (TOTAL)', tot),
     fmtBkLine('RELEASED (Remarks ∈ {Captive, SBU Released, FI Released, FI Released(2)})', rel),
     fmtBkLine('UNRELEASED (all other Remarks values)', unrel),
@@ -1084,9 +1088,35 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
   const q = String(fullQuery || '').toLowerCase();
 
   const ebtpBlock = buildEbtpPipelineBlock(headers, rawData, q);
-  if (ebtpBlock && /(btr|btp|btc|bts|released|release|fi\s*rel|sbu\s*rel|rm\s*rel|vag|no\s*plan|pipeline|ebtp|open\s*order|top\s*\d*|customer|party|today)/i.test(q)) {
+  if (ebtpBlock && /(btr|btp|btc|bts|released|release|fi\s*rel|sbu\s*rel|rm\s*rel|vag|no\s*plan|pipeline|ebtp|open\s*order|top\s*\d*|customer|party|today|shift\s*brief)/i.test(q)) {
     // Lead with EXACT computed EBTP BTR & pipeline figures (no dilution from generic sample rows!)
     return `### ${label} (EXACT ${rawData.length} total rows, ${headers.length} cols)\n${ebtpBlock}`;
+  }
+
+  // Exact OPEN-only Balance Heat (SMS) summary (prevents inventing heat counts or mixing CLOSED rows!)
+  if (/balance\s*heat/i.test(label)) {
+    const biSta = findCol(headers, [/casting\s*status/i]);
+    const biCast = findCol(headers, [/balance\s*for\s*cast/i]);
+    const biQty = findCol(headers, [/balance\s*qty/i]);
+    const biPlt = findCol(headers, [/bal\s*plate\s*qty/i]);
+    const biGr = findCol(headers, [/casting\s*grade/i]);
+    if (biSta !== -1) {
+      let openN = 0, slabs = 0, slabMt = 0, pltMt = 0;
+      const gMap = new Map();
+      for (let r = 0; r < rawData.length; r++) {
+        const row = rawData[r];
+        if (String(row[biSta] || '').trim().toUpperCase() !== 'OPEN') continue;
+        openN++;
+        const sc = biCast !== -1 ? Math.max(0, Number(String(row[biCast] ?? '').replace(/,/g, '').trim()) || 0) : 0;
+        const sq = biQty !== -1 ? Math.max(0, Number(String(row[biQty] ?? '').replace(/,/g, '').trim()) || 0) : 0;
+        const pq = biPlt !== -1 ? Math.max(0, Number(String(row[biPlt] ?? '').replace(/,/g, '').trim()) || 0) : 0;
+        slabs += sc; slabMt += sq; pltMt += pq;
+        const gr = biGr !== -1 ? String(row[biGr] || '').trim() : '';
+        if (gr) gMap.set(gr, (gMap.get(gr) || 0) + sq);
+      }
+      const topG = [...gMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k}: ${v.toFixed(1)} MT`).join(' | ');
+      return `### ${label} (EXACT ${rawData.length} total rows — OPEN ONLY)\n- **OPEN rows**: ${openN} | **Balance for cast**: ${slabs.toFixed(0)} slabs | **Balance qty (slab MT)**: ${slabMt.toFixed(2)} MT (~${(slabMt / 230).toFixed(1)} heats @ 230 MT/heat) | **Bal Plate QTY**: ${pltMt.toFixed(2)} MT${topG ? `\n- Top Casting Grades (OPEN slab MT): ${topG}` : ''}`;
+    }
   }
 
   // Detect key Customer column early and FILTER BY CUSTOMER *BEFORE* sorting/aggregating!
@@ -1628,7 +1658,7 @@ async function buildDashboardDataContext(userText, access) {
   const sources = [];
   const tasks = [];
 
-  const askAll = /(all\s+data|all\s+dash|overview|across\s+dashboard|every\s+page|everything\s+in|whole\s+dashboard|plant\s+summary)/i.test(q);
+  const askAll = /(shift\s*brief|morning\s*brief|daily\s*brief|all\s+data|all\s+dash|overview|across\s+dashboard|every\s+page|everything\s+in|whole\s+dashboard|plant\s+summary)/i.test(q);
   const askRakePlan = askAll || /(rake|actual\s+plan|plan\s+uid|siding|rail|wagon|mode\s*2|planned)/i.test(q);
   const askFreight = /(freight|ratelist|rate\s+list|workbook|tariff)/i.test(q);
 
@@ -1723,7 +1753,7 @@ async function loadSegmentSummary(terms) {
   const topNMatch = /\btop\s*(\d{1,2})\b/i.exec(q)?.[1] || '';
   const intentKey = (/(btr|btp|btc|bts|released|oldest|newest|thickest|thinnest|heaviest|widest|longest|top|open\s*order|customer|grade|loc|status)/i.exec(q)?.[0] || 'base').toLowerCase().replace(/\s+/g, '');
 
-  for (const w of wanted.filter((x) => x.pages.some((p) => canAccessPage(access, p))).slice(0, 2)) {
+  for (const w of wanted.filter((x) => x.pages.some((p) => canAccessPage(access, p))).slice(0, askAll ? 4 : 2)) {
     tasks.push((async () => {
       try {
         // Check persistent D1 sheet digest cache FIRST for instant cold-start replies!
