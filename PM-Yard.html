@@ -3409,6 +3409,31 @@ function openInspector(obj) {
   const body = document.getElementById('insp-body');
   body.innerHTML = '';
 
+  // Quick deep-link actions: Share Bin/Plate Link + Trace in Plate Tracker
+  const dlBar = document.createElement('div');
+  dlBar.style.cssText = 'display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap';
+  const shareBtn = document.createElement('button');
+  shareBtn.type = 'button';
+  shareBtn.textContent = 'Copy share link';
+  shareBtn.style.cssText = 'padding:4px 9px;border-radius:7px;border:1px solid var(--border,rgba(148,163,184,.3));background:transparent;color:var(--tx,#fff);font-size:11px;font-weight:600;cursor:pointer';
+  shareBtn.addEventListener('click', () => {
+    const shareUrl = `${location.origin}/#/${encodeURIComponent('PM-Yard.html?find=' + encodeURIComponent(obj.id))}`;
+    navigator.clipboard?.writeText(shareUrl).then(() => { shareBtn.textContent = 'Copied link'; setTimeout(() => { shareBtn.textContent = 'Copy share link'; }, 1400); }).catch(() => {});
+  });
+  const trkBtn = document.createElement('button');
+  trkBtn.type = 'button';
+  trkBtn.textContent = 'Open in Plate Tracker';
+  trkBtn.style.cssText = 'padding:4px 9px;border-radius:7px;border:1px solid var(--border,rgba(148,163,184,.3));background:transparent;color:var(--tx,#fff);font-size:11px;font-weight:600;cursor:pointer';
+  trkBtn.addEventListener('click', () => {
+    const q = (obj.plates && obj.plates[0] && (obj.plates[0].batch || obj.plates[0].so)) || obj.id;
+    try {
+      if (window.parent && typeof window.parent.__deepLink === 'function') { window.parent.__deepLink('Plate-Tracker.html', q); return; }
+    } catch {}
+    window.open('Plate-Tracker.html?find=' + encodeURIComponent(q), '_blank');
+  });
+  dlBar.append(shareBtn, trkBtn);
+  body.append(dlBar);
+
   const plates = obj.plates;
   const totalW = plates.reduce((s,p) => s+(p.wt||0), 0);
 
@@ -5345,6 +5370,23 @@ window.__pmYard = {
         return { ok: true, bin: matchedBin, matchCount };
     },
 };
+
+// Auto-focus plate/SO/bin when opened via ?find=<query> deep link
+try {
+    const _findQ = new URLSearchParams(window.location.search).get('find');
+    if (_findQ && _findQ.trim()) {
+        let _tries = 0;
+        const _iv = setInterval(() => {
+            _tries++;
+            if (window.__pmYard.hasStock()) {
+                clearInterval(_iv);
+                window.__pmYard.findAndFocus(_findQ.trim());
+            } else if (_tries > 45) {
+                clearInterval(_iv);
+            }
+        }, 350);
+    }
+} catch {}
 
 // ── Priority Engine ──
 function getPlatePriority(p, bInfo) {

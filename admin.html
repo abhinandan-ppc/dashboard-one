@@ -732,6 +732,23 @@ a { color: var(--primary); }
     </div>
 
     <div class="panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <div>
+          <h2 style="margin-bottom:2px">Env Drift Detector (Vercel vs This Host)</h2>
+          <div class="sub">Compares Vercel env key names against live runtime keys (values never exposed).</div>
+        </div>
+        <a class="btn primary" href="/api/admin/stats?backup=1" download style="text-decoration:none">Download Full D1 Backup JSON</a>
+      </div>
+      <div id="toolsEnvDrift" style="margin-top:8px"><div class="sub">Loading…</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Admin Audit Log (Cloudflare D1)</h2>
+      <div class="sub">Recent ACL, AI memory &amp; configuration changes (zero secrets logged).</div>
+      <div id="toolsAuditLog" style="margin-top:8px;max-height:260px;overflow-y:auto"><div class="sub">Loading…</div></div>
+    </div>
+
+    <div class="panel">
       <h2>Live Sheet Snapshots Freshness (Cloudflare KV)</h2>
       <div id="toolsSheets"><div class="sub">Loading…</div></div>
     </div>
@@ -2457,6 +2474,33 @@ refresh();
       rows.map(function (r) {
         return '<tr><td><b>' + escS(r[0]) + '</b></td><td style="color:var(--tm)">' + escS(r[3]) + '</td><td><span class="ep-code ' + r[2] + '">' + escS(r[1]) + '</span></td></tr>';
       }).join('') + '</tbody></table>';
+
+    var driftEl = document.getElementById('toolsEnvDrift');
+    if (driftEl) {
+      var dr = d.envDrift || {};
+      var miss = dr.missingOnHost || [];
+      var leg = dr.legacyOnVercel || [];
+      if (!dr.vercelKeysChecked) {
+        driftEl.innerHTML = '<div class="sub">Set VERCEL_API_TOKEN to compare Vercel keys automatically.</div>';
+      } else if (!miss.length && !leg.length) {
+        driftEl.innerHTML = '<span class="ep-code up">IN SYNC</span> <span class="sub">Checked ' + dr.vercelKeysChecked + ' Vercel keys — zero drift or legacy keys detected.</span>';
+      } else {
+        var html = '';
+        if (miss.length) html += '<div style="margin-bottom:6px"><span class="ep-code down">MISSING ON THIS HOST (' + miss.length + ')</span> ' + miss.map(function (k) { return '<code>' + escS(k) + '</code>'; }).join(' ') + '</div>';
+        if (leg.length) html += '<div><span class="ep-code">LEGACY ON VERCEL (' + leg.length + ')</span> ' + leg.map(function (k) { return '<code>' + escS(k) + '</code>'; }).join(' ') + '</div>';
+        driftEl.innerHTML = html;
+      }
+    }
+    var auditEl = document.getElementById('toolsAuditLog');
+    if (auditEl) {
+      var evs = d.auditLog || [];
+      if (!evs.length) auditEl.innerHTML = '<div class="sub">No audit events recorded yet.</div>';
+      else auditEl.innerHTML = '<table class="kv-table"><thead><tr><th>When (IST)</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead><tbody>' +
+        evs.map(function (ev) {
+          var dt = ev.ts ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' }).format(new Date(ev.ts)) : '—';
+          return '<tr><td>' + escS(dt) + '</td><td>' + escS(ev.actor) + '</td><td><code>' + escS(ev.action) + '</code></td><td>' + escS(ev.target || '—') + '</td><td style="color:var(--tm)">' + escS(ev.detail || '') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    }
   }
 
   var origReset = document.getElementById('btnResetCharts');

@@ -1,0 +1,24 @@
+{
+  "name": "Jindal Steel Angul · Dashboard One",
+  "short_name": "Dashboard One",
+  "description": "Plate Mill PPC Unified Analytics, Yard 3D, Rake Planner, Order Status & AI Assistant",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/public/assets/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/public/assets/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
