@@ -7,6 +7,8 @@ import {
   computeZstkCards,
   buildOrder360Flow,
   buildFreshnessMeta,
+  buildEbtpModeSummary,
+  sidingLabel,
   wantsSlabRowPassThrough,
   parseSheetDate,
 } from '../api/ai/_metrics.js';
@@ -129,6 +131,25 @@ test('Schema catalog locks PRI1 distinction, Slab Stock rule, and Balance Heat S
   assert.match(bhCtx, /ignore\s+`?MES`?/i);
   assert.match(bhCtx, /Created On/i);
   assert.ok(CORE_SCHEMA_LESSONS.length >= 10);
+});
+
+test('EBTP MODE/MODE_2 finds RAKE-ALGV even when absent from Plan UID Bot and uses verified siding names', () => {
+  assert.equal(sidingLabel('RAKE-ALGV'), 'GCT Adani Virochannagar, Gujarat (West)');
+  assert.equal(sidingLabel('RAKE-KAV'), 'Kalamna, Nagpur, Maharashtra (West)');
+  const hdr = ['SO No.', 'SOItm', 'UID', 'MODE', 'MODE_2', 'Sold To Party Name', 'Ship To Party City', 'Int Grade', 'Thick', 'Width', 'Length Plan', 'Order Qty_Live', 'Bal To deliver', 'FG UR Stock', 'BTR', 'BTC', 'BTP', 'Remarks'];
+  const rows = [
+    ['607862399', '280', '607862399280', 'RAKE-ALGV', 'RAKE-ALGV', 'GMM PFAUDLER LTD', 'KARAMSAD', 'SA516GR70', '20', '2500', '10000', '10', '8.9', '8.9', '0', '0', '0', 'FI Released(2)'],
+    ['607882827', '20', '60788282720', '', 'RAKE-ALGV', 'SMS INDIA PVT LTD', 'AHMEDABAD', 'E250', '16', '2000', '8000', '20', '18.5', '0', '5', '0', '0', 'SBU Released'],
+    ['607899999', '10', '60789999910', 'RAKE-KAV', 'RAKE-KAV', 'SUZLON ENERGY', 'NAGPUR', 'E350', '25', '2500', '12000', '30', '30', '30', '0', '0', '0', 'SBU Released'],
+  ];
+  const out = buildEbtpModeSummary(hdr, rows, 'which orders are planned in ALGV rake?');
+  assert.match(out, /EXACT MATCHED ORDERS IN \*\*RAKE-ALGV\*\*/);
+  assert.match(out, /GCT Adani Virochannagar/);
+  assert.match(out, /2 rows \(2 Released \/ 0 Unreleased\)/);
+  assert.match(out, /BalToDeliver=27\.40/);
+  assert.match(out, /GMM PFAUDLER LTD/);
+  assert.match(out, /SMS INDIA PVT LTD/);
+  assert.match(out, /Kalamna, Nagpur/);
 });
 
 console.log(`\nALL_${passed}_AI_METRIC_TESTS_PASSED`);
