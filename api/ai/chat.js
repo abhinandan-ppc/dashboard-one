@@ -10,6 +10,8 @@ import {
   buildBalanceHeatDigest,
   buildOrder360Flow,
   buildFreshnessMeta,
+  buildEbtpModeSummary,
+  sidingLabel,
   wantsSlabRowPassThrough,
   ZSTK_FG_SET,
 } from './_metrics.js';
@@ -27,7 +29,7 @@ const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
 const THINK_VERBS_KEY = 'ai-chat/_think_verbs.json';
 const MAX_THINK_VERBS = 500;
-const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v11.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v12.json';
 const FRESHNESS_TTL_MS = 5 * 60_000;
 let freshnessCache = { at: 0, map: {} };
 async function fetchSheetFreshness() {
@@ -1400,18 +1402,24 @@ function findCol(headers, patterns) {
   return -1;
 }
 
-async function buildRakePlanContext(queryTerms) {
+async function buildRakePlanContext(queryTerms, fullQuery = '') {
   const [modes, ebtpRows] = await Promise.all([
-    loadPlanUidModes(),
+    loadPlanUidModes().catch(() => new Map()),
     loadBlobRows('sheets/ebtp.csv', 'csv').catch(() => null),
   ]);
+  const ebtpHdr = ebtpRows && ebtpRows.length >= 2 ? ebtpRows[0].map((h) => String(h ?? '').trim()) : [];
+  const ebtpModeBlock = ebtpRows && ebtpRows.length >= 2 ? buildEbtpModeSummary(ebtpHdr, ebtpRows.slice(1), fullQuery) : '';
   if (!modes || !modes.size) {
-    return '### Rake Planner — Actual Plan (Plan UID Bot)\nNo active rake assignments found in the Plan UID Bot sheet.';
+    return [
+      '### Rake Planner — Actual Plan (Plan UID Bot)',
+      'No active rake assignments found in the Plan UID Bot sheet.',
+      ...(ebtpModeBlock ? ['', ebtpModeBlock] : []),
+    ].join('\n');
   }
 
   const byMode = new Map();
   const ensure = (m) => {
-    if (!byMode.has(m)) byMode.set(m, { mode: m, uids: 0, matched: 0, mt: 0, customers: new Map(), dests: new Map(), grades: new Map() });
+    if (!byMode.has(m)) byMode.set(m, { mode: m, uids: 0, matched: 0, mt: 0, fg: 0, btr: 0, customers: new Map(), dests: new Map(), grades: new Map() });
     return byMode.get(m);
   };
 
@@ -1420,11 +1428,13 @@ async function buildRakePlanContext(queryTerms) {
   const matchedDetails = [];
 
   if (ebtpRows && ebtpRows.length >= 2) {
-    const hdr = ebtpRows[0].map((h) => String(h ?? '').trim());
+    const hdr = ebtpHdr;
     const iUid = findCol(hdr, [/^uid$/i, /\buid\b/i]);
     const iCust = findCol(hdr, [/sold\s*to\s*party\s*name/i, /customer|party/i]);
-    const iWt = findCol(hdr, [/pending.*(?:wt|qty|mt|bal)/i, /bal.*(?:wt|qty|mt)/i, /open.*qty/i, /order.*qty/i, /(?:wt|weight|mt|qty|ton)/i]);
-    const iDest = findCol(hdr, [/ship\s*to\s*city|siding|city|dest|location/i]);
+    const iWt = findCol(hdr, [/^bal\s*to\s*deliver$/i, /^order\s*qty_live$/i, /^bal\s*to\s*pgi$/i, /order.*qty/i]);
+    const iFg = findCol(hdr, [/^fg\s*ur\s*stock$/i]);
+    const iBtr = findCol(hdr, [/^btr$/i]);
+    const iDest = findCol(hdr, [/ship\s*to\s*party\s*city|siding|city|dest|location/i]);
     const iState = findCol(hdr, [/^sto$/i, /^state$/i]);
     const iGrade = findCol(hdr, [/^internal\s*grade$/i, /\bgrade\b/i]);
     const iThick = findCol(hdr, [/thick/i]);
@@ -1443,6 +1453,10 @@ async function buildRakePlanContext(queryTerms) {
         const rawWt = iWt !== -1 ? String(row[iWt] ?? '').replace(/,/g, '').trim() : '';
         const wt = Number(rawWt);
         if (Number.isFinite(wt) && wt > 0) { g.mt += wt; totalMt += wt; }
+        const fg = iFg !== -1 ? (Number(String(row[iFg] ?? '').replace(/,/g, '').trim()) || 0) : 0;
+        if (fg > 0) g.fg += fg;
+        const btr = iBtr !== -1 ? (Number(String(row[iBtr] ?? '').replace(/,/g, '').trim()) || 0) : 0;
+        if (btr > 0) g.btr += btr;
         const cust = iCust !== -1 ? String(row[iCust] ?? '').trim() : '';
         const dest = (iDest !== -1 ? String(row[iDest] ?? '').trim() : '') || (iState !== -1 ? String(row[iState] ?? '').trim() : '');
         const grade = iGrade !== -1 ? String(row[iGrade] ?? '').trim() : '';
@@ -1453,30 +1467,30 @@ async function buildRakePlanContext(queryTerms) {
         if (queryTerms.length && matchedDetails.length < 10) {
           const hay = `${mode} ${uid} ${cust} ${dest} ${grade}`.toLowerCase();
           if (queryTerms.some((t) => hay.includes(t))) {
-            matchedDetails.push(`${mode} | UID:${uid} | ${cust || '-'} | ${dest || '-'} | ${grade || '-'}${iThick !== -1 && row[iThick] ? ` | ${row[iThick]}mm` : ''}${Number.isFinite(wt) && wt > 0 ? ` | ${wt.toFixed(1)}` : ''}`);
+            matchedDetails.push(`${mode} | UID:${uid} | ${cust || '-'} | ${dest || '-'} | ${grade || '-'}${iThick !== -1 && row[iThick] ? ` | ${row[iThick]}mm` : ''}${Number.isFinite(wt) && wt > 0 ? ` | BalDel=${wt.toFixed(1)}` : ''}`);
           }
         }
       }
     }
-    for (const [uid, mode] of modes) {
-      const g = ensure(mode);
-      g.uids++;
-    }
+    for (const [, mode] of modes) ensure(mode).uids++;
     const staleCount = Math.max(0, modes.size - seenUids.size);
     const sorted = [...byMode.values()].sort((a, b) => (b.mt - a.mt) || (b.uids - a.uids));
     const lines = sorted.slice(0, 25).map((g) => {
+      const sName = sidingLabel(g.mode);
       const topCust = [...g.customers.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, n]) => `${k}(${n})`).join(', ');
       const topDest = [...g.dests.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k).join(', ');
       const topGr = [...g.grades.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k).join(', ');
-      const wtLabel = g.mt > 0 ? `${g.mt.toFixed(1)} (${hdr[iWt] || 'qty'})` : 'n/a';
-      return `- ${g.mode}: ${g.uids} UIDs (${g.matched} open in EBTP) | ${wtLabel}${topCust ? ` | Cust: ${topCust}` : ''}${topDest ? ` | Dest: ${topDest}` : ''}${topGr ? ` | Grade: ${topGr}` : ''}`;
+      const wtLabel = g.mt > 0 ? `BalToDeliver=${g.mt.toFixed(1)} MT | FG_UR=${g.fg.toFixed(1)} MT | BTR=${g.btr.toFixed(1)} MT` : 'n/a';
+      return `- **${g.mode}**${sName ? ` (${sName})` : ''}: ${g.uids} UIDs (${g.matched} open in EBTP) | ${wtLabel}${topCust ? ` | Cust: ${topCust}` : ''}${topDest ? ` | Dest: ${topDest}` : ''}${topGr ? ` | Grade: ${topGr}` : ''}`;
     });
     return [
       `### Rake Planner — Live Actual Plan (Plan UID Bot × EBTP)`,
-      `Total assigned UIDs: ${modes.size} across ${sorted.length} mode(s)/rake(s) | Matched open in EBTP: ${matchedCount} | Unmatched/closed: ${staleCount}${totalMt > 0 ? ` | Sum(${hdr[iWt] || 'weight'}): ${totalMt.toFixed(1)}` : ''}`,
-      `Breakdown by MODE (sorted by tonnage/UIDs):\n${lines.join('\n')}`,
+      `Total assigned UIDs: ${modes.size} across ${sorted.length} mode(s)/rake(s) | Matched open in EBTP: ${matchedCount} | Unmatched/closed: ${staleCount}${totalMt > 0 ? ` | Sum(${hdr[iWt] || 'Bal To deliver'}): ${totalMt.toFixed(1)} MT` : ''}`,
+      `IMPORTANT: Use ONLY the siding names shown below (NEVER guess siding names!). If a requested rake is NOT in Plan UID Bot, check the **EBTP MODE / MODE_2** section directly below!`,
+      `Breakdown by Plan UID Bot MODE:\n${lines.join('\n')}`,
       ...(sorted.length > 25 ? [`...plus ${sorted.length - 25} more mode(s).`] : []),
-      ...(matchedDetails.length ? [`Matching assigned orders:\n${matchedDetails.join('\n')}`] : []),
+      ...(matchedDetails.length ? [`Matching assigned orders (Plan UID Bot):\n${matchedDetails.join('\n')}`] : []),
+      ...(ebtpModeBlock ? ['', ebtpModeBlock] : []),
     ].join('\n');
   }
 
@@ -1719,14 +1733,15 @@ async function buildDashboardDataContext(userText, access) {
 
   const askWatchlist = /(aging\s*watchlist|oldest\s*(?:items|all|everything|mix)|stale\s*(?:heats?|stock|slabs?)|watchlist|bottleneck)/i.test(q);
   const askAll = askWatchlist || /(shift\s*brief|morning\s*brief|daily\s*brief|all\s+data|all\s+dash|overview|across\s+dashboard|every\s+page|everything\s+in|whole\s+dashboard|plant\s+summary)/i.test(q);
-  const askRakePlan = askAll || /(rake|actual\s+plan|plan\s+uid|siding|rail|wagon|mode\s*2|planned)/i.test(q);
+  const askRakePlan = askAll || /(rake|actual\s+plan|plan\s+uid|siding|rail|wagon|mode[\s_]?2|planned|\b(?:algv|kav|ccjs|raxaul|rxl|klmg|gimb|picp|kokg|sgwf|hold-mktg|ct-gri)\b)/i.test(q);
   const askFreight = /(freight|ratelist|rate\s+list|workbook|tariff)/i.test(q);
 
   if (askRakePlan && canAccessPage(access, 'Rake-Planner.html')) {
     tasks.push((async () => {
       try {
-        sections.push(await buildRakePlanContext(terms));
+        sections.unshift(await buildRakePlanContext(terms, q));
         sources.push('Rake Plan (Live)');
+        if (!sources.includes('EBTP / Orderbook')) sources.push('EBTP / Orderbook');
       } catch (e) {
         sections.push(`### Rake Planner — Actual Plan\nCould not read live Plan UID Bot sheet (${String(e?.message || 'error').slice(0, 80)}).`);
       }
@@ -1792,7 +1807,7 @@ async function loadSegmentSummary(terms) {
   const wanted = [];
   const negatesSlab = /(?:no[,.]?\s+(?:you(?:'re|re)\s+)?checking|not|instead\s+of|don't|dont).{0,26}slab/i.test(q);
   const onlyZstk = /\bzstk\b|plate\s+stock/i.test(q) && negatesSlab;
-  const askEbtp = !onlyZstk && (askAll || /(ebtp|btp|btr|btc|bts|fg\s*ur|released|release|fi\s*rel|sbu\s*rel|rm\s*rel|vag|no\s*plan|orderbook|order\s+status|tph|studio|open\s+order|pending\s+order)/i.test(q));
+  const askEbtp = !onlyZstk && (askAll || /(ebtp|btp|btr|btc|bts|fg\s*ur|released|release|fi\s*rel|sbu\s*rel|rm\s*rel|vag|no\s*plan|orderbook|order\s+status|tph|studio|open\s+order|pending\s+order|rake|siding|\b(?:algv|kav|ccjs|raxaul|rxl|klmg|gimb|picp)\b)/i.test(q));
   // Prioritize EBTP FIRST when BTR/release/order-pipeline keywords appear so .slice(0,2) never evicts it!
   if (askEbtp) {
     wanted.push({ key: 'sheets/ebtp.csv', kind: 'csv', label: 'EBTP / Orderbook', pages: ['Auto-BTP.html', 'Order-Status-Report.html', 'Plate-Mill-Orderbook-Studio.html', 'VDO-Generator.html'] });

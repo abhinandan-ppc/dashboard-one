@@ -21,6 +21,174 @@ export const SOURCE_BLOB_MAP = {
 
 export const STALE_AFTER_HOURS = 12;
 
+export const SIDING_NAMES = {
+  ALGV: 'GCT Adani Virochannagar, Gujarat (West)',
+  KAV: 'Kalamna, Nagpur, Maharashtra (West)',
+  CCJS: 'Visakhapatnam (South)',
+  RXL: 'Raxaul, Bihar (East)',
+  RAXAUL: 'Raxaul, Bihar (East)',
+  PICP: 'Paradip Export (Export)',
+  KLMG: 'Kalamboli, Mumbai (West)',
+  GIMB: 'Khari Road, Ahmedabad (West)',
+  KKF: 'Kankaria, Ahmedabad (West)',
+  KOKG: 'Korukkupet, Chennai (South)',
+  SGWF: 'Whitefield, Bengaluru (South)',
+  ICDW: 'Whitefield, Bengaluru (South)',
+  ICDB: 'ICD Ballabgarh (North)',
+  ICDD: 'Dadri, Delhi NCR (North)',
+  ICDG: 'Juhi, Kanpur (North)',
+  ICDK: 'Kanapura, Jaipur (North)',
+  ICDP: 'Dapper, Chandigarh (North)',
+  IAGR: 'Gateway ICD Piyala (North)',
+  SNF: 'Sanathnagar, Hyderabad (South)',
+  SUW: 'Sukhisewaniyan, Bhopal (North)',
+  PNKD: 'Panki Dham, Kanpur (North)',
+  KSV: 'Koshi Kalan, UP (North)',
+  NK: 'Nashik, Maharashtra (West)',
+  BH: 'Bharuch, Gujarat (West)',
+  BNHT: 'Bannihati, Bellary (South)',
+  CGPT: 'Mhow, Indore (West)',
+  PIDN: 'Namli, Ratlam, MP (West)',
+  SMGP: 'GCT Ponneri, TN (South)',
+  TPGY: 'Tiruchirapalli, TN (South)',
+  MLAR: 'Malanpur, MP (North)',
+  MSTB: 'Bawal, Rewari (North)',
+  PRI: 'Pathri, Uttarakhand (North)',
+  STD: 'Satroad, Haryana (North)',
+  JAB: 'Yamuna Bridge, Agra (North)',
+  JKE: 'Jhukehi, MP (North)',
+  KKU: 'Kanakpura, Jaipur (North)',
+  KOTA: 'Kota, Rajasthan (North)',
+  KRIR: 'Gandhidham, Gujarat (West)',
+  NGTN: 'Nagothane, Maharashtra (West)',
+  KBSN: 'Kasbe Sukene, Maharashtra (West)',
+  DPE: 'Duvvada, AP (South)',
+  DPMT: 'Hyderabad (South)',
+  CJ: 'Kanchipuram, TN (South)',
+  GGVT: 'Gangavathi, Karnataka (South)',
+  IGCS: 'Irugur, Coimbatore (South)',
+  KLMR: 'Kalamasseri, Kerala (South)',
+  PLMD: 'Pilamedu, Coimbatore (South)',
+  PLIN: 'Pocharam, Telangana (South)',
+  RCG: 'Rachagunneri, AP (South)',
+  NDM: 'Nidamanuru, AP (South)',
+  MAD: 'Madanapalle, Karnataka (South)',
+  MBL: 'Machilipatnam, AP (South)',
+  MVN: 'Melvisharam, TN (South)',
+  JBGD: 'Jabbalgudda, Karnataka (South)',
+};
+
+const RELEASED_SET = new Set(['captive', 'sbu released', 'fi released', 'fi released(2)']);
+
+export function sidingLabel(mode) {
+  const s = String(mode || '').trim().toUpperCase();
+  if (!s) return '';
+  const code = s.replace(/^RAKE[-_\s]+/, '').replace(/[^A-Z0-9]/g, '');
+  return SIDING_NAMES[code] || '';
+}
+
+export function buildEbtpModeSummary(headers, dataRows, fullQuery = '') {
+  const iMode = findCol(headers, [/^mode$/i]);
+  const iMode2 = findCol(headers, [/^mode_2$/i]);
+  if (iMode === -1 && iMode2 === -1) return '';
+  const iSo = findCol(headers, [/^so\s*no\.?$/i]);
+  const iItm = findCol(headers, [/^soitm$/i, /^so\s*item$/i]);
+  const iUid = findCol(headers, [/^uid$/i]);
+  const iCust = findCol(headers, [/sold\s*to\s*party\s*name/i, /customer/i]);
+  const iCity = findCol(headers, [/ship\s*to\s*party\s*city/i]);
+  const iGr = findCol(headers, [/^int\s*grade$/i, /^ext\s*grade$/i]);
+  const iT = findCol(headers, [/^thick$/i]);
+  const iW = findCol(headers, [/^width$/i]);
+  const iL = findCol(headers, [/^length\s*plan$/i, /^length$/i]);
+  const iOrd = findCol(headers, [/^order\s*qty_live$/i, /^order\s*qty$/i]);
+  const iBal = findCol(headers, [/^bal\s*to\s*deliver$/i]);
+  const iFg = findCol(headers, [/^fg\s*ur\s*stock$/i]);
+  const iBtr = findCol(headers, [/^btr$/i]);
+  const iBtc = findCol(headers, [/^btc$/i]);
+  const iBtp = findCol(headers, [/^btp$/i]);
+  const iRem = findCol(headers, [/^remarks$/i]);
+
+  const byMode = new Map();
+  const modeRows = new Map();
+  for (let r = 0; r < dataRows.length; r++) {
+    const row = dataRows[r];
+    const mode = String((iMode !== -1 ? row[iMode] : '') ?? '').trim() || String((iMode2 !== -1 ? row[iMode2] : '') ?? '').trim();
+    if (!mode) continue;
+    const g = byMode.get(mode) || { mode, n: 0, rel: 0, ord: 0, bal: 0, fg: 0, btr: 0, btc: 0, btp: 0, custs: new Map(), cities: new Map() };
+    const ord = iOrd !== -1 ? posNum(row[iOrd]) : 0;
+    const bal = iBal !== -1 ? posNum(row[iBal]) : 0;
+    const fg = iFg !== -1 ? posNum(row[iFg]) : 0;
+    const btr = iBtr !== -1 ? posNum(row[iBtr]) : 0;
+    const btc = iBtc !== -1 ? posNum(row[iBtc]) : 0;
+    const btp = iBtp !== -1 ? posNum(row[iBtp]) : 0;
+    const rem = iRem !== -1 ? String(row[iRem] ?? '').trim() : '';
+    g.n++;
+    if (RELEASED_SET.has(rem.toLowerCase())) g.rel++;
+    g.ord += ord; g.bal += bal; g.fg += fg; g.btr += btr; g.btc += btc; g.btp += btp;
+    const cust = iCust !== -1 ? String(row[iCust] ?? '').replace(/,+$/, '').trim() : '';
+    const city = iCity !== -1 ? String(row[iCity] ?? '').trim() : '';
+    if (cust) g.custs.set(cust, (g.custs.get(cust) || 0) + 1);
+    if (city) g.cities.set(city, (g.cities.get(city) || 0) + 1);
+    byMode.set(mode, g);
+    let arr = modeRows.get(mode);
+    if (!arr) { arr = []; modeRows.set(mode, arr); }
+    arr.push({ row, ord, bal, fg, btr, btc, btp, rem, cust, city });
+  }
+
+  const allModes = [...byMode.values()].sort((a, b) => (b.bal - a.bal) || (b.n - a.n));
+  const lines = [
+    `#### EBTP \`MODE\` / \`MODE_2\` Assignments (ALL ${allModes.length} modes — ALWAYS check this even if absent from Plan UID Bot!)`,
+    ...allModes.slice(0, 15).map((g) => {
+      const sName = sidingLabel(g.mode);
+      const topC = [...g.custs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k}(${n})`).join(', ');
+      return `- **${g.mode}**${sName ? ` — ${sName}` : ''}: ${g.n} rows (${g.rel} Released) | BalToDeliver=${g.bal.toFixed(1)} MT | FG_UR=${g.fg.toFixed(1)} MT | BTR=${g.btr.toFixed(1)} MT | Ord=${g.ord.toFixed(1)} MT${topC ? ` | Cust: ${topC}` : ''}`;
+    }),
+  ];
+
+  // Detect specific mode/rake code mentioned in the user's question (e.g. "ALGV", "RAKE-ALGV", "KAV", "CCJS", "Raxaul")
+  const qUp = String(fullQuery || '').toUpperCase();
+  const matchedModes = allModes.filter((g) => {
+    const mu = g.mode.toUpperCase();
+    if (mu === 'ROAD' || mu === 'HOLD') return false;
+    const bare = mu.replace(/^RAKE[-_\s]+/, '').replace(/^CT[-_\s]+/, '').replace(/\([^)]*\)/g, '').trim();
+    if (qUp.includes(mu)) return true;
+    if (bare.length >= 3 && new RegExp(`\\b${bare.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(qUp)) return true;
+    return false;
+  });
+
+  if (matchedModes.length) {
+    for (const g of matchedModes.slice(0, 2)) {
+      const sName = sidingLabel(g.mode);
+      const list = modeRows.get(g.mode) || [];
+      const custRoll = new Map();
+      for (const x of list) {
+        const ck = x.cust || '(blank)';
+        const c = custRoll.get(ck) || { k: ck, n: 0, ord: 0, bal: 0, fg: 0, btr: 0 };
+        c.n++; c.ord += x.ord; c.bal += x.bal; c.fg += x.fg; c.btr += x.btr;
+        custRoll.set(ck, c);
+      }
+      const topCusts = [...custRoll.values()].sort((a, b) => (b.bal - a.bal) || (b.n - a.n)).slice(0, 8);
+      const topLines = list.slice().sort((a, b) => (b.bal - a.bal) || (b.fg - a.fg) || (b.ord - a.ord)).slice(0, 15);
+      lines.push(
+        `\n#### EXACT MATCHED ORDERS IN **${g.mode}**${sName ? ` (${sName})` : ''} — ${g.n} rows (${g.rel} Released / ${g.n - g.rel} Unreleased)`,
+        `- Totals (MT): OrderQty=${g.ord.toFixed(2)} | BalToDeliver=${g.bal.toFixed(2)} | FG_UR=${g.fg.toFixed(2)} | BTR=${g.btr.toFixed(2)} | BTC=${g.btc.toFixed(2)} | BTP=${g.btp.toFixed(2)}`,
+        `- Customer Breakdown (${custRoll.size} unique):\n` + topCusts.map((c) => `  • ${c.k}: ${c.n} rows | BalToDeliver=${c.bal.toFixed(2)} MT | FG_UR=${c.fg.toFixed(2)} MT | BTR=${c.btr.toFixed(2)} MT | Ord=${c.ord.toFixed(2)} MT`).join('\n'),
+        `- Top ${topLines.length} Order Lines (sorted by Bal To deliver desc):\n` + topLines.map((x) => {
+          const r = x.row;
+          const so = iSo !== -1 ? r[iSo] : '-';
+          const itm = iItm !== -1 ? r[iItm] : '';
+          const gr = iGr !== -1 ? r[iGr] : '-';
+          const dim = [iT !== -1 ? r[iT] : '', iW !== -1 ? r[iW] : '', iL !== -1 ? r[iL] : ''].filter(Boolean).join('×');
+          const uid = iUid !== -1 ? r[iUid] : '';
+          return `  • SO ${so}${itm ? '/' + itm : ''}${uid ? ` (UID ${uid})` : ''}: ${x.cust || '-'} | ${x.city || '-'} | ${dim || '-'} ${gr} | BalDel=${x.bal.toFixed(2)} FG=${x.fg.toFixed(2)} BTR=${x.btr.toFixed(2)} | ${x.rem || '-'}`;
+        }).join('\n'),
+      );
+    }
+  }
+
+  return lines.join('\n');
+}
+
 export function findCol(headers, patterns) {
   for (const p of patterns) {
     const idx = headers.findIndex((h) => p.test(h));
