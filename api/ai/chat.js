@@ -6,6 +6,7 @@ import { jsonResponse as reply, sameOrigin } from '../_http.js';
 import { getRelevantKnowledge } from './_knowledge.js';
 import { getRelevantSchemaContext, CORE_SCHEMA_LESSONS, RELEASED_REMARKS } from './_schema-catalog.js';
 import { buildLiveWebContext, formatIstNow, istDayKey } from './_live-web.js';
+import { recordAudit } from '../_audit.js';
 
 export const config = { runtime: 'edge' };
 
@@ -288,8 +289,16 @@ let rotationCursor = 0;
 const modelCooldown = new Map();
 function statsFor(id) {
   let s = modelCooldown.get(id);
-  if (!s) { s = { until: 0, reason: '', lastUsed: 0, uses: 0, errors: 0 }; modelCooldown.set(id, s); }
+  if (!s) { s = { until: 0, reason: '', lastUsed: 0, uses: 0, errors: 0, emaMs: 0 }; modelCooldown.set(id, s); }
   return s;
+}
+
+function modelHealthScore(id) {
+  const s = statsFor(id);
+  const total = s.uses + s.errors;
+  const errRate = total > 0 ? s.errors / total : 0.1;
+  const latPenalty = s.emaMs > 0 ? Math.min(2, s.emaMs / 6000) : 0.4;
+  return errRate * 3 + latPenalty; // lower is better (auto-demotes slow/flaky models!)
 }
 
 function orderedCandidates(requestedModel, hasImages, promptChars = 0) {
@@ -297,7 +306,7 @@ function orderedCandidates(requestedModel, hasImages, promptChars = 0) {
   const pool = activePool();
   if (!pool.length) return [];
   const sortHealthy = (arr) => {
-    const h = arr.filter((m) => statsFor(m.id).until <= now);
+    const h = arr.filter((m) => statsFor(m.id).until <= now).sort((a, b) => modelHealthScore(a.id) - modelHealthScore(b.id));
     const c = arr.filter((m) => statsFor(m.id).until > now).sort((a, b) => statsFor(a.id).until - statsFor(b.id).until);
     return [...h, ...c];
   };
@@ -2150,6 +2159,7 @@ export default async function handler(req) {
       const lessons = (await readLessons(true)).filter((l) => l.id !== lessonId);
       await put(MEMORY_KEY, JSON.stringify({ v: 1, updatedAt: new Date().toISOString(), lessons }), { contentType: 'application/json' });
       memoryCache = { at: Date.now(), lessons };
+      await recordAudit({ actor: session.email, action: 'ai_memory_delete', target: lessonId, detail: `Remaining: ${lessons.length}` });
       return reply({ deleted: lessonId, count: lessons.length });
     }
     const threadId = url.searchParams.get('threadId');
@@ -2298,6 +2308,7 @@ export default async function handler(req) {
     if (!access.admin) return reply({ error: 'Admin access required' }, 403);
     const saved = await saveLesson(body.addLesson.rule, { email: session.email, scope: body.addLesson.scope || 'global' });
     if (!saved) return reply({ error: 'Rule too short or blocked for safety.' }, 400);
+    await recordAudit({ actor: session.email, action: 'ai_memory_add', target: body.addLesson.scope || 'global', detail: body.addLesson.rule.slice(0, 120) });
     return reply({ added: true, rule: saved });
   }
 
@@ -2441,6 +2452,8 @@ export default async function handler(req) {
         throw new Error('action-only');
       }
       st.uses += 1; st.lastUsed = Date.now(); st.until = 0;
+      const callMs = Date.now() - start;
+      st.emaMs = st.emaMs > 0 ? Math.round(st.emaMs * 0.7 + callMs * 0.3) : callMs;
       return { model, content, actions, data };
     } catch (e) {
       if (!e.status && ctrl.signal.aborted && e.message !== 'Canceled') {

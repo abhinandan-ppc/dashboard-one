@@ -328,9 +328,18 @@ tr:hover td{background:var(--input-hover)}
  <button class="btn" id="dlbtn" disabled>⤓ Download all (.xlsx)</button>
  <button class="btn ghost" id="dlFilteredBtn" disabled>⤓ Download filtered (.xlsx)</button>
 </div>
-<div class="tabs">
- <button class="tabbtn on" id="tabData" type="button">Data</button>
- <button class="tabbtn" id="tabPivot" type="button">Pivot · PPC Remarks</button>
+<div class="tabs" style="align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+ <div style="display:flex;gap:8px">
+  <button class="tabbtn on" id="tabData" type="button">Data</button>
+  <button class="tabbtn" id="tabPivot" type="button">Pivot · PPC Remarks</button>
+ </div>
+ <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--tm);font-weight:600">
+  VDO basis:
+  <select id="vdoBasisSel" style="padding:4px 8px;border-radius:8px;border:1px solid var(--glass-border);background:var(--input-bg,rgba(15,23,42,.4));color:var(--tx);font-size:12px;font-weight:600">
+   <option value="pgi" selected>Bal to PGI (Default UI)</option>
+   <option value="bill">Bal to bill (AI Aligned)</option>
+  </select>
+ </label>
 </div>
 <div id="preview"></div>
 <div id="pivotWrap" style="display:none"></div>
@@ -451,7 +460,10 @@ function process(asof, cutoff){
     const fi=String(get(row,'FI Rel Sta')||'').trim();
     if(fi!=='FI Released(2)') continue;
     const prd=parseAnyDate(get(row,'SO Pr Date')); if(!prd) continue;      // blank/unparseable promise date removed
-    const bal=num(get(row,'Bal to PGI'));
+    const balPgi=num(get(row,'Bal to PGI'));
+    const balBill=num(get(row,'Bal to bill') ?? get(row,'Bal To Bill'));
+    const useBill=(typeof document!=='undefined' && document.getElementById('vdoBasisSel')?.value==='bill');
+    const bal=useBill ? balBill : balPgi;
     if(!(bal>0)) continue;                                                 // balance must be open
     if(prd>cutoff) continue;                                               // promised after chosen cutoff -> skip
     const delayed = prd < asof;
@@ -1236,6 +1248,34 @@ window.addEventListener('DOMContentLoaded',()=>{
   $('#clearParties').addEventListener('click',()=>{CHECKED_PARTIES=new Set(); document.querySelectorAll('#partyList input').forEach(c=>c.checked=false);});
   $('#tabData').addEventListener('click',()=>switchTab('data'));
   $('#tabPivot').addEventListener('click',()=>switchTab('pivot'));
+  const vdoBasisEl=document.getElementById('vdoBasisSel');
+  if(vdoBasisEl) vdoBasisEl.addEventListener('change',()=>{ if(RAW) run(); });
+  // Local VDO trend snapshot bar (compares current run against last saved snapshot)
+  const runBtnEl=document.getElementById('runbtn');
+  if(runBtnEl) runBtnEl.addEventListener('click',()=>{
+    setTimeout(()=>{
+      try{
+        if(!RESULT || !RESULT.length) return;
+        const totVdo=RESULT.reduce((s,r)=>s+(Number(r['VDO in crs.'])||0),0);
+        const totBal=RESULT.reduce((s,r)=>s+(Number(r['Bal to PGI'])||0),0);
+        const basis=document.getElementById('vdoBasisSel')?.value||'pgi';
+        const key='jspl-vdo-hist-v1';
+        const hist=JSON.parse(localStorage.getItem(key)||'[]');
+        const prev=hist[hist.length-1];
+        const bar=document.getElementById('vdoTrendBar')||(()=>{const d=document.createElement('div');d.id='vdoTrendBar';d.style.cssText='margin:6px 0 0;font-size:11.5px;color:var(--tm)';const anchor=document.getElementById('pager');if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(d,anchor);return d;})();
+        const delta=prev ? (totVdo-prev.vdo) : 0;
+        bar.innerHTML='Snapshot: <b>₹'+totVdo.toFixed(2)+' Cr</b> ('+RESULT.length+' rows, basis: '+basis.toUpperCase()+')'
+          +(prev?' · vs prev ('+prev.date+'): <b style="color:'+(delta>0?'#f87171':'#4ade80')+'">'+(delta>=0?'+':'')+delta.toFixed(2)+' Cr</b>':'')
+          +' · <button type="button" id="vdoSaveSnap" style="border:1px solid var(--glass-border);background:transparent;color:var(--tx);border-radius:6px;padding:1px 7px;cursor:pointer;font-size:11px">Save snapshot</button>';
+        const sb=document.getElementById('vdoSaveSnap');
+        if(sb) sb.onclick=()=>{
+          hist.push({date:new Date().toISOString().slice(0,10),vdo:+totVdo.toFixed(2),bal:+totBal.toFixed(1),rows:RESULT.length,basis});
+          localStorage.setItem(key,JSON.stringify(hist.slice(-26)));
+          sb.textContent='Saved';
+        };
+      }catch{}
+    },180);
+  });
   document.querySelectorAll('input[name=pmode]').forEach(r=>r.addEventListener('change',e=>{
     // trial accounts should exclude themselves in "exclude" mode, and never silently
     // narrow "include" mode down to just those three — so flip them with the mode.

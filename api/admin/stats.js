@@ -1,6 +1,7 @@
 import { readCookie, verifySession } from '../_session.js';
 import { resolveAccess, getRegistry, ADMIN_EMAILS, KNOWN_PAGES } from '../_acl.js';
 import { cfBlobConfig, get as blobGet } from '../_blob.js';
+import { readAudit } from '../_audit.js';
 
 export const config = { runtime: 'edge' };
 
@@ -256,10 +257,12 @@ async function fetchVercelData() {
   let projectInfo = null;
   if (projRes.status === 'fulfilled' && projRes.value.ok) {
     const p = await projRes.value.json();
+    const envKeys = Array.isArray(p.env) ? [...new Set(p.env.map((e) => String(e?.key || '')).filter(Boolean))].sort() : [];
     projectInfo = {
       name: p.name,
       nodeVersion: p.nodeVersion || '',
       envCount: Array.isArray(p.env) ? p.env.length : null,
+      envKeys,
       updatedAt: p.updatedAt || null,
     };
   }
@@ -392,6 +395,34 @@ export default async function handler(req) {
   if (!auth) return json({ error: 'Admin access required' }, 403);
 
   const url = new URL(req.url);
+  // One-click full D1 configuration backup JSON (zero secrets — ACL, AI memory, think verbs, freight meta, audit log)
+  if (url.searchParams.get('backup') === '1') {
+    const safeJson = async (key) => {
+      try {
+        const r = await blobGet(key, { fresh: true });
+        return r ? JSON.parse(await new Response(r.body).text()) : null;
+      } catch { return null; }
+    };
+    const [aclRegistry, aiMemory, thinkVerbs, freightIndex, auditLog] = await Promise.all([
+      safeJson('acl/registry.json'),
+      safeJson('ai-chat/_memory.json'),
+      safeJson('ai-chat/_think_verbs.json'),
+      safeJson('freight/index.json'),
+      readAudit(150),
+    ]);
+    return new Response(JSON.stringify({
+      exportedAt: new Date().toISOString(),
+      host: url.host,
+      aclRegistry, aiMemory, thinkVerbs, freightIndex, auditLog,
+    }, null, 2), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="dashboard-one-d1-backup-${new Date().toISOString().slice(0, 10)}.json"`,
+      },
+    });
+  }
   const force = url.searchParams.get('force') === '1';
   const now = Date.now();
   if (cache) {
@@ -611,17 +642,29 @@ async function fetchAiUsage() {
       { key: 'SESSION_SECRET', set: Boolean(process.env.SESSION_SECRET), group: 'Auth', required: true },
       { key: 'ALLOWED_DOMAIN', set: Boolean(process.env.ALLOWED_DOMAIN), group: 'Auth', required: true },
       { key: 'ADMIN_EMAILS', set: Boolean(process.env.ADMIN_EMAILS), group: 'Auth', required: true },
-      { key: 'AUTOMATION_RELAY_URL', set: Boolean(process.env.AUTOMATION_RELAY_URL), group: 'Relay', required: false },
-      { key: 'AUTOMATION_RELAY_SECRET', set: Boolean(process.env.AUTOMATION_RELAY_SECRET), group: 'Relay', required: false },
+      { key: 'AUTOMATION_RELAY_URL', set: Boolean(process.env.AUTOMATION_RELAY_URL), group: 'Relay', required: true },
+      { key: 'AUTOMATION_RELAY_SECRET', set: Boolean(process.env.AUTOMATION_RELAY_SECRET), group: 'Relay', required: true },
       { key: 'SHEETS_SA_CLIENT_EMAIL', set: Boolean(process.env.SHEETS_SA_CLIENT_EMAIL), group: 'Sheets', required: false },
       { key: 'SHEETS_SA_PRIVATE_KEY', set: Boolean(process.env.SHEETS_SA_PRIVATE_KEY), group: 'Sheets', required: false },
       { key: 'GEOAPIFY_API_KEY', set: Boolean(process.env.GEOAPIFY_API_KEY), group: 'Maps', required: false },
       { key: 'GOOGLE_SA_CLIENT_EMAIL', set: Boolean(process.env.GOOGLE_SA_CLIENT_EMAIL), group: 'Email/Dir', required: false },
-      { key: 'OMNIROUTE_KEY', set: Boolean(process.env.OMNIROUTE_KEY), group: 'AI Chat', required: false },
       { key: 'NVIDIA_API_KEY', set: Boolean(process.env.NVIDIA_API_KEY), group: 'AI Chat', required: false },
+      { key: 'GEMINI_API_KEY', set: Boolean(process.env.GEMINI_API_KEY), group: 'AI Chat', required: false },
+      { key: 'GROQ_API_KEY', set: Boolean(process.env.GROQ_API_KEY), group: 'AI Chat', required: false },
+      { key: 'OPENROUTER_API_KEY', set: Boolean(process.env.OPENROUTER_API_KEY), group: 'AI Chat', required: false },
+      { key: 'CF_AI_TOKEN', set: Boolean(process.env.CF_AI_TOKEN), group: 'AI Chat', required: false },
+      { key: 'CF_ACCOUNT_ID', set: Boolean(process.env.CF_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID), group: 'AI Chat', required: false },
       { key: 'CF_API_TOKEN', set: Boolean(process.env.CF_API_TOKEN), group: 'Stats (opt)', required: false },
       { key: 'VERCEL_API_TOKEN', set: Boolean(process.env.VERCEL_API_TOKEN), group: 'Stats (opt)', required: false },
     ],
+    envDrift: (() => {
+      const vercelKeys = Array.isArray(vercel?.project?.envKeys) ? vercel.project.envKeys : [];
+      const legacyRe = /^OMNIROUTE_/i;
+      const missingOnHost = vercelKeys.filter((k) => !legacyRe.test(k) && k !== 'CRON_SECRET' && k !== 'VERCEL_ENV' && !process.env[k]);
+      const legacyOnVercel = vercelKeys.filter((k) => legacyRe.test(k));
+      return { vercelKeysChecked: vercelKeys.length, missingOnHost, legacyOnVercel };
+    })(),
+    auditLog: await readAudit(60),
     links: {
       cloudflare: 'https://dash.cloudflare.com/',
       vercel: 'https://vercel.com/jindal-steel-plate-mill-ppc/dashboard-one',

@@ -3289,6 +3289,21 @@ function wireControls() {
     refresh();
   });
 
+  // Support cross-page deep links (?find=<plate|SO|batch|UID>)
+  try {
+    const findParam = new URLSearchParams(window.location.search).get('find');
+    if (findParam && findParam.trim()) {
+      const qEl = $('q');
+      if (qEl) {
+        qEl.value = findParam.trim();
+        setTimeout(() => {
+          if (state.dataSource === 'database') loadDatabaseOrders({ reset: true });
+          else refresh();
+        }, 650);
+      }
+    }
+  } catch {}
+
   document.querySelectorAll('#viewSwitch [data-view]').forEach((button) => {
     button.addEventListener('click', () => {
       state.view = ['stock', 'genealogy', 'issuedHeat'].includes(button.dataset.view) ? button.dataset.view : 'orders';
