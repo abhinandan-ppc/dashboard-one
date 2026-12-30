@@ -61,9 +61,9 @@ export const RAW_SHEETS = [
       'Segment','Grade Segment','Aging','Aging Bucket',
     ],
     notes: [
-      'CRITICAL: EBTP (`sheets/ebtp.csv`) IS the main source of truth for live BTR, BTC, BTP, BTS, and Slab Stock (NOT `autobtr.xlsx`).',
+      'CRITICAL: EBTP (`sheets/ebtp.csv`) IS the main source of truth for live BTR, BTC, BTP, BTS, and Orders. **NEVER pick plant Slab Stock from EBTP — ALWAYS use `sheets/slab-stock.json` for Slab Stock and `sheets/zstk.json` for Plate Stock (3 cards: FG, WIP & Other, DECT).**',
       'AUTHORITATIVE PIPELINE DEFINITIONS (user-confirmed + verified on 5,235/5,235 live rows): **`BTR`** (col 37) = **Balance to Roll** (ignore `BTR_2` col 219!). **`BTC`** (col 41) = **Balance to Cast** (`max(0, BTR − Slab Stock)`, matches 5,180/5,235 rows). **`BTP`** (col 45) = **Balance to Plan** (`max(0, BTC − ISSUED)`, EXACT 5,235/5,235 rows!). **`BTS`** (col 195) = **Balance to Schedule**. Report **WITHOUT tolerance** and quote **positive rows (`BTR>0` / `BTC>0` / `BTP>0`)** by default.',
-      'VERIFIED SLAB STOCK IDENTITY (EXACT **5,235 / 5,235 rows** — ALWAYS present in 2 groups!): **`Slab Stock`** (col 39) = **In Mill Stages** (`Leveller` + `Mill` + `RHF` + `Balance to Charge`, cols 190–193) **+** **In Slab Yard** (`Plan PM STOCK` + `No plan PM Stock(approved)` + `No Plan PM Stock(Under approval)` + `Plan SMS Stock` + `No plan SMS Stock(Approved)` + `No Plan SMS Stock(Under approval)` + `Unplanned PM Slab Stock` + `Unplanned SMS Slab Stock`, cols 197–204).',
+      'NOTE ON EBTP SLAB STOCK COLS (internal formula reference only — do NOT report as plant Slab Stock!): Within EBTP order rows, `Slab Stock` (col 39) = Mill Stages (`Leveller` + `Mill` + `RHF` + `Balance to Charge`, cols 190–193) + Slab Yard (`Plan/No plan/Unplanned PM & SMS Slab Stock`, cols 197–204). For any **Slab Stock** total or breakdown, ALWAYS read **`sheets/slab-stock.json`**, never EBTP!',
       'AUTHORITATIVE DUPLICATE & DATE COLUMNS (user-confirmed): Use **`Order Qty_Live`** (16), **`PGI QTY1`** (19), **`Bal to PGI`** (20), **`Billed`** (21), **`Delivered`** (23), **`Bal To deliver`** (24), **`Length Plan`** (13, ignore `Length` col 213). Use **`MODE`** (2) first, then **`MODE_2`** (216: `CAPTIVE`/`CT`/`LTL`). Dates 108–115 & 155 = First/Last Production, Inspection, OK, Dispatch, and Expected Dispatch.',
       'VDO & VALUE RULE (user-confirmed): Use **`Ass Rate`** (col 131, NOT `Revised Promise date remark`) and **`Bal to bill`** (col 22, "Balance to Bill") for delayed-order / order value (`VDO Cr ₹ = max(0, Bal to bill) × Ass Rate / 1e7`).',
       'RELEASED vs UNRELEASED (`Remarks` col 6): **Released** = `{"Captive", "SBU Released", "FI Released", "FI Released(2)"}` (case-insensitive). **`FI Released (1)`** (with space!) is **UNRELEASED**. **`Captive`** = Released overall, **excluded from commercial rake planning**. **`POR`** = booked to be served from stock (`From Ex- Stock`, confirmed 798/836 rows). "Released BTR/BTC/BTP today" = **live snapshot total**; "Today\'s BTR/BTC/BTP" = only rows stamped with today\'s IST release date.',
@@ -267,7 +267,7 @@ export const RAW_SHEETS = [
       'Transfer to PM','Transfer Bal to PM','OTIF Date','OTIF Lead Time','OTIF Status','Casting Grade','Grade Casting',
     ],
     notes: [
-      'CRITICAL RULE: **Only `OPEN` lines in `casting status` count** (NOT `CLOSE`). Added to Week Plan manually or automatically with Hybrid plan ON.',
+      'CRITICAL RULE: **Only `OPEN` lines in `casting status` count** (NOT `CLOSE`). Native **`PIVOT` tab definition**: filter `casting status === "OPEN"`, group by **`(Thickness, Width, Grade Casting)`**, **`Balance qty = SUM(col 24)`**, **`No of Heats = ROUND(SUM(Balance qty)/230, 0)`**. Default sort: **oldest open heat groups first** (by `Casting Plan Rel Date` col 82 / `Created On` col 74).',
       'USER-CONFIRMED COLS: **`Balance for cast`** (23) = **slabs** left; **`Balance qty`** (24) = **slab MT** left; **`Bal Plate QTY`** (27) = **plate MT** left. **`Ratio`** (46) = **Spread Ratio = `Aim Width / Slab Width`**. **`Transfer Bal to PM`** (84): **negative = over-transferred to PM**. **`Priority`** (48): all values (`P-1`, `P-2`, `P-4`, `MUS`, `PRI`, `SAM`, `PLA`) are priority **EXCEPT `LAS` / `LAST` = last priority**. (OTIF logic deferred — user will define later.)',
       'Duplicates & ignored: Use **`Casting Grade`** (col 88, same as `Grade Casting` col 89). Ignore **`Time`** (75) and **`Time of change`** (78). Empty duplicates: `Created On` (8) → use col 74; `Release / Derelease` (67) → use col 79; `Freeze` (68) → use col 80.',
     ],
@@ -398,6 +398,7 @@ export const DASHBOARD_KPI_RULES = [
   'PM TPH Studio (`Plate-Mill-Orderbook-Studio.html`, exact code): **Super** ≥ 200 TPH · **High** 170–200 TPH · **Mid** 130–170 TPH · **Low** < 130 TPH. **2-wide Slit-Eligible**: `(thickness ≤ 12 mm AND width ≤ 1,700 mm) OR (thickness ≤ 80 mm AND width ≤ 2,200 mm)`.',
   'Rake Planner (`rake-planner.js`, exact code + user-confirmed): **Full Rake** = `3,200 MT` (`±3%` tol). **Carrying capacity = `67 MT/wagon`** for **`BOSM`**, **`BRN`**, and **`LONG`**. Intended `ROAD-ODC` cutoff: **`width > 3,150 mm` OR `length > 14.2 m`** (`BOSM`: `w ≤ 2,580, l ≤ 12.5 m`; `BRN`: `w ≤ 3,150, l ≤ 13.5 m`; `LONG`: `w ≤ 3,150, l ≤ 14.2 m`). **`Captive`** is Released overall, **excluded from rake planning**.',
   'SMS Angul (`6103`): Standard heat weight = **`230 MT/heat`**; daily heat target depends on Blast Furnace (BF) hot metal production.',
+  'STOCK SOURCE RULE (user-confirmed): **Slab Stock** → **`sheets/slab-stock.json` ONLY** (never EBTP). **Plate Stock** → **`sheets/zstk.json` ONLY** as **3 cards**: `FG (FG/ZFST/NCOS)`, `WIP & Other`, and `DECT (Defective)`.',
   'WIP = `max(0, Plate Stock − FG UR Stock)` = sum of WIP stage columns. **`DECT`** is reported **separately as Defective / DECT** (NOT lumped into FG or WIP).',
   'Plate Tagging / Free Stock: use **`Unrestr.`** ONLY there; everywhere else use **`Total Qty`**.',
 ];
@@ -407,7 +408,7 @@ export const PPC_GLOSSARY = [
   'PLANTS: **`6103`** = Steel Shop (SMS), **`6107`** = Plate Mill (PM), Angul. Raigarh & HSM are NOT covered.',
   'UID = `SO No.` + `SOItm` (joins every dataset to the exact order line).',
   'PIPELINE (report **without tolerance** & **positive rows only** by default): **`BTR`** = **Balance to Roll** (ignore `BTR_2`), **`BTC`** = **Balance to Cast** (`max(0, BTR − Slab Stock)`), **`BTP`** = **Balance to Plan** (`max(0, BTC − ISSUED)`, EXACT 5,235/5,235 rows!), **`BTS`** = **Balance to Schedule**.',
-  'SLAB STOCK (EXACT 5,235/5,235 rows — show in 2 groups!): **In Mill Stages** (`Leveller` + `Mill` + `RHF` + `Balance to Charge`) **+** **In Slab Yard** (`Plan PM STOCK`, `No plan PM Stock(approved/Under approval)`, `Plan SMS Stock`, `No plan SMS Stock(Approved/Under approval)`, `Unplanned PM/SMS Slab Stock`).',
+  'SLAB STOCK RULE (user-confirmed): **NEVER pick plant Slab Stock from EBTP** — ALWAYS read **`sheets/slab-stock.json`** for Slab Stock and **`sheets/zstk.json`** for Plate Stock (**3 cards**: `FG`, `WIP & Other`, `DECT`).',
   'EBTP RELEASED vs UNRELEASED (`Remarks` col 6): Released = {`Captive`, `SBU Released`, `FI Released`, `FI Released(2)`}. **`FI Released (1)`** = **UNRELEASED**. **`Captive`** = Released overall, excluded from rake planning. **`POR`** = booked from stock (`From Ex- Stock`). **"Released BTR/BTC/BTP today"** = live snapshot total; **"Today\'s BTR/BTC/BTP"** = only rows stamped with today\'s IST release date.',
   'EBTP RULES: Use `Order Qty_Live`, `PGI QTY1`, `Bal to PGI`, `Billed`, `Delivered`, `Bal To deliver`, `Length Plan`, `MODE` (then `MODE_2`). **VDO** = `Ass Rate` × `Bal to bill` / `1e7`. `Region Name` = order type served. `STO` = State. `Inco1` = custom incoterms. `SOTy` = SO Type. Ignore `BTR_2`, `Length`, `Plant`, `SO D/W/M`, `Exp Prd Qty/Dt`, `Conv.Sales Order`, `CTL Prodn`, `Dch`, `Sec Wt`, `Conv. Doc-Type`, `Base Rate Freight`, `S`, `Last refresh time`.',
   'ZSTK (`sheets/zstk.json`): Row 0 blank, headers row 1. Use **`Total Qty`** (ONLY **`Unrestr.`** in Plate Tagging/Free Stock); prefer **`SO-V_*`** over `BATCH-V_*`. FG = `FG`, `ZFST`, `NCOS`. Report **`DECT` separately as Defective/DECT**. `TEST`=Testing, `TRAL`=Trial/HTC Reprocessing, `TEM1`=Tempering, `REAP`=Reapplication, `PRI1`=Prime (Mother Plate).',
@@ -428,7 +429,7 @@ export const CORE_SCHEMA_LESSONS = [
   },
   {
     id: 'core-ebtp-btr',
-    rule: 'EBTP pipeline (report WITHOUT tolerance by default): BTR = Balance to Roll (ignore BTR_2), BTC = Balance to Cast (max(0, BTR - Slab Stock)), BTP = Balance to Plan (max(0, BTC - ISSUED), exact 5,235/5,235), BTS = Balance to Schedule. Verified exact: Slab Stock = (Leveller+Mill+RHF+Balance to Charge) + (Plan/No plan/Unplanned PM & SMS Slab Stock cols).',
+    rule: 'EBTP pipeline (report WITHOUT tolerance by default): BTR = Balance to Roll (ignore BTR_2), BTC = Balance to Cast (max(0, BTR - Slab Stock)), BTP = Balance to Plan (max(0, BTC - ISSUED), exact 5,235/5,235), BTS = Balance to Schedule. NEVER pick plant Slab Stock from EBTP — always use sheets/slab-stock.json for Slab Stock and sheets/zstk.json for Plate Stock (3 cards: FG, WIP & Other, DECT).',
     keywords: ['btr', 'btc', 'btp', 'bts', 'ebtp', 'btpdata', 'balance', 'roll', 'cast', 'plan', 'schedule', 'issued', 'slab stock', 'leveller', 'mill', 'rhf'],
     scope: 'global',
     source: 'user-confirmed-2026-12-29',
@@ -463,14 +464,14 @@ export const CORE_SCHEMA_LESSONS = [
   },
   {
     id: 'core-slab-rules',
-    rule: 'Slab Stock: SRLA=Cleared/Hot Charging, HLDS=Holding, RWIS=Reworking, NPLN=No Plan, PRI1=Prime (Mother Plate). FINAL REMARKS wins (ignore RES QTY PEND). Use NO PLAN FINAL. Ignore MODE (#ERROR!). EXECUTABLE starts rolling queue. Grade Type: REPEATER=Repeated Special, RUNNER=Regular, STRANGER=New Special.',
+    rule: 'Slab Stock (`sheets/slab-stock.json` ONLY — NEVER EBTP): SRLA=Cleared/Hot Charging, HLDS=Holding, RWIS=Reworking, NPLN=No Plan, PRI1=Prime (Mother Plate). FINAL REMARKS wins (ignore RES QTY PEND). Use NO PLAN FINAL. Ignore MODE (#ERROR!). EXECUTABLE starts rolling queue. Grade Type: REPEATER=Repeated Special, RUNNER=Regular, STRANGER=New Special.',
     keywords: ['slab', 'srla', 'hlds', 'rwis', 'npln', 'final remarks', 'res qty', 'no plan final', 'repeater', 'runner', 'stranger', 'executable'],
     scope: 'global',
     source: 'user-confirmed-2026-12-29',
   },
   {
     id: 'core-bh-rules',
-    rule: 'Balance Heat: only OPEN in casting status. Balance for cast = slabs, Balance qty = slab MT, Bal Plate QTY = plate MT. Negative Transfer Bal to PM = over-transferred. Priority: LAS/LAST = last priority (all others are priority). Use Casting Grade (not Grade Casting). Ignore Time & Time of change.',
+    rule: 'Balance Heat (PIVOT tab spec): only OPEN in casting status, grouped by (Thickness, Width, Grade Casting), No of Heats = ROUND(SUM(Balance qty)/230, 0). Default sort: oldest open heat groups first (Casting Plan Rel Date / Created On). Balance for cast = slabs, Balance qty = slab MT, Bal Plate QTY = plate MT. Negative Transfer Bal to PM = over-transferred. Priority: LAS/LAST = last priority (all others are priority). Ignore Time & Time of change.',
     keywords: ['balance heat', 'open', 'priority', 'las', 'last', 'transfer bal', 'casting grade', 'grade casting', 'balance for cast', 'bal plate'],
     scope: 'global',
     source: 'user-confirmed-2026-12-29',
