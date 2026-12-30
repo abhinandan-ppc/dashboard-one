@@ -494,34 +494,60 @@ html body #aiChatDrawer button.ai-img-btn {
 
 /* Rich Interactive Table Cards inside AI replies */
 #aiChatDrawer .ai-tbl-card {
-  margin: 10px 0; border-radius: var(--cg-r-code); border: 1px solid var(--cg-bdr);
+  margin: 12px 0; border-radius: calc(var(--cg-r-code) + 2px); border: 1px solid var(--cg-bdr);
   background: var(--cg-surface); overflow: hidden;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
 }
+#aiChatDrawer .ai-tbl-titlebar {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 8px 12px; border-bottom: 1px solid var(--cg-bdr);
+  background: color-mix(in srgb, var(--cg-accent) 7%, var(--cg-code-hdr));
+}
+#aiChatDrawer .ai-tbl-title { font: 700 12px/1.3 var(--cg-font); color: var(--cg-tx); }
+#aiChatDrawer .ai-tbl-sub { font: 500 10.5px/1.3 var(--cg-mono); color: var(--cg-tx-sub); }
 #aiChatDrawer .ai-tbl-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-  padding: 6px 9px; background: var(--cg-code-hdr); border-bottom: 1px solid var(--cg-bdr);
+  padding: 6px 10px; background: var(--cg-code-hdr); border-bottom: 1px solid var(--cg-bdr);
 }
-#aiChatDrawer .ai-tbl-meta { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+#aiChatDrawer .ai-tbl-meta { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 #aiChatDrawer .ai-tbl-badge {
   font: 600 10.5px/1 var(--cg-mono); color: var(--cg-tx-sub); letter-spacing: 0.02em;
-  padding: 3px 7px; border-radius: 999px; background: var(--cg-hover); white-space: nowrap;
+  padding: 3px 8px; border-radius: 999px; background: var(--cg-hover); white-space: nowrap;
+}
+#aiChatDrawer .ai-tbl-filters, #aiChatDrawer .ai-tbl-pages { display: inline-flex; align-items: center; gap: 3px; }
+html body #aiChatDrawer button.ai-tbl-pill,
+html body #aiChatDrawer button.ai-tbl-pg {
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  width: auto !important; min-width: 0 !important; height: 21px !important; min-height: 21px !important;
+  padding: 0 8px !important; border-radius: 999px !important;
+  border: 1px solid var(--cg-bdr) !important; background: transparent !important;
+  color: var(--cg-tx-sub) !important; font: 600 10px/1 var(--cg-font) !important;
+  box-shadow: none !important; cursor: pointer; transform: none !important; white-space: nowrap !important;
+}
+html body #aiChatDrawer button.ai-tbl-pill:hover,
+html body #aiChatDrawer button.ai-tbl-pg:hover { background: var(--cg-hover) !important; color: var(--cg-tx) !important; }
+html body #aiChatDrawer button.ai-tbl-pill.on,
+html body #aiChatDrawer button.ai-tbl-pg.on {
+  background: color-mix(in srgb, var(--cg-accent) 18%, transparent) !important;
+  border-color: color-mix(in srgb, var(--cg-accent) 55%, var(--cg-bdr)) !important;
+  color: var(--cg-accent) !important;
 }
 html body #aiChatDrawer input.ai-tbl-search,
 html[data-theme-style] body #aiChatDrawer input.ai-tbl-search:focus,
 html[data-theme-style] body #aiChatDrawer input.ai-tbl-search:focus-visible {
-  width: 118px !important; min-width: 84px !important; max-width: 160px !important;
-  height: 24px !important; min-height: 24px !important; margin: 0 !important; padding: 0 8px !important;
+  width: 170px !important; min-width: 100px !important; max-width: 220px !important;
+  height: 24px !important; min-height: 24px !important; margin: 0 !important; padding: 0 9px !important;
   border-radius: var(--cg-r-btn) !important; border: 1px solid var(--cg-bdr) !important;
   background: var(--cg-elev) !important; color: var(--cg-tx) !important;
   font: 400 11px/1 var(--cg-font) !important; box-shadow: none !important; outline: none !important;
 }
 html body #aiChatDrawer input.ai-tbl-search:focus { border-color: var(--cg-bdr-hi) !important; }
 html body #aiChatDrawer input.ai-tbl-search::placeholder { color: var(--cg-tx-sub) !important; }
-#aiChatDrawer .ai-tbl-acts { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+#aiChatDrawer .ai-tbl-acts { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 html body #aiChatDrawer button.ai-tbl-btn {
   display: inline-flex !important; align-items: center !important; gap: 4px !important;
   width: auto !important; min-width: max-content !important; height: 24px !important; min-height: 24px !important;
-  padding: 0 7px !important; border: 1px solid var(--cg-bdr) !important; border-radius: calc(var(--cg-r-code) - 5px) !important;
+  padding: 0 8px !important; border: 1px solid var(--cg-bdr) !important; border-radius: calc(var(--cg-r-code) - 5px) !important;
   background: transparent !important; color: var(--cg-tx-sub) !important;
   font: 500 10.5px/1 var(--cg-font) !important; box-shadow: none !important;
   cursor: pointer; transform: none !important; outline: none !important; white-space: nowrap !important;
@@ -529,7 +555,7 @@ html body #aiChatDrawer button.ai-tbl-btn {
 html body #aiChatDrawer button.ai-tbl-btn:hover { background: var(--cg-hover) !important; color: var(--cg-tx) !important; border-color: var(--cg-bdr-hi) !important; transform: none !important; }
 #aiChatDrawer .ai-tbl-btn svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 2; flex-shrink: 0; }
 #aiChatDrawer .ai-tbl-wrap {
-  overflow-x: auto; max-height: 310px; overflow-y: auto; overscroll-behavior: contain;
+  overflow-x: auto; max-height: 360px; overflow-y: auto; overscroll-behavior: contain;
   scrollbar-width: thin; scrollbar-color: var(--cg-bdr-hi) transparent;
 }
 #aiChatDrawer .ai-tbl-wrap::-webkit-scrollbar,
@@ -541,13 +567,13 @@ html body #aiChatDrawer button.ai-tbl-btn:hover { background: var(--cg-hover) !i
 #aiChatDrawer .ai-tbl-wrap::-webkit-scrollbar-corner,
 #aiChatDrawer .ai-codewrap pre::-webkit-scrollbar-corner { background: transparent; }
 #aiChatDrawer .ai-tbl {
-  width: 100%; border-collapse: collapse; font: 400 12px/1.35 var(--cg-font);
+  width: 100%; border-collapse: collapse; font: 400 11.5px/1.35 var(--cg-font);
   font-variant-numeric: tabular-nums;
 }
 #aiChatDrawer .ai-tbl thead th {
   position: sticky; top: 0; z-index: 2;
-  padding: 7px 10px; text-align: left; font-weight: 600; font-size: 10.5px;
-  color: var(--cg-tx-sub); text-transform: uppercase; letter-spacing: 0.035em;
+  padding: 7px 10px; text-align: left; font-weight: 600; font-size: 10px;
+  color: var(--cg-tx-sub); text-transform: uppercase; letter-spacing: 0.04em;
   background: var(--cg-code-hdr); border-bottom: 1px solid var(--cg-bdr); white-space: nowrap;
   user-select: none;
 }
@@ -556,21 +582,30 @@ html body #aiChatDrawer button.ai-tbl-btn:hover { background: var(--cg-hover) !i
 #aiChatDrawer .ai-tbl thead th .ai-sort-ind { display: inline-block; margin-left: 4px; font-size: 9px; opacity: 0.4; }
 #aiChatDrawer .ai-tbl thead th[data-dir] .ai-sort-ind { opacity: 1; color: var(--cg-accent); }
 #aiChatDrawer .ai-tbl td {
-  padding: 7px 10px; border-bottom: 1px solid var(--cg-bdr); color: var(--cg-tx); vertical-align: middle;
+  padding: 6px 10px; border-bottom: 1px solid color-mix(in srgb, var(--cg-bdr) 65%, transparent); color: var(--cg-tx); vertical-align: middle;
 }
-#aiChatDrawer .ai-tbl tbody tr { transition: background 0.1s ease; }
+#aiChatDrawer .ai-tbl td.id-col, #aiChatDrawer .ai-tbl th.id-col { white-space: nowrap; font-family: var(--cg-mono); font-size: 11px; }
+#aiChatDrawer .ai-id-val { font-family: var(--cg-mono); font-size: 11px; color: var(--cg-tx); letter-spacing: 0.01em; }
+#aiChatDrawer .ai-tbl tbody tr { transition: background 0.08s ease; }
 #aiChatDrawer .ai-tbl tbody tr:last-child td { border-bottom: 0; }
-#aiChatDrawer .ai-tbl tbody tr:nth-child(even) { background: rgba(148, 163, 184, 0.04); }
+#aiChatDrawer .ai-tbl tbody tr:nth-child(even) { background: rgba(148, 163, 184, 0.035); }
 #aiChatDrawer .ai-tbl tbody tr:hover { background: var(--cg-hover); }
-#aiChatDrawer .ai-tbl th.num, #aiChatDrawer .ai-tbl td.num { text-align: right; white-space: nowrap; font-family: var(--cg-mono); font-size: 11.5px; }
-#aiChatDrawer .ai-num-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
-#aiChatDrawer .ai-num-track { display: block; width: 100%; min-width: 44px; max-width: 84px; height: 3.5px; border-radius: 999px; background: color-mix(in srgb, var(--cg-tx) 12%, transparent); overflow: hidden; }
-#aiChatDrawer .ai-num-fill { display: block; height: 100%; border-radius: 999px; background: var(--cg-accent); opacity: 0.92; }
-#aiChatDrawer .ai-tbl-foot {
-  padding: 4px 10px; border-top: 1px solid var(--cg-bdr); background: var(--cg-code-hdr);
-  font: 400 10px/1.2 var(--cg-font); color: var(--cg-tx-sub); display: flex; justify-content: space-between;
+#aiChatDrawer .ai-tbl th.num, #aiChatDrawer .ai-tbl td.num { text-align: right; white-space: nowrap; font-family: var(--cg-mono); font-size: 11.2px; }
+#aiChatDrawer .ai-tbl tfoot tr.ai-tbl-totals td {
+  position: sticky; bottom: 0; z-index: 2;
+  padding: 6px 10px; background: var(--cg-code-hdr);
+  border-top: 1px solid var(--cg-bdr-hi); font-size: 11px; color: var(--cg-tx);
 }
-#aiChatDrawer .ai-tbl-empty { text-align: center; color: var(--cg-tx-sub); font-style: italic; padding: 14px 10px !important; }
+#aiChatDrawer .ai-num-wrap { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2.5px; min-width: 48px; }
+#aiChatDrawer .ai-num-track { display: block; width: 100%; min-width: 44px; max-width: 68px; height: 3px; border-radius: 999px; background: color-mix(in srgb, var(--cg-tx) 10%, transparent); overflow: hidden; }
+#aiChatDrawer .ai-num-fill { display: block; height: 100%; border-radius: 999px; background: var(--cg-accent); opacity: 0.88; }
+#aiChatDrawer .ai-tbl-foot {
+  padding: 6px 10px; border-top: 1px solid var(--cg-bdr); background: var(--cg-code-hdr);
+  font: 500 10.5px/1.2 var(--cg-font); color: var(--cg-tx-sub);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+#aiChatDrawer .ai-tbl-empty { text-align: center; color: var(--cg-tx-sub); font-style: italic; padding: 16px 10px !important; }
+#aiChatDrawer .ai-inline-acts { margin: 8px 0 4px; }
 
 /* Semantic Status Pills inside tables & prose */
 #aiChatDrawer .ai-pill {

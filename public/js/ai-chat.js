@@ -781,11 +781,100 @@
 
   function statusTone(raw) {
     var s = String(raw || '').replace(/<[^>]*>/g, '').trim().toLowerCase();
-    if (/^(ready|approved|completed|complete|dispatched|delivered|ok|on[\s-]?time|active|done|live|healthy|passed|yes|matched)$/.test(s)) return 'ok';
-    if (/^(open|pending|in[\s-]?progress|medium|queued|partial|waiting|hold|review|low)$/.test(s)) return 'warn';
-    if (/^(delayed|overdue|blocked|rejected|urgent|critical|high|error|failed|late|missed|expired|no)$/.test(s)) return 'err';
+    if (/^(ready|released|sbu\s*released|fi\s*released(\(2\))?|captive|approved|completed|complete|dispatched|delivered|ok|on[\s-]?time|active|done|live|healthy|passed|yes|matched|executable)$/.test(s)) return 'ok';
+    if (/^(unreleased|fi\s*released\s*\(1\)|short\s*close\s*pending|open|pending|in[\s-]?progress|medium|queued|partial|waiting|review|low|wip)$/.test(s)) return 'warn';
+    if (/^(hold|hold-mktg|delayed|overdue|blocked|rejected|dect|defective|urgent|critical|high|error|failed|late|missed|expired|no)$/.test(s)) return 'err';
     if (/^(planned|scheduled|info|new|draft|tagged|processing)$/.test(s)) return 'info';
     return '';
+  }
+
+  function isIdOrDimHeader(h) {
+    var s = String(h || '').replace(/<[^>]*>/g, '').trim().toLowerCase();
+    return /\b(rank|sr\.?|s\.?no\.?|id|so(\s*no\.?)?|soitm|item|uid|batch|heat|line\s*no|code|year|pin|phone|thick|width|len|length|dims?)\b/.test(s) || /^#$/.test(s);
+  }
+  function isBarEligibleHeader(h) {
+    if (isIdOrDimHeader(h)) return false;
+    return /\b(mt|qty|ton|wt|weight|btr|btc|btp|bts|fg|wip|order|deliver|bal|rows?|count|lines?|plates?|slabs?|heats?|uids?|released|age|aging|days?|cr|rs|total|%)\b|₹/i.test(String(h || ''));
+  }
+  function buildDataTableHtml(tbl) {
+    if (!tbl || !Array.isArray(tbl.columns) || !Array.isArray(tbl.rows)) return '';
+    var headers = tbl.columns;
+    var rows = tbl.rows;
+    var exportName = String(tbl.exportName || 'dashboard-ai-table').replace(/[^a-zA-Z0-9_-]+/g, '-');
+    var pageSize = Number(tbl.pageSize) > 0 ? Number(tbl.pageSize) : 25;
+    var statusCol = Number.isInteger(tbl.statusCol) ? tbl.statusCol : headers.findIndex(function (h) { return /^(osr|status)$/i.test(String(h || '').trim()); });
+
+    var isNum = headers.map(function (h, ci) {
+      if (isIdOrDimHeader(h)) return false;
+      var vals = rows.slice(0, 40).map(function (r) { return String(r[ci] ?? '').trim(); }).filter(Boolean);
+      return vals.length > 0 && vals.filter(isNumCell).length >= Math.ceil(vals.length * 0.7);
+    });
+    var colMax = headers.map(function (h, ci) {
+      if (!isNum[ci] || !isBarEligibleHeader(h)) return 0;
+      var nums = rows.map(function (r) { return parseNum(r[ci]); }).filter(function (n) { return !isNaN(n) && n > 0; });
+      return nums.length >= 2 ? Math.max.apply(null, nums) : 0;
+    });
+    var sumEligible = headers.map(function (h, ci) {
+      return isNum[ci] && isBarEligibleHeader(h) && !/\b(age|aging|days?|%|rate)\b/i.test(String(h || ''));
+    });
+
+    var thead = '<thead><tr>' + headers.map(function (h, ci) {
+      return '<th class="sortable' + (isNum[ci] ? ' num' : '') + (isIdOrDimHeader(h) ? ' id-col' : '') + '" data-col="' + ci + '" data-type="' + (isNum[ci] ? 'num' : 'str') + '">' + esc(String(h)) + '<span class="ai-sort-ind">⇅</span></th>';
+    }).join('') + '</tr></thead>';
+
+    var tbody = '<tbody>' + rows.map(function (r) {
+      var stVal = statusCol >= 0 ? String(r[statusCol] ?? '').trim().toLowerCase() : '';
+      return '<tr data-st="' + esc(stVal) + '">' + headers.map(function (h, ci) {
+        var rawCell = String(r[ci] ?? '');
+        var escCell = esc(rawCell);
+        var tone = !isNum[ci] ? statusTone(rawCell) : '';
+        var cellHtml = tone
+          ? '<span class="ai-pill tone-' + tone + '">' + escCell + '</span>'
+          : (isIdOrDimHeader(h) ? '<span class="ai-id-val">' + escCell + '</span>' : escCell);
+        var maxC = colMax[ci];
+        if (maxC > 0) {
+          var nv = parseNum(rawCell);
+          if (!isNaN(nv) && nv >= 0) {
+            var pct = Math.max(3, Math.round((nv / maxC) * 100));
+            cellHtml = '<div class="ai-num-wrap"><span>' + escCell + '</span><span class="ai-num-track"><span class="ai-num-fill" style="width:' + pct + '%"></span></span></div>';
+          }
+        }
+        return '<td' + (isNum[ci] ? ' class="num"' : (isIdOrDimHeader(h) ? ' class="id-col"' : '')) + ' data-sort="' + escCell + '" data-sum="' + (sumEligible[ci] ? '1' : '0') + '">' + cellHtml + '</td>';
+      }).join('') + '</tr>';
+    }).join('') + '</tbody>';
+
+    var tfoot = '';
+    if (sumEligible.some(Boolean) && rows.length >= 2) {
+      tfoot = '<tfoot><tr class="ai-tbl-totals">' + headers.map(function (_, ci) {
+        if (ci === 0 && !sumEligible[ci]) return '<td><b>Total</b></td>';
+        if (!sumEligible[ci]) return '<td></td>';
+        var s = rows.reduce(function (a, r) { var n = parseNum(r[ci]); return a + (isNaN(n) ? 0 : n); }, 0);
+        var isInt = /^(lines|released|rows|count|plates|slabs|heats|uids)$/i.test(String(headers[ci] || '').trim());
+        return '<td class="num" data-tot-col="' + ci + '"><b>' + s.toLocaleString('en-IN', { maximumFractionDigits: isInt ? 0 : 2, minimumFractionDigits: isInt ? 0 : 2 }) + '</b></td>';
+      }).join('') + '</tr></tfoot>';
+    }
+
+    var titleHtml = (tbl.title || tbl.subtitle)
+      ? '<div class="ai-tbl-titlebar"><div class="ai-tbl-title">' + esc(tbl.title || '') + '</div>' + (tbl.subtitle ? '<div class="ai-tbl-sub">' + esc(tbl.subtitle) + '</div>' : '') + '</div>'
+      : '';
+    var hasRelFilter = statusCol >= 0 && rows.some(function (r) { return /^(released|unreleased)$/i.test(String(r[statusCol] ?? '').trim()); });
+    var pillsHtml = hasRelFilter
+      ? '<div class="ai-tbl-filters"><button type="button" class="ai-tbl-pill on" data-fval="all">All</button><button type="button" class="ai-tbl-pill" data-fval="released">Released</button><button type="button" class="ai-tbl-pill" data-fval="unreleased">Unreleased</button></div>'
+      : '';
+    var barHtml = '<div class="ai-tbl-bar">' +
+      '<div class="ai-tbl-meta"><span class="ai-tbl-badge">' + rows.length + ' row' + (rows.length === 1 ? '' : 's') + '</span>' +
+      (rows.length >= 4 ? '<input type="search" class="ai-tbl-search" placeholder="Filter SO, customer, grade…" aria-label="Filter table">' : '') +
+      pillsHtml + '</div>' +
+      '<div class="ai-tbl-acts">' +
+      '<button type="button" class="ai-tbl-btn ai-tbl-cp" title="Copy ALL matching rows as CSV">' + COPY_SVG + '<span>CSV</span></button>' +
+      '<button type="button" class="ai-tbl-btn ai-tbl-dl" title="Export ALL matching rows as CSV">' + DL_SVG + '<span>Export</span></button>' +
+      '</div></div>';
+    var pageBtns = rows.length > pageSize
+      ? '<div class="ai-tbl-pages"><button type="button" class="ai-tbl-pg on" data-pg="' + pageSize + '">' + pageSize + '</button>' + (rows.length > 100 ? '<button type="button" class="ai-tbl-pg" data-pg="100">100</button>' : '') + '<button type="button" class="ai-tbl-pg" data-pg="all">All (' + rows.length + ')</button></div>'
+      : '<span>Click column to sort</span>';
+    var footHtml = rows.length >= 4 ? '<div class="ai-tbl-foot"><span class="ai-tbl-shown">Showing ' + Math.min(pageSize, rows.length) + ' of ' + rows.length + '</span>' + pageBtns + '</div>' : '';
+
+    return '<div class="ai-tbl-card" data-export="' + esc(exportName) + '" data-pagesize="' + pageSize + '">' + titleHtml + barHtml + '<div class="ai-tbl-wrap"><table class="ai-tbl">' + thead + tbody + tfoot + '</table></div>' + footHtml + '</div>';
   }
 
   function inlineFmt(s, tick) {
@@ -1002,25 +1091,26 @@
           rows.push(splitRow(lines[i]));
           i++;
         }
-        var isNum = headers.map(function (_, ci) {
+        var isNum = headers.map(function (h, ci) {
+          if (isIdOrDimHeader(h)) return false;
           var vals = rows.map(function (r) { return r[ci]; }).filter(Boolean);
           return vals.length > 0 && vals.filter(isNumCell).length >= Math.ceil(vals.length * 0.7);
         });
-        var colMax = headers.map(function (_, ci) {
-          if (!isNum[ci] || /^rank$|^#$|^sr\.?$|^s\.?no\.?$|^id$|^plate\s*id$/i.test(headers[ci])) return 0;
+        var colMax = headers.map(function (h, ci) {
+          if (!isNum[ci] || !isBarEligibleHeader(h)) return 0;
           var nums = rows.map(function (r) { return parseNum(r[ci]); }).filter(function (n) { return !isNaN(n) && n > 0; });
           return nums.length >= 2 ? Math.max.apply(null, nums) : 0;
         });
         var thead = '<thead><tr>' + headers.map(function (h, ci) {
-          return '<th class="sortable' + (isNum[ci] ? ' num' : '') + '" data-col="' + ci + '" data-type="' + (isNum[ci] ? 'num' : 'str') + '">' + inlineFmt(h, tick) + '<span class="ai-sort-ind">⇅</span></th>';
+          return '<th class="sortable' + (isNum[ci] ? ' num' : '') + (isIdOrDimHeader(h) ? ' id-col' : '') + '" data-col="' + ci + '" data-type="' + (isNum[ci] ? 'num' : 'str') + '">' + inlineFmt(h, tick) + '<span class="ai-sort-ind">⇅</span></th>';
         }).join('') + '</tr></thead>';
         var tbody = '<tbody>' + rows.map(function (r) {
-          return '<tr>' + headers.map(function (_, ci) {
+          return '<tr>' + headers.map(function (h, ci) {
             var rawCell = r[ci] || '';
             var tone = !isNum[ci] ? statusTone(rawCell) : '';
             var cellHtml = tone
               ? '<span class="ai-pill tone-' + tone + '">' + rawCell + '</span>'
-              : inlineFmt(rawCell, tick);
+              : (isIdOrDimHeader(h) ? '<span class="ai-id-val">' + inlineFmt(rawCell, tick) + '</span>' : inlineFmt(rawCell, tick));
             var maxC = colMax[ci];
             if (maxC > 0) {
               var nv = parseNum(rawCell);
@@ -1029,7 +1119,7 @@
                 cellHtml = '<div class="ai-num-wrap"><span>' + cellHtml + '</span><span class="ai-num-track"><span class="ai-num-fill" style="width:' + pct + '%"></span></span></div>';
               }
             }
-            return '<td' + (isNum[ci] ? ' class="num"' : '') + ' data-sort="' + rawCell.replace(/<[^>]*>/g, '').replace(/"/g, '&quot;') + '">' + cellHtml + '</td>';
+            return '<td' + (isNum[ci] ? ' class="num"' : (isIdOrDimHeader(h) ? ' class="id-col"' : '')) + ' data-sort="' + rawCell.replace(/<[^>]*>/g, '').replace(/"/g, '&quot;') + '">' + cellHtml + '</td>';
           }).join('') + '</tr>';
         }).join('') + '</tbody>';
         var searchable = rows.length >= 5;
@@ -1059,14 +1149,28 @@
         continue;
       }
 
-      // Unordered list
+      // Unordered list (auto-convert raw "Label | Prompt" bullets into clickable action chips!)
       if (/^(?:[-*•])\s+/.test(line)) {
         var ul = [];
+        var rawItems = [];
         while (i < lines.length && /^(?:[-*•])\s+/.test(lines[i].trim()) && !/^[-*•]\s+\[[\sxX]\]\s+/.test(lines[i].trim())) {
-          ul.push('<li>' + inlineFmt(lines[i].trim().replace(/^(?:[-*•])\s+/, ''), tick) + '</li>');
+          var itemTxt = lines[i].trim().replace(/^(?:[-*•])\s+/, '');
+          rawItems.push(itemTxt);
+          ul.push('<li>' + inlineFmt(itemTxt, tick) + '</li>');
           i++;
         }
-        out.push('<ul>' + ul.join('') + '</ul>');
+        var pipeCount = rawItems.filter(function (x) { return /^[^|]{2,48}\s\|\s+.{4,}$/.test(x); }).length;
+        if (rawItems.length && pipeCount === rawItems.length && rawItems.length <= 5) {
+          out.push('<div class="ai-drawer-acts ai-inline-acts">' + rawItems.map(function (x) {
+            var sp = x.split('|');
+            var lbl = sp[0].replace(/\*\*/g, '').trim();
+            var prm = sp.slice(1).join('|').replace(/\*\*/g, '').trim();
+            metaActionBtns.push({ label: lbl, prompt: prm });
+            return '<button type="button" class="ai-act-btn" data-ap="' + prm.replace(/"/g, '&quot;') + '">' + ARROW_SVG + '<span>' + lbl + '</span></button>';
+          }).join('') + '</div>');
+        } else {
+          out.push('<ul>' + ul.join('') + '</ul>');
+        }
         continue;
       }
 
@@ -1390,6 +1494,9 @@
       if (m.fallbackUsed) meta.push('rotated');
       var metaIst = m.ts ? fmtIst(m.ts) : '';
       var parsed = renderMdRich(m.content);
+      var dataTblHtml = (Array.isArray(m.dataTables) && m.dataTables.length)
+        ? m.dataTables.map(buildDataTableHtml).join('')
+        : '';
       var fChev = '<svg class="ai-ftab-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
       var tipParts = [];
       if (parsed.tips.length) tipParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">Suggestion</span><div>' + parsed.tips.join('<br>') + '</div></div>');
@@ -1430,7 +1537,7 @@
         panelHtml = '<div class="ai-drawer-panel" data-panels="' + esc(JSON.stringify(panelsObj)) + '"><div class="ai-drawer-inner"><div class="ai-drawer-card"></div></div></div>';
       }
 
-      return '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-msg-bot"><div class="ai-bot-body">' + parsed.html + '</div>' +
+      return '<div class="ai-row bot"><span class="ai-bot-mark">' + SPARK_SVG + '</span><div class="ai-msg-bot"><div class="ai-bot-body">' + parsed.html + dataTblHtml + '</div>' +
         '<div class="ai-msg-meta"><button type="button" class="ai-copy" data-ci="' + i + '" title="Copy response">' + COPY_SVG + '<span>Copy</span></button>' +
         '<button type="button" class="ai-copy ai-export-rpt" data-ei="' + i + '" title="Print / Save as PDF report">' + DL_SVG + '<span>Report</span></button>' +
         (tabBtns ? '<span class="ai-foot-tabs">' + tabBtns + '</span>' : '') +
@@ -1449,7 +1556,8 @@
       var hcells = Array.prototype.slice.call(tbl.querySelectorAll('thead th')).map(function (th) { return csvEsc(th.textContent.replace(/[⇅▲▼]/g, '').trim()); });
       lines.push(hcells.join(','));
       tbl.querySelectorAll('tbody tr').forEach(function (tr) {
-        if (tr.style.display === 'none' || tr.querySelector('.ai-tbl-empty')) return;
+        if (tr.getAttribute('data-match') === '0' || tr.querySelector('.ai-tbl-empty')) return;
+        if (!tr.hasAttribute('data-match') && tr.style.display === 'none') return;
         var cells = Array.prototype.slice.call(tr.querySelectorAll('td')).map(function (td) { return csvEsc(td.getAttribute('data-sort') || td.textContent); });
         lines.push(cells.join(','));
       });
@@ -1463,28 +1571,76 @@
       var shownEl = card.querySelector('.ai-tbl-shown');
       var badgeEl = card.querySelector('.ai-tbl-badge');
       var searchEl = card.querySelector('.ai-tbl-search');
+      var limit = Number(card.getAttribute('data-pagesize')) || allRows.length || 9999;
+      var activeStatus = 'all';
+      var activeTerm = '';
+
+      function applyTableState() {
+        var emptyRow = tbody.querySelector('.ai-tbl-empty-row');
+        if (emptyRow) emptyRow.remove();
+        var matched = 0, visible = 0;
+        var sums = {};
+        allRows.forEach(function (tr) {
+          var st = (tr.getAttribute('data-st') || '').toLowerCase();
+          var stOk = activeStatus === 'all' || st === activeStatus;
+          var tOk = !activeTerm || (tr.textContent || '').toLowerCase().indexOf(activeTerm) !== -1;
+          var hit = stOk && tOk;
+          tr.setAttribute('data-match', hit ? '1' : '0');
+          if (hit) {
+            matched++;
+            Array.prototype.forEach.call(tr.children, function (td, ci) {
+              if (td.getAttribute('data-sum') === '1') {
+                var n = parseNum(td.getAttribute('data-sort') || td.textContent);
+                if (!isNaN(n)) sums[ci] = (sums[ci] || 0) + n;
+              }
+            });
+            if (visible < limit) { tr.style.display = ''; visible++; }
+            else { tr.style.display = 'none'; }
+          } else {
+            tr.style.display = 'none';
+          }
+        });
+        tbl.querySelectorAll('tfoot td[data-tot-col]').forEach(function (td) {
+          var ci = Number(td.getAttribute('data-tot-col'));
+          var hdrTxt = (tbl.querySelectorAll('thead th')[ci] || {}).textContent || '';
+          var isInt = /^(lines|released|rows|count|plates|slabs|heats|uids)/i.test(hdrTxt.trim());
+          td.innerHTML = '<b>' + (sums[ci] || 0).toLocaleString('en-IN', { maximumFractionDigits: isInt ? 0 : 2, minimumFractionDigits: isInt ? 0 : 2 }) + '</b>';
+        });
+        if (matched === 0) {
+          var er = document.createElement('tr');
+          er.className = 'ai-tbl-empty-row';
+          var cols = tbl.querySelectorAll('thead th').length || 1;
+          er.innerHTML = '<td colspan="' + cols + '" class="ai-tbl-empty">No matching rows</td>';
+          tbody.appendChild(er);
+        }
+        if (shownEl) shownEl.textContent = 'Showing ' + visible + (matched !== visible ? ' of ' + matched : ' of ' + allRows.length) + (matched !== allRows.length ? ' (filtered from ' + allRows.length + ')' : '');
+        if (badgeEl) badgeEl.textContent = (matched !== allRows.length ? matched + '/' : '') + allRows.length + ' row' + (allRows.length === 1 ? '' : 's');
+      }
+
+      if (card.hasAttribute('data-pagesize')) applyTableState();
       if (searchEl) {
         searchEl.addEventListener('input', function () {
-          var term = (this.value || '').trim().toLowerCase();
-          var visible = 0;
-          var emptyRow = tbody.querySelector('.ai-tbl-empty-row');
-          if (emptyRow) emptyRow.remove();
-          allRows.forEach(function (tr) {
-            var hit = !term || (tr.textContent || '').toLowerCase().indexOf(term) !== -1;
-            tr.style.display = hit ? '' : 'none';
-            if (hit) visible++;
-          });
-          if (visible === 0) {
-            var er = document.createElement('tr');
-            er.className = 'ai-tbl-empty-row';
-            var cols = tbl.querySelectorAll('thead th').length || 1;
-            er.innerHTML = '<td colspan="' + cols + '" class="ai-tbl-empty">No matching rows</td>';
-            tbody.appendChild(er);
-          }
-          if (shownEl) shownEl.textContent = 'Showing ' + visible + ' of ' + allRows.length;
-          if (badgeEl) badgeEl.textContent = (term ? visible + '/' : '') + allRows.length + ' row' + (allRows.length === 1 ? '' : 's');
+          activeTerm = (this.value || '').trim().toLowerCase();
+          applyTableState();
         });
       }
+      card.querySelectorAll('.ai-tbl-pill').forEach(function (pb) {
+        pb.addEventListener('click', function () {
+          card.querySelectorAll('.ai-tbl-pill').forEach(function (x) { x.classList.remove('on'); });
+          this.classList.add('on');
+          activeStatus = this.getAttribute('data-fval') || 'all';
+          applyTableState();
+        });
+      });
+      card.querySelectorAll('.ai-tbl-pg').forEach(function (pg) {
+        pg.addEventListener('click', function () {
+          card.querySelectorAll('.ai-tbl-pg').forEach(function (x) { x.classList.remove('on'); });
+          this.classList.add('on');
+          var v = this.getAttribute('data-pg');
+          limit = v === 'all' ? 99999 : (Number(v) || 25);
+          applyTableState();
+        });
+      });
       tbl.querySelectorAll('thead th.sortable').forEach(function (th) {
         th.addEventListener('click', function () {
           var col = Number(th.getAttribute('data-col'));
@@ -1508,8 +1664,7 @@
             return dir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
           });
           allRows.forEach(function (tr) { tbody.appendChild(tr); });
-          var er = tbody.querySelector('.ai-tbl-empty-row');
-          if (er) tbody.appendChild(er);
+          applyTableState();
         });
       });
       var cpBtn = card.querySelector('.ai-tbl-cp');
@@ -1521,10 +1676,11 @@
       });
       var dlBtn = card.querySelector('.ai-tbl-dl');
       if (dlBtn) dlBtn.addEventListener('click', function () {
+        var exp = card.getAttribute('data-export') || 'dashboard-ai-table';
         var blob = new Blob([tableToCsv(tbl)], { type: 'text/csv;charset=utf-8;' });
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
-        a.href = url; a.download = 'dashboard-ai-table.csv';
+        a.href = url; a.download = exp + '.csv';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
       });
@@ -1819,6 +1975,7 @@
         modelLabel: d.modelLabel || '',
         sources: Array.isArray(d.sources) ? d.sources : [],
         sourceMeta: Array.isArray(d.sourceMeta) ? d.sourceMeta : [],
+        dataTables: Array.isArray(d.dataTables) ? d.dataTables : [],
         actionLog: actRes.log,
         learned: !!d.learned,
         memoryUsed: Number(d.memoryUsed) || 0,
@@ -1849,6 +2006,7 @@
               modelLabel: d2.modelLabel || '',
               sources: Array.isArray(d2.sources) ? d2.sources : [],
               sourceMeta: Array.isArray(d2.sourceMeta) ? d2.sourceMeta : [],
+              dataTables: Array.isArray(d2.dataTables) ? d2.dataTables : [],
               fallbackUsed: !!d2.fallbackUsed,
               latencyMs: d2.latencyMs,
               tokens: d2.usage && d2.usage.total_tokens ? d2.usage.total_tokens : null,

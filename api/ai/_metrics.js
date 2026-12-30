@@ -87,10 +87,10 @@ export function sidingLabel(mode) {
   return SIDING_NAMES[code] || '';
 }
 
-export function buildEbtpModeSummary(headers, dataRows, fullQuery = '') {
+export function buildEbtpModeReport(headers, dataRows, fullQuery = '') {
   const iMode = findCol(headers, [/^mode$/i]);
   const iMode2 = findCol(headers, [/^mode_2$/i]);
-  if (iMode === -1 && iMode2 === -1) return '';
+  if (iMode === -1 && iMode2 === -1) return { text: '', tables: [] };
   const iSo = findCol(headers, [/^so\s*no\.?$/i]);
   const iItm = findCol(headers, [/^soitm$/i, /^so\s*item$/i]);
   const iUid = findCol(headers, [/^uid$/i]);
@@ -122,8 +122,9 @@ export function buildEbtpModeSummary(headers, dataRows, fullQuery = '') {
     const btc = iBtc !== -1 ? posNum(row[iBtc]) : 0;
     const btp = iBtp !== -1 ? posNum(row[iBtp]) : 0;
     const rem = iRem !== -1 ? String(row[iRem] ?? '').trim() : '';
+    const isRel = RELEASED_SET.has(rem.toLowerCase());
     g.n++;
-    if (RELEASED_SET.has(rem.toLowerCase())) g.rel++;
+    if (isRel) g.rel++;
     g.ord += ord; g.bal += bal; g.fg += fg; g.btr += btr; g.btc += btc; g.btp += btp;
     const cust = iCust !== -1 ? String(row[iCust] ?? '').replace(/,+$/, '').trim() : '';
     const city = iCity !== -1 ? String(row[iCity] ?? '').trim() : '';
@@ -132,7 +133,7 @@ export function buildEbtpModeSummary(headers, dataRows, fullQuery = '') {
     byMode.set(mode, g);
     let arr = modeRows.get(mode);
     if (!arr) { arr = []; modeRows.set(mode, arr); }
-    arr.push({ row, ord, bal, fg, btr, btc, btp, rem, cust, city });
+    arr.push({ row, ord, bal, fg, btr, btc, btp, rem, isRel, cust, city });
   }
 
   const allModes = [...byMode.values()].sort((a, b) => (b.bal - a.bal) || (b.n - a.n));
@@ -156,6 +157,9 @@ export function buildEbtpModeSummary(headers, dataRows, fullQuery = '') {
     return false;
   });
 
+  const tables = [];
+  const wantsFullList = /(full\s*list|all\s*orders?|all\s*lines?|so\s*(?:no|and|list|\&)|line\s*items?|status|customers?|which\s*orders?|show\s*(?:all|every)|list\b|export|details?|breakdown)/i.test(fullQuery);
+
   if (matchedModes.length) {
     for (const g of matchedModes.slice(0, 2)) {
       const sName = sidingLabel(g.mode);
@@ -163,16 +167,18 @@ export function buildEbtpModeSummary(headers, dataRows, fullQuery = '') {
       const custRoll = new Map();
       for (const x of list) {
         const ck = x.cust || '(blank)';
-        const c = custRoll.get(ck) || { k: ck, n: 0, ord: 0, bal: 0, fg: 0, btr: 0 };
-        c.n++; c.ord += x.ord; c.bal += x.bal; c.fg += x.fg; c.btr += x.btr;
+        const c = custRoll.get(ck) || { k: ck, n: 0, rel: 0, ord: 0, bal: 0, fg: 0, btr: 0 };
+        c.n++; if (x.isRel) c.rel++;
+        c.ord += x.ord; c.bal += x.bal; c.fg += x.fg; c.btr += x.btr;
         custRoll.set(ck, c);
       }
-      const topCusts = [...custRoll.values()].sort((a, b) => (b.bal - a.bal) || (b.n - a.n)).slice(0, 8);
-      const topLines = list.slice().sort((a, b) => (b.bal - a.bal) || (b.fg - a.fg) || (b.ord - a.ord)).slice(0, 15);
+      const allCusts = [...custRoll.values()].sort((a, b) => (b.bal - a.bal) || (b.n - a.n));
+      const allSorted = list.slice().sort((a, b) => (b.bal - a.bal) || (b.fg - a.fg) || (b.ord - a.ord));
+      const topLines = allSorted.slice(0, 15);
       lines.push(
         `\n#### EXACT MATCHED ORDERS IN **${g.mode}**${sName ? ` (${sName})` : ''} — ${g.n} rows (${g.rel} Released / ${g.n - g.rel} Unreleased)`,
         `- Totals (MT): OrderQty=${g.ord.toFixed(2)} | BalToDeliver=${g.bal.toFixed(2)} | FG_UR=${g.fg.toFixed(2)} | BTR=${g.btr.toFixed(2)} | BTC=${g.btc.toFixed(2)} | BTP=${g.btp.toFixed(2)}`,
-        `- Customer Breakdown (${custRoll.size} unique):\n` + topCusts.map((c) => `  • ${c.k}: ${c.n} rows | BalToDeliver=${c.bal.toFixed(2)} MT | FG_UR=${c.fg.toFixed(2)} MT | BTR=${c.btr.toFixed(2)} MT | Ord=${c.ord.toFixed(2)} MT`).join('\n'),
+        `- Customer Breakdown (${custRoll.size} unique):\n` + allCusts.slice(0, 10).map((c) => `  • ${c.k}: ${c.n} rows (${c.rel} Rel) | BalToDeliver=${c.bal.toFixed(2)} MT | FG_UR=${c.fg.toFixed(2)} MT | BTR=${c.btr.toFixed(2)} MT | Ord=${c.ord.toFixed(2)} MT`).join('\n'),
         `- Top ${topLines.length} Order Lines (sorted by Bal To deliver desc):\n` + topLines.map((x) => {
           const r = x.row;
           const so = iSo !== -1 ? r[iSo] : '-';
@@ -183,10 +189,54 @@ export function buildEbtpModeSummary(headers, dataRows, fullQuery = '') {
           return `  • SO ${so}${itm ? '/' + itm : ''}${uid ? ` (UID ${uid})` : ''}: ${x.cust || '-'} | ${x.city || '-'} | ${dim || '-'} ${gr} | BalDel=${x.bal.toFixed(2)} FG=${x.fg.toFixed(2)} BTR=${x.btr.toFixed(2)} | ${x.rem || '-'}`;
         }).join('\n'),
       );
+
+      if (wantsFullList) {
+        lines.push(`[FULL VERIFIED TABLES ATTACHED: The UI automatically renders ALL ${Math.min(400, allSorted.length)} real order rows AND the full ${allCusts.length}-customer table directly below your reply. Do NOT invent, fabricate, or manually type truncated SO/Item tables — just give a crisp 2–3 line executive summary + optional \`\`\`kpi card block!]`);
+        tables.push({
+          title: `${g.mode} — Customer Breakdown${sName ? ` (${sName})` : ''}`,
+          subtitle: `${allCusts.length} customers · ${g.n} rows · ${g.rel} Released / ${g.n - g.rel} Unreleased`,
+          columns: ['Customer', 'Lines', 'Released', 'Bal Del (MT)', 'FG UR (MT)', 'BTR (MT)', 'Order Qty (MT)'],
+          rows: allCusts.map((c) => [
+            c.k, c.n, c.rel,
+            Number(c.bal.toFixed(2)), Number(c.fg.toFixed(2)), Number(c.btr.toFixed(2)), Number(c.ord.toFixed(2)),
+          ]),
+          exportName: `${g.mode}-customers`,
+          pageSize: 15,
+        });
+        tables.push({
+          title: `${g.mode} — Full Order & Line Item List`,
+          subtitle: `${g.n} live EBTP rows · Bal To Deliver: ${g.bal.toFixed(2)} MT · FG UR: ${g.fg.toFixed(2)} MT · BTR: ${g.btr.toFixed(2)} MT`,
+          columns: ['SO No', 'Item', 'Customer', 'City', 'Grade', 'Dims', 'Bal Del (MT)', 'FG UR (MT)', 'BTR (MT)', 'Status', 'OSR'],
+          rows: allSorted.slice(0, 400).map((x) => {
+            const r = x.row;
+            const dim = [iT !== -1 ? r[iT] : '', iW !== -1 ? r[iW] : '', iL !== -1 ? r[iL] : ''].filter(Boolean).join('×');
+            return [
+              String(iSo !== -1 ? r[iSo] ?? '' : '').trim() || '-',
+              String(iItm !== -1 ? r[iItm] ?? '' : '').trim() || '-',
+              x.cust || '-',
+              x.city || '-',
+              String(iGr !== -1 ? r[iGr] ?? '' : '').trim() || '-',
+              dim || '-',
+              Number(x.bal.toFixed(2)),
+              Number(x.fg.toFixed(2)),
+              Number(x.btr.toFixed(2)),
+              x.rem || '-',
+              x.isRel ? 'Released' : 'Unreleased',
+            ];
+          }),
+          exportName: `${g.mode}-full-orders`,
+          statusCol: 10,
+          pageSize: 25,
+        });
+      }
     }
   }
 
-  return lines.join('\n');
+  return { text: lines.join('\n'), tables };
+}
+
+export function buildEbtpModeSummary(headers, dataRows, fullQuery = '') {
+  return buildEbtpModeReport(headers, dataRows, fullQuery).text;
 }
 
 export function findCol(headers, patterns) {

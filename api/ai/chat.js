@@ -10,7 +10,7 @@ import {
   buildBalanceHeatDigest,
   buildOrder360Flow,
   buildFreshnessMeta,
-  buildEbtpModeSummary,
+  buildEbtpModeReport,
   sidingLabel,
   wantsSlabRowPassThrough,
   ZSTK_FG_SET,
@@ -29,7 +29,7 @@ const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
 const THINK_VERBS_KEY = 'ai-chat/_think_verbs.json';
 const MAX_THINK_VERBS = 500;
-const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v12.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v13.json';
 const FRESHNESS_TTL_MS = 5 * 60_000;
 let freshnessCache = { at: 0, map: {} };
 async function fetchSheetFreshness() {
@@ -1408,13 +1408,18 @@ async function buildRakePlanContext(queryTerms, fullQuery = '') {
     loadBlobRows('sheets/ebtp.csv', 'csv').catch(() => null),
   ]);
   const ebtpHdr = ebtpRows && ebtpRows.length >= 2 ? ebtpRows[0].map((h) => String(h ?? '').trim()) : [];
-  const ebtpModeBlock = ebtpRows && ebtpRows.length >= 2 ? buildEbtpModeSummary(ebtpHdr, ebtpRows.slice(1), fullQuery) : '';
+  const ebtpModeRep = ebtpRows && ebtpRows.length >= 2 ? buildEbtpModeReport(ebtpHdr, ebtpRows.slice(1), fullQuery) : { text: '', tables: [] };
+  const ebtpModeBlock = ebtpModeRep.text;
+  const ebtpTables = ebtpModeRep.tables || [];
   if (!modes || !modes.size) {
-    return [
-      '### Rake Planner — Actual Plan (Plan UID Bot)',
-      'No active rake assignments found in the Plan UID Bot sheet.',
-      ...(ebtpModeBlock ? ['', ebtpModeBlock] : []),
-    ].join('\n');
+    return {
+      text: [
+        '### Rake Planner — Actual Plan (Plan UID Bot)',
+        'No active rake assignments found in the Plan UID Bot sheet.',
+        ...(ebtpModeBlock ? ['', ebtpModeBlock] : []),
+      ].join('\n'),
+      tables: ebtpTables,
+    };
   }
 
   const byMode = new Map();
@@ -1483,24 +1488,30 @@ async function buildRakePlanContext(queryTerms, fullQuery = '') {
       const wtLabel = g.mt > 0 ? `BalToDeliver=${g.mt.toFixed(1)} MT | FG_UR=${g.fg.toFixed(1)} MT | BTR=${g.btr.toFixed(1)} MT` : 'n/a';
       return `- **${g.mode}**${sName ? ` (${sName})` : ''}: ${g.uids} UIDs (${g.matched} open in EBTP) | ${wtLabel}${topCust ? ` | Cust: ${topCust}` : ''}${topDest ? ` | Dest: ${topDest}` : ''}${topGr ? ` | Grade: ${topGr}` : ''}`;
     });
-    return [
-      `### Rake Planner — Live Actual Plan (Plan UID Bot × EBTP)`,
-      `Total assigned UIDs: ${modes.size} across ${sorted.length} mode(s)/rake(s) | Matched open in EBTP: ${matchedCount} | Unmatched/closed: ${staleCount}${totalMt > 0 ? ` | Sum(${hdr[iWt] || 'Bal To deliver'}): ${totalMt.toFixed(1)} MT` : ''}`,
-      `IMPORTANT: Use ONLY the siding names shown below (NEVER guess siding names!). If a requested rake is NOT in Plan UID Bot, check the **EBTP MODE / MODE_2** section directly below!`,
-      `Breakdown by Plan UID Bot MODE:\n${lines.join('\n')}`,
-      ...(sorted.length > 25 ? [`...plus ${sorted.length - 25} more mode(s).`] : []),
-      ...(matchedDetails.length ? [`Matching assigned orders (Plan UID Bot):\n${matchedDetails.join('\n')}`] : []),
-      ...(ebtpModeBlock ? ['', ebtpModeBlock] : []),
-    ].join('\n');
+    return {
+      text: [
+        `### Rake Planner — Live Actual Plan (Plan UID Bot × EBTP)`,
+        `Total assigned UIDs: ${modes.size} across ${sorted.length} mode(s)/rake(s) | Matched open in EBTP: ${matchedCount} | Unmatched/closed: ${staleCount}${totalMt > 0 ? ` | Sum(${hdr[iWt] || 'Bal To deliver'}): ${totalMt.toFixed(1)} MT` : ''}`,
+        `IMPORTANT: Use ONLY the siding names shown below (NEVER guess siding names!). If a requested rake is NOT in Plan UID Bot, check the **EBTP MODE / MODE_2** section directly below!`,
+        `Breakdown by Plan UID Bot MODE:\n${lines.join('\n')}`,
+        ...(sorted.length > 25 ? [`...plus ${sorted.length - 25} more mode(s).`] : []),
+        ...(matchedDetails.length ? [`Matching assigned orders (Plan UID Bot):\n${matchedDetails.join('\n')}`] : []),
+        ...(ebtpModeBlock ? ['', ebtpModeBlock] : []),
+      ].join('\n'),
+      tables: ebtpTables,
+    };
   }
 
   for (const [, mode] of modes) ensure(mode).uids++;
   const sorted = [...byMode.values()].sort((a, b) => b.uids - a.uids);
-  return [
-    `### Rake Planner — Live Actual Plan (Plan UID Bot sheet only; EBTP snapshot unavailable)`,
-    `Total assigned UIDs: ${modes.size} across ${sorted.length} mode(s)/rake(s)`,
-    sorted.slice(0, 25).map((g) => `- ${g.mode}: ${g.uids} UIDs`).join('\n'),
-  ].join('\n');
+  return {
+    text: [
+      `### Rake Planner — Live Actual Plan (Plan UID Bot sheet only; EBTP snapshot unavailable)`,
+      `Total assigned UIDs: ${modes.size} across ${sorted.length} mode(s)/rake(s)`,
+      sorted.slice(0, 25).map((g) => `- ${g.mode}: ${g.uids} UIDs`).join('\n'),
+    ].join('\n'),
+    tables: [],
+  };
 }
 
 function extractEntityIds(text) {
@@ -1729,6 +1740,7 @@ async function buildDashboardDataContext(userText, access) {
 
   const sections = [];
   const sources = [];
+  const dataTables = [];
   const tasks = [];
 
   const askWatchlist = /(aging\s*watchlist|oldest\s*(?:items|all|everything|mix)|stale\s*(?:heats?|stock|slabs?)|watchlist|bottleneck)/i.test(q);
@@ -1739,7 +1751,9 @@ async function buildDashboardDataContext(userText, access) {
   if (askRakePlan && canAccessPage(access, 'Rake-Planner.html')) {
     tasks.push((async () => {
       try {
-        sections.unshift(await buildRakePlanContext(terms, q));
+        const rep = await buildRakePlanContext(terms, q);
+        sections.unshift(typeof rep === 'string' ? rep : rep.text);
+        if (rep && Array.isArray(rep.tables) && rep.tables.length) dataTables.push(...rep.tables);
         sources.push('Rake Plan (Live)');
         if (!sources.includes('EBTP / Orderbook')) sources.push('EBTP / Orderbook');
       } catch (e) {
@@ -1905,7 +1919,7 @@ async function loadSegmentSummary(terms) {
     }
   }
 
-  return { text: sections.join('\n\n').slice(0, MAX_DATA_CTX_CHARS), sources };
+  return { text: sections.join('\n\n').slice(0, MAX_DATA_CTX_CHARS), sources, tables: dataTables };
 }
 
 // ── Durable AI Usage Telemetry in Cloudflare D1 (ai-chat/_usage.json) ──
@@ -2085,6 +2099,7 @@ function compactMsg(m) {
     ...(m?.modelLabel ? { modelLabel: String(m.modelLabel).slice(0, 48) } : {}),
     ...(m?.sources && Array.isArray(m.sources) && m.sources.length ? { sources: m.sources.slice(0, 5).map((s) => String(s).slice(0, 32)) } : {}),
     ...(Array.isArray(m?.sourceMeta) && m.sourceMeta.length ? { sourceMeta: m.sourceMeta.slice(0, 6).map((x) => ({ name: String(x?.name || '').slice(0, 32), istTime: String(x?.istTime || '').slice(0, 16), ageHours: Number.isFinite(Number(x?.ageHours)) ? Number(x.ageHours) : null, stale: Boolean(x?.stale) })) } : {}),
+    ...(Array.isArray(m?.dataTables) && m.dataTables.length ? { dataTables: m.dataTables.slice(0, 3).map((t) => ({ title: String(t.title || '').slice(0, 96), subtitle: String(t.subtitle || '').slice(0, 140), columns: (t.columns || []).slice(0, 14), rows: (t.rows || []).slice(0, 300), exportName: String(t.exportName || 'table').slice(0, 48), statusCol: Number.isInteger(t.statusCol) ? t.statusCol : -1, pageSize: Number(t.pageSize) || 25 })) } : {}),
     ...(m?.latencyMs ? { latencyMs: Number(m.latencyMs) || 0 } : {}),
     ...(m?.tokens ? { tokens: Number(m.tokens) || 0 } : {}),
     ...(m?.fallbackUsed ? { fallbackUsed: true } : {}),
@@ -2456,7 +2471,7 @@ export default async function handler(req) {
   // Carry forward previous user question intent on short follow-up corrections — NEVER when an explicit SO/UID/Batch ID is asked!
   const prevUserMsgs = built.savedMsgs.slice(0, -1).filter((m) => m.role === 'user');
   const prevUserText = prevUserMsgs.length ? String(prevUserMsgs[prevUserMsgs.length - 1].content || '').slice(0, 160) : '';
-  const intentQuery = (!entityIds.length && lastUserText.length < 75 && prevUserText) ? `${prevUserText} ${lastUserText}` : lastUserText;
+  const intentQuery = (!entityIds.length && lastUserText.length < 160 && prevUserText) ? `${prevUserText} ${lastUserText}` : lastUserText;
 
   // Hard wall-clock budget guarantees JSON replies well under Vercel Edge (25s) & Amplify (30s) limits.
   const reqStart = Date.now();
@@ -2639,10 +2654,11 @@ export default async function handler(req) {
       ? body.allHistory.slice(-MAX_SAVED_MSGS_PER_THREAD).map(compactMsg)
       : (existing ? existing.messages : []);
     const sourceMeta = buildFreshnessMeta(sourceLabels, blobFreshMap, Date.now());
+    const dataTables = Array.isArray(dataCtx?.tables) ? dataCtx.tables : [];
     const nextMsgs = [
       ...baseMsgs,
       built.savedMsgs[built.savedMsgs.length - 1],
-      compactMsg({ role: 'assistant', content, modelLabel, sources: sourceLabels, sourceMeta, latencyMs, tokens, fallbackUsed: tried.length > 0, ts: Date.now() }),
+      compactMsg({ role: 'assistant', content, modelLabel, sources: sourceLabels, sourceMeta, dataTables, latencyMs, tokens, fallbackUsed: tried.length > 0, ts: Date.now() }),
     ].slice(-MAX_SAVED_MSGS_PER_THREAD);
     const threadObj = {
       id: threadId,
@@ -2670,7 +2686,7 @@ export default async function handler(req) {
     const learnedRule = Array.isArray(cloudRes) ? cloudRes[2] : null;
 
     return reply({
-      reply: content, actions, threadId, threadTitle: threadObj.title, model, modelLabel, sources: sourceLabels, sourceMeta,
+      reply: content, actions, threadId, threadTitle: threadObj.title, model, modelLabel, sources: sourceLabels, sourceMeta, dataTables,
       learned: Boolean(learnedRule), learnedRule: learnedRule || null, memoryUsed: matchedLessons.length,
       autoRotated: tried.length > 0 || requestedModel === AUTO_MODEL_ID, fallbackUsed: tried.length > 0,
       visionUsed: built.hasImages, tried, healthyModels: healthyCount(), totalModels: poolNow.length,
