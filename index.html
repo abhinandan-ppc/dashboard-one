@@ -6607,13 +6607,43 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
   }
   var FRIENDLY_ERR = "I couldn't respond just now — please tap Retry and I'll give it another shot.";
   var THINK_USED_KEY = 'jspl-ai-used-think-v1';
+  var THINK_BANK_KEY = 'jspl-ai-think-bank-v1';
   var usedThinkSet = new Set();
+  var aiThinkBank = [];
   try {
     var savedUsed = JSON.parse(sessionStorage.getItem(THINK_USED_KEY) || '[]');
-    if (Array.isArray(savedUsed)) savedUsed.slice(-240).forEach(function (s) { usedThinkSet.add(String(s)); });
+    if (Array.isArray(savedUsed)) savedUsed.slice(-300).forEach(function (s) { usedThinkSet.add(String(s)); });
+  } catch (e) {}
+  try {
+    var savedBank = JSON.parse(localStorage.getItem(THINK_BANK_KEY) || '[]');
+    if (Array.isArray(savedBank)) aiThinkBank = savedBank.map(function (s) { return String(s || '').trim(); }).filter(Boolean).slice(-500);
   } catch (e) {}
   function normThink(s) {
     return String(s || '').toLowerCase().replace(/[….!?\s]+$/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function saveThinkBank(newVerbs) {
+    if (!Array.isArray(newVerbs) || !newVerbs.length) return 0;
+    var seen = new Set(aiThinkBank.map(normThink));
+    var added = 0;
+    newVerbs.forEach(function (v) {
+      var s = String(v || '').trim();
+      var n = normThink(s);
+      if (!s || !n || seen.has(n)) return;
+      seen.add(n);
+      aiThinkBank.push(s);
+      added++;
+    });
+    if (added > 0) {
+      if (aiThinkBank.length > 500) aiThinkBank = aiThinkBank.slice(-500);
+      try { localStorage.setItem(THINK_BANK_KEY, JSON.stringify(aiThinkBank)); } catch (e) {}
+    }
+    return added;
+  }
+  function hydrateThinkVerbBank() {
+    fetch('/api/ai/chat?thinkVerbs=1', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && Array.isArray(d.verbs)) saveThinkBank(d.verbs); })
+      .catch(function () {});
   }
   function markThinkUsed(s) {
     var n = normThink(s);
@@ -6621,7 +6651,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
     usedThinkSet.add(n);
     try {
       var arr = Array.from(usedThinkSet);
-      if (arr.length > 240) { arr = arr.slice(-240); usedThinkSet = new Set(arr); }
+      if (arr.length > 300) { arr = arr.slice(-300); usedThinkSet = new Set(arr); }
       sessionStorage.setItem(THINK_USED_KEY, JSON.stringify(arr));
     } catch (e) {}
   }
@@ -6631,31 +6661,19 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
   var thinkStartedAt = 0;
   var thinkElapsed = '0.0s';
   var thinkAbort = null;
-  var thinkWord = 'Percolating…';
+  var thinkWord = 'Thinking…';
 
-  function synthesizeUniquePhrase() {
-    var verbs = [
-      'Percolating…', 'Ruminating…', 'Cogitating…', 'Simmering…', 'Marinating…',
-      'Noodling…', 'Tinkering…', 'Combobulating…', 'Pondering…', 'Contemplating…',
-      'Deliberating…', 'Sifting…', 'Distilling…', 'Synthesizing…', 'Crystallizing…',
-      'Unspooling…', 'Untangling…', 'Unraveling…', 'Sprouting…', 'Forging…',
-      'Brewing…', 'Weaving…', 'Sketching…', 'Drafting…', 'Sculpting…',
-      'Polishing…', 'Calibrating…', 'Harmonizing…', 'Illuminating…', 'Deciphering…',
-      'Spelunking…', 'Foraging…', 'Rummaging…', 'Wrangling…', 'Orchestrating…',
-      'Musing…', 'Stewing…', 'Fermenting…', 'Whirring…', 'Humming…',
-      'Sparking…', 'Ideating…', 'Brainstorming…', 'Conjuring…', 'Kneading…',
-      'Winnowing…', 'Inspecting…', 'Evaluating…', 'Cross-checking…', 'Assembling…',
-      'Composing…', 'Refining…', 'Sharpening…', 'Balancing…', 'Navigating…',
-      'Computing…', 'Puzzling…', 'Mapping…', 'Connecting…', 'Plotting…',
-    ];
-    var unused = verbs.filter(function (s) { return !usedThinkSet.has(normThink(s)); });
-    if (unused.length) {
-      return unused[Math.floor(Math.random() * unused.length)];
-    }
-    return verbs[Math.floor(Math.random() * verbs.length)];
+  function pickFromStoredAiBank() {
+    if (!aiThinkBank.length) return 'Thinking…';
+    var unused = aiThinkBank.filter(function (s) { return !usedThinkSet.has(normThink(s)); });
+    if (unused.length) return unused[Math.floor(Math.random() * unused.length)];
+    // Every AI-stored verb has been shown — clear cycle tracking so we reshuffle the AI-built bank
+    usedThinkSet.clear();
+    try { sessionStorage.removeItem(THINK_USED_KEY); } catch (e) {}
+    return aiThinkBank[Math.floor(Math.random() * aiThinkBank.length)];
   }
 
-  function nextUniqueThinkPhrase(promptText) {
+  function nextUniqueThinkPhrase() {
     while (thinkQueue.length) {
       var cand = thinkQueue.shift();
       if (cand && !usedThinkSet.has(normThink(cand))) {
@@ -6663,9 +6681,9 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
         return cand;
       }
     }
-    var fresh = synthesizeUniquePhrase(promptText);
-    markThinkUsed(fresh);
-    return fresh;
+    var fromBank = pickFromStoredAiBank();
+    if (fromBank && fromBank !== 'Thinking…') markThinkUsed(fromBank);
+    return fromBank;
   }
 
   function swapThinkWordEl(nextText) {
@@ -6701,7 +6719,10 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
       }),
     }).then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
-        if (!busy || !d || !Array.isArray(d.phrases) || !d.phrases.length) return;
+        if (!d || !Array.isArray(d.phrases) || !d.phrases.length) return;
+        // Persist EVERY AI-invented verb in localStorage so it is stored and reused later!
+        saveThinkBank(d.phrases);
+        if (!busy) return;
         var added = 0;
         d.phrases.forEach(function (ph) {
           var s = String(ph || '').trim();
@@ -6711,9 +6732,9 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
           thinkQueue.push(s);
           added++;
         });
-        // As soon as the first real AI phrase lands, smoothly transition to it!
-        if (added && Date.now() - thinkStartedAt < 2200) {
-          thinkWord = nextUniqueThinkPhrase(promptText);
+        // As soon as the first fresh AI verb lands (or if we were showing bootstrap "Thinking…"), swap to it!
+        if (added && (thinkWord === 'Thinking…' || Date.now() - thinkStartedAt < 2200)) {
+          thinkWord = nextUniqueThinkPhrase();
           swapThinkWordEl(thinkWord);
         }
       }).catch(function () { /* silent non-fatal */ });
@@ -6744,7 +6765,6 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
   function stopThinking() {
     if (thinkTimer) { clearInterval(thinkTimer); thinkTimer = null; }
     if (thinkClockTimer) { clearInterval(thinkClockTimer); thinkClockTimer = null; }
-    if (thinkAbort) { try { thinkAbort.abort(); } catch (e) {} thinkAbort = null; }
   }
 
   function genId() {
@@ -8096,6 +8116,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
         statusDot.className = 'ai-dot ok';
         menuStatus.textContent = isAdminUser ? ((d.healthyModels || 8) + '/' + (d.totalModels || 8) + ' free models ready') : 'Ready to help';
         loadCloudHistory();
+        hydrateThinkVerbBank();
       } else { statusDot.className = 'ai-dot warn'; menuStatus.textContent = isAdminUser ? 'Waiting for NVIDIA_API_KEY' : 'Temporarily unavailable'; }
     } catch (e) { statusDot.className = 'ai-dot warn'; menuStatus.textContent = 'Status unavailable'; }
   }
