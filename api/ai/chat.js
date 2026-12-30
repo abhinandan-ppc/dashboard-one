@@ -16,6 +16,8 @@ const PLAN_UID_TAB = 'Sheet1';
 const SHEETS_RO = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
+const THINK_VERBS_KEY = 'ai-chat/_think_verbs.json';
+const MAX_THINK_VERBS = 500;
 const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v7.json';
 const SHEET_CACHE_TTL_MS = 10 * 60_000; // 10 min persistent D1 digest cache for instant cold starts
 const MAX_LESSONS = 60;
@@ -574,21 +576,66 @@ function checkThinkRate(email) {
   return true;
 }
 
+let thinkVerbCache = null; // { at, verbs: string[] }
+async function loadThinkVerbBank(force = false) {
+  if (!force && thinkVerbCache && Date.now() - thinkVerbCache.at < 120_000) return thinkVerbCache.verbs;
+  try {
+    const res = await get(THINK_VERBS_KEY, { fresh: false });
+    if (!res) { thinkVerbCache = { at: Date.now(), verbs: [] }; return []; }
+    const j = JSON.parse(await new Response(res.body).text());
+    const verbs = Array.isArray(j?.verbs)
+      ? j.verbs.map((s) => String(s || '').trim()).filter((s) => /^[A-Za-z][A-Za-z-]{2,26}ing…$/.test(s)).slice(-MAX_THINK_VERBS)
+      : [];
+    thinkVerbCache = { at: Date.now(), verbs };
+    return verbs;
+  } catch {
+    return thinkVerbCache ? thinkVerbCache.verbs : [];
+  }
+}
+
+async function appendThinkVerbBank(newVerbs) {
+  const incoming = (Array.isArray(newVerbs) ? newVerbs : []).map((s) => String(s || '').trim()).filter((s) => /^[A-Za-z][A-Za-z-]{2,26}ing…$/.test(s));
+  if (!incoming.length) return (await loadThinkVerbBank(false)).length;
+  try {
+    const existing = await loadThinkVerbBank(true);
+    const seen = new Set(existing.map((v) => v.toLowerCase().replace(/…$/, '')));
+    let added = 0;
+    for (const v of incoming) {
+      const k = v.toLowerCase().replace(/…$/, '');
+      if (seen.has(k)) continue;
+      seen.add(k);
+      existing.push(v);
+      added++;
+    }
+    const capped = existing.slice(-MAX_THINK_VERBS);
+    thinkVerbCache = { at: Date.now(), verbs: capped };
+    if (added > 0) {
+      await put(THINK_VERBS_KEY, JSON.stringify({ v: 1, updatedAt: new Date().toISOString(), verbs: capped }), { contentType: 'application/json' });
+    }
+    return capped.length;
+  } catch {
+    return thinkVerbCache ? thinkVerbCache.verbs.length : 0;
+  }
+}
+
 async function generateThinkPhrases({ prompt, pageTitle, exclude, count }) {
   const n = Math.min(10, Math.max(4, Number(count) || 8));
-  const exclList = (Array.isArray(exclude) ? exclude : []).map((s) => String(s || '').trim()).filter(Boolean).slice(-60);
+  const storedBank = await withTimeout(loadThinkVerbBank(false), 900, []);
+  const clientExcl = (Array.isArray(exclude) ? exclude : []).map((s) => String(s || '').trim()).filter(Boolean).slice(-60);
+  const sampleStored = storedBank.slice().sort(() => Math.random() - 0.5).slice(0, 40);
+  const exclList = [...new Set([...clientExcl, ...sampleStored])].slice(0, 80);
   const exclNorm = new Set(exclList.map((s) => s.toLowerCase().replace(/[….!?\s]+$/g, '').trim()));
-  const page = String(pageTitle || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const seedHint = Math.random().toString(36).slice(2, 6);
 
   const sys = [
-    'Write short, playful, inventive single-word "-ing" verbs shown while thinking — exactly like Claude.',
-    `Return ONLY ${n} completely different lines, one per line — no numbering, no bullets, no quotes, no intro.`,
-    'Each line MUST be a single creative verb ending in "ing…" (e.g. "Percolating…", "Ruminating…", "Combobulating…", "Noodling…", "Marinating…", "Cogitating…", "Tinkering…", "Simmering…", "Unspooling…", "Spelunking…").',
-    'Never echo words from the user prompt. Surprise with varied, lively English or whimsical verbs.',
-    exclList.length ? `Strictly DO NOT repeat or closely match any of: ${exclList.slice(-40).join(' | ')}` : '',
+    'Invent playful, creative, unexpected single-word "-ing" verbs shown while thinking — in the spirit of Claude.',
+    `Return ONLY ${n} brand-new, completely different lines, one per line — no numbering, no bullets, no quotes, no intro.`,
+    'Each line MUST be ONE single creative verb (hyphenated allowed) ending in "ing…" — invent fresh everyday, culinary, mechanical, literary, whimsical, or steel-craft verbs rather than clichés.',
+    'Do NOT echo words from any user prompt.',
+    exclList.length ? `Strictly DO NOT repeat or closely match any of: ${exclList.slice(0, 50).join(' | ')}` : '',
   ].filter(Boolean).join('\n');
 
-  const userMsg = `Generate ${n} fresh, random single-word "-ing…" thinking verbs.`;
+  const userMsg = `Invent ${n} completely new single-word "-ing…" verbs (seed ${seedHint}).`;
   const pool = activePool();
   const preferredOrder = ['groq::openai/gpt-oss-20b', 'gemini::gemini-3.1-flash-lite', 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'nvidia/nemotron-3.5-lightning-30b-a3b'];
   const candidates = [];
@@ -600,7 +647,9 @@ async function generateThinkPhrases({ prompt, pageTitle, exclude, count }) {
     if (candidates.length >= 2) break;
     if (!candidates.some((c) => c.id === e.id)) candidates.push(e);
   }
-  if (!candidates.length) return [];
+  if (!candidates.length) {
+    return { phrases: storedBank.slice().sort(() => Math.random() - 0.5).slice(0, n), bankCount: storedBank.length };
+  }
 
   const attempts = candidates.slice(0, 2).map(async (entry) => {
     const pCfg = getProviderConfig(entry.provider);
@@ -610,7 +659,7 @@ async function generateThinkPhrases({ prompt, pageTitle, exclude, count }) {
     try {
       const reqBody = buildProviderReqBody(entry, {
         messages: [{ role: 'system', content: sys }, { role: 'user', content: userMsg }],
-        temperature: 0.98,
+        temperature: 1.0,
         top_p: 0.95,
         max_tokens: 180,
         hasImages: false,
@@ -628,12 +677,10 @@ async function generateThinkPhrases({ prompt, pageTitle, exclude, count }) {
       const seen = new Set(exclNorm);
       for (const line of raw.split(/\r?\n/)) {
         let s = line.replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '').replace(/^["'`]+|["'`]+$/g, '').trim();
-        if (!s || s.length < 5 || s.length > 34) continue;
-        const words = s.split(/\s+/);
-        if (words.length < 1 || words.length > 2) continue;
-        s = s.replace(/[.…]+$/, '');
-        if (!/ing$/i.test(s)) continue;
-        s = s.charAt(0).toUpperCase() + s.slice(1) + '…';
+        if (!s || s.length < 5 || s.length > 30) continue;
+        s = s.replace(/[.…]+$/, '').trim();
+        if (!/^[A-Za-z][A-Za-z-]{2,26}ing$/i.test(s)) continue;
+        s = s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() + '…';
         const norm = s.toLowerCase().replace(/[….!?\s]+$/g, '').trim();
         if (seen.has(norm)) continue;
         seen.add(norm);
@@ -648,9 +695,13 @@ async function generateThinkPhrases({ prompt, pageTitle, exclude, count }) {
   });
 
   try {
-    return await Promise.any(attempts);
+    const fresh = await Promise.any(attempts);
+    const bankCount = await withTimeout(appendThinkVerbBank(fresh), 1_200, storedBank.length + fresh.length);
+    return { phrases: fresh, bankCount };
   } catch {
-    return [];
+    const unusedStored = storedBank.filter((v) => !exclNorm.has(v.toLowerCase().replace(/…$/, '')));
+    const fallback = (unusedStored.length ? unusedStored : storedBank).slice().sort(() => Math.random() - 0.5).slice(0, n);
+    return { phrases: fallback, bankCount: storedBank.length };
   }
 }
 
@@ -2057,6 +2108,10 @@ export default async function handler(req) {
       const store = await readCloudStore(session.email);
       return reply({ ...store, storage: 'cloudflare-d1' });
     }
+    if (url.searchParams.get('thinkVerbs') === '1') {
+      const verbs = await loadThinkVerbBank(false);
+      return reply({ verbs, count: verbs.length, storage: 'cloudflare-d1' });
+    }
     let isAdmin = false;
     let userName = String(session.name || '').trim();
     try {
@@ -2218,16 +2273,16 @@ export default async function handler(req) {
     return reply({ checkedAt: new Date().toISOString(), providers, keyValid: !authFail && working > 0, authError: authFail, badProviders, total: results.length, working, results }, 200);
   }
 
-  // Lightweight AI-generated, non-repeating thinking phrases (separate quota, never pollutes history/usage)
+  // Lightweight AI-generated, non-repeating thinking verbs stored permanently in Cloudflare D1 (never hardcoded)
   if (body?.mode === 'think_phrases') {
-    if (!checkThinkRate(session.email)) return reply({ phrases: [] }, 200);
-    const phrases = await generateThinkPhrases({
+    if (!checkThinkRate(session.email)) return reply({ phrases: [], bankCount: 0 }, 200);
+    const result = await generateThinkPhrases({
       prompt: body.prompt,
       pageTitle: body.pageTitle,
       exclude: body.exclude,
       count: body.count,
     });
-    return reply({ phrases }, 200);
+    return reply({ phrases: result.phrases || [], bankCount: result.bankCount || 0 }, 200);
   }
 
   const rate = checkRateLimit(session.email);
