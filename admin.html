@@ -638,7 +638,8 @@ a { color: var(--primary); }
           <div class="sub">Auto-captured whenever users correct the AI in chat — applied across future answers.</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <input type="text" id="aiNewLessonInput" placeholder="Teach a rule, e.g. Plate stock always means ZSTK" style="padding:6px 12px;border-radius:999px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font-size:12px;min-width:260px">
+          <input type="search" id="aiLessonSearchInput" placeholder="Search rules or keywords…" style="padding:6px 12px;border-radius:999px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font-size:12px;min-width:190px">
+          <input type="text" id="aiNewLessonInput" placeholder="Teach a rule, e.g. Plate stock always means ZSTK" style="padding:6px 12px;border-radius:999px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font-size:12px;min-width:240px">
           <button type="button" class="btn" id="aiAddLessonBtn">+ Teach Rule</button>
         </div>
       </div>
@@ -1896,9 +1897,17 @@ refresh();
     renderEnvChecks();
 
     var sheets = (st.kv && st.kv.items) || [];
+    var nowMs = Date.now();
     document.getElementById('toolsSheets').innerHTML = sheets.length
-      ? '<table class="kv-table"><thead><tr><th>Snapshot Key</th><th>Size</th><th>Last Synced</th></tr></thead><tbody>' +
-        sheets.map(function (s) { return '<tr><td>' + escS(s.key) + '</td><td>' + fmtBytes(s.size) + '</td><td>' + escS(fmtAge(s.updatedAt)) + '</td></tr>'; }).join('') + '</tbody></table>'
+      ? '<table class="kv-table"><thead><tr><th>Snapshot Key</th><th>Size</th><th>Last Synced (IST)</th><th>Age</th><th>Health</th></tr></thead><tbody>' +
+        sheets.map(function (s) {
+          var ts = s.updatedAt ? new Date(s.updatedAt).getTime() : 0;
+          var hrs = ts ? Math.max(0, (nowMs - ts) / 3600000) : null;
+          var ist = ts ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short' }).format(new Date(ts)) : '—';
+          var stLbl = hrs == null ? 'UNKNOWN' : (hrs < 6 ? 'FRESH' : (hrs < 12 ? 'AGING' : 'STALE'));
+          var stCls = hrs == null ? '' : (hrs < 6 ? 'up' : (hrs >= 12 ? 'down' : ''));
+          return '<tr><td><code>' + escS(s.key) + '</code></td><td>' + fmtBytes(s.size) + '</td><td>' + escS(ist) + '</td><td style="color:var(--tm)">' + escS(fmtAge(s.updatedAt)) + '</td><td><span class="ep-code ' + stCls + '">' + stLbl + '</span></td></tr>';
+        }).join('') + '</tbody></table>'
       : '<div class="sub">No KV sheet snapshots found.</div>';
 
     var rawEl = document.getElementById('toolsRawJson');
@@ -2338,19 +2347,62 @@ refresh();
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     a.download = filename; document.body.appendChild(a); a.click(); a.remove();
   }
+  var editingLessonId = null;
   function renderAiLessons() {
     var el = document.getElementById('aiLessonsTable');
     if (!el || !lastAiUsage) return;
-    var list = lastAiUsage.lessons || [];
-    if (!list.length) { el.innerHTML = '<div class="sub">No learned corrections yet. Correct the AI in chat or teach a rule above.</div>'; return; }
-    el.innerHTML = '<table class="kv-table"><thead><tr><th>Learned Rule</th><th>Scope</th><th>Taught By</th><th>Updated</th><th></th></tr></thead><tbody>' +
+    var q = ((document.getElementById('aiLessonSearchInput') || {}).value || '').trim().toLowerCase();
+    var all = lastAiUsage.lessons || [];
+    var list = q ? all.filter(function (l) {
+      var hay = [l.rule, l.scope, l.taughtBy, (l.keywords || []).join(' ')].join(' ').toLowerCase();
+      return hay.indexOf(q) !== -1;
+    }) : all;
+    if (!all.length) { el.innerHTML = '<div class="sub">No learned corrections yet. Correct the AI in chat or teach a rule above.</div>'; return; }
+    if (!list.length) { el.innerHTML = '<div class="sub">No rules match "' + escS(q) + '".</div>'; return; }
+    el.innerHTML = '<table class="kv-table"><thead><tr><th>Learned Rule (' + list.length + '/' + all.length + ')</th><th>Scope</th><th>Taught By</th><th>Updated</th><th></th></tr></thead><tbody>' +
       list.map(function (l) {
+        if (editingLessonId === l.id) {
+          return '<tr><td colspan="2"><textarea data-edit-text="' + escS(l.id) + '" rows="2" style="width:100%;box-sizing:border-box;padding:6px 8px;border-radius:8px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font-size:12px">' + escS(l.rule) + '</textarea>' +
+            '<input type="text" data-edit-scope="' + escS(l.id) + '" value="' + escS(l.scope || 'global') + '" placeholder="Scope (global or page)" style="margin-top:4px;padding:4px 8px;border-radius:8px;border:1px solid var(--br);background:var(--input-bg);color:var(--tx);font-size:11px;width:140px"></td>' +
+            '<td>' + escS(l.taughtBy || '—') + '</td>' +
+            '<td style="color:var(--tm);white-space:nowrap">' + escS(fmtAge(l.updatedAt || l.createdAt)) + '</td>' +
+            '<td style="white-space:nowrap"><button type="button" class="btn primary" data-save-lesson="' + escS(l.id) + '" style="padding:4px 10px;font-size:11px">Save</button> <button type="button" class="btn" data-cancel-lesson style="padding:4px 8px;font-size:11px">Cancel</button></td></tr>';
+        }
         return '<tr><td><b>' + escS(l.rule) + '</b><div style="color:var(--tm);font-size:10.5px">' + escS((l.keywords || []).slice(0, 6).join(', ')) + '</div></td>' +
           '<td><span class="ep-code">' + escS(l.scope || 'global') + '</span></td>' +
           '<td>' + escS(l.taughtBy || '—') + '</td>' +
           '<td style="color:var(--tm);white-space:nowrap">' + escS(fmtAge(l.updatedAt || l.createdAt)) + '</td>' +
-          '<td><button type="button" class="btn btn-danger" data-del-lesson="' + escS(l.id) + '" style="padding:4px 10px;font-size:11px">Delete</button></td></tr>';
+          '<td style="white-space:nowrap"><button type="button" class="btn" data-edit-lesson="' + escS(l.id) + '" style="padding:4px 9px;font-size:11px">Edit</button> <button type="button" class="btn btn-danger" data-del-lesson="' + escS(l.id) + '" style="padding:4px 9px;font-size:11px">Delete</button></td></tr>';
       }).join('') + '</tbody></table>';
+    el.querySelectorAll('[data-edit-lesson]').forEach(function (b) {
+      b.addEventListener('click', function () { editingLessonId = this.getAttribute('data-edit-lesson'); renderAiLessons(); });
+    });
+    el.querySelectorAll('[data-cancel-lesson]').forEach(function (b) {
+      b.addEventListener('click', function () { editingLessonId = null; renderAiLessons(); });
+    });
+    el.querySelectorAll('[data-save-lesson]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var id = this.getAttribute('data-save-lesson');
+        var msg = document.getElementById('aiLessonsMsg');
+        var tx = el.querySelector('[data-edit-text="' + id + '"]');
+        var sc = el.querySelector('[data-edit-scope="' + id + '"]');
+        var rule = tx ? tx.value.trim() : '';
+        var scope = sc ? sc.value.trim() || 'global' : 'global';
+        if (rule.length < 8) { msg.textContent = 'Rule must be at least 8 characters.'; return; }
+        msg.textContent = 'Saving edited rule to Cloudflare D1…';
+        try {
+          var r = await fetch('/api/ai/chat', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ editLesson: { id: id, rule: rule, scope: scope } }),
+          });
+          var j = await r.json();
+          if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+          editingLessonId = null;
+          msg.textContent = 'Rule updated in Cloudflare D1!';
+          loadStats(true);
+        } catch (e) { msg.textContent = 'Update failed: ' + e.message; }
+      });
+    });
     el.querySelectorAll('[data-del-lesson]').forEach(function (b) {
       b.addEventListener('click', async function () {
         var id = this.getAttribute('data-del-lesson');
@@ -2364,6 +2416,8 @@ refresh();
       });
     });
   }
+  var lessonSearchEl = document.getElementById('aiLessonSearchInput');
+  if (lessonSearchEl) lessonSearchEl.addEventListener('input', renderAiLessons);
   document.getElementById('aiAddLessonBtn').addEventListener('click', async function () {
     var inp = document.getElementById('aiNewLessonInput');
     var msg = document.getElementById('aiLessonsMsg');
