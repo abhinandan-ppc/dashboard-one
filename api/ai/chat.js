@@ -19,7 +19,7 @@ const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
 const THINK_VERBS_KEY = 'ai-chat/_think_verbs.json';
 const MAX_THINK_VERBS = 500;
-const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v9.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v10.json';
 const SHEET_CACHE_TTL_MS = 10 * 60_000; // 10 min persistent D1 digest cache for instant cold starts
 const MAX_LESSONS = 60;
 const MEMORY_TTL_MS = 60_000;
@@ -497,8 +497,8 @@ const SYSTEM_PROMPT = [
   '- Reference guide note: View names from the JARVIS Angul Plate Mill Data Guide (`ZSD_OTS_OPEN_100D`, `FACT_INVENTORY_View`, `BILL_DOC_MASTER_View`, `FACT_QUALITY_MATERIAL_MOVEMENT_View`, `SAP live API`, `Instavans`) describe **column meanings & business rules only**. You do NOT have direct live access to SAP, the JSPL datalake SQL views, or Instavans. Only cite figures present in your synced sheets, open dashboard, or live internet context.',
   '## Data Priority (Raw Synced Sheets FIRST)',
   '- Always trust **Raw Synced Data Sheets** (ZSTK Plate Stock, EBTP/Orderbook, Slab Stock, Balance Heat, Plan UID Bot × EBTP, Segment Map, Truck DB) as your primary source of truth over any open-page DOM snapshot.',
-  '- **AUTHORITATIVE STOCK SOURCE RULE (NEVER MIX)**: Always pick **Slab Stock** from **`sheets/slab-stock.json` ONLY** (NEVER from EBTP!). Always pick **Plate Stock** from **`sheets/zstk.json` ONLY** as **3 KPI cards**: `FG (FG/ZFST/NCOS)`, `WIP & Other`, and `DECT (Defective)`.',
-  '- **BALANCE HEAT RULE (PIVOT spec)**: Count ONLY `OPEN` rows in `casting status`, grouped by `(Thickness, Width, Grade Casting)`, **`No of Heats = ROUND(SUM(Balance qty)/230, 0)`**, and show the **oldest open heat groups first** (by `Casting Plan Rel Date` / `Created On`).',
+  '- **AUTHORITATIVE STOCK SOURCE RULE (NEVER MIX)**: Always pick **Slab Stock** from **`sheets/slab-stock.json` ONLY** (NEVER from EBTP!). In Slab Stock, **`PRI1` = slabs in Plate Mill (PM)** and **`SRLA` = slabs in SMS** (include both in total Slab Stock). Always pick **Plate Stock** from **`sheets/zstk.json` ONLY** as **3 KPI cards**: `FG (FG/ZFST/NCOS)`, `WIP & Other`, and `DECT (Defective)`; in ZSTK Plate Stock, **`PRI1` = MotherPlate form**.',
+  '- **BALANCE HEAT RULE (PIVOT spec, SAP tab only — ignore MES)**: Count ONLY `OPEN` rows in `casting status`, grouped by `(Thickness, Width, Grade Casting)`, **`No of Heats = ROUND(SUM(Balance qty)/230, 0)`**, and show the **oldest open heat groups first** sorted by **`Created On` (col 74)**.',
   '- NEVER invent plant figures, dates, or excuses about missing columns. `BTC`, `BTP`, `ISSUED`, `READY`, and `NO PLAN` ARE all tracked per order row in EBTP (`sheets/ebtp.csv`).',
   '- For EBTP Released vs Unreleased counts, ALWAYS use the exact `Remarks` row counts (distinguishing `all rows` vs `rows with BTR > 0`) — NEVER substitute `FI Rel Sta` counts for `Remarks` counts.',
   '- When an `[EXACT ENTITY LOOKUP]` block is present (for an SO, UID, plate, batch, or heat), answer directly from it across ALL listed sheets (EBTP, ZSTK, Slab Stock, Balance Heat, Plan UID Bot).',
@@ -1113,8 +1113,11 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
       const mk = siRem !== -1 ? (String(row[siRem] ?? '').trim() || '(blank)') : '';
       if (mk) { const g = byRem.get(mk) || { n: 0, w: 0 }; g.n++; g.w += w; byRem.set(mk, g); }
     }
+    const SLAB_SLOC_TAG = { PRI1: 'Plate Mill', SRLA: 'SMS', HLDS: 'Holding', RWIS: 'Reworking', NPLN: 'No Plan' };
+    const fmtLoc = (m, lim = 8) => [...m.entries()].sort((a, b) => b[1].w - a[1].w).slice(0, lim).map(([k, g]) => `${k}${SLAB_SLOC_TAG[k] ? ` (${SLAB_SLOC_TAG[k]})` : ''}: ${g.w.toFixed(1)} MT (${g.n})`).join(' | ');
     const fmt = (m, lim = 6) => [...m.entries()].sort((a, b) => b[1].w - a[1].w).slice(0, lim).map(([k, g]) => `${k}: ${g.w.toFixed(1)} MT (${g.n})`).join(' | ');
-    return `### Slab Stock (\`sheets/slab-stock.json\` — AUTHORITATIVE SLAB STOCK, ${rawData.length} rows)\n- **Total Slab Stock**: **${totMt.toFixed(2)} MT** (${rawData.length} rows)\n- **By SLocation**: ${fmt(byLoc, 8)}\n- **By Rollable Status**: ${fmt(byRoll, 5)}\n- **Top Final Remarks**: ${fmt(byRem, 6)}`;
+    const pmMt = byLoc.get('PRI1')?.w || 0, smsMt = byLoc.get('SRLA')?.w || 0;
+    return `### Slab Stock (\`sheets/slab-stock.json\` — AUTHORITATIVE SLAB STOCK, ${rawData.length} rows; PRI1=Plate Mill, SRLA=SMS)\n- **Total Slab Stock**: **${totMt.toFixed(2)} MT** (${rawData.length} rows) | **PRI1 (Plate Mill)**: ${pmMt.toFixed(1)} MT | **SRLA (SMS)**: ${smsMt.toFixed(1)} MT\n- **By SLocation**: ${fmtLoc(byLoc, 8)}\n- **By Rollable Status**: ${fmt(byRoll, 5)}\n- **Top Final Remarks**: ${fmt(byRem, 6)}`;
   }
 
   // Exact OPEN-only Balance Heat (SMS) summary matching native PIVOT tab:
@@ -1165,13 +1168,13 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
         if (cd && (!g.minCr || cd < g.minCr)) g.minCr = cd;
         groups.set(key, g);
       }
-      const list = [...groups.values()].map((g) => ({ ...g, heats: Math.round(g.qty / 230), sortDt: g.minRel || g.minCr || 9e15 }));
+      const list = [...groups.values()].map((g) => ({ ...g, heats: Math.round(g.qty / 230), sortDt: g.minCr || g.minRel || 9e15 }));
       const totalHeats = list.reduce((a, x) => a + x.heats, 0);
       const oldest = list.slice().sort((a, b) => a.sortDt - b.sortDt).slice(0, 8);
       return [
-        `### ${label} (EXACT ${rawData.length} total rows — OPEN ONLY, grouped like PIVOT tab: Thickness × Width × Grade Casting, No of Heats = ROUND(Balance qty/230, 0))`,
+        `### ${label} (SAP tab ONLY — ignore MES; EXACT ${rawData.length} rows — OPEN ONLY, grouped like PIVOT tab: Thickness × Width × Grade Casting, No of Heats = ROUND(Balance qty/230, 0))`,
         `- **OPEN rows**: ${openN} across ${list.length} heat groups | **Balance for cast**: ${slabs.toFixed(0)} slabs | **Balance qty**: ${slabMt.toFixed(2)} MT (**${totalHeats} heats** rounded per group / ${Math.round(slabMt / 230)} overall) | **Bal Plate QTY**: ${pltMt.toFixed(2)} MT`,
-        `- **Oldest Open Heat Groups (by Casting Plan Rel Date / Created On)**:\n` + oldest.map((x, i) => `  ${i + 1}. ${x.th}×${x.wd} ${x.gr}: ${x.qty.toFixed(1)} MT (**${x.heats} heat${x.heats === 1 ? '' : 's'}**) | RelDt=${isoOf(x.minRel)} | Created=${isoOf(x.minCr)}`).join('\n'),
+        `- **Oldest Open Heat Groups (sorted by Created On col 74)**:\n` + oldest.map((x, i) => `  ${i + 1}. ${x.th}×${x.wd} ${x.gr}: ${x.qty.toFixed(1)} MT (**${x.heats} heat${x.heats === 1 ? '' : 's'}**) | Created=${isoOf(x.minCr)} | RelDt=${isoOf(x.minRel)}`).join('\n'),
       ].join('\n');
     }
   }

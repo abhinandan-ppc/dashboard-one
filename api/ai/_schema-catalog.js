@@ -117,7 +117,7 @@ export const RAW_SHEETS = [
     ],
     notes: [
       'USER-CONFIRMED ZSTK RULES: Use **`Total Qty`** (col 9, trimmed) by default. **ONLY for Plate Tagging / Free Stock**, use **`Unrestr.`** (col 8). Prefer **`SO-V_*`** columns (ordered specs/grade/supply condition) over **`BATCH-V_*`** when both exist!',
-      'CRITICAL LOCATION RULE: **`FG`, `ZFST`, `NCOS` = Finished Goods (FG)**. Report **`DECT` separately as Defective / DECT** (NOT lumped into FG or WIP!). **`TEST`** = Testing Location, **`TRAL`** = Trial & HTC Reprocessing Location, **`TEM1`** = Tempering Location, **`REAP`** = Reapplication Location, **`PRI1`** = Prime Location (Mother Plate). Other WIP: `WIP`, `HOLD`, `TPIP`, `RWIP`, `HWIP`, `WIPH`, `TEMP`.',
+      'CRITICAL LOCATION RULE: **`FG`, `ZFST`, `NCOS` = Finished Goods (FG)**. Report **`DECT` separately as Defective / DECT** (NOT lumped into FG or WIP!). **`TEST`** = Testing Location, **`TRAL`** = Trial & HTC Reprocessing Location, **`TEM1`** = Tempering Location, **`REAP`** = Reapplication Location, **`PRI1`** (in Plate Stock / ZSTK) = **MotherPlate form** (distinguish from `PRI1` in Slab Stock, which means slabs in Plate Mill!). Other WIP: `WIP`, `HOLD`, `TPIP`, `RWIP`, `HWIP`, `WIPH`, `TEMP`.',
       'No live order on a batch = **Ready Stock for Sale (RSS)**. `MATERIAL_NO` prefix `PA_` = plate, `SA_` = slab. `BATCH_LAYER` loads top plates first in PM Yard 3D.',
       'Live KV `sheets/zstk.json` quirk: header row is **INDEX 1** (row 0 is empty). Trim spaces on `   Unrestr.` and `  Total Qty`.',
       'CRITICAL JOIN RULE: `sheets/zstk.json` has NO `Customer` column! To search/filter plates by customer name (e.g., Suzlon Energy, GRI Towers, Sany), ALWAYS join `ZSTK.SO No` + `SO Item` (= `UID`, fallback `SO No`) to `EBTP` (`sheets/ebtp.csv`) `Sold To Party Name`.',
@@ -234,7 +234,7 @@ export const RAW_SHEETS = [
     ],
     notes: [
       'Key rule: **`EXECUTABLE` in `ROLLABLE STATUS` slabs start the rolling queue**. Ignore col 44 `MODE` (100% `#ERROR! ()` broken formula).',
-      'USER-CONFIRMED `Slocation` codes: **`PRI1`** = Prime Location (Mother Plate / PM slab bay), **`SRLA`** = Cleared Slabs or Hot Charging Slabs, **`HLDS`** = Slab Holding, **`RWIS`** = Slab Reworking, **`NPLN`** = No Plan Slab.',
+      'USER-CONFIRMED `Slocation` codes (Slab Stock): **`PRI1`** = **Slabs in Plate Mill (PM)**, **`SRLA`** = **Slabs in SMS** (both included in total Slab Stock!), **`HLDS`** = Slab Holding, **`RWIS`** = Slab Reworking, **`NPLN`** = No Plan Slab. *(Note: in ZSTK Plate Stock, `PRI1` instead means MotherPlate form.)*',
       'AUTHORITATIVE REMARK & NO-PLAN COLS: **`FINAL REMARKS`** (col 20) ALWAYS wins over `REMARKS COMPILATION` / `PM REMARKS` / `SMS REMARKS` / `PLANNING FILE REMARKS`. Ignore **`RES QTY PEND`** (Residual Quantity Pending). Use **`NO PLAN FINAL`** (col 31, 92% filled) over `NO PLAN STATUS`. `QC CLEARANCE SLABS` (26) & `SPECIAL CASE` (34) just add context (do NOT override `FINAL REMARKS`).',
       '`Grade Type` (col 35): **`REPEATER`** = Repeated but Special Grades, **`RUNNER`** = Regular Grades, **`STRANGER`** = New & Special Grades.',
       '`HEAT TYPE` (col 37): **`MANDATORY`** = Mandatory Pile Cooling; **`NON MANDATORY`** = charged directly. **`MUL/NON MUL`** (col 41): **`MULPIC GRADE`** = TMCP supply condition grades; **`NON MULPIC`** = non-TMCP supply conditions.',
@@ -267,7 +267,7 @@ export const RAW_SHEETS = [
       'Transfer to PM','Transfer Bal to PM','OTIF Date','OTIF Lead Time','OTIF Status','Casting Grade','Grade Casting',
     ],
     notes: [
-      'CRITICAL RULE: **Only `OPEN` lines in `casting status` count** (NOT `CLOSE`). Native **`PIVOT` tab definition**: filter `casting status === "OPEN"`, group by **`(Thickness, Width, Grade Casting)`**, **`Balance qty = SUM(col 24)`**, **`No of Heats = ROUND(SUM(Balance qty)/230, 0)`**. Default sort: **oldest open heat groups first** (by `Casting Plan Rel Date` col 82 / `Created On` col 74).',
+      'CRITICAL RULE: **Only `OPEN` lines in `casting status` count** (NOT `CLOSE`). **`SAP` tab ONLY — ignore `MES` tab.** Native **`PIVOT` tab definition**: filter `casting status === "OPEN"`, group by **`(Thickness, Width, Grade Casting)`**, **`Balance qty = SUM(col 24)`**, **`No of Heats = ROUND(SUM(Balance qty)/230, 0)`**. Default sort: **oldest open heat groups first** by **`Created On` (col 74)**.',
       'USER-CONFIRMED COLS: **`Balance for cast`** (23) = **slabs** left; **`Balance qty`** (24) = **slab MT** left; **`Bal Plate QTY`** (27) = **plate MT** left. **`Ratio`** (46) = **Spread Ratio = `Aim Width / Slab Width`**. **`Transfer Bal to PM`** (84): **negative = over-transferred to PM**. **`Priority`** (48): all values (`P-1`, `P-2`, `P-4`, `MUS`, `PRI`, `SAM`, `PLA`) are priority **EXCEPT `LAS` / `LAST` = last priority**. (OTIF logic deferred — user will define later.)',
       'Duplicates & ignored: Use **`Casting Grade`** (col 88, same as `Grade Casting` col 89). Ignore **`Time`** (75) and **`Time of change`** (78). Empty duplicates: `Created On` (8) → use col 74; `Release / Derelease` (67) → use col 79; `Freeze` (68) → use col 80.',
     ],
@@ -411,9 +411,9 @@ export const PPC_GLOSSARY = [
   'SLAB STOCK RULE (user-confirmed): **NEVER pick plant Slab Stock from EBTP** — ALWAYS read **`sheets/slab-stock.json`** for Slab Stock and **`sheets/zstk.json`** for Plate Stock (**3 cards**: `FG`, `WIP & Other`, `DECT`).',
   'EBTP RELEASED vs UNRELEASED (`Remarks` col 6): Released = {`Captive`, `SBU Released`, `FI Released`, `FI Released(2)`}. **`FI Released (1)`** = **UNRELEASED**. **`Captive`** = Released overall, excluded from rake planning. **`POR`** = booked from stock (`From Ex- Stock`). **"Released BTR/BTC/BTP today"** = live snapshot total; **"Today\'s BTR/BTC/BTP"** = only rows stamped with today\'s IST release date.',
   'EBTP RULES: Use `Order Qty_Live`, `PGI QTY1`, `Bal to PGI`, `Billed`, `Delivered`, `Bal To deliver`, `Length Plan`, `MODE` (then `MODE_2`). **VDO** = `Ass Rate` × `Bal to bill` / `1e7`. `Region Name` = order type served. `STO` = State. `Inco1` = custom incoterms. `SOTy` = SO Type. Ignore `BTR_2`, `Length`, `Plant`, `SO D/W/M`, `Exp Prd Qty/Dt`, `Conv.Sales Order`, `CTL Prodn`, `Dch`, `Sec Wt`, `Conv. Doc-Type`, `Base Rate Freight`, `S`, `Last refresh time`.',
-  'ZSTK (`sheets/zstk.json`): Row 0 blank, headers row 1. Use **`Total Qty`** (ONLY **`Unrestr.`** in Plate Tagging/Free Stock); prefer **`SO-V_*`** over `BATCH-V_*`. FG = `FG`, `ZFST`, `NCOS`. Report **`DECT` separately as Defective/DECT**. `TEST`=Testing, `TRAL`=Trial/HTC Reprocessing, `TEM1`=Tempering, `REAP`=Reapplication, `PRI1`=Prime (Mother Plate).',
-  'SLAB STOCK (`sheets/slab-stock.json`): `SRLA`=Cleared/Hot Charging, `HLDS`=Holding, `RWIS`=Reworking, `NPLN`=No Plan, `PRI1`=Prime (Mother Plate). **`FINAL REMARKS`** wins (ignore `RES QTY PEND`; `QC CLEARANCE`/`SPECIAL CASE` = context only). Use **`NO PLAN FINAL`**. Ignore `MODE` (`#ERROR!`). `Grade Type`: `REPEATER`=Repeated Special, `RUNNER`=Regular, `STRANGER`=New Special. `HEAT TYPE`: `MANDATORY`=Mandatory Pile Cooling, `NON MANDATORY`=Direct Charged. `MULPIC GRADE`=TMCP, `NON MULPIC`=non-TMCP.',
-  'BALANCE HEAT (`sheets/balance-heat.csv`): Only `OPEN` in `casting status`. `Balance for cast`=slabs, `Balance qty`=slab MT, `Bal Plate QTY`=plate MT. **`Ratio` = Spread Ratio (`Aim Width / Slab Width`)**. Negative `Transfer Bal to PM` = over-transferred. `Priority`: `LAS`/`LAST`=last priority, all others are priority. Use `Casting Grade`. Ignore `Time` & `Time of change`.',
+  'ZSTK (`sheets/zstk.json`): Row 0 blank, headers row 1. Use **`Total Qty`** (ONLY **`Unrestr.`** in Plate Tagging/Free Stock); prefer **`SO-V_*`** over `BATCH-V_*`. FG = `FG`, `ZFST`, `NCOS`. Report **`DECT` separately as Defective/DECT**. `TEST`=Testing, `TRAL`=Trial/HTC Reprocessing, `TEM1`=Tempering, `REAP`=Reapplication, `PRI1`=**MotherPlate form**.',
+  'SLAB STOCK (`sheets/slab-stock.json`): **`PRI1`=slabs in Plate Mill (PM)**, **`SRLA`=slabs in SMS** (both included in total Slab Stock), `HLDS`=Holding, `RWIS`=Reworking, `NPLN`=No Plan. **`FINAL REMARKS`** wins (ignore `RES QTY PEND`; `QC CLEARANCE`/`SPECIAL CASE` = context only). Use **`NO PLAN FINAL`**. Ignore `MODE` (`#ERROR!`). `Grade Type`: `REPEATER`=Repeated Special, `RUNNER`=Regular, `STRANGER`=New Special. `HEAT TYPE`: `MANDATORY`=Mandatory Pile Cooling, `NON MANDATORY`=Direct Charged. `MULPIC GRADE`=TMCP, `NON MULPIC`=non-TMCP.',
+  'BALANCE HEAT (`sheets/balance-heat.csv`, **`SAP` tab ONLY — ignore `MES`**): Only `OPEN` in `casting status`. Grouped by `(Thickness, Width, Grade Casting)`, **`No of Heats = ROUND(SUM(Balance qty)/230, 0)`**, oldest first by **`Created On` (col 74)**. `Balance for cast`=slabs, `Balance qty`=slab MT, `Bal Plate QTY`=plate MT. **`Ratio` = Spread Ratio (`Aim Width / Slab Width`)**. Negative `Transfer Bal to PM` = over-transferred. `Priority`: `LAS`/`LAST`=last priority, all others are priority. Use `Casting Grade`. Ignore `Time` & `Time of change`.',
   'DASHBOARD SPECS: TPH bands = **Super ≥200**, **High 170–200**, **Mid 130–170**, **Low <130**; 2-wide slit = `(T≤12 & W≤1700) || (T≤80 & W≤2200)`. Rake = **3,200 MT (±3%)**, **`67 MT`/wagon** (`BOSM`/`BRN`/`LONG`). Angul SMS heat weight = **`230 MT/heat`** (daily heats depend on BF output).',
   'Dates in Google Sheets (`UNFORMATTED_VALUE`) are Excel serial numbers (offset `25569`). All times use **IST (`UTC+05:30`)**.',
 ];
@@ -450,7 +450,7 @@ export const CORE_SCHEMA_LESSONS = [
   },
   {
     id: 'core-zstk-rules',
-    rule: 'ZSTK (row 0 blank, headers row 1): use Total Qty (trimmed) over Unrestr.; prefer SO-V_* over BATCH-V_*. FG = FG, ZFST, NCOS. DECT = defective (NOT FG). TEST=Testing, TRAL=Trial/HTC Reprocessing, TEM1=Tempering, REAP=Reapplication, PRI1=Prime (Mother Plate).',
+    rule: 'ZSTK (row 0 blank, headers row 1): use Total Qty (trimmed) over Unrestr.; prefer SO-V_* over BATCH-V_*. FG = FG, ZFST, NCOS. DECT = defective (NOT FG). TEST=Testing, TRAL=Trial/HTC Reprocessing, TEM1=Tempering, REAP=Reapplication, PRI1=MotherPlate form (in ZSTK Plate Stock).',
     keywords: ['zstk', 'total qty', 'unrestr', 'so-v', 'batch-v', 'fg', 'zfst', 'ncos', 'dect', 'test', 'tral', 'tem1', 'reap', 'pri1', 'slocation', 'location'],
     scope: 'global',
     source: 'user-confirmed-2026-12-29',
@@ -464,14 +464,14 @@ export const CORE_SCHEMA_LESSONS = [
   },
   {
     id: 'core-slab-rules',
-    rule: 'Slab Stock (`sheets/slab-stock.json` ONLY — NEVER EBTP): SRLA=Cleared/Hot Charging, HLDS=Holding, RWIS=Reworking, NPLN=No Plan, PRI1=Prime (Mother Plate). FINAL REMARKS wins (ignore RES QTY PEND). Use NO PLAN FINAL. Ignore MODE (#ERROR!). EXECUTABLE starts rolling queue. Grade Type: REPEATER=Repeated Special, RUNNER=Regular, STRANGER=New Special.',
+    rule: 'Slab Stock (`sheets/slab-stock.json` ONLY — NEVER EBTP): PRI1=slabs in Plate Mill (PM), SRLA=slabs in SMS (both included in total Slab Stock), HLDS=Holding, RWIS=Reworking, NPLN=No Plan. FINAL REMARKS wins (ignore RES QTY PEND). Use NO PLAN FINAL. Ignore MODE (#ERROR!). EXECUTABLE starts rolling queue. Grade Type: REPEATER=Repeated Special, RUNNER=Regular, STRANGER=New Special.',
     keywords: ['slab', 'srla', 'hlds', 'rwis', 'npln', 'final remarks', 'res qty', 'no plan final', 'repeater', 'runner', 'stranger', 'executable'],
     scope: 'global',
     source: 'user-confirmed-2026-12-29',
   },
   {
     id: 'core-bh-rules',
-    rule: 'Balance Heat (PIVOT tab spec): only OPEN in casting status, grouped by (Thickness, Width, Grade Casting), No of Heats = ROUND(SUM(Balance qty)/230, 0). Default sort: oldest open heat groups first (Casting Plan Rel Date / Created On). Balance for cast = slabs, Balance qty = slab MT, Bal Plate QTY = plate MT. Negative Transfer Bal to PM = over-transferred. Priority: LAS/LAST = last priority (all others are priority). Ignore Time & Time of change.',
+    rule: 'Balance Heat (SAP tab ONLY — ignore MES; PIVOT tab spec): only OPEN in casting status, grouped by (Thickness, Width, Grade Casting), No of Heats = ROUND(SUM(Balance qty)/230, 0). Default sort: oldest open heat groups first by Created On (col 74). Balance for cast = slabs, Balance qty = slab MT, Bal Plate QTY = plate MT. Negative Transfer Bal to PM = over-transferred. Priority: LAS/LAST = last priority (all others are priority). Ignore Time & Time of change.',
     keywords: ['balance heat', 'open', 'priority', 'las', 'last', 'transfer bal', 'casting grade', 'grade casting', 'balance for cast', 'bal plate'],
     scope: 'global',
     source: 'user-confirmed-2026-12-29',
