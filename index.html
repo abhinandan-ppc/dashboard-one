@@ -6627,40 +6627,28 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
   var thinkStartedAt = 0;
   var thinkElapsed = '0.0s';
   var thinkAbort = null;
-  var thinkWord = 'Reading your message…';
+  var thinkWord = 'Percolating…';
 
   function synthesizeUniquePhrase() {
-    var singles = [
-      'Percolating…', 'Mulling it over…', 'Connecting loose threads…', 'Gathering my thoughts…',
-      'Untangling things…', 'Letting ideas simmer…', 'Taking a closer look…', 'Pondering quietly…',
-      'Working through the puzzle…', 'Piecing it together…', 'Reading the room…', 'Checking the fine print…',
-      'Sharpening the response…', 'Sorting signal from noise…', 'Following a hunch…', 'Checking twice…',
-      'Stepping back to look…', 'Framing this cleanly…', 'Thinking out loud…', 'Lining up the facts…',
-    ];
     var verbs = [
-      'Unpacking', 'Tracing', 'Evaluating', 'Examining', 'Cross-checking',
-      'Weighing', 'Reviewing', 'Comparing', 'Assembling', 'Synthesizing',
-      'Digesting', 'Scanning', 'Inspecting', 'Refining', 'Drafting',
-      'Structuring', 'Validating', 'Balancing', 'Sifting through', 'Organizing',
-      'Untangling', 'Verifying', 'Distilling', 'Composing', 'Double-checking',
+      'Percolating…', 'Ruminating…', 'Cogitating…', 'Simmering…', 'Marinating…',
+      'Noodling…', 'Tinkering…', 'Combobulating…', 'Pondering…', 'Contemplating…',
+      'Deliberating…', 'Sifting…', 'Distilling…', 'Synthesizing…', 'Crystallizing…',
+      'Unspooling…', 'Untangling…', 'Unraveling…', 'Sprouting…', 'Forging…',
+      'Brewing…', 'Weaving…', 'Sketching…', 'Drafting…', 'Sculpting…',
+      'Polishing…', 'Calibrating…', 'Harmonizing…', 'Illuminating…', 'Deciphering…',
+      'Spelunking…', 'Foraging…', 'Rummaging…', 'Wrangling…', 'Orchestrating…',
+      'Musing…', 'Stewing…', 'Fermenting…', 'Whirring…', 'Humming…',
+      'Sparking…', 'Ideating…', 'Brainstorming…', 'Conjuring…', 'Kneading…',
+      'Winnowing…', 'Inspecting…', 'Evaluating…', 'Cross-checking…', 'Assembling…',
+      'Composing…', 'Refining…', 'Sharpening…', 'Balancing…', 'Navigating…',
+      'Computing…', 'Puzzling…', 'Mapping…', 'Connecting…', 'Plotting…',
     ];
-    var tails = [
-      'the details', 'every angle', 'the big picture', 'the key points',
-      'the context', 'what matters most', 'the nuance', 'a clean layout',
-      'the cleanest answer', 'a sharper view', 'the subtle bits', 'a crisp summary',
-      'the logic', 'the loose ends', 'a helpful take', 'the moving parts',
-    ];
-    var unusedSingles = singles.filter(function (s) { return !usedThinkSet.has(normThink(s)); });
-    if (unusedSingles.length) {
-      return unusedSingles[Math.floor(Math.random() * unusedSingles.length)];
+    var unused = verbs.filter(function (s) { return !usedThinkSet.has(normThink(s)); });
+    if (unused.length) {
+      return unused[Math.floor(Math.random() * unused.length)];
     }
-    for (var tries = 0; tries < 80; tries++) {
-      var rv = verbs[Math.floor(Math.random() * verbs.length)];
-      var rt = tails[Math.floor(Math.random() * tails.length)];
-      var p = rv + ' ' + rt + '…';
-      if (!usedThinkSet.has(normThink(p))) return p;
-    }
-    return 'Thinking step ' + (usedThinkSet.size + 1) + '…';
+    return verbs[Math.floor(Math.random() * verbs.length)];
   }
 
   function nextUniqueThinkPhrase(promptText) {
@@ -7639,105 +7627,194 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
     });
   }
 
+  var HOME_STARTERS = [
+    'What is the released BTR and BTC right now?',
+    'What rakes do we have planned in the Actual Plan?',
+    'Give me a live summary of ZSTK plate stock & slab stock',
+    'How many balance heats are pending in SMS?',
+    'Top 10 customers by open order lines in EBTP',
+    'Show the DECT (defective) plate stock breakdown',
+    'Which customers have the highest released BTR?',
+    'Check slab stock in mill stages vs slab yard',
+    'What is the latest SBU/FI release date in EBTP?',
+    'Compare road dispatch files vs live rail rake plan',
+    'Calculate weight of a 25mm × 2500mm × 12000mm steel plate',
+    'Which grades appear most in pending Balance Heats?',
+    'Show aging bucket breakdown of ZSTK plate stock',
+    'What is the weather in Angul and top India news today?',
+  ];
+
   var PAGE_STARTERS = {
     'rake-planner.html': [
       'What rakes do we have planned in the Actual Plan?',
       'Which customers have the highest tonnage in planned rakes?',
       'How many unmatched or closed UIDs are in Plan UID Bot?',
       'Check freight ratelist status in Rake Planner',
+      'Show released BTR split by MODE (rail vs road)',
+      'Exclude Captive and summarize commercial rake tonnage',
+      'Which destinations have the most assigned UIDs?',
+      'Compare wagon capacity needed (67 MT/wagon) for planned rakes',
     ],
     'sms-heat-planner.html': [
       'How many balance heats are pending in SMS?',
       'Summarize balance heats by grade and status',
       'Check slab stock readiness against SMS heats',
       'Summarize what is visible in the heat planner',
+      'Top Casting Grades in open Balance Heats',
+      'How many standard heats (230 MT/heat) is open balance qty?',
+      'Show priority vs LAS/LAST balance heats',
+      'Check slab stock in mill stages vs slab yard',
     ],
     'sms heat planner daily.html': [
       'How many balance heats are pending for daily planning?',
       'Summarize the visible daily heat plan table',
       'Top grades in Balance Heat (SAP)',
+      'How many 230 MT heats remain open in Balance Heat?',
+      'Compare open slab qty against pending Balance Heats',
+      'Check which grades are priority vs last priority',
     ],
     'sms heat planner monthly.html': [
       'Summarize the monthly SMS & Mills simulation view',
       'Compare slab stock with pending balance heats',
       'Key KPIs visible on this page',
+      'Top Casting Grades driving monthly heat demand',
+      'Show slab stock split between PM and SMS buckets',
+      'Summarize open Balance Heat plate MT vs slab MT',
     ],
     'pm-yard.html': [
       'Give me a live summary of Slab Stock & ZSTK plate stock',
       'Which grades or locations have the most stock?',
       'Summarize the KPIs visible in PM Yard',
+      'Show ZSTK stock split across FG, WIP and DECT',
+      'Which plates are the oldest in ZSTK right now?',
+      'Show Slab Stock split by Rollable Status (SRLA/HLDS/RWIS/NPLN)',
+      'Which customers hold the most plate tonnage in ZSTK?',
+      'Check Mandatory vs Non-Mandatory pile cooling slabs',
     ],
     'order-status-report.html': [
       'Summarize pending tonnage by customer from ZSTK & EBTP',
       'Which orders or statuses dominate the visible report?',
-      'Top customers by open order count',
+      'Top 10 customers by open order lines in EBTP',
+      'Show released vs unreleased BTR breakdown by Remarks',
+      'Top customers by Bal To deliver MT',
+      'Show EBTP aging buckets and finance status summary',
+      'Which orders are stamped with the latest release date?',
+      'Show FG vs WIP vs DECT counts in ZSTK',
     ],
     'auto-btp.html': [
-      'Give me a live summary of EBTP / orderbook data',
+      'What is the released BTR, BTC and BTP right now?',
       'Top pending grades and customers in EBTP',
       'Summarize the visible Auto BTR/BTP metrics',
+      'Break down released vs unreleased orders by Remarks',
+      'What was released on the latest SBU/FI release date?',
+      'Show Slab Stock in mill stages vs slab yard',
+      'Compare BTR split by MODE (rail vs road)',
+      'Which customers have the highest unreleased BTR?',
     ],
     'plate-tracker.html': [
       'Summarize ZSTK plate stock traceability data',
       'Explain the visible plate details on this page',
       'How does ticket submission work in Plate Tracker?',
+      'Show ZSTK SLocation counts (FG, WIP, TEST, TRAL, DECT)',
+      'Which grades have the oldest plates in ZSTK?',
+      'Check thickness distribution across ZSTK plate stock',
     ],
     'truck-dashboard.html': [
       'What workbooks are in the Truck Dashboard database?',
       'Summarize visible dispatch, freight & delay metrics',
       'Compare road vs live rail rake plan',
+      'Show EBTP released BTR for ROAD and ROAD-ODC orders',
+      'Which customers have pending ROAD dispatch tonnage?',
+      'What dimensions qualify as ROAD-ODC?',
     ],
     'grade-clubbing-matrix.html': [
       'Show the live customer/grade segment mapping summary',
       'Explain the grade clubbing rules visible here',
       'Which grades appear most in EBTP orders?',
+      'Top Casting Grades in open Balance Heats',
+      'Compare Repeater, Runner and Stranger slab counts',
+      'Show Mulpic vs Non-Mulpic slab breakdown',
     ],
     'plate-tagging-tool.html': [
       'Summarize free-stock ZSTK plates available for tagging',
       'Compare ZSTK stock with open EBTP orders',
       'Calculate plate weight for 25mm × 2500mm × 12000mm',
+      'Show FG unrestricted stock vs DECT stock separately',
+      'Which customers have the largest open Balance to Deliver?',
+      'Find the oldest unrestricted FG plates in ZSTK',
     ],
     'plate-mill-orderbook-studio.html': [
       'Summarize the live EBTP orderbook & slab stock',
       'What key KPIs are visible in TPH Studio?',
       'Top grades in the current orderbook',
+      'Explain the TPH bands and 2-wide slitting rule',
+      'Compare Slab Stock in mill stages vs slab yard',
+      'Show released BTR by customer and mode',
     ],
     'vdo-generator.html': [
       'Summarize delayed order metrics visible in VDO Generator',
       'Top customers with pending tonnage in EBTP',
       'Draft a concise delayed-orders update email',
+      'Explain how VDO is calculated from Ass Rate and Bal to bill',
+      'Show top 10 customers by open order lines',
+      'Check aging buckets across open EBTP orders',
     ],
     'thickness-tolerance.html': [
       'Explain the thickness tolerance table visible here',
       'Calculate weight of a 25mm × 2500mm × 12000mm steel plate',
       'Write an Excel formula for tolerance check',
+      'Compare ASME SA-20M and ASTM A6M tolerance rules',
+      'How does plate weight affect rail wagon loading (67 MT)?',
+      'Check thickest plates currently sitting in ZSTK',
     ],
   };
 
-  function getStartersForPage(info) {
-    if (!info) {
-      return [
-        'What rakes do we have planned right now?',
-        'Give me a live summary of ZSTK plate stock & slab stock',
-        'How many balance heats are pending in SMS?',
-        'Calculate weight of a 25mm × 2500mm × 12000mm steel plate',
-      ];
+  var lastStartersSig = '';
+  var currentStarters = [];
+  var currentStartersKey = '__none__';
+
+  function pickRandomStarters(pool, count, avoidSig) {
+    var src = (pool || []).slice();
+    if (src.length <= count) return src;
+    for (var attempt = 0; attempt < 4; attempt++) {
+      var arr = src.slice();
+      for (var i = arr.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+      }
+      var picked = arr.slice(0, count);
+      var sig = picked.join('|');
+      if (sig !== avoidSig) return picked;
     }
-    var fileKey = String(info.file || '').toLowerCase();
+    return src.slice(0, count);
+  }
+
+  function getStartersForPage(info, forceRefresh) {
+    var fileKey = info ? String(info.file || '').toLowerCase() : '__home__';
     try { fileKey = decodeURIComponent(fileKey); } catch (e) {}
-    if (PAGE_STARTERS[fileKey]) return PAGE_STARTERS[fileKey];
-    return [
-      'Summarize everything visible on ' + info.title,
-      'What are the key totals or insights on this page?',
-      'Check ZSTK & Slab Stock live summary',
-    ];
+    if (!forceRefresh && currentStartersKey === fileKey && currentStarters.length) return currentStarters;
+    var pool = (!info)
+      ? HOME_STARTERS
+      : (PAGE_STARTERS[fileKey] || [
+          'Summarize everything visible on ' + info.title,
+          'What are the key totals or insights on this page?',
+          'Check ZSTK & Slab Stock live summary',
+          'What is the released BTR and BTC right now?',
+          'Top 10 customers by open order lines',
+          'How many balance heats are pending in SMS?',
+        ]);
+    var picked = pickRandomStarters(pool, 4, lastStartersSig);
+    lastStartersSig = picked.join('|');
+    currentStarters = picked;
+    currentStartersKey = fileKey;
+    return picked;
   }
 
   function draw() {
     updateCtxBadge();
     if (!history.length && !busy) {
       var info = getActiveFrameInfo();
-      var starters = getStartersForPage(info);
+      var starters = getStartersForPage(info, false);
       var fname = resolveFirstName();
       var greeting = fname ? ('Hey ' + esc(fname) + ', what can I help with?') : 'What can I help with?';
       msgsEl.innerHTML = '<div class="ai-empty"><span class="ai-empty-mark">' + SPARK_SVG + '</span><strong>' + greeting + '</strong><p>' +
@@ -8088,6 +8165,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
     }
     if (!checkedStatus) checkStatus();
     updateChatTopBound();
+    getStartersForPage(getActiveFrameInfo(), true);
     draw(); updateHeaderTitle(); updateSendState();
     drawer.classList.remove('closing');
     drawer.classList.add('mounted');
@@ -8225,14 +8303,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
     }
   }
 
-  // ── Unread Backlit Breathing Glow + Gentle Proactive Page Insights ──
-  var proactiveTimer = null;
-  var proactiveCount = 0;
-  var lastProactiveAt = 0;
-  var proactiveDonePages = new Set();
-  var MAX_PROACTIVE_PER_SESSION = 3;
-  var PROACTIVE_COOLDOWN_MS = 3 * 60 * 1000;
-
+  // ── Unread Backlit Breathing Glow (for real replies arriving while drawer is closed) ──
   function markFabUnread() {
     if (drawer.classList.contains('open')) return;
     fab.classList.add('has-unread');
@@ -8242,78 +8313,7 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
     fab.classList.remove('has-unread');
     fab.setAttribute('aria-label', 'Open AI Assistant');
   }
-
-  async function runProactiveInsight(pageFile, pageTitle) {
-    if (busy || drawer.classList.contains('open') || !includeDashboard) return;
-    if (document.visibilityState === 'hidden') return;
-    if (proactiveCount >= MAX_PROACTIVE_PER_SESSION) return;
-    if (Date.now() - lastProactiveAt < PROACTIVE_COOLDOWN_MS) return;
-    if (proactiveDonePages.has(pageFile)) return;
-    var ctx = readActivePageContext();
-    if (!ctx || !ctx.text) return;
-    proactiveDonePages.add(pageFile);
-    lastProactiveAt = Date.now();
-    proactiveCount++;
-    try {
-      var pMsg = { role: 'user', content: 'Give one short, genuinely useful insight or actionable suggestion about ' + pageTitle + ' right now.' };
-      var resp = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          threadId: activeThreadId,
-          model: 'auto',
-          includeDashboard: true,
-          proactive: true,
-          pageContext: ctx,
-          messages: [pMsg],
-          allHistory: history.filter(function (m) { return !m.error; }).slice(-34),
-        }),
-      });
-      if (!resp.ok) return;
-      var d = await resp.json();
-      if (!d || !d.reply) return;
-      if (d.threadId) activeThreadId = d.threadId;
-      history.push({
-        role: 'assistant',
-        content: d.reply,
-        modelLabel: d.modelLabel || '',
-        sources: Array.isArray(d.sources) ? d.sources : [pageTitle],
-        proactive: true,
-        latencyMs: d.latencyMs,
-        ts: Date.now(),
-      });
-      var existing = threads.find(function (t) { return t.id === activeThreadId; });
-      var tObj = {
-        id: activeThreadId,
-        title: (existing && existing.title) || pageTitle + ' insight',
-        updatedAt: Date.now(),
-        messages: history.filter(function (m) { return !m.error; }).slice(-36),
-      };
-      threads = [tObj].concat(threads.filter(function (t) { return t.id !== activeThreadId; })).slice(0, 25);
-      saveLocal(); updateHeaderTitle(); renderHistMenu();
-      if (drawer.classList.contains('open')) {
-        draw();
-      } else {
-        draw();
-        markFabUnread();
-      }
-    } catch (e) { /* silent non-fatal */ }
-  }
-
-  function scheduleProactiveInsight() {
-    if (proactiveTimer) { clearTimeout(proactiveTimer); proactiveTimer = null; }
-    if (proactiveCount >= MAX_PROACTIVE_PER_SESSION || !includeDashboard) return;
-    var info = getActiveFrameInfo();
-    if (!info || !info.file) return;
-    var fkey = String(info.file).toLowerCase();
-    if (proactiveDonePages.has(fkey)) return;
-    // Gentle random delay between 35s and 95s while user explores the page
-    var delay = 35000 + Math.floor(Math.random() * 60000);
-    proactiveTimer = setTimeout(function () {
-      runProactiveInsight(fkey, info.title || info.file);
-    }, delay);
-  }
-  window.__aiNotify = { markUnread: markFabUnread, clearUnread: clearFabUnread, scheduleProactive: scheduleProactiveInsight };
+  window.__aiNotify = { markUnread: markFabUnread, clearUnread: clearFabUnread };
 
   // Refresh dashboard context chip & dynamic header clearance whenever iframe navigates
   var frameEl = document.getElementById('pageFrame');
@@ -8322,12 +8322,14 @@ html body #aiLightbox button.ai-lb-close:hover { background: rgba(255, 255, 255,
     updateChatTopBound();
     setTimeout(updateChatTopBound, 450);
     setTimeout(updateChatTopBound, 1200);
-    scheduleProactiveInsight();
     try {
       var fd = frameEl.contentDocument;
       if (fd) fd.addEventListener('click', function () { setTimeout(updateChatTopBound, 180); });
     } catch (e) {}
-    if (drawer.classList.contains('open') && !history.length) draw();
+    if (drawer.classList.contains('open') && !history.length) {
+      getStartersForPage(getActiveFrameInfo(), true);
+      draw();
+    }
   });
   var homeBtnEl = document.getElementById('homeBtn');
   if (homeBtnEl) homeBtnEl.addEventListener('click', function () {
