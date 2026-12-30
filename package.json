@@ -13,7 +13,8 @@
     "db:import:fg": "node --max-old-space-size=6144 --env-file-if-exists=.env.database database/import-production.mjs finishing --replace --through today --keep-unallocated",
     "db:gateway": "node --env-file-if-exists=.env.database local-gateway/server.mjs",
     "db:local": "node --env-file-if-exists=.env.database local-gateway/server.mjs",
-    "db:agent": "node --env-file-if-exists=.env.database database/relay-agent.mjs"
+    "db:agent": "node --env-file-if-exists=.env.database database/relay-agent.mjs",
+    "test:ai": "node scripts/test-ai-metrics.mjs"
   },
   "dependencies": {
     "@vercel/functions": "^3.9.9",

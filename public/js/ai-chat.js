@@ -1173,7 +1173,8 @@
     'Top 10 customers by open order lines in EBTP',
     'Show the DECT (defective) plate stock breakdown',
     'Which customers have the highest released BTR?',
-    'Check slab stock in mill stages vs slab yard',
+    'Check slab stock split between PRI1 (Plate Mill) and SRLA (SMS)',
+    'Show me the Aging Watchlist (oldest heats, plates & EXECUTABLE slabs)',
     'What is the latest SBU/FI release date in EBTP?',
     'Compare road dispatch files vs live rail rake plan',
     'Calculate weight of a 25mm × 2500mm × 12000mm steel plate',
@@ -1201,7 +1202,8 @@
       'Top Casting Grades in open Balance Heats',
       'How many standard heats (230 MT/heat) is open balance qty?',
       'Show priority vs LAS/LAST balance heats',
-      'Check slab stock in mill stages vs slab yard',
+      'Check slab stock split between PRI1 (Plate Mill) and SRLA (SMS)',
+    'Show me the Aging Watchlist (oldest heats, plates & EXECUTABLE slabs)',
     ],
     'sms heat planner daily.html': [
       'How many balance heats are pending for daily planning?',
@@ -1400,7 +1402,17 @@
       if (parsed.notes.length) noteParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">Remarks</span><div>' + parsed.notes.join('<br>') + '</div></div>');
       var actParts = [];
       if (Array.isArray(m.sources) && m.sources.length) {
-        actParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">Data Sources</span><div class="ai-drawer-src">' + m.sources.map(function (s) { return '<span class="ai-src-tag">' + esc(s) + '</span>'; }).join('') + '</div></div>');
+        var metaMap = {};
+        if (Array.isArray(m.sourceMeta)) {
+          m.sourceMeta.forEach(function (sm) { if (sm && sm.name) metaMap[sm.name] = sm; });
+        }
+        actParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">Data Sources</span><div class="ai-drawer-src">' + m.sources.map(function (s) {
+          var sm = metaMap[s];
+          var label = sm && sm.istTime ? (s + ' · ' + sm.istTime) : s;
+          var cls = 'ai-src-tag' + (sm && sm.stale ? ' stale' : (sm && sm.istTime ? ' fresh' : ''));
+          var tip = sm && sm.istTime ? ('Last synced ' + sm.istTime + (sm.ageHours != null ? ' (' + sm.ageHours + 'h ago)' : '') + (sm.stale ? ' — snapshot is older than 12h' : '')) : '';
+          return '<span class="' + cls + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + esc(label) + (sm && sm.stale ? ' ⚠' : '') + '</span>';
+        }).join('') + '</div></div>');
       }
       if (m.memoryUsed) actParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">Memory Applied</span><div>Used ' + m.memoryUsed + ' saved correction' + (m.memoryUsed === 1 ? '' : 's') + ' from Cloudflare D1.</div></div>');
       if (m.learned) actParts.push('<div class="ai-drawer-item"><span class="ai-drawer-k">Learned</span><div>Saved your correction to persistent memory.</div></div>');
@@ -1806,6 +1818,7 @@
         content: d.reply,
         modelLabel: d.modelLabel || '',
         sources: Array.isArray(d.sources) ? d.sources : [],
+        sourceMeta: Array.isArray(d.sourceMeta) ? d.sourceMeta : [],
         actionLog: actRes.log,
         learned: !!d.learned,
         memoryUsed: Number(d.memoryUsed) || 0,
@@ -1835,6 +1848,7 @@
               content: d2.reply,
               modelLabel: d2.modelLabel || '',
               sources: Array.isArray(d2.sources) ? d2.sources : [],
+              sourceMeta: Array.isArray(d2.sourceMeta) ? d2.sourceMeta : [],
               fallbackUsed: !!d2.fallbackUsed,
               latencyMs: d2.latencyMs,
               tokens: d2.usage && d2.usage.total_tokens ? d2.usage.total_tokens : null,

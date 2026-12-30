@@ -1,10 +1,18 @@
 import { verifySession, readCookie } from '../_session.js';
 import { resolveAccess } from '../_acl.js';
-import { get, put } from '../_blob.js';
+import { get, put, cfBlobConfig } from '../_blob.js';
 import { fetchWithSheetsAuth } from '../_sheets-sa.js';
 import { jsonResponse as reply, sameOrigin } from '../_http.js';
 import { getRelevantKnowledge } from './_knowledge.js';
 import { getRelevantSchemaContext, CORE_SCHEMA_LESSONS, RELEASED_REMARKS } from './_schema-catalog.js';
+import {
+  buildSlabStockSummary,
+  buildBalanceHeatDigest,
+  buildOrder360Flow,
+  buildFreshnessMeta,
+  wantsSlabRowPassThrough,
+  ZSTK_FG_SET,
+} from './_metrics.js';
 import { buildLiveWebContext, formatIstNow, istDayKey } from './_live-web.js';
 import { recordAudit } from '../_audit.js';
 
@@ -19,7 +27,32 @@ const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
 const THINK_VERBS_KEY = 'ai-chat/_think_verbs.json';
 const MAX_THINK_VERBS = 500;
-const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v10.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v11.json';
+const FRESHNESS_TTL_MS = 5 * 60_000;
+let freshnessCache = { at: 0, map: {} };
+async function fetchSheetFreshness() {
+  if (Date.now() - freshnessCache.at < FRESHNESS_TTL_MS && Object.keys(freshnessCache.map).length) {
+    return freshnessCache.map;
+  }
+  const cf = cfBlobConfig();
+  if (!cf) return freshnessCache.map;
+  try {
+    const res = await fetch(`${cf.url}/`, {
+      headers: { authorization: `Bearer ${cf.token}` },
+      signal: AbortSignal.timeout(1200),
+    });
+    if (!res.ok) return freshnessCache.map;
+    const data = await res.json();
+    const map = {};
+    for (const b of (Array.isArray(data?.blobs) ? data.blobs : [])) {
+      if (b?.key && (b.updatedAt || b.updated_at)) map[b.key] = b.updatedAt || b.updated_at;
+    }
+    freshnessCache = { at: Date.now(), map };
+    return map;
+  } catch {
+    return freshnessCache.map;
+  }
+}
 const SHEET_CACHE_TTL_MS = 10 * 60_000; // 10 min persistent D1 digest cache for instant cold starts
 const MAX_LESSONS = 60;
 const MEMORY_TTL_MS = 60_000;
@@ -1095,88 +1128,19 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
   }
 
   // Exact Slab Stock summary (ALWAYS authoritative source for Slab Stock — never EBTP!)
+  // Keep exact PRI1 (Plate Mill) / SRLA (SMS) totals at top; pass through matching rows on filtered asks!
+  let slabHeaderPrefix = '';
   if (/^slab\s*stock$/i.test(label.trim())) {
-    const siWt = findCol(headers, [/slab\s*wt|total\s*qty/i]);
-    const siLoc = findCol(headers, [/^slocation$/i]);
-    const siRoll = findCol(headers, [/rollable\s*status/i]);
-    const siRem = findCol(headers, [/^final\s*remarks$/i]);
-    let totMt = 0;
-    const byLoc = new Map(), byRoll = new Map(), byRem = new Map();
-    for (let r = 0; r < rawData.length; r++) {
-      const row = rawData[r];
-      const w = siWt !== -1 ? Math.max(0, Number(String(row[siWt] ?? '').replace(/,/g, '').trim()) || 0) : 0;
-      totMt += w;
-      const lk = siLoc !== -1 ? (String(row[siLoc] ?? '').trim().toUpperCase() || '(blank)') : '';
-      if (lk) { const g = byLoc.get(lk) || { n: 0, w: 0 }; g.n++; g.w += w; byLoc.set(lk, g); }
-      const rk = siRoll !== -1 ? (String(row[siRoll] ?? '').trim().toUpperCase() || '(blank)') : '';
-      if (rk) { const g = byRoll.get(rk) || { n: 0, w: 0 }; g.n++; g.w += w; byRoll.set(rk, g); }
-      const mk = siRem !== -1 ? (String(row[siRem] ?? '').trim() || '(blank)') : '';
-      if (mk) { const g = byRem.get(mk) || { n: 0, w: 0 }; g.n++; g.w += w; byRem.set(mk, g); }
-    }
-    const SLAB_SLOC_TAG = { PRI1: 'Plate Mill', SRLA: 'SMS', HLDS: 'Holding', RWIS: 'Reworking', NPLN: 'No Plan' };
-    const fmtLoc = (m, lim = 8) => [...m.entries()].sort((a, b) => b[1].w - a[1].w).slice(0, lim).map(([k, g]) => `${k}${SLAB_SLOC_TAG[k] ? ` (${SLAB_SLOC_TAG[k]})` : ''}: ${g.w.toFixed(1)} MT (${g.n})`).join(' | ');
-    const fmt = (m, lim = 6) => [...m.entries()].sort((a, b) => b[1].w - a[1].w).slice(0, lim).map(([k, g]) => `${k}: ${g.w.toFixed(1)} MT (${g.n})`).join(' | ');
-    const pmMt = byLoc.get('PRI1')?.w || 0, smsMt = byLoc.get('SRLA')?.w || 0;
-    return `### Slab Stock (\`sheets/slab-stock.json\` — AUTHORITATIVE SLAB STOCK, ${rawData.length} rows; PRI1=Plate Mill, SRLA=SMS)\n- **Total Slab Stock**: **${totMt.toFixed(2)} MT** (${rawData.length} rows) | **PRI1 (Plate Mill)**: ${pmMt.toFixed(1)} MT | **SRLA (SMS)**: ${smsMt.toFixed(1)} MT\n- **By SLocation**: ${fmtLoc(byLoc, 8)}\n- **By Rollable Status**: ${fmt(byRoll, 5)}\n- **Top Final Remarks**: ${fmt(byRem, 6)}`;
+    const slabSum = buildSlabStockSummary(headers, rawData, fullQuery);
+    if (!wantsSlabRowPassThrough(fullQuery)) return slabSum.text;
+    slabHeaderPrefix = slabSum.text + '\n\n';
   }
 
   // Exact OPEN-only Balance Heat (SMS) summary matching native PIVOT tab:
-  // Group by (Thickness, Width, Grade Casting), No of Heats = ROUND(SUM(Balance qty)/230, 0), sorted OLDEST first!
+  // Group by (Thickness, Width, Grade Casting), No of Heats = ROUND(SUM(Balance qty)/230, 0), sorted OLDEST first by Created On col 74!
   if (/balance\s*heat/i.test(label)) {
-    const biSta = findCol(headers, [/casting\s*status/i]);
-    const biCast = findCol(headers, [/balance\s*for\s*cast/i]);
-    const biQty = findCol(headers, [/balance\s*qty/i]);
-    const biPlt = findCol(headers, [/bal\s*plate\s*qty/i]);
-    const biT = findCol(headers, [/^thickness$/i]);
-    const biW = findCol(headers, [/^width$/i]);
-    const biGr = findCol(headers, [/casting\s*grade/i, /grade\s*casting/i]);
-    const biRelDt = findCol(headers, [/casting\s*plan\s*rel\s*date/i]);
-    const biCrCols = headers.map((h, i) => (/^created\s*on$/i.test(h) ? i : -1)).filter((i) => i !== -1);
-    const parseDt = (val) => {
-      const s = String(val ?? '').trim();
-      if (!s) return 0;
-      const serial = Number(s);
-      if (Number.isFinite(serial) && serial > 40000 && serial < 60000) return Math.round((serial - 25569) * 86400000);
-      const t = Date.parse(s);
-      return Number.isFinite(t) ? t : 0;
-    };
-    const isoOf = (ms) => (ms > 0 ? new Date(ms).toISOString().slice(0, 10) : '-');
-    if (biSta !== -1) {
-      let openN = 0, slabs = 0, slabMt = 0, pltMt = 0;
-      const groups = new Map();
-      for (let r = 0; r < rawData.length; r++) {
-        const row = rawData[r];
-        if (String(row[biSta] || '').trim().toUpperCase() !== 'OPEN') continue;
-        openN++;
-        const sc = biCast !== -1 ? Math.max(0, Number(String(row[biCast] ?? '').replace(/,/g, '').trim()) || 0) : 0;
-        const sq = biQty !== -1 ? Math.max(0, Number(String(row[biQty] ?? '').replace(/,/g, '').trim()) || 0) : 0;
-        const pq = biPlt !== -1 ? Math.max(0, Number(String(row[biPlt] ?? '').replace(/,/g, '').trim()) || 0) : 0;
-        slabs += sc; slabMt += sq; pltMt += pq;
-        const th = biT !== -1 ? String(row[biT] || '').trim() : '-';
-        const wd = biW !== -1 ? String(row[biW] || '').trim() : '-';
-        const gr = biGr !== -1 ? String(row[biGr] || '').trim() : '-';
-        const key = `${th}|${wd}|${gr}`;
-        const g = groups.get(key) || { th, wd, gr, qty: 0, n: 0, minRel: 0, minCr: 0 };
-        g.qty += sq; g.n++;
-        const rd = biRelDt !== -1 ? parseDt(row[biRelDt]) : 0;
-        let cd = 0;
-        for (let k = biCrCols.length - 1; k >= 0; k--) {
-          const t = parseDt(row[biCrCols[k]]);
-          if (t) { cd = t; break; }
-        }
-        if (rd && (!g.minRel || rd < g.minRel)) g.minRel = rd;
-        if (cd && (!g.minCr || cd < g.minCr)) g.minCr = cd;
-        groups.set(key, g);
-      }
-      const list = [...groups.values()].map((g) => ({ ...g, heats: Math.round(g.qty / 230), sortDt: g.minCr || g.minRel || 9e15 }));
-      const totalHeats = list.reduce((a, x) => a + x.heats, 0);
-      const oldest = list.slice().sort((a, b) => a.sortDt - b.sortDt).slice(0, 8);
-      return [
-        `### ${label} (SAP tab ONLY — ignore MES; EXACT ${rawData.length} rows — OPEN ONLY, grouped like PIVOT tab: Thickness × Width × Grade Casting, No of Heats = ROUND(Balance qty/230, 0))`,
-        `- **OPEN rows**: ${openN} across ${list.length} heat groups | **Balance for cast**: ${slabs.toFixed(0)} slabs | **Balance qty**: ${slabMt.toFixed(2)} MT (**${totalHeats} heats** rounded per group / ${Math.round(slabMt / 230)} overall) | **Bal Plate QTY**: ${pltMt.toFixed(2)} MT`,
-        `- **Oldest Open Heat Groups (sorted by Created On col 74)**:\n` + oldest.map((x, i) => `  ${i + 1}. ${x.th}×${x.wd} ${x.gr}: ${x.qty.toFixed(1)} MT (**${x.heats} heat${x.heats === 1 ? '' : 's'}**) | Created=${isoOf(x.minCr)} | RelDt=${isoOf(x.minRel)}`).join('\n'),
-      ].join('\n');
-    }
+    const bh = buildBalanceHeatDigest(label, headers, rawData);
+    if (bh) return bh.text;
   }
 
   // Detect key Customer column early and FILTER BY CUSTOMER *BEFORE* sorting/aggregating!
@@ -1383,7 +1347,7 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
     }
   }
 
-  return [
+  return slabHeaderPrefix + [
     `### ${label}${filterNote} (EXACT ${data.length} rows, ${headers.length} cols)`,
     `Key columns: ${pickedIdx.map((ci) => headers[ci]).join(' | ')}`,
     ...(numCols.length ? [`Exact totals: ${numCols.join('; ')}`] : []),
@@ -1549,6 +1513,7 @@ async function buildEntityLookupContext(entityIds, access) {
   const blocks = [];
   const sources = [];
   const matchedUids = new Set();
+  const flow = {};
 
   const tasks = [];
   if (canAccessPage(access, 'Order-Status-Report.html') || canAccessPage(access, 'Auto-BTP.html')) {
@@ -1578,6 +1543,11 @@ async function buildEntityLookupContext(entityIds, access) {
       const iSbu = ci('SBU Rel. DT'), iFi2 = ci('FI Rel Dt(2)'), iPr = ci('SO Pr Date');
 
       const sum = (i) => matches.reduce((a, r) => a + Math.max(0, num(r, i)), 0);
+      flow.ebtpOrderMt = sum(iOrd);
+      flow.ebtpDelMt = sum(iDel);
+      flow.ebtpBtrMt = sum(iBtr);
+      flow.ebtpBtcMt = sum(iBtc);
+      flow.ebtpBtpMt = sum(iBtp);
       const countBy = (i) => {
         const m = new Map();
         for (const r of matches) {
@@ -1632,6 +1602,16 @@ async function buildEntityLookupContext(entityIds, access) {
       return;
     }
     const mt = matches.reduce((a, r) => a + (Number(r[iQty]) || 0), 0);
+    let fFg = 0, fWip = 0, fDect = 0, fMp = 0;
+    for (const r of matches) {
+      const sl = String(r[iLoc] ?? '').trim().toUpperCase();
+      const qv = Math.max(0, Number(r[iQty]) || 0);
+      if (sl === 'PRI1') fMp += qv;
+      if (ZSTK_FG_SET.has(sl)) fFg += qv;
+      else if (sl === 'DECT') fDect += qv;
+      else fWip += qv;
+    }
+    flow.zstkFgMt = fFg; flow.zstkWipMt = fWip; flow.zstkDectMt = fDect; flow.zstkMotherMt = fMp;
     const locs = new Map();
     let maxA = 0, minA = 99999;
     for (const r of matches) {
@@ -1662,6 +1642,15 @@ async function buildEntityLookupContext(entityIds, access) {
     }
     if (!matches.length) return;
     const mt = matches.reduce((a, r) => a + (Number(r[iQty]) || 0), 0);
+    let fSrla = 0, fPri1 = 0, fOth = 0;
+    for (const r of matches) {
+      const sl = String(r[iLoc] ?? '').trim().toUpperCase();
+      const qv = Math.max(0, Number(r[iQty]) || 0);
+      if (sl === 'SRLA') fSrla += qv;
+      else if (sl === 'PRI1') fPri1 += qv;
+      else fOth += qv;
+    }
+    flow.slabSrlaMt = fSrla; flow.slabPri1Mt = fPri1; flow.slabOtherMt = fOth;
     blocks.push(
       `#### Slab Stock — FOUND ${matches.length} slab(s), Total ${mt.toFixed(2)} MT\n` +
       matches.slice(0, 6).map((r) => `  • Slab \`${r[iBat]}\` (SO ${r[iSo]}, Heat ${r[iHeat] || '-'}): ${Number(r[iQty] || 0).toFixed(2)} MT | SLoc=${r[iLoc] || '-'} | Rollable=${r[iRoll] || '-'}`).join('\n')
@@ -1682,6 +1671,14 @@ async function buildEntityLookupContext(entityIds, access) {
       if (hitCell(r[iSo]) || hitCell(r[iSlabSo]) || hitCell(r[iUid]) || hitCell(r[iSlabId]) || hitCell(r[iCamp])) matches.push(r);
     }
     if (!matches.length) return;
+    let bhRows = 0, bhMt = 0;
+    for (const r of matches) {
+      if (String(r[iSta] || '').trim().toUpperCase() === 'OPEN') {
+        bhRows++;
+        bhMt += Math.max(0, Number(String(r[iBal] ?? '').replace(/,/g, '').trim()) || 0);
+      }
+    }
+    flow.bhOpenRows = bhRows; flow.bhOpenMt = bhMt;
     blocks.push(
       `#### Balance Heat (SMS) — FOUND ${matches.length} row(s)\n` +
       matches.slice(0, 6).map((r) => `  • Camp ${r[iCamp] || '-'} (SO ${r[iSo] || r[iSlabSo] || '-'}, SlabID ${r[iSlabId] || '-'}): status=${r[iSta] || '-'} | BalSlabs=${r[iSlabs] ?? '-'} | BalQty=${r[iBal] ?? '-'} MT`).join('\n')
@@ -1706,6 +1703,8 @@ async function buildEntityLookupContext(entityIds, access) {
       }
     } catch { /* skip */ }
   }
+  const flowSummary = buildOrder360Flow(entityIds, flow);
+  if (flowSummary) blocks.unshift(flowSummary);
   return { text: blocks.length ? `### [EXACT ENTITY LOOKUP] for ${entityIds.join(', ')}\n${blocks.join('\n\n')}` : '', sources };
 }
 
@@ -1718,7 +1717,8 @@ async function buildDashboardDataContext(userText, access) {
   const sources = [];
   const tasks = [];
 
-  const askAll = /(shift\s*brief|morning\s*brief|daily\s*brief|all\s+data|all\s+dash|overview|across\s+dashboard|every\s+page|everything\s+in|whole\s+dashboard|plant\s+summary)/i.test(q);
+  const askWatchlist = /(aging\s*watchlist|oldest\s*(?:items|all|everything|mix)|stale\s*(?:heats?|stock|slabs?)|watchlist|bottleneck)/i.test(q);
+  const askAll = askWatchlist || /(shift\s*brief|morning\s*brief|daily\s*brief|all\s+data|all\s+dash|overview|across\s+dashboard|every\s+page|everything\s+in|whole\s+dashboard|plant\s+summary)/i.test(q);
   const askRakePlan = askAll || /(rake|actual\s+plan|plan\s+uid|siding|rail|wagon|mode\s*2|planned)/i.test(q);
   const askFreight = /(freight|ratelist|rate\s+list|workbook|tariff)/i.test(q);
 
@@ -2069,6 +2069,7 @@ function compactMsg(m) {
       : {}),
     ...(m?.modelLabel ? { modelLabel: String(m.modelLabel).slice(0, 48) } : {}),
     ...(m?.sources && Array.isArray(m.sources) && m.sources.length ? { sources: m.sources.slice(0, 5).map((s) => String(s).slice(0, 32)) } : {}),
+    ...(Array.isArray(m?.sourceMeta) && m.sourceMeta.length ? { sourceMeta: m.sourceMeta.slice(0, 6).map((x) => ({ name: String(x?.name || '').slice(0, 32), istTime: String(x?.istTime || '').slice(0, 16), ageHours: Number.isFinite(Number(x?.ageHours)) ? Number(x.ageHours) : null, stale: Boolean(x?.stale) })) } : {}),
     ...(m?.latencyMs ? { latencyMs: Number(m.latencyMs) || 0 } : {}),
     ...(m?.tokens ? { tokens: Number(m.tokens) || 0 } : {}),
     ...(m?.fallbackUsed ? { fallbackUsed: true } : {}),
@@ -2401,6 +2402,31 @@ export default async function handler(req) {
     await recordAudit({ actor: session.email, action: 'ai_memory_add', target: body.addLesson.scope || 'global', detail: body.addLesson.rule.slice(0, 120) });
     return reply({ added: true, rule: saved });
   }
+  // Admin-only inline lesson editing endpoint (from admin.html#ai)
+  if (body?.editLesson?.id && body?.editLesson?.rule) {
+    if (!access.admin) return reply({ error: 'Admin access required' }, 403);
+    const id = String(body.editLesson.id).slice(0, 64);
+    const clean = String(body.editLesson.rule || '').replace(/\s+/g, ' ').trim().slice(0, 260);
+    if (clean.length < 8 || UNSAFE_MEMORY_RE.test(clean)) return reply({ error: 'Rule too short or blocked for safety.' }, 400);
+    const scope = String(body.editLesson.scope || 'global').trim().slice(0, 48) || 'global';
+    const rawRes = await get(MEMORY_KEY, { fresh: true }).catch(() => null);
+    let savedList = [];
+    if (rawRes) {
+      try { savedList = JSON.parse(await new Response(rawRes.body).text())?.lessons || []; } catch { savedList = []; }
+    }
+    const idx = savedList.findIndex((l) => l.id === id);
+    if (idx !== -1) {
+      savedList[idx] = { ...savedList[idx], rule: clean, scope, keywords: lessonKeywords(`${scope} ${clean}`), updatedAt: Date.now(), taughtBy: String(session.email).toLowerCase() };
+    } else {
+      // Allow overriding a core schema lesson by persisting an entry with the same ID
+      savedList.unshift({ id, rule: clean, scope, keywords: lessonKeywords(`${scope} ${clean}`), taughtBy: String(session.email).toLowerCase(), hits: 0, createdAt: Date.now(), updatedAt: Date.now() });
+    }
+    const trimmed = savedList.slice(0, MAX_LESSONS);
+    await put(MEMORY_KEY, JSON.stringify({ v: 1, updatedAt: new Date().toISOString(), lessons: trimmed }), { contentType: 'application/json' });
+    memoryCache = { at: Date.now(), lessons: trimmed };
+    await recordAudit({ actor: session.email, action: 'ai_memory_edit', target: id, detail: clean.slice(0, 120) });
+    return reply({ edited: true, id, rule: clean, scope });
+  }
 
   const built = buildApiAndSavedMessages(body?.messages);
   if (!built) return reply({ error: 'Provide a message or attach media.' }, 400);
@@ -2420,7 +2446,7 @@ export default async function handler(req) {
   // Hard wall-clock budget guarantees JSON replies well under Vercel Edge (25s) & Amplify (30s) limits.
   const reqStart = Date.now();
   const isProactive = body?.proactive === true;
-  const [dataCtx, entityCtx, webCtx, allLessons] = await Promise.all([
+  const [dataCtx, entityCtx, webCtx, allLessons, blobFreshMap] = await Promise.all([
     (useDashboardCtx && !entityIds.length)
       ? withTimeout(buildDashboardDataContext(`${pageCtxTitle} ${intentQuery}`, access), CTX_BUDGET_MS + 300, { text: '', sources: [] })
       : Promise.resolve({ text: '', sources: [] }),
@@ -2429,6 +2455,7 @@ export default async function handler(req) {
       : Promise.resolve({ text: '', sources: [] }),
     withTimeout(buildLiveWebContext(lastUserText, { isProactive }), CTX_BUDGET_MS + 300, { text: '', sources: [] }),
     withTimeout(readLessons(false), 1_200, []),
+    withTimeout(fetchSheetFreshness(), 1_100, {}),
   ]);
 
   const combinedDataText = [entityCtx.text, dataCtx.text].filter(Boolean).join('\n\n');
@@ -2596,10 +2623,11 @@ export default async function handler(req) {
     const baseMsgs = Array.isArray(body?.allHistory) && body.allHistory.length
       ? body.allHistory.slice(-MAX_SAVED_MSGS_PER_THREAD).map(compactMsg)
       : (existing ? existing.messages : []);
+    const sourceMeta = buildFreshnessMeta(sourceLabels, blobFreshMap, Date.now());
     const nextMsgs = [
       ...baseMsgs,
       built.savedMsgs[built.savedMsgs.length - 1],
-      compactMsg({ role: 'assistant', content, modelLabel, sources: sourceLabels, latencyMs, tokens, fallbackUsed: tried.length > 0, ts: Date.now() }),
+      compactMsg({ role: 'assistant', content, modelLabel, sources: sourceLabels, sourceMeta, latencyMs, tokens, fallbackUsed: tried.length > 0, ts: Date.now() }),
     ].slice(-MAX_SAVED_MSGS_PER_THREAD);
     const threadObj = {
       id: threadId,
@@ -2627,7 +2655,7 @@ export default async function handler(req) {
     const learnedRule = Array.isArray(cloudRes) ? cloudRes[2] : null;
 
     return reply({
-      reply: content, actions, threadId, threadTitle: threadObj.title, model, modelLabel, sources: sourceLabels,
+      reply: content, actions, threadId, threadTitle: threadObj.title, model, modelLabel, sources: sourceLabels, sourceMeta,
       learned: Boolean(learnedRule), learnedRule: learnedRule || null, memoryUsed: matchedLessons.length,
       autoRotated: tried.length > 0 || requestedModel === AUTO_MODEL_ID, fallbackUsed: tried.length > 0,
       visionUsed: built.hasImages, tried, healthyModels: healthyCount(), totalModels: poolNow.length,

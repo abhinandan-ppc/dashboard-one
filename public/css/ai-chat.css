@@ -746,8 +746,17 @@ html body #aiChatDrawer button.ai-copy {
 html body #aiChatDrawer button.ai-copy:hover { background: var(--cg-hover) !important; color: var(--cg-tx) !important; transform: none !important; }
 #aiChatDrawer .ai-copy svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.85; flex-shrink: 0; }
 #aiChatDrawer .ai-src-tag {
-  display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px;
   border: 1px solid var(--cg-bdr); background: var(--cg-surface); color: var(--cg-tx-sub); font: 500 10px/1.2 var(--cg-font);
+}
+#aiChatDrawer .ai-src-tag.fresh {
+  border-color: color-mix(in srgb, #10b981 36%, var(--cg-bdr));
+  color: color-mix(in srgb, #10b981 82%, var(--cg-tx));
+}
+#aiChatDrawer .ai-src-tag.stale {
+  border-color: color-mix(in srgb, #f59e0b 55%, var(--cg-bdr));
+  background: color-mix(in srgb, #f59e0b 12%, var(--cg-surface));
+  color: color-mix(in srgb, #f59e0b 92%, var(--cg-tx));
 }
 
 /* Collapsible Footer Drawers: Tip / Note / Action */
