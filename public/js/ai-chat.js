@@ -1918,7 +1918,7 @@
   if (briefBtn) briefBtn.addEventListener('click', function () {
     if (busy) return;
     if (!drawer.classList.contains('open')) setOpen(true);
-    input.value = 'Give me a crisp IST PPC Shift Brief using live sheets: released vs unreleased BTR/BTC/BTP, latest SBU/FI release date, top 5 customers by open order lines, Slab Stock in mill stages vs slab yard, ZSTK FG/WIP/DECT & oldest aging plates, open Balance Heats (230 MT/heat), and live planned rakes. Use KPI cards and compact tables.';
+    input.value = 'Give me a crisp IST PPC Shift Brief using live sheets: released vs unreleased BTR/BTC/BTP, latest SBU/FI release date, top 5 customers by open order lines, Slab Stock ONLY from sheets/slab-stock.json (NOT EBTP), Plate Stock from ZSTK as 3 cards (FG, WIP & Other, DECT) plus oldest aging plate, oldest open Balance Heats (grouped like PIVOT: Thickness x Width x Grade Casting, ROUND(Balance qty/230, 0) heats), and live planned rakes. Use KPI cards and compact tables.';
     updateSendState();
     sendMessage();
   });

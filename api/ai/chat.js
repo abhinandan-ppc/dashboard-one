@@ -19,7 +19,7 @@ const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
 const THINK_VERBS_KEY = 'ai-chat/_think_verbs.json';
 const MAX_THINK_VERBS = 500;
-const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v8.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v9.json';
 const SHEET_CACHE_TTL_MS = 10 * 60_000; // 10 min persistent D1 digest cache for instant cold starts
 const MAX_LESSONS = 60;
 const MEMORY_TTL_MS = 60_000;
@@ -497,7 +497,9 @@ const SYSTEM_PROMPT = [
   '- Reference guide note: View names from the JARVIS Angul Plate Mill Data Guide (`ZSD_OTS_OPEN_100D`, `FACT_INVENTORY_View`, `BILL_DOC_MASTER_View`, `FACT_QUALITY_MATERIAL_MOVEMENT_View`, `SAP live API`, `Instavans`) describe **column meanings & business rules only**. You do NOT have direct live access to SAP, the JSPL datalake SQL views, or Instavans. Only cite figures present in your synced sheets, open dashboard, or live internet context.',
   '## Data Priority (Raw Synced Sheets FIRST)',
   '- Always trust **Raw Synced Data Sheets** (ZSTK Plate Stock, EBTP/Orderbook, Slab Stock, Balance Heat, Plan UID Bot × EBTP, Segment Map, Truck DB) as your primary source of truth over any open-page DOM snapshot.',
-  '- NEVER invent plant figures, dates, or excuses about missing columns. `BTC`, `BTP`, `Slab Stock`, `ISSUED`, `READY`, and `NO PLAN` ARE all tracked per order row in EBTP (`sheets/ebtp.csv`).',
+  '- **AUTHORITATIVE STOCK SOURCE RULE (NEVER MIX)**: Always pick **Slab Stock** from **`sheets/slab-stock.json` ONLY** (NEVER from EBTP!). Always pick **Plate Stock** from **`sheets/zstk.json` ONLY** as **3 KPI cards**: `FG (FG/ZFST/NCOS)`, `WIP & Other`, and `DECT (Defective)`.',
+  '- **BALANCE HEAT RULE (PIVOT spec)**: Count ONLY `OPEN` rows in `casting status`, grouped by `(Thickness, Width, Grade Casting)`, **`No of Heats = ROUND(SUM(Balance qty)/230, 0)`**, and show the **oldest open heat groups first** (by `Casting Plan Rel Date` / `Created On`).',
+  '- NEVER invent plant figures, dates, or excuses about missing columns. `BTC`, `BTP`, `ISSUED`, `READY`, and `NO PLAN` ARE all tracked per order row in EBTP (`sheets/ebtp.csv`).',
   '- For EBTP Released vs Unreleased counts, ALWAYS use the exact `Remarks` row counts (distinguishing `all rows` vs `rows with BTR > 0`) — NEVER substitute `FI Rel Sta` counts for `Remarks` counts.',
   '- When an `[EXACT ENTITY LOOKUP]` block is present (for an SO, UID, plate, batch, or heat), answer directly from it across ALL listed sheets (EBTP, ZSTK, Slab Stock, Balance Heat, Plan UID Bot).',
   '- Never invent plant figures, dates, or customer numbers that are not in the data given to you. If a number is missing, say so plainly like a teammate.',
@@ -928,8 +930,7 @@ function buildEbtpPipelineBlock(headers, data, q) {
 
   const out = [
     `EXACT EBTP Order Pipeline (${data.length} rows, IST today=${todayIst}):`,
-    `- **EBTP Slab Stock = ${tot.slab.toFixed(2)} MT** (**EXACT split** — NEVER invent or mix with ZSTK/slab-stock.json): **In Mill Stages = ${millSum.toFixed(2)} MT** (Leveller=${slabStg.lev.toFixed(2)}, Mill=${slabStg.mill.toFixed(2)}, RHF=${slabStg.rhf.toFixed(2)}, BalToCharge=${slabStg.btcChg.toFixed(2)}) | **In Slab Yard = ${yardSum.toFixed(2)} MT** (PlanPM=${slabStg.planPm.toFixed(2)}, NoPlanPM_app=${slabStg.npPmApp.toFixed(2)}, PlanSMS=${slabStg.planSms.toFixed(2)}, NoPlanSMS_app=${slabStg.npSmsApp.toFixed(2)}, UnplannedSMS=${slabStg.unpSms.toFixed(2)})`,
-    `RULES: Report WITHOUT tolerance & POSITIVE rows (BTR>0/BTC>0/BTP>0) by default. Ignore BTR_2. BTR=Balance to Roll, BTC=Balance to Cast, BTP=Balance to Plan (exact max(0,BTC-ISSUED)), BTS=Balance to Schedule. FI Released (1) is UNRELEASED. Captive=Released overall (excluded from commercial rake planning). POR=booked from Ex-Stock. "Released BTR/BTC/BTP today"=LIVE SNAPSHOT total; "Today's BTR/BTC/BTP"=only rows stamped ${todayIst}. Report DECT separately as Defective/DECT (not inside FG/WIP).`,
+    `RULES: Report WITHOUT tolerance & POSITIVE rows (BTR>0/BTC>0/BTP>0) by default. Ignore BTR_2. BTR=Balance to Roll, BTC=Balance to Cast, BTP=Balance to Plan (exact max(0,BTC-ISSUED)), BTS=Balance to Schedule. FI Released (1) is UNRELEASED. Captive=Released overall (excluded from commercial rake planning). POR=booked from Ex-Stock. "Released BTR/BTC/BTP today"=LIVE SNAPSHOT total; "Today's BTR/BTC/BTP"=only rows stamped ${todayIst}. Report DECT separately as Defective/DECT (not inside FG/WIP). **SLAB STOCK RULE: NEVER pick plant Slab Stock from EBTP — always use sheets/slab-stock.json for Slab Stock and sheets/zstk.json for Plate Stock (3 cards: FG, WIP & Other, DECT).**`,
     `- Totals (MT): OrderQty=${tot.ord.toFixed(2)} | Delivered=${tot.del.toFixed(2)} | BalToDeliver=${tot.bal.toFixed(2)} | FG_UR=${tot.fg.toFixed(2)} | PlateStock=${tot.ps.toFixed(2)} | WIP=${Math.max(0, tot.ps - tot.fg).toFixed(2)} | BTS=${tot.bts.toFixed(2)}`,
     fmtBkLine('ALL ORDERS (TOTAL)', tot),
     fmtBkLine('RELEASED (Remarks ∈ {Captive, SBU Released, FI Released, FI Released(2)})', rel),
@@ -1093,16 +1094,53 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
     return `### ${label} (EXACT ${rawData.length} total rows, ${headers.length} cols)\n${ebtpBlock}`;
   }
 
-  // Exact OPEN-only Balance Heat (SMS) summary (prevents inventing heat counts or mixing CLOSED rows!)
+  // Exact Slab Stock summary (ALWAYS authoritative source for Slab Stock — never EBTP!)
+  if (/^slab\s*stock$/i.test(label.trim())) {
+    const siWt = findCol(headers, [/slab\s*wt|total\s*qty/i]);
+    const siLoc = findCol(headers, [/^slocation$/i]);
+    const siRoll = findCol(headers, [/rollable\s*status/i]);
+    const siRem = findCol(headers, [/^final\s*remarks$/i]);
+    let totMt = 0;
+    const byLoc = new Map(), byRoll = new Map(), byRem = new Map();
+    for (let r = 0; r < rawData.length; r++) {
+      const row = rawData[r];
+      const w = siWt !== -1 ? Math.max(0, Number(String(row[siWt] ?? '').replace(/,/g, '').trim()) || 0) : 0;
+      totMt += w;
+      const lk = siLoc !== -1 ? (String(row[siLoc] ?? '').trim().toUpperCase() || '(blank)') : '';
+      if (lk) { const g = byLoc.get(lk) || { n: 0, w: 0 }; g.n++; g.w += w; byLoc.set(lk, g); }
+      const rk = siRoll !== -1 ? (String(row[siRoll] ?? '').trim().toUpperCase() || '(blank)') : '';
+      if (rk) { const g = byRoll.get(rk) || { n: 0, w: 0 }; g.n++; g.w += w; byRoll.set(rk, g); }
+      const mk = siRem !== -1 ? (String(row[siRem] ?? '').trim() || '(blank)') : '';
+      if (mk) { const g = byRem.get(mk) || { n: 0, w: 0 }; g.n++; g.w += w; byRem.set(mk, g); }
+    }
+    const fmt = (m, lim = 6) => [...m.entries()].sort((a, b) => b[1].w - a[1].w).slice(0, lim).map(([k, g]) => `${k}: ${g.w.toFixed(1)} MT (${g.n})`).join(' | ');
+    return `### Slab Stock (\`sheets/slab-stock.json\` — AUTHORITATIVE SLAB STOCK, ${rawData.length} rows)\n- **Total Slab Stock**: **${totMt.toFixed(2)} MT** (${rawData.length} rows)\n- **By SLocation**: ${fmt(byLoc, 8)}\n- **By Rollable Status**: ${fmt(byRoll, 5)}\n- **Top Final Remarks**: ${fmt(byRem, 6)}`;
+  }
+
+  // Exact OPEN-only Balance Heat (SMS) summary matching native PIVOT tab:
+  // Group by (Thickness, Width, Grade Casting), No of Heats = ROUND(SUM(Balance qty)/230, 0), sorted OLDEST first!
   if (/balance\s*heat/i.test(label)) {
     const biSta = findCol(headers, [/casting\s*status/i]);
     const biCast = findCol(headers, [/balance\s*for\s*cast/i]);
     const biQty = findCol(headers, [/balance\s*qty/i]);
     const biPlt = findCol(headers, [/bal\s*plate\s*qty/i]);
-    const biGr = findCol(headers, [/casting\s*grade/i]);
+    const biT = findCol(headers, [/^thickness$/i]);
+    const biW = findCol(headers, [/^width$/i]);
+    const biGr = findCol(headers, [/casting\s*grade/i, /grade\s*casting/i]);
+    const biRelDt = findCol(headers, [/casting\s*plan\s*rel\s*date/i]);
+    const biCrCols = headers.map((h, i) => (/^created\s*on$/i.test(h) ? i : -1)).filter((i) => i !== -1);
+    const parseDt = (val) => {
+      const s = String(val ?? '').trim();
+      if (!s) return 0;
+      const serial = Number(s);
+      if (Number.isFinite(serial) && serial > 40000 && serial < 60000) return Math.round((serial - 25569) * 86400000);
+      const t = Date.parse(s);
+      return Number.isFinite(t) ? t : 0;
+    };
+    const isoOf = (ms) => (ms > 0 ? new Date(ms).toISOString().slice(0, 10) : '-');
     if (biSta !== -1) {
       let openN = 0, slabs = 0, slabMt = 0, pltMt = 0;
-      const gMap = new Map();
+      const groups = new Map();
       for (let r = 0; r < rawData.length; r++) {
         const row = rawData[r];
         if (String(row[biSta] || '').trim().toUpperCase() !== 'OPEN') continue;
@@ -1111,11 +1149,30 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
         const sq = biQty !== -1 ? Math.max(0, Number(String(row[biQty] ?? '').replace(/,/g, '').trim()) || 0) : 0;
         const pq = biPlt !== -1 ? Math.max(0, Number(String(row[biPlt] ?? '').replace(/,/g, '').trim()) || 0) : 0;
         slabs += sc; slabMt += sq; pltMt += pq;
-        const gr = biGr !== -1 ? String(row[biGr] || '').trim() : '';
-        if (gr) gMap.set(gr, (gMap.get(gr) || 0) + sq);
+        const th = biT !== -1 ? String(row[biT] || '').trim() : '-';
+        const wd = biW !== -1 ? String(row[biW] || '').trim() : '-';
+        const gr = biGr !== -1 ? String(row[biGr] || '').trim() : '-';
+        const key = `${th}|${wd}|${gr}`;
+        const g = groups.get(key) || { th, wd, gr, qty: 0, n: 0, minRel: 0, minCr: 0 };
+        g.qty += sq; g.n++;
+        const rd = biRelDt !== -1 ? parseDt(row[biRelDt]) : 0;
+        let cd = 0;
+        for (let k = biCrCols.length - 1; k >= 0; k--) {
+          const t = parseDt(row[biCrCols[k]]);
+          if (t) { cd = t; break; }
+        }
+        if (rd && (!g.minRel || rd < g.minRel)) g.minRel = rd;
+        if (cd && (!g.minCr || cd < g.minCr)) g.minCr = cd;
+        groups.set(key, g);
       }
-      const topG = [...gMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k}: ${v.toFixed(1)} MT`).join(' | ');
-      return `### ${label} (EXACT ${rawData.length} total rows — OPEN ONLY)\n- **OPEN rows**: ${openN} | **Balance for cast**: ${slabs.toFixed(0)} slabs | **Balance qty (slab MT)**: ${slabMt.toFixed(2)} MT (~${(slabMt / 230).toFixed(1)} heats @ 230 MT/heat) | **Bal Plate QTY**: ${pltMt.toFixed(2)} MT${topG ? `\n- Top Casting Grades (OPEN slab MT): ${topG}` : ''}`;
+      const list = [...groups.values()].map((g) => ({ ...g, heats: Math.round(g.qty / 230), sortDt: g.minRel || g.minCr || 9e15 }));
+      const totalHeats = list.reduce((a, x) => a + x.heats, 0);
+      const oldest = list.slice().sort((a, b) => a.sortDt - b.sortDt).slice(0, 8);
+      return [
+        `### ${label} (EXACT ${rawData.length} total rows — OPEN ONLY, grouped like PIVOT tab: Thickness × Width × Grade Casting, No of Heats = ROUND(Balance qty/230, 0))`,
+        `- **OPEN rows**: ${openN} across ${list.length} heat groups | **Balance for cast**: ${slabs.toFixed(0)} slabs | **Balance qty**: ${slabMt.toFixed(2)} MT (**${totalHeats} heats** rounded per group / ${Math.round(slabMt / 230)} overall) | **Bal Plate QTY**: ${pltMt.toFixed(2)} MT`,
+        `- **Oldest Open Heat Groups (by Casting Plan Rel Date / Created On)**:\n` + oldest.map((x, i) => `  ${i + 1}. ${x.th}×${x.wd} ${x.gr}: ${x.qty.toFixed(1)} MT (**${x.heats} heat${x.heats === 1 ? '' : 's'}**) | RelDt=${isoOf(x.minRel)} | Created=${isoOf(x.minCr)}`).join('\n'),
+      ].join('\n');
     }
   }
 
