@@ -327,7 +327,7 @@ test('heartbeat exchanges LAN peer list with peerToken only to agents and never 
  assert.equal((await f.pool.state()).machines.find(m=>m.id==='b').lanUrl,'');
 });
 
-test('browser read allows lanTicket forwarding to online PC',async()=>{
+test('browser read allows lanTicket and lanStatus forwarding to online PC',async()=>{
  const f=fixture();
  await f.storage.put('pc:p',{id:'p',name:'Bot Desktop'});
  const host=f.socket('agent','p'),viewer=f.socket('browser','viewer');
@@ -337,4 +337,10 @@ test('browser read allows lanTicket forwarding to online PC',async()=>{
  assert.equal(fwd.kind,'lanTicket');
  assert.equal(fwd.file,'NoPlan.xlsx');
  assert.equal(fwd.requestId,'req-lan');
+ const sig='a'.repeat(64);
+ await f.pool.webSocketMessage(viewer,JSON.stringify({type:'read',kind:'lanStatus',pcId:'p',runId:'r1',sig,requestId:'req-lan-st'}));
+ const fwd2=host.messages.at(-1);
+ assert.equal(fwd2.kind,'lanStatus');
+ assert.equal(fwd2.sig,sig);
+ assert.equal(fwd2.requestId,'req-lan-st');
 });

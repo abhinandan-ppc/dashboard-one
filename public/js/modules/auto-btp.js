@@ -167,7 +167,6 @@ async function outputs(){
    const heading=document.createElement('h3');heading.textContent=group.title;section.append(heading);
    files.append(section);
   for(const f of group.files){
-   const item=document.createElement('span');item.className='output-item';
    const button=document.createElement('button');button.className='download-pill';
    const fill=document.createElement('span');fill.className='download-fill';fill.setAttribute('aria-hidden','true');
    const label=document.createElement('span');label.className='download-label';
@@ -177,8 +176,48 @@ async function outputs(){
    button.onclick=()=>guard(async()=>{
     button.disabled=true;button.classList.add('downloading');button.setAttribute('aria-busy','true');
     const progress=(value,text)=>{button.style.setProperty('--download-progress',value+'%');detail.textContent=text;button.setAttribute('aria-label',`${f.name}: ${text}`)};
-    progress(0,'Downloading · 0%');
+    progress(0,hostPc?.lanUrl?'Trying LAN…':'Downloading · 0%');
     try{
+     // Default to LAN P2P when the host advertises a LAN endpoint; fall back automatically to server relay chunks.
+     if(hostPc?.lanUrl){
+      try{
+       const ticket=await read('lanTicket',{file:f.name},run);
+       const localOk=ticket?.localUrl&&/^http:\/\/127\.0\.0\.1:\d{2,5}\/p2p\/dl\//.test(ticket.localUrl);
+       if(localOk){
+        try{
+         const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),1500);
+         let resp;
+         try{resp=await fetch(ticket.localUrl,{signal:ctrl.signal,cache:'no-store'});}
+         finally{clearTimeout(timer);}
+         if(resp.ok){
+          progress(100,'Verifying…');
+          const blob=await resp.blob();
+          const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');
+          if(!f.sha256||hash===f.sha256){
+           const dlUrl=URL.createObjectURL(blob),a=document.createElement('a');a.href=dlUrl;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(dlUrl),10000);
+           progress(100,'Download ready · LAN');return;
+          }
+         }
+        }catch{}
+       }
+       const openOk=ticket?.openUrl&&/^http:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}\/p2p\/open\//.test(ticket.openUrl);
+       if(openOk){
+        const sig=new URL(ticket.openUrl).searchParams.get('sig')||'';
+        const a=document.createElement('a');a.href=ticket.openUrl;a.target='_blank';a.rel='noreferrer noopener';a.style.display='none';document.body.append(a);a.click();a.remove();
+        if(/^[0-9a-f]{64}$/.test(sig)){
+         progress(20,'Waiting for LAN…');
+         for(const waitMs of [1200,1500,1500]){
+          await new Promise(r=>setTimeout(r,waitMs));
+          try{
+           const st=await read('lanStatus',{sig},run);
+           if(st?.hit){progress(100,'Download ready · LAN');return;}
+          }catch{break;}
+         }
+        }
+       }
+      }catch{}
+      progress(0,'LAN unavailable · server fallback');
+     }
      const CHUNK_SIZE=196608,CONCURRENCY=4;
      const count=Math.ceil(f.size/CHUNK_SIZE);
      const parts=new Array(count);
@@ -210,63 +249,7 @@ async function outputs(){
     }catch(error){progress(0,'Failed · click to retry');throw error}
     finally{button.disabled=false;button.classList.remove('downloading');button.removeAttribute('aria-busy')}
    });
-   item.append(button);
-   if(hostPc?.lanUrl){
-    const lan=document.createElement('button');lan.type='button';lan.className='lan-download-pill';lan.textContent='LAN direct';lan.title='Download directly via local P2P agent (zero cloud quota). Shows explicit LAN links if direct fetch is blocked.';
-    let panel=null;
-    lan.onclick=()=>guard(async()=>{
-     if(panel){panel.remove();panel=null;lan.textContent='LAN direct';return}
-     lan.disabled=true;lan.textContent='Connecting…';
-     try{
-      const ticket=await read('lanTicket',{file:f.name},run);
-      if(!ticket?.url||!/^http:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}\/p2p\/dl\//.test(ticket.url))throw Error('Invalid LAN ticket');
-      const localOk=ticket.localUrl&&/^http:\/\/127\.0\.0\.1:\d{2,5}\/p2p\/dl\//.test(ticket.localUrl);
-      // Try loopback fetch first: Chrome/Edge treat 127.0.0.1 as a trustworthy origin (no Mixed Content block),
-      // and the local agent automatically mirrors completed LAN runs from peers with zero cloud quota.
-      if(localOk){
-       try{
-        const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),2500);
-        let resp;
-        try{resp=await fetch(ticket.localUrl,{signal:ctrl.signal,cache:'no-store'});}
-        finally{clearTimeout(timer);}
-        if(resp.ok){
-         lan.textContent='Verifying…';
-         const blob=await resp.blob();
-         const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');
-         if(f.sha256&&hash!==f.sha256)throw Error('Local P2P checksum mismatch');
-         const dlUrl=URL.createObjectURL(blob),a=document.createElement('a');a.href=dlUrl;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(dlUrl),10000);
-         lan.textContent='Downloaded (LAN)';setTimeout(()=>{if(!panel)lan.textContent='LAN direct'},4000);
-         return;
-        }
-       }catch{}
-      }
-      panel=document.createElement('div');panel.className='lan-ticket-panel';
-      const openOk=ticket.openUrl&&/^http:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}\/p2p\/open\//.test(ticket.openUrl);
-      const localOpenOk=ticket.localOpenUrl&&/^http:\/\/127\.0\.0\.1:\d{2,5}\/p2p\/open\//.test(ticket.localOpenUrl);
-      const openLan=document.createElement('a');openLan.className='lan-ticket-link';openLan.href=openOk?ticket.openUrl:ticket.url;openLan.target='_blank';openLan.rel='noreferrer noopener';openLan.textContent='Open LAN file';
-      panel.append(openLan);
-      if(localOk){
-       const openLocal=document.createElement('a');openLocal.className='lan-ticket-link';openLocal.href=localOpenOk?ticket.localOpenUrl:ticket.localUrl;openLocal.target='_blank';openLocal.rel='noreferrer noopener';openLocal.textContent='This PC (127.0.0.1)';
-       openLocal.title='Works directly in Chrome/Edge when the agent on this computer has synced this run.';
-       panel.append(openLocal);
-      }
-      const copyBtn=document.createElement('button');copyBtn.type='button';copyBtn.className='lan-ticket-btn';copyBtn.textContent='Copy link';
-      copyBtn.onclick=()=>guard(async()=>{
-       await navigator.clipboard.writeText(ticket.url);
-       copyBtn.textContent='Copied!';setTimeout(()=>{copyBtn.textContent='Copy link'},2000);
-      });
-      const closeBtn=document.createElement('button');closeBtn.type='button';closeBtn.className='lan-ticket-close';closeBtn.setAttribute('aria-label','Close LAN links');closeBtn.textContent='×';
-      closeBtn.onclick=()=>{panel?.remove();panel=null;lan.textContent='LAN direct'};
-      const hint=document.createElement('span');hint.className='lan-ticket-hint';hint.textContent='Direct loopback download was blocked or not synced on this PC (built-in preview blocks private/LAN URLs). Open the link in Chrome/Edge — or use the main download button (~15s via relay).';
-      panel.append(copyBtn,closeBtn,hint);
-      item.append(panel);
-      lan.textContent='Hide LAN';
-     }catch(error){lan.textContent='LAN failed';setTimeout(()=>{lan.textContent='LAN direct'},3000);throw error}
-     finally{lan.disabled=false}
-    });
-    item.append(lan);
-   }
-   section.append(item);
+   section.append(button);
   }
   }
  }catch(error){if(request===outputRequest)files.textContent=error.message+' Use Load outputs to retry.';throw error}
