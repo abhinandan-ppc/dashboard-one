@@ -161,11 +161,13 @@ async function outputs(){
   if(request!==outputRequest||selected?.id!==run?.id)return;
   files.replaceChildren();
   if(!manifest.files?.length)files.textContent='No output files are available for this run.';
+  const hostPc=state.machines.find(p=>p.id===run?.pcId);
   for(const group of outputGroups(manifest.files||[])){
    const section=document.createElement('div');section.className='output-group'+(group.main?' main-outputs':'');
    const heading=document.createElement('h3');heading.textContent=group.title;section.append(heading);
    files.append(section);
   for(const f of group.files){
+   const item=document.createElement('span');item.className='output-item';
    const button=document.createElement('button');button.className='download-pill';
    const fill=document.createElement('span');fill.className='download-fill';fill.setAttribute('aria-hidden','true');
    const label=document.createElement('span');label.className='download-label';
@@ -194,7 +196,22 @@ async function outputs(){
     }catch(error){progress(0,'Failed · click to retry');throw error}
     finally{button.disabled=false;button.classList.remove('downloading');button.removeAttribute('aria-busy')}
    });
-   section.append(button);
+   item.append(button);
+   if(hostPc?.lanUrl){
+    const lan=document.createElement('button');lan.type='button';lan.className='lan-download-pill';lan.textContent='LAN direct';lan.title='Download directly over office LAN (zero cloud quota). If off-LAN, use the main download button.';
+    lan.onclick=()=>guard(async()=>{
+     lan.disabled=true;lan.textContent='Opening…';
+     try{
+      const ticket=await read('lanTicket',{file:f.name},run);
+      if(!ticket?.url||!/^http:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}\/p2p\/dl\//.test(ticket.url))throw Error('Invalid LAN ticket');
+      const a=document.createElement('a');a.href=ticket.url;a.rel='noopener';a.style.display='none';document.body.append(a);a.click();a.remove();
+      lan.textContent='Sent';setTimeout(()=>{lan.textContent='LAN direct'},3000);
+     }catch(error){lan.textContent='LAN failed';setTimeout(()=>{lan.textContent='LAN direct'},3000);throw error}
+     finally{lan.disabled=false}
+    });
+    item.append(lan);
+   }
+   section.append(item);
   }
   }
  }catch(error){if(request===outputRequest)files.textContent=error.message+' Use Load outputs to retry.';throw error}
@@ -261,7 +278,7 @@ function renderAccountPicker(){
 $('#scopeOptions').addEventListener('change',()=>{const stages=[...document.querySelectorAll('#scopeOptions input:checked')].map(i=>i.value);const scope=stages.length===4?'all':stages.join('-');$('#scope').value=scope;$('#scopeSummary').textContent=stages.length===4?'Full workflow':stages.map(s=>STAGE_LABELS[s]||s.toUpperCase()).join(' + ')||'Select stages';if(scope&&!VALID_SCOPES.includes(scope))notice('Select one stage or consecutive stages (Auto BTR → Auto BTP → EBTP → Balance Heat).')});
 for(const id of ['scopePicker','accountPicker','hostPicker']){const picker=$('#'+id);document.addEventListener('click',e=>{if(!picker.contains(e.target))picker.open=false});picker.addEventListener('keydown',e=>{if(e.key==='Escape'){picker.open=false;picker.querySelector('summary').focus()}})}
 
-function renderMachines(){const root=$('#machines');root.replaceChildren();for(const pc of state.machines){const online=pc.connected&&Date.now()-(pc.seen||0)<30000,hostState=hostStatus(pc,state.run),tone=hostState==='Ready'?'success':hostState==='Offline'?'danger':'warning';const card=document.createElement('article');card.className='machine-card';card.dataset.tone=tone;const head=document.createElement('div');head.className='row';const title=document.createElement('h3');title.textContent=pc.name;const chip=document.createElement('span');chip.className='host-status';chip.textContent=hostState;head.append(title,chip);if(admin){const remove=document.createElement('button');remove.className='remove-host';remove.textContent='Remove PC';remove.disabled=state.run?.pcId===pc.id&&!finished(state.run);remove.onclick=()=>{if(confirm(`Remove ${pc.name} from the dashboard? Its enrollment will be revoked. Local files are kept; reconnecting requires a new enrollment.`))guard(async()=>{await api({action:'remove',pcId:pc.id});render(await api());notice(`${pc.name} removed.`)})};head.append(remove)}const reason=document.createElement('p');reason.textContent=online?pc.reason||'Connected':'Host agent is not connected.';const meta=document.createElement('p');meta.className='host-meta';const updateInfo=` · Update: ${pc.updateVersion||'not reported'}`;const bhInfo=` · BalanceHeat: ${pc.hasBalanceHeat===undefined?'unknown (old agent)':pc.hasBalanceHeat?'OK':'Missing'}`;meta.textContent=`Last seen: ${pc.seen?new Date(pc.seen).toLocaleString():'Never'} · ${pc.checkpoint?'Checkpoint saved':'No saved checkpoint'}${updateInfo}${bhInfo}`;card.append(head,reason,meta);if(pc.updateError){const errP=document.createElement('p');errP.className='host-meta';errP.dataset.tone='warning';errP.textContent='Auto-update error: '+pc.updateError;card.append(errP);}const files=document.createElement('div');files.className='host-files';for(const f of pc.files||[]){const row=document.createElement('div');row.className='file-row';const label=document.createElement('strong');label.textContent=f.name;const status=document.createElement('span');status.className='file-status';status.textContent=f.exists?'Available':'Missing';status.dataset.tone=f.exists?'success':'warning';const info=document.createElement('span');info.className='file-meta';info.textContent=f.exists?`${new Date(f.modified).toLocaleString()} · ${(f.size/1048576).toFixed(1)} MB`:'No file reported';row.append(label,status,info);files.append(row)}if(!files.children.length)files.textContent='No file diagnostics reported yet.';card.append(files);root.append(card)}if(!root.children.length)root.textContent='No PCs enrolled yet.';}
+function renderMachines(){const root=$('#machines');root.replaceChildren();for(const pc of state.machines){const online=pc.connected&&Date.now()-(pc.seen||0)<30000,hostState=hostStatus(pc,state.run),tone=hostState==='Ready'?'success':hostState==='Offline'?'danger':'warning';const card=document.createElement('article');card.className='machine-card';card.dataset.tone=tone;const head=document.createElement('div');head.className='row';const title=document.createElement('h3');title.textContent=pc.name;const chip=document.createElement('span');chip.className='host-status';chip.textContent=hostState;head.append(title,chip);if(admin){const remove=document.createElement('button');remove.className='remove-host';remove.textContent='Remove PC';remove.disabled=state.run?.pcId===pc.id&&!finished(state.run);remove.onclick=()=>{if(confirm(`Remove ${pc.name} from the dashboard? Its enrollment will be revoked. Local files are kept; reconnecting requires a new enrollment.`))guard(async()=>{await api({action:'remove',pcId:pc.id});render(await api());notice(`${pc.name} removed.`)})};head.append(remove)}const reason=document.createElement('p');reason.textContent=online?pc.reason||'Connected':'Host agent is not connected.';const meta=document.createElement('p');meta.className='host-meta';const updateInfo=` · Update: ${pc.updateVersion||'not reported'}`;const sourceInfo=` · Source: ${pc.updateSource||'not reported'}`;const p2pInfo=` · P2P: ${pc.lanUrl||'unavailable'}`;const bhInfo=` · BalanceHeat: ${pc.hasBalanceHeat===undefined?'unknown (old agent)':pc.hasBalanceHeat?'OK':'Missing'}`;meta.textContent=`Last seen: ${pc.seen?new Date(pc.seen).toLocaleString():'Never'} · ${pc.checkpoint?'Checkpoint saved':'No saved checkpoint'}${updateInfo}${sourceInfo}${p2pInfo}${bhInfo}`;card.append(head,reason,meta);if(pc.updateError){const errP=document.createElement('p');errP.className='host-meta';errP.dataset.tone='warning';errP.textContent='Auto-update error: '+pc.updateError;card.append(errP);}const files=document.createElement('div');files.className='host-files';for(const f of pc.files||[]){const row=document.createElement('div');row.className='file-row';const label=document.createElement('strong');label.textContent=f.name;const status=document.createElement('span');status.className='file-status';status.textContent=f.exists?'Available':'Missing';status.dataset.tone=f.exists?'success':'warning';const info=document.createElement('span');info.className='file-meta';info.textContent=f.exists?`${new Date(f.modified).toLocaleString()} · ${(f.size/1048576).toFixed(1)} MB`:'No file reported';row.append(label,status,info);files.append(row)}if(!files.children.length)files.textContent='No file diagnostics reported yet.';card.append(files);root.append(card)}if(!root.children.length)root.textContent='No PCs enrolled yet.';}
 
 $('#pc').onchange=()=>{noticeUntil=0;render(state);renderAvailability()};
 

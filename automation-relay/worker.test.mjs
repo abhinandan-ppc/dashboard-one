@@ -305,3 +305,36 @@ test('agentError fails a stuck reserved run instead of leaving it reserved forev
  assert.equal(f.data.get('history:50').status,'failed');
  assert.ok(viewer.messages.some(m=>m.type==='state'&&m.run?.status==='failed'));
 });
+
+test('heartbeat exchanges LAN peer list with peerToken only to agents and never leaks peerToken to browsers',async()=>{
+ const f=fixture();
+ await f.storage.put('pc:a',{id:'a',name:'JSPLANGL46109',seen:Date.now(),lanUrl:'http://10.37.38.18:17890',updateVersion:'v2'});
+ await f.storage.put('pc:b',{id:'b',name:'Bot Desktop',seen:Date.now(),lanUrl:''});
+ const hostA=f.socket('agent','a'),hostB=f.socket('agent','b'),viewer=f.socket('browser','viewer');
+ await f.pool.webSocketMessage(hostB,JSON.stringify({type:'heartbeat',data:{ready:true,lanUrl:'http://10.37.38.19:17890',updateVersion:'v1',updateSource:'p2p:JSPLANGL46109',latestRun:{id:'run-1',status:'completed',createdAt:100,scope:'balance-heat'}}}));
+ const peersMsg=hostB.messages.find(m=>m.type==='peers');
+ assert.ok(peersMsg);
+ assert.match(peersMsg.peerToken,/^[0-9a-f]{64}$/);
+ assert.equal(peersMsg.peers.length,1);
+ assert.equal(peersMsg.peers[0].lanUrl,'http://10.37.38.18:17890');
+ const state=await f.pool.state();
+ assert.equal(JSON.stringify(state).includes(peersMsg.peerToken),false);
+ assert.equal(JSON.stringify(viewer.messages).includes(peersMsg.peerToken),false);
+ assert.equal(state.machines.find(m=>m.id==='b').lanUrl,'http://10.37.38.19:17890');
+ assert.equal(state.machines.find(m=>m.id==='b').updateSource,'p2p:JSPLANGL46109');
+ // Invalid loopback lanUrl is dropped.
+ await f.pool.webSocketMessage(hostB,JSON.stringify({type:'heartbeat',data:{ready:true,lanUrl:'http://127.0.0.1:17890'}}));
+ assert.equal((await f.pool.state()).machines.find(m=>m.id==='b').lanUrl,'');
+});
+
+test('browser read allows lanTicket forwarding to online PC',async()=>{
+ const f=fixture();
+ await f.storage.put('pc:p',{id:'p',name:'Bot Desktop'});
+ const host=f.socket('agent','p'),viewer=f.socket('browser','viewer');
+ await f.pool.webSocketMessage(viewer,JSON.stringify({type:'read',kind:'lanTicket',pcId:'p',runId:'r1',file:'NoPlan.xlsx',requestId:'req-lan'}));
+ const fwd=host.messages.at(-1);
+ assert.equal(fwd.type,'read');
+ assert.equal(fwd.kind,'lanTicket');
+ assert.equal(fwd.file,'NoPlan.xlsx');
+ assert.equal(fwd.requestId,'req-lan');
+});
