@@ -28,13 +28,18 @@ export class Pool {
    if(entry!==stored)await this.ctx.storage.put(key,entry);
    history.push(entry);
   }
-  return {liveRunRequests:true,run,machines:[...(await this.ctx.storage.list({prefix:'pc:'})).values()].map(({secret,...p})=>({...p,connected:!!this.sockets('agent',p.id).length})),history,schedules:await this.ctx.storage.get('schedules')||[],legacySchedule:await this.ctx.storage.get('schedule')||null,scheduledJob:await this.ctx.storage.get('scheduledJob')||null};
+  const machines=[...(await this.ctx.storage.list({prefix:'pc:'})).values()].map(({secret,...p})=>{
+   const checkpointRun=p.checkpointRun||(run?.checkpoint&&terminal(run)&&run.pcId===p.id?run:null);
+   return {...p,checkpoint:!!(p.checkpoint||checkpointRun),checkpointRun,connected:!!this.sockets('agent',p.id).length};
+  });
+  return {liveRunRequests:true,run,machines,history,schedules:await this.ctx.storage.get('schedules')||[],legacySchedule:await this.ctx.storage.get('schedule')||null,scheduledJob:await this.ctx.storage.get('scheduledJob')||null};
  }
  async broadcast(){this.send('browser',null,{type:'state',...await this.state()});}
  async fetch(request){try{
   const url=new URL(request.url);
   if(url.pathname==='/connect')return await this.connect(request,url);
     if(url.pathname==='/database-connect')return await this.connectDatabase(request);
+  if(url.pathname==='/updates/manifest'||url.pathname==='/updates/bundle')return await this.serveUpdate(request,url);
   if(url.pathname==='/enroll'&&request.method==='POST'){
    const b=await request.json();return await this.locked(async()=>{const key='enroll:'+await digest(String(b.code)),grant=await this.ctx.storage.get(key);if(!grant||grant.expires<Date.now())return json({error:'Enrollment code expired'},403);if(typeof b.publicKey!=='string'||b.publicKey.length>4096)throw Error('Invalid device key');const id=crypto.randomUUID(),secret=token();await this.ctx.storage.put('pc:'+id,{id,name:grant.name,secret:await digest(secret),publicKey:b.publicKey,seen:0,accounts:[],lastRun:0});await this.ctx.storage.delete(key);return json({id,secret});});
   }
@@ -49,7 +54,7 @@ export class Pool {
   if(action==='schedules'){await saveSchedules(this,b.schedules);return json({ok:true});}
   if(action==='run'){const run=await this.start(b);await this.broadcast();return json(run);}
   if(action==='stop'){const run=await this.ctx.storage.get('run');if(!terminal(run)){await this.ctx.storage.put('run',{...run,status:'stopping'});this.send('agent',run.pcId,{type:'command',action:'stop',runId:run.id});}return json({ok:true});}
-  if(action==='resolve'){const run=await this.ctx.storage.get('run');if(!b.confirmStopped)throw Error('Confirm workflow is stopped');if(run)await this.ctx.storage.put('run',{...run,status:'stopped',checkpoint:true});await this.broadcast();return json({ok:true});}
+  if(action==='resolve'){const run=await this.ctx.storage.get('run');if(!b.confirmStopped)throw Error('Confirm workflow is stopped');if(run){const next={...run,status:'stopped',checkpoint:true};await this.ctx.storage.put('run',next);const pc=await this.ctx.storage.get('pc:'+run.pcId);if(pc)await this.ctx.storage.put('pc:'+run.pcId,{...pc,checkpoint:true,checkpointRun:{id:next.id,pcId:run.pcId,pcName:next.pcName||pc.name,scope:next.scope,account:next.account,years:next.years,stage:next.stage,status:next.status,error:next.error,createdAt:next.createdAt,updatedAt:next.updatedAt}});}await this.broadcast();return json({ok:true});}
   if(action==='make-ready')return await this.locked(async()=>{
    if(!b.confirmCloseApps)throw Error('Confirm that unsaved SAP and Excel work may be lost');
    const run=await this.ctx.storage.get('run');
@@ -67,14 +72,30 @@ export class Pool {
   });
   if(['setup','clear','accounts'].includes(action)){
    if(!terminal(await this.ctx.storage.get('run')))throw Error('Stop automation before maintenance');
-   const current=await this.ctx.storage.get('run');if(action==='clear'&&b.runId&&(current?.id!==b.runId||current?.pcId!==b.pcId))throw Error('The workflow changed. Refresh before clearing its checkpoint');
+   const current=await this.ctx.storage.get('run');
    const pcs=[...(await this.ctx.storage.list({prefix:'pc:'})).values()].filter(p=>!p.revoked&&p.id===b.pcId);if(!pcs.length)throw Error('Select a PC');
+   if(action==='clear'&&b.runId){const targetCheckpoint=pcs[0].checkpointRun||(current?.pcId===b.pcId&&current?.checkpoint?current:null);if(targetCheckpoint?.id!==b.runId)throw Error('The workflow changed. Refresh before clearing its checkpoint');}
    if(action==='accounts'&&pcs.some(p=>!b.envelopes?.[p.id]))throw Error('Encrypt updates for the selected PC');
    for(const pc of pcs){const pending=await this.ctx.storage.get('command:'+pc.id);if(pending){if(action==='clear'&&pending.action==='clear')return json({ok:true});throw Error('Wait for the pending maintenance action to finish');}const cmd={type:'command',action,id:crypto.randomUUID(),envelope:b.envelopes?.[pc.id],version:b.version};await this.ctx.storage.put('command:'+pc.id,cmd);if(action==='clear')await this.ctx.storage.put('pc:'+pc.id,{...pc,checkpointClearing:true});this.send('agent',pc.id,cmd);}await this.broadcast();return json({ok:true});
   }throw Error('Unknown action');
  }catch(e){return json({error:e.message},409)}}
- async clearCheckpoint(pcId){const run=await this.ctx.storage.get('run');if(run?.pcId===pcId&&terminal(run)&&run.checkpoint){const next={...run,checkpoint:false};await this.ctx.storage.put('run',next);if(run.createdAt)await this.ctx.storage.put('history:'+run.createdAt,next);}}
- async start(b){return this.locked(async()=>{const previous=await this.ctx.storage.get('request:'+b.id);if(previous)return previous;const state=await this.state();const pending=await this.ctx.storage.list({prefix:'command:'});const machines=state.machines.map(p=>({...p,ready:p.ready&&p.connected&&!p.revoked&&!pending.has('command:'+p.id)}));const run=reserve({run:state.run},b,machines);await this.ctx.storage.put('run',run);await this.ctx.storage.put('request:'+run.id,run);this.send('agent',run.pcId,{type:'command',action:'run',run});return run;});}
+ async clearCheckpoint(pcId){const pc=await this.ctx.storage.get('pc:'+pcId);const checkpointRun=pc?.checkpointRun;if(pc&&(pc.checkpoint||pc.checkpointRun)){await this.ctx.storage.put('pc:'+pcId,{...pc,checkpoint:false,checkpointRun:null});}const run=await this.ctx.storage.get('run');if(run?.pcId===pcId&&terminal(run)&&run.checkpoint){const next={...run,checkpoint:false};await this.ctx.storage.put('run',next);if(run.createdAt)await this.ctx.storage.put('history:'+run.createdAt,next);}if(checkpointRun?.createdAt&&(!run||run.id!==checkpointRun.id)){const key='history:'+checkpointRun.createdAt;const hist=await this.ctx.storage.get(key);if(hist?.pcId===pcId&&hist.checkpoint)await this.ctx.storage.put(key,{...hist,checkpoint:false});}}
+ async start(b){return this.locked(async()=>{const previous=await this.ctx.storage.get('request:'+b.id);if(previous)return previous;const state=await this.state();const pending=await this.ctx.storage.list({prefix:'command:'});const machines=state.machines.map(p=>({...p,ready:p.ready&&p.connected&&!p.revoked&&!pending.has('command:'+p.id)}));const run=reserve({run:state.run,machines:state.machines},b,machines);await this.ctx.storage.put('run',run);await this.ctx.storage.put('request:'+run.id,run);if(run.abandon){const target=await this.ctx.storage.get('pc:'+run.pcId);if(target)await this.ctx.storage.put('pc:'+run.pcId,{...target,checkpoint:false,checkpointRun:null});}this.send('agent',run.pcId,{type:'command',action:'run',run});return run;});}
+ async serveUpdate(request,url){
+  if(request.method!=='GET')return json({error:'GET required'},405);
+  const id=url.searchParams.get('id'),p=id?await this.ctx.storage.get('pc:'+id):null;
+  const provided=(request.headers.get('Authorization')||'').replace(/^Bearer /,'');
+  if(!id||!p||p.revoked||!provided||await digest(provided)!==p.secret)return json({error:'Invalid device'},403);
+  if(!this.env.UPDATES_KV)return json({error:'Updates not configured'},503);
+  if(url.pathname==='/updates/manifest'){
+   const text=await this.env.UPDATES_KV.get('manifest','text');
+   if(!text)return json({error:'No update published'},404);
+   return new Response(text,{status:200,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
+  }
+  const bundle=await this.env.UPDATES_KV.get('bundle','arrayBuffer');
+  if(!bundle)return json({error:'No update bundle published'},404);
+  return new Response(bundle,{status:200,headers:{'Content-Type':'application/zip','Cache-Control':'no-store'}});
+ }
  async connect(request,url){
   if(request.headers.get('Upgrade')!=='websocket')return json({error:'WebSocket required'},400);let a;
     if(url.searchParams.has('ticket')){const key='ticket:'+await digest(url.searchParams.get('ticket'));a=await this.ctx.storage.get(key);await this.ctx.storage.delete(key);if(!a||a.expires<Date.now())return json({error:'Ticket expired'},403);a={role:'browser',id:crypto.randomUUID(),email:a.email,scope:a.scope||'automation',expires:Date.now()+300000};}
@@ -162,8 +183,8 @@ export class Pool {
    try{if(m.action==='stop'){const run=await this.ctx.storage.get('run');if(run?.pcId===a.id&&!terminal(run)){await this.ctx.storage.put('run',{...run,status:'stopping'});this.send('agent',a.id,{type:'command',action:'stop',runId:run.id});}}else await this.start({...m,pcId:a.id,requestedBy:'local:'+a.id});ws.send(JSON.stringify({type:'localReply',id:m.id}));await this.broadcast();}catch(e){ws.send(JSON.stringify({type:'localReply',id:m.id,error:e.message}));}return;
   }
   if(m.type==='heartbeat'){const d=m.data||{};await this.ctx.storage.put('pc:'+a.id,{...pc,seen:Date.now(),makeReady:!!d.makeReady,ready:!!d.ready,reason:String(d.reason||''),accounts:d.accounts||[],accountSlots:d.accountSlots||[],version:d.version,checkpoint:!!d.checkpoint,accountVersion:d.accountVersion,files:d.files||[]});if(d.checkpoint===false)await this.clearCheckpoint(a.id);const run=await this.ctx.storage.get('run');if(run?.pcId===a.id&&!terminal(run))this.send('agent',a.id,{type:'command',action:run.status==='stopping'?'stop':'run',run,runId:run.id});const cmd=await this.ctx.storage.get('command:'+a.id);if(cmd)this.send('agent',a.id,cmd);await this.broadcast();return;}
-  if(m.type==='ack'){const cmd=await this.ctx.storage.get('command:'+a.id);if(cmd?.id===m.id){if(cmd.action==='clear'){await this.clearCheckpoint(a.id);await this.ctx.storage.put('pc:'+a.id,{...pc,checkpoint:false,checkpointClearing:false});}await this.ctx.storage.delete('command:'+a.id);await this.broadcast();}return;}
-  if(m.type==='status'){const run=await this.ctx.storage.get('run');if(run?.id!==m.runId||run.pcId!==a.id)return;if(!['running','completed','failed','stopped'].includes(m.status))throw Error('Invalid status');const workflowStatus=['completed','failed','stopped'].includes(m.workflowStatus)?m.workflowStatus:undefined;const received={...run,status:m.status,workflowStatus,checkpoint:!!m.checkpoint,updatedAt:Date.now(),stage:m.stage||0,error:String(m.error||'').slice(0,500)};const next=this.normalizedRun(received);await this.ctx.storage.put('run',next);if(terminal(next)){await this.ctx.storage.put('history:'+next.createdAt,next);await this.ctx.storage.put('pc:'+a.id,{...pc,lastRun:Date.now()});}await this.broadcast();return;}
+  if(m.type==='ack'){const cmd=await this.ctx.storage.get('command:'+a.id);if(cmd?.id===m.id){if(cmd.action==='clear'){await this.clearCheckpoint(a.id);const currentPc=await this.ctx.storage.get('pc:'+a.id)||pc;await this.ctx.storage.put('pc:'+a.id,{...currentPc,checkpoint:false,checkpointRun:null,checkpointClearing:false});}await this.ctx.storage.delete('command:'+a.id);await this.broadcast();}return;}
+  if(m.type==='status'){const run=await this.ctx.storage.get('run');if(run?.id!==m.runId||run.pcId!==a.id)return;if(!['running','completed','failed','stopped'].includes(m.status))throw Error('Invalid status');const workflowStatus=['completed','failed','stopped'].includes(m.workflowStatus)?m.workflowStatus:undefined;const received={...run,status:m.status,workflowStatus,checkpoint:m.status==='completed'?false:!!m.checkpoint,updatedAt:Date.now(),stage:m.stage||0,error:String(m.error||'').slice(0,500)};const next=this.normalizedRun(received);if(next.status==='completed'&&next.checkpoint)next.checkpoint=false;await this.ctx.storage.put('run',next);if(terminal(next)){await this.ctx.storage.put('history:'+next.createdAt,next);const checkpointRun=next.checkpoint?{id:next.id,pcId:a.id,pcName:next.pcName||pc.name,scope:next.scope,account:next.account,years:next.years,stage:next.stage,status:next.status,error:next.error,createdAt:next.createdAt,updatedAt:next.updatedAt}:null;await this.ctx.storage.put('pc:'+a.id,{...pc,lastRun:Date.now(),checkpoint:!!next.checkpoint,checkpointRun});}await this.broadcast();return;}
   if(m.type==='readResult')this.send('browser',m.client,{...m,pcId:a.id});
  }catch(e){ws.send(JSON.stringify({type:'error',error:e.message}));}}
  webSocketClose(ws,code){try{ws.close(code===1006?1000:code)}catch{}}

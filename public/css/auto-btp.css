@@ -9,7 +9,7 @@ body.auto-btp{margin:0;background:var(--bg);color:var(--text);font-size:14px}
 .auto-btp button{cursor:pointer}.auto-btp button:hover:not(:disabled){background:var(--s2)}.auto-btp button:disabled{opacity:.5;cursor:not-allowed}
 .auto-btp label{display:grid;gap:7px;color:var(--dim)}.auto-btp .controls{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
 .auto-btp .grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px}
-.auto-btp .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.auto-btp .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .auto-btp .group{border:1px solid var(--bdr);border-radius:var(--radius-sm);padding:12px;min-width:0}
 .auto-btp .group h2{font-size:12px;color:var(--dim);letter-spacing:.04em}
 .auto-btp .step{display:flex;gap:10px;padding:12px 4px;font-size:12px;align-items:start;overflow-wrap:anywhere}
@@ -38,7 +38,8 @@ body.auto-btp{margin:0;background:var(--bg);color:var(--text);font-size:14px}
 :root[data-theme-style="win11"] .auto-btp .steps{gap:10px}
 :root[data-reduce-transparency="1"] .auto-btp :is(section,.group,.notice,input,select,button,.machine-card,.schedule-editor,.schedule-pc-row,.schedule-empty,.schedule-period){background-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 :root[data-reduce-transparency="1"] .auto-btp section{background:var(--s0)}
-@media(max-width:900px){.auto-btp .grid{grid-template-columns:1fr}.auto-btp main{padding:20px}.auto-btp .steps{grid-template-columns:1fr}}
+@media(max-width:1100px){.auto-btp .grid{grid-template-columns:1fr}.auto-btp .steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.auto-btp .grid{grid-template-columns:1fr}.auto-btp main{padding:20px}}
 @media(max-width:500px){.auto-btp main{padding:16px}.auto-btp section{padding:16px}.auto-btp button{min-height:44px}.auto-btp h1{font-size:24px}.auto-btp .controls>label{flex:1 1 130px}}
 @media(prefers-reduced-motion:reduce){.auto-btp *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 /* Shared header remains pinned while content participates in edge elasticity. */
@@ -86,7 +87,7 @@ body.auto-btp{margin:0;background:var(--bg);color:var(--text);font-size:14px}
 .auto-btp .step{line-height:1.5}.auto-btp .step.active{border-radius:var(--radius-sm)}
 .auto-btp progress{display:block;margin-top:14px}
 :root[data-theme-style="neomorph"] .auto-btp .year-field summary{background:var(--neo-bg);box-shadow:var(--shadow-inset)}
-@media(max-width:900px){.auto-btp main{padding:12px var(--page-gutter) 32px}.auto-btp .automation-header{top:8px}.auto-btp .steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.auto-btp main{padding:12px var(--page-gutter) 32px}.auto-btp .automation-header{top:8px}.auto-btp .steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:769px) and (max-width:1020px){
   .auto-btp .app-header{gap:8px!important;padding:10px 12px!important}
   .auto-btp .header-brand{gap:8px}
