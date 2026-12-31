@@ -75,8 +75,15 @@ body.auto-btp{margin:0;background:var(--bg);color:var(--text);font-size:14px}
 .auto-btp #files .output-group h3{flex-basis:100%;margin:0 0 4px;font-size:14px;color:var(--text)}
 .auto-btp #files .output-group+.output-group{border-top:1px solid var(--bdr);padding-top:20px}
 .auto-btp #files .output-item{display:inline-flex;align-items:center;gap:6px;max-width:100%;flex-wrap:wrap}
+.auto-btp #files .output-item:has(.lan-ticket-panel){flex-basis:100%}
 .auto-btp #files .lan-download-pill{min-height:36px;padding:6px 11px;border-radius:999px;border:1px solid var(--bdrHi);background:transparent;color:var(--dim);font-size:12px;font-weight:600;white-space:nowrap}
 .auto-btp #files .lan-download-pill:hover:not(:disabled){color:var(--text);border-color:var(--primary)}
+.auto-btp #files .lan-ticket-panel{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px;padding:10px 12px;border:1px solid var(--bdr);border-radius:var(--radius-sm);background:var(--s1);font-size:12px}
+.auto-btp #files .lan-ticket-link{display:inline-flex;align-items:center;min-height:32px;padding:4px 10px;border:1px solid var(--primary);border-radius:999px;color:var(--primary);text-decoration:none;font-weight:600}
+.auto-btp #files .lan-ticket-link:hover{background:color-mix(in srgb,var(--primary) 12%,transparent)}
+.auto-btp #files .lan-ticket-btn,.auto-btp #files .lan-ticket-close{min-height:32px;padding:4px 10px;border-radius:999px;font-size:12px}
+.auto-btp #files .lan-ticket-close{min-width:32px;padding:4px 8px}
+.auto-btp #files .lan-ticket-hint{flex-basis:100%;color:var(--dim);font-size:11px;line-height:1.4}
 .auto-btp #files .download-pill{border:1px solid var(--bdrHi)!important}
 .auto-btp #files .main-outputs .download-pill{border-color:var(--primary)!important}
 .auto-btp #machines{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}

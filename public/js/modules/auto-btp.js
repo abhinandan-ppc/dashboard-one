@@ -179,14 +179,28 @@ async function outputs(){
     const progress=(value,text)=>{button.style.setProperty('--download-progress',value+'%');detail.textContent=text;button.setAttribute('aria-label',`${f.name}: ${text}`)};
     progress(0,'Downloading · 0%');
     try{
-     let offset=0,parts=[];
-     while(offset<f.size){
-      const c=await read('chunk',{file:f.name,offset},run);
-      const bytes=Uint8Array.from(atob(c.chunk),c=>c.charCodeAt(0));
-      if(!bytes.length||c.offset!==offset||offset+bytes.length>f.size)throw Error('Invalid transfer');
-      parts.push(bytes);offset+=bytes.length;
-      progress(Math.round(offset/f.size*100),`Downloading · ${Math.round(offset/f.size*100)}%`);
-     }
+     const CHUNK_SIZE=196608,CONCURRENCY=4;
+     const count=Math.ceil(f.size/CHUNK_SIZE);
+     const parts=new Array(count);
+     let nextIdx=0,bytesDone=0;
+     const fetchChunk=async idx=>{
+      const offset=idx*CHUNK_SIZE;
+      const expectedLen=Math.min(CHUNK_SIZE,f.size-offset);
+      let c;
+      for(let attempt=0;attempt<2;attempt++){
+       try{c=await read('chunk',{file:f.name,offset},run);break}
+       catch(err){if(attempt===1)throw err}
+      }
+      const bytes=Uint8Array.from(atob(c.chunk),ch=>ch.charCodeAt(0));
+      if(!bytes.length||c.offset!==offset||bytes.length!==expectedLen)throw Error('Invalid transfer');
+      parts[idx]=bytes;bytesDone+=bytes.length;
+      const pct=Math.round(bytesDone/Math.max(1,f.size)*100);
+      progress(pct,`Downloading · ${pct}%`);
+     };
+     const workers=Array.from({length:Math.min(CONCURRENCY,Math.max(1,count))},async()=>{
+      while(nextIdx<count){const idx=nextIdx++;await fetchChunk(idx);}
+     });
+     await Promise.all(workers);
      progress(100,'Verifying…');
      const blob=new Blob(parts);
      const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -198,14 +212,34 @@ async function outputs(){
    });
    item.append(button);
    if(hostPc?.lanUrl){
-    const lan=document.createElement('button');lan.type='button';lan.className='lan-download-pill';lan.textContent='LAN direct';lan.title='Download directly over office LAN (zero cloud quota). If off-LAN, use the main download button.';
+    const lan=document.createElement('button');lan.type='button';lan.className='lan-download-pill';lan.textContent='LAN direct';lan.title='Get direct office LAN download links (zero cloud quota). If off-LAN or blocked by HTTPS, use the main download button.';
+    let panel=null;
     lan.onclick=()=>guard(async()=>{
-     lan.disabled=true;lan.textContent='Opening…';
+     if(panel){panel.remove();panel=null;lan.textContent='LAN direct';return}
+     lan.disabled=true;lan.textContent='Preparing…';
      try{
       const ticket=await read('lanTicket',{file:f.name},run);
       if(!ticket?.url||!/^http:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}\/p2p\/dl\//.test(ticket.url))throw Error('Invalid LAN ticket');
-      const a=document.createElement('a');a.href=ticket.url;a.rel='noopener';a.style.display='none';document.body.append(a);a.click();a.remove();
-      lan.textContent='Sent';setTimeout(()=>{lan.textContent='LAN direct'},3000);
+      const localOk=ticket.localUrl&&/^http:\/\/127\.0\.0\.1:\d{2,5}\/p2p\/dl\//.test(ticket.localUrl);
+      panel=document.createElement('div');panel.className='lan-ticket-panel';
+      const openLan=document.createElement('a');openLan.className='lan-ticket-link';openLan.href=ticket.url;openLan.target='_blank';openLan.rel='noopener';openLan.textContent='Open LAN file';
+      panel.append(openLan);
+      if(localOk){
+       const openLocal=document.createElement('a');openLocal.className='lan-ticket-link';openLocal.href=ticket.localUrl;openLocal.target='_blank';openLocal.rel='noopener';openLocal.textContent='This PC (127.0.0.1)';
+       openLocal.title='Works with no HTTPS warning when the agent on this computer has already synced this run.';
+       panel.append(openLocal);
+      }
+      const copyBtn=document.createElement('button');copyBtn.type='button';copyBtn.className='lan-ticket-btn';copyBtn.textContent='Copy link';
+      copyBtn.onclick=()=>guard(async()=>{
+       await navigator.clipboard.writeText(ticket.url);
+       copyBtn.textContent='Copied!';setTimeout(()=>{copyBtn.textContent='Copy link'},2000);
+      });
+      const closeBtn=document.createElement('button');closeBtn.type='button';closeBtn.className='lan-ticket-close';closeBtn.setAttribute('aria-label','Close LAN links');closeBtn.textContent='×';
+      closeBtn.onclick=()=>{panel?.remove();panel=null;lan.textContent='LAN direct'};
+      const hint=document.createElement('span');hint.className='lan-ticket-hint';hint.textContent='If your browser blocks HTTP LAN downloads from HTTPS, choose Keep/Allow or copy the link into a new tab — or use the main download button.';
+      panel.append(copyBtn,closeBtn,hint);
+      item.append(panel);
+      lan.textContent='Hide LAN';
      }catch(error){lan.textContent='LAN failed';setTimeout(()=>{lan.textContent='LAN direct'},3000);throw error}
      finally{lan.disabled=false}
     });
