@@ -822,29 +822,30 @@
       return '<th class="sortable' + (isNum[ci] ? ' num' : '') + (isIdOrDimHeader(h) ? ' id-col' : '') + '" data-col="' + ci + '" data-type="' + (isNum[ci] ? 'num' : 'str') + '">' + esc(String(h)) + '<span class="ai-sort-ind">⇅</span></th>';
     }).join('') + '</tr></thead>';
 
-    var tbody = '<tbody>' + rows.map(function (r) {
+    var tbody = '<tbody>' + rows.map(function (r, ri) {
+      var rk = (Array.isArray(tbl.rowKinds) && tbl.rowKinds[ri]) || '';
       var stVal = statusCol >= 0 ? String(r[statusCol] ?? '').trim().toLowerCase() : '';
-      return '<tr data-st="' + esc(stVal) + '">' + headers.map(function (h, ci) {
+      return '<tr' + (rk ? ' class="ai-row-' + esc(rk) + '" data-kind="' + esc(rk) + '"' : '') + ' data-st="' + esc(stVal) + '">' + headers.map(function (h, ci) {
         var rawCell = String(r[ci] ?? '');
         var escCell = esc(rawCell);
-        var tone = !isNum[ci] ? statusTone(rawCell) : '';
+        var tone = !isNum[ci] && !rk ? statusTone(rawCell) : '';
         var cellHtml = tone
           ? '<span class="ai-pill tone-' + tone + '">' + escCell + '</span>'
           : (isIdOrDimHeader(h) ? '<span class="ai-id-val">' + escCell + '</span>' : escCell);
         var maxC = colMax[ci];
-        if (maxC > 0) {
+        if (maxC > 0 && !rk) {
           var nv = parseNum(rawCell);
           if (!isNaN(nv) && nv >= 0) {
             var pct = Math.max(3, Math.round((nv / maxC) * 100));
             cellHtml = '<div class="ai-num-wrap"><span>' + escCell + '</span><span class="ai-num-track"><span class="ai-num-fill" style="width:' + pct + '%"></span></span></div>';
           }
         }
-        return '<td' + (isNum[ci] ? ' class="num"' : (isIdOrDimHeader(h) ? ' class="id-col"' : '')) + ' data-sort="' + escCell + '" data-sum="' + (sumEligible[ci] ? '1' : '0') + '">' + cellHtml + '</td>';
+        return '<td' + (isNum[ci] ? ' class="num"' : (isIdOrDimHeader(h) ? ' class="id-col"' : '')) + ' data-sort="' + escCell + '" data-sum="' + (sumEligible[ci] && !rk ? '1' : '0') + '">' + cellHtml + '</td>';
       }).join('') + '</tr>';
     }).join('') + '</tbody>';
 
     var tfoot = '';
-    if (sumEligible.some(Boolean) && rows.length >= 2) {
+    if (!tbl.noAutoTotal && sumEligible.some(Boolean) && rows.length >= 2) {
       tfoot = '<tfoot><tr class="ai-tbl-totals">' + headers.map(function (_, ci) {
         if (ci === 0 && !sumEligible[ci]) return '<td><b>Total</b></td>';
         if (!sumEligible[ci]) return '<td></td>';
@@ -1641,6 +1642,13 @@
           applyTableState();
         });
       });
+      if (allRows.some(function (r) { return r.getAttribute('data-kind'); })) {
+        tbl.querySelectorAll('thead th.sortable').forEach(function (th) {
+          th.classList.remove('sortable');
+          var sp = th.querySelector('.ai-sort-ind');
+          if (sp) sp.remove();
+        });
+      }
       tbl.querySelectorAll('thead th.sortable').forEach(function (th) {
         th.addEventListener('click', function () {
           var col = Number(th.getAttribute('data-col'));
@@ -2090,7 +2098,7 @@
   if (briefBtn) briefBtn.addEventListener('click', function () {
     if (busy) return;
     if (!drawer.classList.contains('open')) setOpen(true);
-    input.value = 'Give me a crisp IST PPC Shift Brief using live sheets: released vs unreleased BTR/BTC/BTP, latest SBU/FI release date, top 5 customers by open order lines, Slab Stock ONLY from sheets/slab-stock.json (NOT EBTP), Plate Stock from ZSTK as 3 cards (FG, WIP & Other, DECT) plus oldest aging plate, oldest open Balance Heats (grouped like PIVOT: Thickness x Width x Grade Casting, ROUND(Balance qty/230, 0) heats), and live planned rakes. Use KPI cards and compact tables.';
+    input.value = 'Give me a crisp IST PPC Shift Brief using live sheets: released vs unreleased BTR/BTC/BTP, latest SBU/FI release date, top 5 customers by open order lines, Slab Stock ONLY from sheets/slab-stock.json (NOT EBTP — PRI1=Plate Mill, SRLA=SMS), Plate Stock from ZSTK as 3 cards (FG, WIP & Other, DECT) plus oldest aging plate, 4. Oldest Open Balance Heats in the exact PIVOT format (Slab Thk x Slab Width x Casting Grade vs Balance Qty (MT) & No of Heats, SAP only, ignore MES), and live planned rakes. Use KPI cards and compact tables.';
     updateSendState();
     sendMessage();
   });

@@ -70,6 +70,18 @@ test('Balance Heat uses PIVOT grouping, ROUND(qty/230), duplicate Created On col
   assert.equal(res.oldest[1].gr, 'GR-B');
   assert.match(res.text, /SAP tab ONLY — ignore MES/);
   assert.match(res.text, /Created=2026-11-10/);
+  // Exact PIVOT table check: ascending Slab Thk (200 before 300), subtotals + Grand Total, noAutoTotal=true
+  assert.equal(res.tables.length, 1);
+  const pt = res.tables[0];
+  assert.deepEqual(pt.columns, ['Slab Thk', 'Slab Width', 'Casting Grade', 'Balance Qty (MT)', 'No of Heats', 'Created On']);
+  assert.equal(pt.noAutoTotal, true);
+  assert.equal(pt.rows[0][0], '200');
+  assert.equal(pt.rows[1][0], '200 Total');
+  assert.equal(pt.rows[1][3], 660);
+  assert.equal(pt.rows[1][4], 3);
+  assert.equal(pt.rows[pt.rows.length - 1][0], 'Grand Total');
+  assert.equal(pt.rows[pt.rows.length - 1][3], 810);
+  assert.equal(pt.rows[pt.rows.length - 1][4], 4);
 });
 
 test('parseSheetDate handles Excel serials and formatted date strings', () => {

@@ -590,6 +590,15 @@ html body #aiChatDrawer button.ai-tbl-btn:hover { background: var(--cg-hover) !i
 #aiChatDrawer .ai-tbl tbody tr:last-child td { border-bottom: 0; }
 #aiChatDrawer .ai-tbl tbody tr:nth-child(even) { background: rgba(148, 163, 184, 0.035); }
 #aiChatDrawer .ai-tbl tbody tr:hover { background: var(--cg-hover); }
+#aiChatDrawer .ai-tbl tbody tr.ai-row-subtotal td {
+  font-weight: 700; background: color-mix(in srgb, var(--cg-accent) 8%, var(--cg-code-hdr));
+  border-top: 1px solid var(--cg-bdr-hi); border-bottom: 1px solid var(--cg-bdr-hi);
+}
+#aiChatDrawer .ai-tbl tbody tr.ai-row-grand td {
+  font-weight: 800; background: color-mix(in srgb, var(--cg-accent) 16%, var(--cg-code-hdr));
+  border-top: 2px solid color-mix(in srgb, var(--cg-accent) 55%, var(--cg-bdr-hi));
+  color: var(--cg-tx);
+}
 #aiChatDrawer .ai-tbl th.num, #aiChatDrawer .ai-tbl td.num { text-align: right; white-space: nowrap; font-family: var(--cg-mono); font-size: 11.2px; }
 #aiChatDrawer .ai-tbl tfoot tr.ai-tbl-totals td {
   position: sticky; bottom: 0; z-index: 2;
