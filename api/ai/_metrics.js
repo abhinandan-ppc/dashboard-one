@@ -349,7 +349,12 @@ export function buildBalanceHeatDigest(label, headers, rawData) {
   const biPlt = findCol(headers, [/bal\s*plate\s*qty/i]);
   const biT = findCol(headers, [/^thickness$/i]);
   const biW = findCol(headers, [/^width$/i]);
-  const biGr = findCol(headers, [/casting\s*grade/i, /grade\s*casting/i]);
+  // Native PIVOT tab uses col 89 (`Grade Casting`); col 88 (`Casting Grade`) is often BLANK on OPEN rows!
+  const biGrCols = [
+    findCol(headers, [/^grade\s*casting$/i]),
+    findCol(headers, [/^casting\s*grade$/i]),
+    findCol(headers, [/slab\s*casting\s*grade/i]),
+  ].filter((i) => i !== -1);
   const biRelDt = findCol(headers, [/casting\s*plan\s*rel\s*date/i]);
   // Balance Heat has duplicate Created On cols: col 8 is empty, col 74 has the real date!
   const biCrCols = headers.map((h, i) => (/^created\s*on$/i.test(h) ? i : -1)).filter((i) => i !== -1);
@@ -366,7 +371,12 @@ export function buildBalanceHeatDigest(label, headers, rawData) {
     slabs += sc; slabMt += sq; pltMt += pq;
     const th = biT !== -1 ? String(row[biT] || '').trim() : '-';
     const wd = biW !== -1 ? String(row[biW] || '').trim() : '-';
-    const gr = biGr !== -1 ? String(row[biGr] || '').trim() : '-';
+    let gr = '';
+    for (let k = 0; k < biGrCols.length; k++) {
+      const gv = String(row[biGrCols[k]] || '').trim();
+      if (gv) { gr = gv; break; }
+    }
+    if (!gr) gr = '-';
     const key = `${th}|${wd}|${gr}`;
     const g = groups.get(key) || { th, wd, gr, qty: 0, n: 0, minRel: 0, minCr: 0 };
     g.qty += sq; g.n++;
@@ -382,18 +392,74 @@ export function buildBalanceHeatDigest(label, headers, rawData) {
   }
   const list = [...groups.values()].map((g) => ({
     ...g,
+    thNum: Number(String(g.th).replace(/,/g, '')) || 0,
+    wdNum: Number(String(g.wd).replace(/,/g, '')) || 0,
     heats: Math.round(g.qty / 230),
     sortDt: g.minCr || g.minRel || 9e15,
   }));
   const totalHeats = list.reduce((a, x) => a + x.heats, 0);
   const oldest = list.slice().sort((a, b) => a.sortDt - b.sortDt).slice(0, 8);
+
+  // Build exact PIVOT tab layout: Slab Thk (asc) × Slab Width (asc) × Casting Grade (asc)
+  // with per-Slab-Thk subtotal rows + Grand Total row (SAP tab ONLY — ignore MES!)
+  const pivotSorted = list.slice().sort((a, b) =>
+    (a.thNum - b.thNum) || (a.wdNum - b.wdNum) || String(a.gr).localeCompare(String(b.gr)),
+  );
+  const byThk = new Map();
+  for (const item of pivotSorted) {
+    const tk = item.th || '-';
+    if (!byThk.has(tk)) byThk.set(tk, []);
+    byThk.get(tk).push(item);
+  }
+  const pivotRows = [];
+  const rowKinds = [];
+  const pivotMdLines = ['| Slab Thk | Slab Width | Casting Grade | Balance Qty (MT) | No of Heats | Created On |', '| --- | --- | --- | --- | --- | --- |'];
+  for (const [tk, arr] of byThk.entries()) {
+    let subQty = 0, subHeats = 0, subMinCr = 0;
+    for (const x of arr) {
+      const qRound = Math.round(x.qty);
+      const wdFmt = x.wdNum > 0 ? x.wdNum.toLocaleString('en-US') : x.wd;
+      const crIso = isoDateOf(x.minCr);
+      subQty += x.qty;
+      subHeats += x.heats;
+      if (x.minCr && (!subMinCr || x.minCr < subMinCr)) subMinCr = x.minCr;
+      pivotRows.push([x.th, wdFmt, x.gr, qRound, x.heats, crIso]);
+      rowKinds.push('');
+      pivotMdLines.push(`| ${x.th} | ${wdFmt} | ${x.gr} | ${qRound.toLocaleString('en-US')} | ${x.heats} | ${crIso} |`);
+    }
+    const subRound = Math.round(subQty);
+    // Match Google Sheets PIVOT calculated field: ROUND(subtotal_balance_qty / 230, 0)
+    const subHeatsPivot = Math.round(subQty / 230);
+    pivotRows.push([`${tk} Total`, '', '', subRound, subHeatsPivot, isoDateOf(subMinCr)]);
+    rowKinds.push('subtotal');
+    pivotMdLines.push(`| **${tk} Total** | | | **${subRound.toLocaleString('en-US')}** | **${subHeatsPivot}** | ${isoDateOf(subMinCr)} |`);
+  }
+  const grandRound = Math.round(slabMt);
+  const grandHeatsPivot = Math.round(slabMt / 230);
+  pivotRows.push(['Grand Total', '', '', grandRound, grandHeatsPivot, '']);
+  rowKinds.push('grand');
+  pivotMdLines.push(`| **Grand Total** | | | **${grandRound.toLocaleString('en-US')}** | **${grandHeatsPivot}** | |`);
+
+  const pivotTable = {
+    title: 'Balance Heat — PIVOT View (SAP · OPEN Only)',
+    subtitle: `${openN} OPEN rows · ${list.length} groups · ${grandRound.toLocaleString('en-US')} MT · ${grandHeatsPivot} heats (@ 230 MT/heat, MES ignored)`,
+    columns: ['Slab Thk', 'Slab Width', 'Casting Grade', 'Balance Qty (MT)', 'No of Heats', 'Created On'],
+    rows: pivotRows,
+    rowKinds,
+    noAutoTotal: true,
+    exportName: 'balance-heat-pivot',
+    pageSize: 100,
+  };
+
   const text = [
-    `### ${label} (SAP tab ONLY — ignore MES; EXACT ${rawData.length} rows — OPEN ONLY, grouped like PIVOT tab: Thickness × Width × Grade Casting, No of Heats = ROUND(Balance qty/230, 0))`,
+    `### ${label} (SAP tab ONLY — ignore MES; EXACT ${rawData.length} rows — OPEN ONLY, exact PIVOT format: Slab Thk × Slab Width × Casting Grade vs Balance Qty, No of Heats = ROUND(Balance qty/230, 0))`,
     `- **OPEN rows**: ${openN} across ${list.length} heat groups | **Balance for cast**: ${slabs.toFixed(0)} slabs | **Balance qty**: ${slabMt.toFixed(2)} MT (**${totalHeats} heats** rounded per group / ${Math.round(slabMt / 230)} overall) | **Bal Plate QTY**: ${pltMt.toFixed(2)} MT`,
-    `- **Oldest Open Heat Groups (sorted by Created On col 74)**:\n` + oldest.map((x, i) => `  ${i + 1}. ${x.th}×${x.wd} ${x.gr}: ${x.qty.toFixed(1)} MT (**${x.heats} heat${x.heats === 1 ? '' : 's'}**) | Created=${isoDateOf(x.minCr)} | RelDt=${isoDateOf(x.minRel)}`).join('\n'),
+    `- **PIVOT Table (Slab Thk × Slab Width × Casting Grade)**:\n${pivotMdLines.join('\n')}`,
+    `- **Oldest Open Heat Groups (sorted by Created On col 74)**:\n` + oldest.slice(0, 5).map((x, i) => `  ${i + 1}. ${x.th}×${x.wd} ${x.gr}: ${Math.round(x.qty)} MT (**${x.heats} heat${x.heats === 1 ? '' : 's'}**) | Created=${isoDateOf(x.minCr)}`).join('\n'),
+    `[VERIFIED PIVOT TABLE ATTACHED: In section "4. Oldest Open Balance Heats" / Balance Heat summary, DO NOT invent or drop rows — keep the exact Slab Thk × Slab Width × Casting Grade vs Balance Qty (MT) & No of Heats format matching the attached PIVOT table!]`,
   ].join('\n');
 
-  return { text, openN, totalGroups: list.length, slabMt, totalHeats, oldest };
+  return { text, tables: [pivotTable], openN, totalGroups: list.length, slabMt, totalHeats, oldest, pivotRows };
 }
 
 export function computeZstkCards(headers, rawData) {

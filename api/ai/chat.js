@@ -29,7 +29,7 @@ const USAGE_KEY = 'ai-chat/_usage.json';
 const MEMORY_KEY = 'ai-chat/_memory.json';
 const THINK_VERBS_KEY = 'ai-chat/_think_verbs.json';
 const MAX_THINK_VERBS = 500;
-const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v13.json';
+const SHEET_CACHE_KEY = 'ai-chat/_sheet_cache_v14.json';
 const FRESHNESS_TTL_MS = 5 * 60_000;
 let freshnessCache = { at: 0, map: {} };
 async function fetchSheetFreshness() {
@@ -1139,10 +1139,10 @@ function summarizeTable(label, rows, queryTerms, fullQuery = '') {
   }
 
   // Exact OPEN-only Balance Heat (SMS) summary matching native PIVOT tab:
-  // Group by (Thickness, Width, Grade Casting), No of Heats = ROUND(SUM(Balance qty)/230, 0), sorted OLDEST first by Created On col 74!
+  // Slab Thk × Slab Width × Casting Grade vs Balance Qty (MT) & No of Heats (= ROUND(Balance qty/230, 0)), SAP only!
   if (/balance\s*heat/i.test(label)) {
     const bh = buildBalanceHeatDigest(label, headers, rawData);
-    if (bh) return bh.text;
+    if (bh) return { text: bh.text, tables: bh.tables || [] };
   }
 
   // Detect key Customer column early and FILTER BY CUSTOMER *BEFORE* sorting/aggregating!
@@ -1848,7 +1848,7 @@ async function loadSegmentSummary(terms) {
         // Check persistent D1 sheet digest cache FIRST for instant cold-start replies!
         // Include ALL sorted non-generic tokens (customer/grade/etc.) so e.g. Suzlon never collides with GRI Towers!
         const cacheKey = `${w.key}::${cacheTerms.join(',') || 'summary'}::${intentKey}${topNMatch ? ':' + topNMatch : ''}${negatesSlab ? ':noslab' : ''}`;
-        const d1Entries = !forceFresh ? await loadD1SheetCache() : {};
+        const d1Entries = (!forceFresh && w.key !== 'sheets/balance-heat.csv') ? await loadD1SheetCache() : {};
         const hit = d1Entries[cacheKey];
         if (hit && hit.text && (Date.now() - (hit.at || 0) < SHEET_CACHE_TTL_MS)) {
           sections.push(hit.text);
@@ -1863,10 +1863,14 @@ async function loadSegmentSummary(terms) {
             if (ebtpRows) rows = enrichZstkWithCustomers(rows, ebtpRows);
           }
           const digest = summarizeTable(w.label, rows, terms, q);
-          sections.push(digest);
+          const digestText = typeof digest === 'string' ? digest : digest.text;
+          if (digest && Array.isArray(digest.tables) && digest.tables.length) {
+            dataTables.push(...digest.tables);
+          }
+          sections.push(digestText);
           sources.push(w.label);
           if (w.key === 'sheets/zstk.json' && !sources.includes('EBTP / Orderbook')) sources.push('EBTP / Orderbook');
-          dirtySheetCache[cacheKey] = { at: Date.now(), text: digest };
+          if (w.key !== 'sheets/balance-heat.csv') dirtySheetCache[cacheKey] = { at: Date.now(), text: digestText };
         }
       } catch { /* skip */ }
     })());
@@ -2099,7 +2103,7 @@ function compactMsg(m) {
     ...(m?.modelLabel ? { modelLabel: String(m.modelLabel).slice(0, 48) } : {}),
     ...(m?.sources && Array.isArray(m.sources) && m.sources.length ? { sources: m.sources.slice(0, 5).map((s) => String(s).slice(0, 32)) } : {}),
     ...(Array.isArray(m?.sourceMeta) && m.sourceMeta.length ? { sourceMeta: m.sourceMeta.slice(0, 6).map((x) => ({ name: String(x?.name || '').slice(0, 32), istTime: String(x?.istTime || '').slice(0, 16), ageHours: Number.isFinite(Number(x?.ageHours)) ? Number(x.ageHours) : null, stale: Boolean(x?.stale) })) } : {}),
-    ...(Array.isArray(m?.dataTables) && m.dataTables.length ? { dataTables: m.dataTables.slice(0, 3).map((t) => ({ title: String(t.title || '').slice(0, 96), subtitle: String(t.subtitle || '').slice(0, 140), columns: (t.columns || []).slice(0, 14), rows: (t.rows || []).slice(0, 300), exportName: String(t.exportName || 'table').slice(0, 48), statusCol: Number.isInteger(t.statusCol) ? t.statusCol : -1, pageSize: Number(t.pageSize) || 25 })) } : {}),
+    ...(Array.isArray(m?.dataTables) && m.dataTables.length ? { dataTables: m.dataTables.slice(0, 3).map((t) => ({ title: String(t.title || '').slice(0, 96), subtitle: String(t.subtitle || '').slice(0, 140), columns: (t.columns || []).slice(0, 14), rows: (t.rows || []).slice(0, 300), ...(Array.isArray(t.rowKinds) ? { rowKinds: t.rowKinds.slice(0, 300) } : {}), ...(t.noAutoTotal ? { noAutoTotal: true } : {}), exportName: String(t.exportName || 'table').slice(0, 48), statusCol: Number.isInteger(t.statusCol) ? t.statusCol : -1, pageSize: Number(t.pageSize) || 25 })) } : {}),
     ...(m?.latencyMs ? { latencyMs: Number(m.latencyMs) || 0 } : {}),
     ...(m?.tokens ? { tokens: Number(m.tokens) || 0 } : {}),
     ...(m?.fallbackUsed ? { fallbackUsed: true } : {}),
