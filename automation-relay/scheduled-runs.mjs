@@ -1,6 +1,6 @@
 import {indiaYear, nextScheduledTime} from './schedule.mjs';
 import {terminal} from './auth.mjs';
-import {isCleanupFailure} from '../automation-log.js';
+import {isCleanupFailure} from '../public/js/modules/automation-log.js';
 
 const ACCOUNT = '11103144';
 const TIMEOUT = 300000;
@@ -119,15 +119,6 @@ export async function scheduledAlarm(pool) {
       } else {
         const pc = state.machines.find(p => p.id === job.pcs[job.index]);
         if ((!job.retryAt || now>=job.retryAt) && pc?.connected && pc.ready && now-pc.seen < 30000 && pc.accounts?.includes(ACCOUNT)) {
-          const previous = await store.get('run');
-          if (!job.retries && previous?.checkpoint && previous.pcId !== pc.id) {
-            const key = 'command:' + previous.pcId;
-            if (!await store.get(key)) {
-              const command = {type:'command',action:'clear',id:crypto.randomUUID()};
-              await store.put(key, command);
-              pool.send('agent',previous.pcId,command);
-            }
-          }
           const id = 'scheduled-' + crypto.randomUUID();
           // Persist the dispatch intent first so an interrupted alarm cannot
           // silently launch the same scheduled attempt a second time.

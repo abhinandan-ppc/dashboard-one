@@ -85,6 +85,74 @@ test('remove deletes enrollment and pending work and clears terminal continuatio
 test('remove rejects an active execution host',async()=>{const f=fixture();await f.storage.put('pc:p',{id:'p'});await f.storage.put('run',{pcId:'p',status:'running'});assert.equal((await f.pool.fetch(control({action:'remove',pcId:'p'}))).status,409);assert.equal(f.data.has('pc:p'),true)});
 test('banner clear targets original run and exposes pending confirmation',async()=>{const f=fixture();await f.storage.put('pc:p',{id:'p'});await f.storage.put('run',{id:'old',pcId:'p',status:'failed',checkpoint:true});assert.equal((await f.pool.fetch(control({action:'clear',pcId:'p',runId:'other'}))).status,409);assert.equal((await f.pool.fetch(control({action:'clear',pcId:'p',runId:'old'}))).status,200);assert.equal(f.data.get('pc:p').checkpointClearing,true);assert.equal(f.data.get('run').checkpoint,true)});
 
+test('PC-B runs and completes without blocking on or erasing PC-A checkpoint',async()=>{
+ const f=fixture();
+ await f.storage.put('pc:a',{id:'a',name:'PC-A',ready:true,seen:Date.now(),accounts:['test'],lastRun:0});
+ await f.storage.put('pc:b',{id:'b',name:'PC-B',ready:true,seen:Date.now(),accounts:['test'],lastRun:0});
+ const hostA=f.socket('agent','a'),hostB=f.socket('agent','b');
+ const runA=await f.pool.start({...req('run-a'),pcId:'a',scope:'btp',years:[2025]});
+ await f.pool.webSocketMessage(hostA,JSON.stringify({type:'status',runId:runA.id,status:'failed',checkpoint:true,error:'SAP dropped'}));
+ assert.equal(f.data.get('pc:a').checkpoint,true);
+ assert.equal(f.data.get('pc:a').checkpointRun.id,runA.id);
+ // PC-B starts normally without abandon/resume.
+ const runB=await f.pool.start({...req('run-b'),pcId:'b'});
+ assert.equal(runB.pcId,'b');
+ await f.pool.webSocketMessage(hostB,JSON.stringify({type:'status',runId:runB.id,status:'completed',checkpoint:false}));
+ // PC-A checkpoint is untouched and can still be resumed on PC-A only.
+ assert.equal(f.data.get('pc:a').checkpoint,true);
+ assert.equal(f.data.get('pc:a').checkpointRun.id,runA.id);
+ await assert.rejects(f.pool.start({...req('bad-resume'),resume:true,pcId:'b'}),/No saved checkpoint is available on this PC/);
+ const resumedA=await f.pool.start({...req('resume-a'),resume:true,pcId:'a'});
+ assert.equal(resumedA.pcId,'a');
+ assert.equal(resumedA.scope,'btp');
+ assert.deepEqual(resumedA.years,[2025]);
+ assert.equal(resumedA.resume,true);
+});
+
+test('clear checkpoint for PC-A still works after PC-B has run',async()=>{
+ const f=fixture();
+ await f.storage.put('pc:a',{id:'a',name:'PC-A',checkpoint:true,checkpointRun:{...req('run-a'),pcId:'a',status:'failed',checkpoint:true,createdAt:10}});
+ await f.storage.put('history:10',{...req('run-a'),pcId:'a',status:'failed',checkpoint:true,createdAt:10});
+ await f.storage.put('pc:b',{id:'b',name:'PC-B'});
+ await f.storage.put('run',{...req('run-b'),pcId:'b',status:'completed',checkpoint:false,createdAt:20});
+ const hostA=f.socket('agent','a');
+ const res=await f.pool.fetch(control({action:'clear',pcId:'a',runId:'run-a'}));
+ assert.equal(res.status,200);
+ const cmd=f.data.get('command:a');
+ assert.equal(cmd.action,'clear');
+ await f.pool.webSocketMessage(hostA,JSON.stringify({type:'ack',id:cmd.id}));
+ assert.equal(f.data.get('pc:a').checkpoint,false);
+ assert.equal(f.data.get('pc:a').checkpointRun,null);
+ assert.equal(f.data.get('history:10').checkpoint,false);
+ assert.equal(f.data.get('run').id,'run-b');
+});
+
+test('scheduled failover to PC-B does not send clear command to PC-A',async()=>{
+ const f=fixture();
+ await f.storage.put('pc:a',{id:'a',name:'PC-A',ready:true,seen:Date.now(),accounts:['11103144'],lastRun:0,checkpoint:true,checkpointRun:{...req('old-a'),pcId:'a',status:'failed',checkpoint:true}});
+ await f.storage.put('pc:b',{id:'b',name:'PC-B',ready:true,seen:Date.now(),accounts:['11103144'],lastRun:0});
+ const hostA=f.socket('agent','a');f.socket('agent','b');
+ await f.storage.put('run',{...req('old-a'),pcId:'a',status:'failed',checkpoint:true});
+ await f.storage.put('schedules',[{id:'s',time:'08:00',enabled:true,pcs:['b'],nextAt:Date.now()-1}]);
+ await f.pool.alarm();
+ assert.equal(f.data.get('run').pcId,'b');
+ assert.equal(f.data.has('command:a'),false);
+ assert.equal(hostA.messages.some(m=>m.action==='clear'),false);
+ assert.equal(f.data.get('pc:a').checkpoint,true);
+});
+
+test('starting fresh on PC-A clears only PC-A checkpoint and leaves PC-B checkpoint intact',async()=>{
+ const f=fixture();
+ await f.storage.put('pc:a',{id:'a',ready:true,seen:Date.now(),accounts:['test'],lastRun:0,checkpoint:true,checkpointRun:{...req('old-a'),pcId:'a',status:'failed',checkpoint:true}});
+ await f.storage.put('pc:b',{id:'b',ready:true,seen:Date.now(),accounts:['test'],lastRun:0,checkpoint:true,checkpointRun:{...req('old-b'),pcId:'b',status:'failed',checkpoint:true}});
+ f.socket('agent','a');f.socket('agent','b');
+ await f.pool.start({...req('fresh-a'),pcId:'a',abandon:true});
+ assert.equal(f.data.get('pc:a').checkpoint,false);
+ assert.equal(f.data.get('pc:a').checkpointRun,null);
+ assert.equal(f.data.get('pc:b').checkpoint,true);
+ assert.equal(f.data.get('pc:b').checkpointRun.id,'old-b');
+});
+
 test('expected start rejection does not escape the concurrency callback or reset relay',async()=>{const f=fixture();let reset=false;const original=f.pool.ctx.blockConcurrencyWhile;f.pool.ctx.blockConcurrencyWhile=fn=>original(async()=>{try{return await fn()}catch(e){reset=true;throw e}});const r=await f.pool.fetch(control({action:'run',...req('no-host')}));assert.equal(r.status,409);assert.match((await r.json()).error,/No compatible/);assert.equal(reset,false);assert.equal(f.data.has('run'),false)});
 test('new host may run its installed scripts without matching an unrelated PC hash',async()=>{const f=fixture();for(const [id,version] of [['old','older-scripts'],['new','updated-scripts']]){await f.storage.put('pc:'+id,{id,version,ready:true,seen:Date.now(),accounts:['test'],lastRun:0});f.socket('agent',id)}const run=await f.pool.start({...req('new-host-run'),pcId:'new'});assert.equal(run.pcId,'new')});
 
@@ -205,4 +273,22 @@ test('database relay rejects broad queries and cursors',async()=>{
   await assert.rejects(f.pool.databaseQuery(viewer,viewer.deserializeAttachment(),{type:'databaseQuery',requestId,query}),/Invalid database (query|cursor)/);
  }
  assert.equal(agent.messages.length,0);
+});
+
+test('updates endpoints require valid non-revoked device auth and serve KV manifest and bundle',async()=>{
+ const {digest}=await import('./auth.mjs');
+ const kv=new Map([['manifest',JSON.stringify({version:'v1',files:[]})],['bundle',new Uint8Array([80,75,3,4]).buffer]]);
+ const data=new Map();const sockets=[];let tail=Promise.resolve();
+ const storage={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k),list:async()=>new Map()};
+ const ctx={storage,getWebSockets:()=>sockets,blockConcurrencyWhile:fn=>{const p=tail.then(fn);tail=p.catch(()=>{});return p}};
+ const pool=new Pool(ctx,{RELAY_SECRET:'test',UPDATES_KV:{get:async(k,type)=>type==='text'?kv.get(k)??null:kv.get(k)??null}});
+ await storage.put('pc:p1',{id:'p1',secret:await digest('dev-secret'),revoked:false});
+ await storage.put('pc:rev',{id:'rev',secret:await digest('rev-secret'),revoked:true});
+ assert.equal((await pool.fetch(new Request('https://relay/updates/manifest?id=p1'))).status,403);
+ assert.equal((await pool.fetch(new Request('https://relay/updates/manifest?id=rev',{headers:{Authorization:'Bearer rev-secret'}}))).status,403);
+ const mRes=await pool.fetch(new Request('https://relay/updates/manifest?id=p1',{headers:{Authorization:'Bearer dev-secret'}}));
+ assert.equal(mRes.status,200);assert.equal((await mRes.json()).version,'v1');
+ const bRes=await pool.fetch(new Request('https://relay/updates/bundle?id=p1',{headers:{Authorization:'Bearer dev-secret'}}));
+ assert.equal(bRes.status,200);assert.equal(bRes.headers.get('Content-Type'),'application/zip');
+ assert.equal((await bRes.arrayBuffer()).byteLength,4);
 });
