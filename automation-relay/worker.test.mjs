@@ -292,3 +292,16 @@ test('updates endpoints require valid non-revoked device auth and serve KV manif
  assert.equal(bRes.status,200);assert.equal(bRes.headers.get('Content-Type'),'application/zip');
  assert.equal((await bRes.arrayBuffer()).byteLength,4);
 });
+
+test('agentError fails a stuck reserved run instead of leaving it reserved forever',async()=>{
+ const f=fixture();
+ await f.storage.put('pc:p',{id:'p',name:'Bot Desktop'});
+ await f.storage.put('run',{id:'stuck',pcId:'p',status:'reserved',createdAt:50});
+ const host=f.socket('agent','p');
+ const viewer=f.socket('browser','viewer');
+ await f.pool.webSocketMessage(host,JSON.stringify({type:'agentError',error:'Invalid scope'}));
+ assert.equal(f.data.get('run').status,'failed');
+ assert.equal(f.data.get('run').error,'Invalid scope');
+ assert.equal(f.data.get('history:50').status,'failed');
+ assert.ok(viewer.messages.some(m=>m.type==='state'&&m.run?.status==='failed'));
+});
