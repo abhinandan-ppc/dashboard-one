@@ -209,7 +209,7 @@ export class Pool {
    }
    if(m.type==='state'){ws.send(JSON.stringify({type:'state',...await this.state()}));return;}
     if(m.type==='databaseQuery'){await this.databaseQuery(ws,a,m);return;}
-   if(m.type==='read'){if(!['log','manifest','chunk','lanTicket'].includes(m.kind))throw Error('Invalid read');if(!this.sockets('agent',m.pcId).length){ws.send(JSON.stringify({type:'readResult',requestId:m.requestId,pcId:m.pcId,error:'This run’s PC is offline. Reconnect it to view its logs or outputs.'}));return;}this.send('agent',m.pcId,{type:'read',client:a.id,requestId:String(m.requestId).slice(0,80),kind:m.kind,runId:m.runId,file:m.file,offset:m.offset});return;}throw Error('Invalid message');
+   if(m.type==='read'){if(!['log','manifest','chunk','lanTicket','lanStatus'].includes(m.kind))throw Error('Invalid read');if(!this.sockets('agent',m.pcId).length){ws.send(JSON.stringify({type:'readResult',requestId:m.requestId,pcId:m.pcId,error:'This run’s PC is offline. Reconnect it to view its logs or outputs.'}));return;}this.send('agent',m.pcId,{type:'read',client:a.id,requestId:String(m.requestId).slice(0,80),kind:m.kind,runId:m.runId,file:m.file,offset:m.offset,sig:m.sig});return;}throw Error('Invalid message');
   }
     const pc=await this.ctx.storage.get('pc:'+a.id);if(!pc||pc.revoked){ws.close(1008,'Revoked');return;}
   if(m.type==='localRequest'){
