@@ -297,4 +297,8 @@
   smoothScript.src = new URL('smooth-scroll.js', document.currentScript.src).href;
   smoothScript.defer = true;
   document.head.appendChild(smoothScript);
+  var hostBadgeScript = document.createElement('script');
+  hostBadgeScript.src = new URL('host-badge.js', document.currentScript.src).href;
+  hostBadgeScript.defer = true;
+  document.head.appendChild(hostBadgeScript);
 })();

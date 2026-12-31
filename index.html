@@ -92,19 +92,7 @@ input { font: inherit; color: inherit; }
 .top-l .eyebrow { font-size: 11px; color: var(--tm); letter-spacing: 0.5px; text-transform: uppercase; font-weight: 700; }
 .top-l h1 { font-size: 17px; font-weight: 800; color: var(--tx); letter-spacing: -0.01em; margin: 0; line-height: 1; white-space: nowrap; }
 .title-row { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
-.host-badge {
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  width: 19px; height: 19px; border-radius: 5px;
-  border: 1px solid var(--br); background: var(--input-bg); color: var(--tm);
-  opacity: 0.85; transition: opacity 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
-  cursor: default; vertical-align: middle;
-}
 .host-badge[hidden] { display: none !important; }
-.host-badge svg { width: 11px; height: 11px; fill: currentColor; display: block; }
-.host-badge:hover { opacity: 1; transform: translateY(-0.5px); }
-.host-badge[data-host="amplify"]:hover { color: #ff9900; border-color: color-mix(in srgb, #ff9900 50%, var(--br)); }
-.host-badge[data-host="vercel"]:hover { color: var(--tx); border-color: color-mix(in srgb, var(--tx) 40%, var(--br)); }
-html[data-style="carbon"] .host-badge { border-radius: 0; }
 
 .jspl-badge { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .jspl-logo { width: 46px; height: 21px; object-fit: contain; object-position: left center; flex-shrink: 0; }
@@ -5450,7 +5438,7 @@ function fetchAndCacheSegment(force){
 
 <script src="public/js/ai-chat.js"></script>
 <script src="public/js/cmd-palette.js"></script>
-<script>(function(){var b=document.getElementById('hostBadge');if(!b)return;var h=(location.hostname||'').toLowerCase(),isDev=/pmppc-dev|\bdev\b/i.test(h),env=isDev?' · Dev':'';if(/(?:^|\.)amplifyapp\.com$|(?:^|\.)amplify\.app$/i.test(h)){b.setAttribute('data-host','amplify');b.setAttribute('title','Hosted on AWS Amplify'+env);b.setAttribute('aria-label','Hosted on AWS Amplify'+env);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 19h10.2l-1.7-3H10l4.6-8-1.7-3L5.2 19zm9-14 7.6 14h-3.4L12.5 8l1.7-3z"/></svg>';b.hidden=false;}else if(/(?:^|\.)vercel\.app$/i.test(h)){b.setAttribute('data-host','vercel');b.setAttribute('title','Hosted on Vercel'+env);b.setAttribute('aria-label','Hosted on Vercel'+env);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4L22 20H2L12 4z"/></svg>';b.hidden=false;}})();</script>
+<script src="public/js/host-badge.js" defer></script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
 
 <script src="public/js/glow.js"></script>
