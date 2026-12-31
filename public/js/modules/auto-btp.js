@@ -241,10 +241,12 @@ async function outputs(){
        }catch{}
       }
       panel=document.createElement('div');panel.className='lan-ticket-panel';
-      const openLan=document.createElement('a');openLan.className='lan-ticket-link';openLan.href=ticket.url;openLan.target='_blank';openLan.rel='noopener';openLan.textContent='Open LAN file';
+      const openOk=ticket.openUrl&&/^http:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}\/p2p\/open\//.test(ticket.openUrl);
+      const localOpenOk=ticket.localOpenUrl&&/^http:\/\/127\.0\.0\.1:\d{2,5}\/p2p\/open\//.test(ticket.localOpenUrl);
+      const openLan=document.createElement('a');openLan.className='lan-ticket-link';openLan.href=openOk?ticket.openUrl:ticket.url;openLan.target='_blank';openLan.rel='noreferrer noopener';openLan.textContent='Open LAN file';
       panel.append(openLan);
       if(localOk){
-       const openLocal=document.createElement('a');openLocal.className='lan-ticket-link';openLocal.href=ticket.localUrl;openLocal.target='_blank';openLocal.rel='noopener';openLocal.textContent='This PC (127.0.0.1)';
+       const openLocal=document.createElement('a');openLocal.className='lan-ticket-link';openLocal.href=localOpenOk?ticket.localOpenUrl:ticket.localUrl;openLocal.target='_blank';openLocal.rel='noreferrer noopener';openLocal.textContent='This PC (127.0.0.1)';
        openLocal.title='Works directly in Chrome/Edge when the agent on this computer has synced this run.';
        panel.append(openLocal);
       }
