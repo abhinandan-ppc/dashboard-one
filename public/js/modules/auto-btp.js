@@ -212,21 +212,40 @@ async function outputs(){
    });
    item.append(button);
    if(hostPc?.lanUrl){
-    const lan=document.createElement('button');lan.type='button';lan.className='lan-download-pill';lan.textContent='LAN direct';lan.title='Get direct office LAN download links (zero cloud quota). If off-LAN or blocked by HTTPS, use the main download button.';
+    const lan=document.createElement('button');lan.type='button';lan.className='lan-download-pill';lan.textContent='LAN direct';lan.title='Download directly via local P2P agent (zero cloud quota). Shows explicit LAN links if direct fetch is blocked.';
     let panel=null;
     lan.onclick=()=>guard(async()=>{
      if(panel){panel.remove();panel=null;lan.textContent='LAN direct';return}
-     lan.disabled=true;lan.textContent='Preparing…';
+     lan.disabled=true;lan.textContent='Connecting…';
      try{
       const ticket=await read('lanTicket',{file:f.name},run);
       if(!ticket?.url||!/^http:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}\/p2p\/dl\//.test(ticket.url))throw Error('Invalid LAN ticket');
       const localOk=ticket.localUrl&&/^http:\/\/127\.0\.0\.1:\d{2,5}\/p2p\/dl\//.test(ticket.localUrl);
+      // Try loopback fetch first: Chrome/Edge treat 127.0.0.1 as a trustworthy origin (no Mixed Content block),
+      // and the local agent automatically mirrors completed LAN runs from peers with zero cloud quota.
+      if(localOk){
+       try{
+        const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),2500);
+        let resp;
+        try{resp=await fetch(ticket.localUrl,{signal:ctrl.signal,cache:'no-store'});}
+        finally{clearTimeout(timer);}
+        if(resp.ok){
+         lan.textContent='Verifying…';
+         const blob=await resp.blob();
+         const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');
+         if(f.sha256&&hash!==f.sha256)throw Error('Local P2P checksum mismatch');
+         const dlUrl=URL.createObjectURL(blob),a=document.createElement('a');a.href=dlUrl;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(dlUrl),10000);
+         lan.textContent='Downloaded (LAN)';setTimeout(()=>{if(!panel)lan.textContent='LAN direct'},4000);
+         return;
+        }
+       }catch{}
+      }
       panel=document.createElement('div');panel.className='lan-ticket-panel';
       const openLan=document.createElement('a');openLan.className='lan-ticket-link';openLan.href=ticket.url;openLan.target='_blank';openLan.rel='noopener';openLan.textContent='Open LAN file';
       panel.append(openLan);
       if(localOk){
        const openLocal=document.createElement('a');openLocal.className='lan-ticket-link';openLocal.href=ticket.localUrl;openLocal.target='_blank';openLocal.rel='noopener';openLocal.textContent='This PC (127.0.0.1)';
-       openLocal.title='Works with no HTTPS warning when the agent on this computer has already synced this run.';
+       openLocal.title='Works directly in Chrome/Edge when the agent on this computer has synced this run.';
        panel.append(openLocal);
       }
       const copyBtn=document.createElement('button');copyBtn.type='button';copyBtn.className='lan-ticket-btn';copyBtn.textContent='Copy link';
@@ -236,7 +255,7 @@ async function outputs(){
       });
       const closeBtn=document.createElement('button');closeBtn.type='button';closeBtn.className='lan-ticket-close';closeBtn.setAttribute('aria-label','Close LAN links');closeBtn.textContent='×';
       closeBtn.onclick=()=>{panel?.remove();panel=null;lan.textContent='LAN direct'};
-      const hint=document.createElement('span');hint.className='lan-ticket-hint';hint.textContent='If your browser blocks HTTP LAN downloads from HTTPS, choose Keep/Allow or copy the link into a new tab — or use the main download button.';
+      const hint=document.createElement('span');hint.className='lan-ticket-hint';hint.textContent='Direct loopback download was blocked or not synced on this PC (built-in preview blocks private/LAN URLs). Open the link in Chrome/Edge — or use the main download button (~15s via relay).';
       panel.append(copyBtn,closeBtn,hint);
       item.append(panel);
       lan.textContent='Hide LAN';
