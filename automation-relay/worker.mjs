@@ -2,9 +2,42 @@ import {reserve} from './coordinator.mjs';
 import {digest,token,terminal} from './auth.mjs';
 import {saveSchedules,scheduleAlarm,scheduledAlarm} from './scheduled-runs.mjs';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
+function validLanUrl(value){
+ if(typeof value!=='string')return '';
+ const m=/^http:\/\/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{2,5})$/.exec(value.trim());
+ if(!m)return '';
+ const octets=[m[1],m[2],m[3],m[4]].map(Number),port=Number(m[5]);
+ if(octets.some(o=>o>255)||port<1024||port>65535)return '';
+ if(octets[0]===0||octets[0]===127||(octets[0]===169&&octets[1]===254))return '';
+ return `http://${octets.join('.')}:${port}`;
+}
+function sanitizeLatestRun(value){
+ if(!value||typeof value!=='object')return null;
+ const id=String(value.id||'');
+ if(!/^[A-Za-z0-9_-]{1,100}$/.test(id))return null;
+ return {id,status:value.status==='completed'?'completed':String(value.status||'').slice(0,20),createdAt:Number(value.createdAt)||0,scope:String(value.scope||'').slice(0,40)};
+}
+function hexToken(){
+ const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);
+ return [...bytes].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
 export default {fetch(r,e){return e.POOL.get(e.POOL.idFromName(e.POOL_NAME||'production')).fetch(r)}};
 export class Pool {
  constructor(ctx,env){this.ctx=ctx;this.env=env;}
+ async getPeerToken(){
+  let tok=await this.ctx.storage.get('peerToken');
+  if(typeof tok!=='string'||tok.length<32){tok=hexToken();await this.ctx.storage.put('peerToken',tok);}
+  return tok;
+ }
+ async activePeersFor(pcId){
+  const now=Date.now(),out=[];
+  for(const p of (await this.ctx.storage.list({prefix:'pc:'})).values()){
+   if(p.id===pcId||p.revoked||!p.lanUrl||now-(p.seen||0)>=30000)continue;
+   if(!this.sockets('agent',p.id).length)continue;
+   out.push({id:p.id,name:p.name||p.id,lanUrl:p.lanUrl,updateVersion:p.updateVersion||'',latestRun:p.latestRun||null});
+  }
+  return out;
+ }
  normalizedRun(run){
   if(run?.status==='failed'&&run?.workflowStatus==='completed')return {...run,status:'completed'};
   return run;
@@ -176,13 +209,13 @@ export class Pool {
    }
    if(m.type==='state'){ws.send(JSON.stringify({type:'state',...await this.state()}));return;}
     if(m.type==='databaseQuery'){await this.databaseQuery(ws,a,m);return;}
-   if(m.type==='read'){if(!['log','manifest','chunk'].includes(m.kind))throw Error('Invalid read');if(!this.sockets('agent',m.pcId).length){ws.send(JSON.stringify({type:'readResult',requestId:m.requestId,pcId:m.pcId,error:'This run’s PC is offline. Reconnect it to view its logs or outputs.'}));return;}this.send('agent',m.pcId,{type:'read',client:a.id,requestId:String(m.requestId).slice(0,80),kind:m.kind,runId:m.runId,file:m.file,offset:m.offset});return;}throw Error('Invalid message');
+   if(m.type==='read'){if(!['log','manifest','chunk','lanTicket'].includes(m.kind))throw Error('Invalid read');if(!this.sockets('agent',m.pcId).length){ws.send(JSON.stringify({type:'readResult',requestId:m.requestId,pcId:m.pcId,error:'This run’s PC is offline. Reconnect it to view its logs or outputs.'}));return;}this.send('agent',m.pcId,{type:'read',client:a.id,requestId:String(m.requestId).slice(0,80),kind:m.kind,runId:m.runId,file:m.file,offset:m.offset});return;}throw Error('Invalid message');
   }
     const pc=await this.ctx.storage.get('pc:'+a.id);if(!pc||pc.revoked){ws.close(1008,'Revoked');return;}
   if(m.type==='localRequest'){
    try{if(m.action==='stop'){const run=await this.ctx.storage.get('run');if(run?.pcId===a.id&&!terminal(run)){await this.ctx.storage.put('run',{...run,status:'stopping'});this.send('agent',a.id,{type:'command',action:'stop',runId:run.id});}}else await this.start({...m,pcId:a.id,requestedBy:'local:'+a.id});ws.send(JSON.stringify({type:'localReply',id:m.id}));await this.broadcast();}catch(e){ws.send(JSON.stringify({type:'localReply',id:m.id,error:e.message}));}return;
   }
-  if(m.type==='heartbeat'){const d=m.data||{};await this.ctx.storage.put('pc:'+a.id,{...pc,seen:Date.now(),makeReady:!!d.makeReady,ready:!!d.ready,reason:String(d.reason||''),accounts:d.accounts||[],accountSlots:d.accountSlots||[],version:d.version,updateVersion:d.updateVersion||'',updateError:String(d.updateError||'').slice(0,250),hasBalanceHeat:d.hasBalanceHeat===undefined?undefined:!!d.hasBalanceHeat,checkpoint:!!d.checkpoint,accountVersion:d.accountVersion,files:d.files||[]});if(d.checkpoint===false)await this.clearCheckpoint(a.id);const run=await this.ctx.storage.get('run');if(run?.pcId===a.id&&!terminal(run))this.send('agent',a.id,{type:'command',action:run.status==='stopping'?'stop':'run',run,runId:run.id});const cmd=await this.ctx.storage.get('command:'+a.id);if(cmd)this.send('agent',a.id,cmd);await this.broadcast();return;}
+  if(m.type==='heartbeat'){const d=m.data||{};const lanUrl=validLanUrl(d.lanUrl);const updateSource=String(d.updateSource||'').slice(0,80);const latestRun=sanitizeLatestRun(d.latestRun);await this.ctx.storage.put('pc:'+a.id,{...pc,seen:Date.now(),makeReady:!!d.makeReady,ready:!!d.ready,reason:String(d.reason||''),accounts:d.accounts||[],accountSlots:d.accountSlots||[],version:d.version,updateVersion:d.updateVersion||'',updateError:String(d.updateError||'').slice(0,250),updateSource,lanUrl,latestRun,hasBalanceHeat:d.hasBalanceHeat===undefined?undefined:!!d.hasBalanceHeat,checkpoint:!!d.checkpoint,accountVersion:d.accountVersion,files:d.files||[]});if(d.checkpoint===false)await this.clearCheckpoint(a.id);try{ws.send(JSON.stringify({type:'peers',peerToken:await this.getPeerToken(),peers:await this.activePeersFor(a.id)}));}catch{}const run=await this.ctx.storage.get('run');if(run?.pcId===a.id&&!terminal(run))this.send('agent',a.id,{type:'command',action:run.status==='stopping'?'stop':'run',run,runId:run.id});const cmd=await this.ctx.storage.get('command:'+a.id);if(cmd)this.send('agent',a.id,cmd);await this.broadcast();return;}
   if(m.type==='agentError'){const run=await this.ctx.storage.get('run');if(run?.pcId===a.id&&run.status==='reserved'){const next={...run,status:'failed',checkpoint:false,updatedAt:Date.now(),error:String(m.error||'Agent rejected run before start').slice(0,500)};await this.ctx.storage.put('run',next);await this.ctx.storage.put('history:'+next.createdAt,next);await this.ctx.storage.put('pc:'+a.id,{...pc,lastRun:Date.now()});await this.broadcast();}return;}
   if(m.type==='ack'){const cmd=await this.ctx.storage.get('command:'+a.id);if(cmd?.id===m.id){if(cmd.action==='clear'){await this.clearCheckpoint(a.id);const currentPc=await this.ctx.storage.get('pc:'+a.id)||pc;await this.ctx.storage.put('pc:'+a.id,{...currentPc,checkpoint:false,checkpointRun:null,checkpointClearing:false});}await this.ctx.storage.delete('command:'+a.id);await this.broadcast();}return;}
   if(m.type==='status'){const run=await this.ctx.storage.get('run');if(run?.id!==m.runId||run.pcId!==a.id)return;if(!['running','completed','failed','stopped'].includes(m.status))throw Error('Invalid status');const workflowStatus=['completed','failed','stopped'].includes(m.workflowStatus)?m.workflowStatus:undefined;const received={...run,status:m.status,workflowStatus,checkpoint:m.status==='completed'?false:!!m.checkpoint,updatedAt:Date.now(),stage:m.stage||0,error:String(m.error||'').slice(0,500)};const next=this.normalizedRun(received);if(next.status==='completed'&&next.checkpoint)next.checkpoint=false;await this.ctx.storage.put('run',next);if(terminal(next)){await this.ctx.storage.put('history:'+next.createdAt,next);const checkpointRun=next.checkpoint?{id:next.id,pcId:a.id,pcName:next.pcName||pc.name,scope:next.scope,account:next.account,years:next.years,stage:next.stage,status:next.status,error:next.error,createdAt:next.createdAt,updatedAt:next.updatedAt}:null;await this.ctx.storage.put('pc:'+a.id,{...pc,lastRun:Date.now(),checkpoint:!!next.checkpoint,checkpointRun});}await this.broadcast();return;}

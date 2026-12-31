@@ -74,6 +74,9 @@ body.auto-btp{margin:0;background:var(--bg);color:var(--text);font-size:14px}
 .auto-btp #files .output-group{box-sizing:border-box;width:100%;min-width:0;display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:0;padding:10px 0}
 .auto-btp #files .output-group h3{flex-basis:100%;margin:0 0 4px;font-size:14px;color:var(--text)}
 .auto-btp #files .output-group+.output-group{border-top:1px solid var(--bdr);padding-top:20px}
+.auto-btp #files .output-item{display:inline-flex;align-items:center;gap:6px;max-width:100%;flex-wrap:wrap}
+.auto-btp #files .lan-download-pill{min-height:36px;padding:6px 11px;border-radius:999px;border:1px solid var(--bdrHi);background:transparent;color:var(--dim);font-size:12px;font-weight:600;white-space:nowrap}
+.auto-btp #files .lan-download-pill:hover:not(:disabled){color:var(--text);border-color:var(--primary)}
 .auto-btp #files .download-pill{border:1px solid var(--bdrHi)!important}
 .auto-btp #files .main-outputs .download-pill{border-color:var(--primary)!important}
 .auto-btp #machines{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
