@@ -1,11 +1,32 @@
 import {indiaYear, nextScheduledTime} from './schedule.mjs';
 import {terminal} from './auth.mjs';
+import {SCOPES} from './coordinator.mjs';
 import {isCleanupFailure} from '../public/js/modules/automation-log.js';
 
 const ACCOUNT = '11103144';
 const TIMEOUT = 300000;
 const RETRY_DELAY = 300000;
 const SAP_STALL_ERROR = 'Scheduled SAP connection stalled for five minutes';
+
+function normalizeScope(value) {
+  const scope = value == null || value === '' ? 'all' : String(value).trim();
+  if (!SCOPES.includes(scope)) throw Error('Select one stage or consecutive stages (Auto BTR → Auto BTP → EBTP → Balance Heat)');
+  return scope;
+}
+
+function normalizeAccount(value) {
+  const account = value == null || String(value).trim() === '' ? ACCOUNT : String(value).trim();
+  if (account.length > 64 || /[\r\n]/.test(account)) throw Error('Enter a valid SAP user account');
+  return account;
+}
+
+function normalizeYears(value) {
+  if (value == null) return [];
+  if (!Array.isArray(value)) throw Error('Invalid export years');
+  const unique = [...new Set(value.map(Number))];
+  if (unique.some(y => !Number.isInteger(y) || y < 2000 || y > 2100)) throw Error('Select valid export years (2000–2100)');
+  return unique.sort((a, b) => a - b);
+}
 
 export async function saveSchedules(pool, input) {
   if (!Array.isArray(input) || input.length > 30) throw Error('Invalid schedules');
@@ -16,7 +37,16 @@ export async function saveSchedules(pool, input) {
     if (!/^[\w-]{1,100}$/.test(s.id || '') || ids.has(s.id)) throw Error('Invalid schedule ID');
     ids.add(s.id);
     if (!Array.isArray(s.pcs) || !s.pcs.length || new Set(s.pcs).size !== s.pcs.length || s.pcs.some(id => !machines.some(p => p.id === id && !p.revoked))) throw Error('Select at least one enrolled PC per schedule');
-    return {id:s.id, time:s.time, enabled:!!s.enabled, pcs:s.pcs, nextAt:nextScheduledTime(s.time, now)};
+    return {
+      id: s.id,
+      time: s.time,
+      enabled: !!s.enabled,
+      pcs: s.pcs,
+      scope: normalizeScope(s.scope),
+      account: normalizeAccount(s.account),
+      years: normalizeYears(s.years),
+      nextAt: nextScheduledTime(s.time, now),
+    };
   });
   await pool.ctx.storage.put('schedules', schedules);
   await pool.ctx.storage.delete('schedule');
@@ -60,7 +90,19 @@ export async function scheduledAlarm(pool) {
     const run = await store.get('run');
     if (job || !terminal(run)) await missed(pool, due, 'A run was already active at the scheduled time.', s.id);
     else {
-      job = {id:crypto.randomUUID(), scheduleId:s.id, pcs:[...s.pcs], index:0, retries:0, current:null, due, pendingSince:now};
+      job = {
+        id: crypto.randomUUID(),
+        scheduleId: s.id,
+        pcs: [...s.pcs],
+        scope: SCOPES.includes(s.scope) ? s.scope : 'all',
+        account: s.account || ACCOUNT,
+        years: Array.isArray(s.years) && s.years.length ? [...s.years] : [],
+        index: 0,
+        retries: 0,
+        current: null,
+        due,
+        pendingSince: now,
+      };
       await store.put('scheduledJob', job);
     }
   }
@@ -100,11 +142,14 @@ export async function scheduledAlarm(pool) {
     if(job && !job.current && job.retries && !job.retryAt)job.retryAt=(job.pendingSince||now)+RETRY_DELAY;
     if (job && !job.current && (!job.retryAt || now>=job.retryAt)) {
       const state = await pool.state();
+      const jobAccount = job.account || ACCOUNT;
+      const jobScope = SCOPES.includes(job.scope) ? job.scope : 'all';
+      const jobYears = Array.isArray(job.years) && job.years.length ? job.years : [indiaYear(job.due)];
       // Disconnected hosts remain eligible for the existing offline failover.
       // An online but unready host gets the same three delayed opportunities.
       while (job.index < job.pcs.length) {
         const pc = state.machines.find(p => p.id === job.pcs[job.index]);
-        const eligible = pc && !pc.revoked && pc.connected && pc.ready && now-pc.seen < 30000 && pc.accounts?.includes(ACCOUNT);
+        const eligible = pc && !pc.revoked && pc.connected && pc.ready && now-pc.seen < 30000 && pc.accounts?.includes(jobAccount);
         if (eligible) break;
         if (job.retries && pc?.connected && now-pc.seen < 30000) {
           if(job.retries<3)job.retries++;else{job.index++;job.retries=0;}
@@ -118,14 +163,14 @@ export async function scheduledAlarm(pool) {
         job = null;
       } else {
         const pc = state.machines.find(p => p.id === job.pcs[job.index]);
-        if ((!job.retryAt || now>=job.retryAt) && pc?.connected && pc.ready && now-pc.seen < 30000 && pc.accounts?.includes(ACCOUNT)) {
+        if ((!job.retryAt || now>=job.retryAt) && pc?.connected && pc.ready && now-pc.seen < 30000 && pc.accounts?.includes(jobAccount)) {
           const id = 'scheduled-' + crypto.randomUUID();
           // Persist the dispatch intent first so an interrupted alarm cannot
           // silently launch the same scheduled attempt a second time.
           job.current = id;
           await store.put('scheduledJob', job);
           try {
-            const started = await pool.start({id, pcId:pc.id, scope:'all', account:ACCOUNT, years:[indiaYear(job.due)], requestedBy:'schedule', resume:false, abandon:true});
+            const started = await pool.start({id, pcId:pc.id, scope:jobScope, account:jobAccount, years:jobYears, requestedBy:'schedule', resume:false, abandon:true});
             job.current = started.id;
             job.retryAt = null;
             job.failedRunId = null;
