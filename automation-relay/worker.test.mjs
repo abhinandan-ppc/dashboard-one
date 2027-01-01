@@ -217,11 +217,30 @@ test('scheduled SAP connection stall restarts fresh after the host stops and cle
 });
 test('schedule settings validate PCs and create independent India-time alarms',async()=>{
  const f=fixture();await f.storage.put('pc:p',{id:'p'});
- const schedules=[{id:'a',time:'08:00',enabled:true,pcs:['p']},{id:'b',time:'15:00',enabled:false,pcs:['p']}];
+ const schedules=[{id:'a',time:'08:00',enabled:true,pcs:['p']},{id:'b',time:'15:00',enabled:false,pcs:['p'],scope:'ebtp-balance-heat',account:'11109999',years:[2026,2027]}];
  assert.equal((await f.pool.fetch(control({action:'schedules',schedules}))).status,200);
  assert.equal(f.data.get('schedules').length,2);assert.ok(f.data.get('schedules')[0].nextAt>Date.now());
+ assert.equal(f.data.get('schedules')[0].scope,'all');
+ assert.equal(f.data.get('schedules')[0].account,'11103144');
+ assert.deepEqual(f.data.get('schedules')[0].years,[]);
+ assert.equal(f.data.get('schedules')[1].scope,'ebtp-balance-heat');
+ assert.equal(f.data.get('schedules')[1].account,'11109999');
+ assert.deepEqual(f.data.get('schedules')[1].years,[2026,2027]);
  assert.equal((await f.pool.fetch(control({action:'schedules',schedules:[{...schedules[0],pcs:['missing']}]}))).status,409);
+ assert.equal((await f.pool.fetch(control({action:'schedules',schedules:[{...schedules[0],scope:'btr-balance-heat'}]}))).status,409);
+ assert.equal((await f.pool.fetch(control({action:'schedules',schedules:[{...schedules[0],years:[1999]}]}))).status,409);
  assert.equal(f.data.get('schedules').length,2);
+});
+test('scheduled alarm dispatches with per-schedule scope, account, and export years',async()=>{
+ const f=fixture();
+ await f.storage.put('pc:p',{id:'p',ready:true,seen:Date.now(),accounts:['11109999'],lastRun:0});
+ f.socket('agent','p');
+ await f.storage.put('schedules',[{id:'custom',time:'08:00',enabled:true,pcs:['p'],scope:'balance-heat',account:'11109999',years:[2026,2027],nextAt:Date.now()-1}]);
+ await f.pool.alarm();
+ const run=f.data.get('run');
+ assert.equal(run.scope,'balance-heat');
+ assert.equal(run.account,'11109999');
+ assert.deepEqual(run.years,[2026,2027]);
 });
 test('schedule records a miss when no listed PC can run',async()=>{
  const f=fixture();await f.storage.put('pc:p',{id:'p',ready:false,seen:Date.now(),accounts:['11103144']});f.socket('agent','p');

@@ -4,7 +4,7 @@
 
 <script src="public/js/theme-boot.js"></script>
 <link rel="stylesheet" href="public/css/theme.css">
-<link rel="stylesheet" href="public/css/auto-btp.css?v=20261231d"></head><body class="auto-btp page-auto-btp"><main>
+<link rel="stylesheet" href="public/css/auto-btp.css?v=20270101a"></head><body class="auto-btp page-auto-btp"><main>
 
 <div class="automation-header"><header class="app-header mobile-header"><div class="header-brand mobile-header-identity"><a class="jspl-badge" href="/" target="_top" aria-label="Dashboard-One home"><img class="jspl-logo" src="public/assets/jspl-logo.png" alt="Jindal Steel"><span class="jspl-brand-text"><span class="jspl-brand-l1">Jindal Steel</span><span class="jspl-brand-l2">Angul · Plate Mill</span></span></a><div class="jspl-divider" aria-hidden="true"></div><div class="page-copy"><div class="eyebrow">Operations Hub</div><h1>Auto BTR / BTP</h1></div></div><div class="h-actions mobile-header-controls"><div class="header-pc-status"><span class="header-status-caption">Host connection</span><span id="status" data-tone="warning" role="status">Checking connection</span></div><span id="runtime">Runtime --</span><div id="hubFrameHeaderSlot"></div></div></header></div>
 
@@ -16,7 +16,7 @@
 
 <section id="outputsPanel" data-edge-surface class="panel"><h2>Outputs &amp; diagnostics</h2><p>The last seven days of files and logs are retrieved from their originating PC while it is connected.</p><div class="controls output-controls"><label>Run history<select id="history"></select></label><button id="downloadRefresh">Load outputs</button></div><div id="files" aria-live="polite">Select a run to load its outputs.</div><details id="hostDiagnostics"><summary>Host diagnostics</summary><div id="machines">No PCs enrolled.</div></details></section>
 
-<section data-edge-surface class="panel" data-admin hidden><div class="row"><h2>Daily schedules</h2><button id="editSchedules">Manage schedules</button></div><p>India time · Full workflow · SAP user 11103144 · Current year</p><div id="scheduleSummary">No schedules configured.</div></section>
+<section data-edge-surface class="panel" data-admin hidden><div class="row"><h2>Daily schedules</h2><button id="editSchedules">Manage schedules</button></div><p>India time · Custom steps, SAP user, export years, and PC priority per schedule</p><div id="scheduleSummary">No schedules configured.</div></section>
 <dialog id="scheduleDialog" aria-labelledby="scheduleTitle" aria-describedby="scheduleDescription"><header class="schedule-dialog-header"><div><h2 id="scheduleTitle">Daily schedules</h2><p id="scheduleDescription">Choose a time and set the PC priority for each schedule.</p></div><button id="closeSchedules" type="button">Close</button></header><p class="schedule-warning">A disconnected PC may continue running after the five-minute timeout.</p><div id="scheduleList"></div><p id="scheduleFeedback" role="status"></p><footer class="schedule-dialog-actions"><button id="addSchedule" type="button">Add schedule</button><button id="saveSchedules" type="button" class="primary">Save schedules</button></footer></dialog>
 
 
@@ -35,6 +35,6 @@ let number=0;for(const [title,...steps] of groups){const group=document.createEl
 const year=new Date().getFullYear();for(let y=year;y>year-8;y--){document.querySelector('#years').add(new Option(y,y,y===year,y===year));const label=document.createElement('label');const input=document.createElement('input');input.type='checkbox';input.value=y;input.checked=y===year;label.append(input,document.createTextNode(String(y)));document.querySelector('#yearOptions').append(label)}
 const picker=document.querySelector('#yearPicker');function syncYears(){const checked=[...document.querySelectorAll('#yearOptions input:checked')].map(i=>i.value);for(const o of document.querySelector('#years').options)o.selected=checked.includes(o.value);document.querySelector('#yearSummary').textContent=checked.join(', ')||'Select years'}syncYears();document.querySelector('#yearOptions').addEventListener('change',syncYears);document.addEventListener('click',e=>{if(!picker.contains(e.target))picker.open=false});picker.addEventListener('keydown',e=>{if(e.key==='Escape'){picker.open=false;picker.querySelector('summary').focus()}});
 
-</script><script type="module" src="public/js/modules/auto-btp.js?v=20261231d"></script><script src="public/js/glow.js"></script></body></html>
+</script><script type="module" src="public/js/modules/auto-btp.js?v=20270101a"></script><script src="public/js/glow.js"></script></body></html>
 
 
