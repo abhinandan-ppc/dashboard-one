@@ -2802,14 +2802,16 @@ function openColorPopover(targetIndices, triggerEl, { title = 'Row color options
   pop.setAttribute('role', 'dialog');
   pop.setAttribute('aria-label', title);
 
-  const section = (label, cols, swatches) =>
+  const section = (label, cols, swatches, withPicker = true) =>
     `<div class="cs-swatch-section"><div class="cs-swatch-label">${label}</div><div class="cs-swatch-row">` +
     swatches.map((hex) =>
       `<button type="button" class="cs-swatch" style="background:${hex};" data-set-col="${cols}" data-set-hex="${hex}" title="${hex}" aria-label="Set ${label} to ${hex}"></button>`
     ).join('') +
-    `<button type="button" class="cs-swatch cs-swatch-picker" data-open-picker="${cols}" data-picker-label="${esc(label)}" title="Custom color picker…" aria-label="Custom color for ${esc(label)}">` +
-      `<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>` +
-    `</button>` +
+    (withPicker
+      ? `<button type="button" class="cs-swatch cs-swatch-picker" data-open-picker="${cols}" data-picker-label="${esc(label)}" title="Custom color picker…" aria-label="Custom color for ${esc(label)}">` +
+          `<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>` +
+        `</button>`
+      : '') +
     `</div></div>`;
 
   const applyLabel = targetIndices.length > 1 ? ` (${targetIndices.length} rows)` : '';
@@ -2822,7 +2824,11 @@ function openColorPopover(targetIndices, triggerEl, { title = 'Row color options
       section(`SEQ (B)${applyLabel}`, 'B', SEQ_SWATCHES) +
       section(`WIDTH (D)${applyLabel}`, 'D', WIDTH_SWATCHES) +
       section(`GRADE (E)${applyLabel}`, 'E', ['#ffffff', ...GRADE_PALETTE]) +
-      section(`ROUTE / ORDER / BAY (G:I)${applyLabel}`, 'G,H,I', GI_SWATCHES) +
+      `<div class="cs-gi-grid" aria-label="Route, Order, and Bay colors${applyLabel}">` +
+      section(`ROUTE (G)`, 'G', GI_SWATCHES, false) +
+      section(`ORDER (H)`, 'H', GI_SWATCHES, false) +
+      section(`BAY (I)`, 'I', GI_SWATCHES, false) +
+      `</div>` +
       `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">` +
       `<button type="button" class="cs-btn sm" data-row-action="toggle-gi">Toggle G:I green</button>` +
       (singleRow ? `<button type="button" class="cs-btn sm" data-row-action="insert-break-below">+ Break below</button><button type="button" class="cs-btn sm" data-row-action="dup">Duplicate</button>` : '') +
