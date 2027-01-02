@@ -70,7 +70,17 @@ const POLL_INTERVAL_MS = 12000;
 const SAVE_DEBOUNCE_MS = 1400;
 const DRAFT_PREFIX = 'cs-draft-v1:';
 const TIME_ANCHORS_PREFIX = 'cs-time-anchors-v1:';
+const CASTER_COL_WIDTHS_KEY = 'cs-caster-col-widths-v1';
 const BH_CACHE_KEY = 'cs-bh-csv-cache-v1';
+
+const DEFAULT_CASTER_COL_WIDTHS = {
+  act: 174, A: 108, B: 44, C: 42, D: 50, E: 112,
+  F: 50, G: 46, H: 94, I: 78, J: 156, K: 54, L: 52,
+};
+const MIN_CASTER_COL_WIDTHS = {
+  act: 120, A: 64, B: 38, C: 36, D: 40, E: 72,
+  F: 40, G: 38, H: 60, I: 60, J: 80, K: 46, L: 44,
+};
 const BH_NEW_KEYS_STORAGE = 'cs-bh-new-keys-v1';
 const BH_BASELINE_KEYS_STORAGE = 'cs-bh-baseline-keys-v1';
 const AUTOSAVE_KEY = 'cs-autosave-v1';
@@ -111,6 +121,14 @@ const state = {
     } catch { return new Set(); }
   })(),
   bhRefreshJob: null, // { active, phase, label, pct, runId, pcId, pcName, error, logText, ws, pending, machines, run }
+  timesDirty: false,
+  savingTimes: false,
+  casterColWidths: (() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CASTER_COL_WIDTHS_KEY) || '{}');
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch { return {}; }
+  })(),
   bhExpanded: new Set(),
   bhSelectedGroups: new Set(),
   bhSelectedRows: new Set(), // `${gkey}::${rid}`
@@ -295,8 +313,7 @@ function readTimeAnchors(tabTitle) {
   } catch { return {}; }
 }
 
-function saveTimeAnchors(rows, tabTitle = state.currentTab?.title) {
-  if (!tabTitle) return;
+function collectTimeAnchors(rows) {
   const out = {};
   (rows || []).forEach((r, idx) => {
     if (r?.kind === 'heat' && r.castStartPinned && parseHHMM(r.castStart) !== null) {
@@ -307,6 +324,24 @@ function saveTimeAnchors(rows, tabTitle = state.currentTab?.title) {
       };
     }
   });
+  return out;
+}
+
+function updateSaveTimesUi() {
+  const btn = $('saveTimesBtn');
+  if (!btn) return;
+  btn.classList.toggle('is-dirty', Boolean(state.timesDirty));
+  btn.disabled = Boolean(state.savingTimes);
+  btn.textContent = state.savingTimes
+    ? 'Saving…'
+    : state.timesDirty
+      ? 'Save timings *'
+      : 'Save timings';
+}
+
+function saveTimeAnchors(rows, tabTitle = state.currentTab?.title, { markServerDirty = false } = {}) {
+  if (!tabTitle) return;
+  const out = collectTimeAnchors(rows);
   try {
     if (Object.keys(out).length) {
       localStorage.setItem(`${TIME_ANCHORS_PREFIX}${tabTitle}`, JSON.stringify(out));
@@ -314,6 +349,138 @@ function saveTimeAnchors(rows, tabTitle = state.currentTab?.title) {
       localStorage.removeItem(`${TIME_ANCHORS_PREFIX}${tabTitle}`);
     }
   } catch { /* ignore quota */ }
+  if (markServerDirty) {
+    state.timesDirty = true;
+    updateSaveTimesUi();
+  }
+}
+
+async function saveTimeAnchorsToServer({ silent = false } = {}) {
+  const tabTitle = state.currentTab?.title;
+  if (!tabTitle || state.savingTimes) return;
+  const anchors = collectTimeAnchors(state.rows);
+  state.savingTimes = true;
+  updateSaveTimesUi();
+  try {
+    const res = await apiFetch('/api/sms-grade-plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'saveAnchors', tab: tabTitle, anchors }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    saveTimeAnchors(state.rows, tabTitle, { markServerDirty: false });
+    state.timesDirty = false;
+    if (!silent) {
+      const cnt = Number(data.count || 0);
+      showToast(
+        cnt
+          ? `Saved ${cnt} pinned timing${cnt === 1 ? '' : 's'} to server`
+          : 'Cleared saved timings on server',
+        'success'
+      );
+    }
+  } catch (err) {
+    if (!silent) showToast(`Failed saving timings: ${err.message}`, 'error');
+  } finally {
+    state.savingTimes = false;
+    updateSaveTimesUi();
+  }
+}
+
+async function loadServerTimeAnchors(tabTitle) {
+  if (!tabTitle) return;
+  try {
+    const res = await apiFetch(`/api/sms-grade-plan?action=anchors&tab=${encodeURIComponent(tabTitle)}`);
+    if (!res.ok) return;
+    const data = await res.json().catch(() => ({}));
+    if (!data.ok || state.currentTab?.title !== tabTitle) return;
+    const serverAnchors = data.anchors && typeof data.anchors === 'object' ? data.anchors : {};
+    if (!Object.keys(serverAnchors).length) return;
+    const localAnchors = readTimeAnchors(tabTitle);
+    const merged = { ...localAnchors, ...serverAnchors };
+    try {
+      localStorage.setItem(`${TIME_ANCHORS_PREFIX}${tabTitle}`, JSON.stringify(merged));
+    } catch { /* ignore */ }
+    state.rows = applyDashboardTimes(state.rows, { hydrate: true, tabTitle });
+    state.timesDirty = false;
+    updateSaveTimesUi();
+    updateKpis();
+    renderCaster();
+  } catch { /* offline / local fallback stays active */ }
+}
+
+function getCasterColWidth(colKey) {
+  const saved = Number(state.casterColWidths?.[colKey]);
+  const def = DEFAULT_CASTER_COL_WIDTHS[colKey] || 60;
+  const min = MIN_CASTER_COL_WIDTHS[colKey] || 36;
+  return Number.isFinite(saved) && saved >= min ? Math.round(saved) : def;
+}
+
+function applyCasterColWidths() {
+  const table = $('casterTable');
+  if (!table) return;
+  let total = 0;
+  for (const key of ['act', ...COLS.map((c) => c.key)]) {
+    const w = getCasterColWidth(key);
+    total += w;
+    const col = table.querySelector(`col.c-${key}`);
+    if (col) col.style.width = `${w}px`;
+  }
+  table.style.width = `${total}px`;
+}
+
+function saveCasterColWidths() {
+  try {
+    localStorage.setItem(CASTER_COL_WIDTHS_KEY, JSON.stringify(state.casterColWidths));
+  } catch { /* ignore */ }
+}
+
+function initCasterColResizers() {
+  const hdr = $('casterHeaderRow');
+  if (!hdr || hdr.dataset.resizeBound === '1') return;
+  hdr.dataset.resizeBound = '1';
+
+  hdr.addEventListener('pointerdown', (e) => {
+    const handle = e.target.closest('[data-resize-col]');
+    if (!handle) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const key = handle.dataset.resizeCol;
+    const startX = e.clientX;
+    const startW = getCasterColWidth(key);
+    const minW = MIN_CASTER_COL_WIDTHS[key] || 36;
+    handle.classList.add('is-dragging');
+    document.body.classList.add('cs-resizing');
+
+    const onMove = (mv) => {
+      const nextW = Math.max(minW, Math.min(480, Math.round(startW + (mv.clientX - startX))));
+      state.casterColWidths[key] = nextW;
+      applyCasterColWidths();
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      handle.classList.remove('is-dragging');
+      document.body.classList.remove('cs-resizing');
+      saveCasterColWidths();
+      renderCaster();
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+
+  hdr.addEventListener('dblclick', (e) => {
+    const handle = e.target.closest('[data-resize-col]');
+    if (!handle) return;
+    e.preventDefault();
+    const key = handle.dataset.resizeCol;
+    delete state.casterColWidths[key];
+    saveCasterColWidths();
+    applyCasterColWidths();
+    renderCaster();
+    showToast(`Reset ${key === 'act' ? 'Row' : `col ${key}`} width to default`, 'info');
+  });
 }
 
 function hydrateTimeAnchors(rows, tabTitle = state.currentTab?.title) {
@@ -614,7 +781,7 @@ function commitMutation(nextRows, { pushHistory = true, recalc = true } = {}) {
       : vdRes.rows;
   state.rows = processed;
   if (vdRes.pinned.length) {
-    saveTimeAnchors(state.rows);
+    saveTimeAnchors(state.rows, state.currentTab?.title, { markServerDirty: true });
     const p = vdRes.pinned[0];
     showToast(
       vdRes.pinned.length === 1
@@ -982,12 +1149,14 @@ async function loadCasterTab({ gid = '', tab = '', background = false } = {}) {
 
     renderTabPicker();
     updateUndoButtons();
+    updateSaveTimesUi();
     updateKpis();
     renderCaster();
     renderBhFilterChips();
     renderBalanceHeat();
     updateSelectionBars();
     updateManualSaveUi();
+    loadServerTimeAnchors(data.tab?.title);
   } catch (err) {
     setSyncPill('error', 'Sheet load error');
     if (!background) {
@@ -1682,8 +1851,13 @@ function renderCaster() {
   hdr.innerHTML =
     `<th class="th-act" title="Select all rows (Shift+click for range)"><div class="th-act-inner">` +
     `<input type="checkbox" class="cs-check" id="casterSelectAll" aria-label="Select all caster rows"${allSel ? ' checked' : ''}>` +
-    `<span># &middot; Edit</span></div></th>` +
-    state.headers.map((h) => `<th>${esc(h)}</th>`).join('');
+    `<span># &middot; Edit</span></div><span class="c-col-resizer" data-resize-col="act" title="Drag to resize (double-click to reset)"></span></th>` +
+    state.headers.map((h, i) => {
+      const colKey = COLS[i]?.key || '';
+      return `<th>${esc(h)}${colKey ? `<span class="c-col-resizer" data-resize-col="${colKey}" title="Drag to resize (double-click to reset)"></span>` : ''}</th>`;
+    }).join('');
+  applyCasterColWidths();
+  initCasterColResizers();
   const cAll = $('casterSelectAll');
   if (cAll) cAll.indeterminate = !allSel && someSel;
 
@@ -2605,11 +2779,11 @@ function openCastStartPopover(rowIdx, triggerEl) {
       i === rowIdx ? { ...r, castStart: fmt, castStartPinned: true, castStartPinSource: 'manual' } : { ...r }
     ));
     state.rows = applyDashboardTimes(next, { hydrate: false });
-    saveTimeAnchors(state.rows);
+    saveTimeAnchors(state.rows, state.currentTab?.title, { markServerDirty: true });
     updateKpis();
     renderCaster();
     closePopover();
-    showToast(`R${rowIdx + 1} CAST START pinned to ${fmt} (cascading below)`, 'info');
+    showToast(`R${rowIdx + 1} CAST START pinned to ${fmt} (click Save timings to sync to server)`, 'info');
   };
 
   pop.addEventListener('click', (e) => {
@@ -2636,7 +2810,7 @@ function openCastStartPopover(rowIdx, triggerEl) {
         return copy;
       });
       state.rows = applyDashboardTimes(next, { hydrate: false });
-      saveTimeAnchors(state.rows);
+      saveTimeAnchors(state.rows, state.currentTab?.title, { markServerDirty: true });
       updateKpis();
       renderCaster();
       closePopover();
@@ -4266,6 +4440,7 @@ async function openHistoryPopover(triggerEl) {
   });
   $('optTapWeight').addEventListener('change', (e) => { state.optTapWeight = Math.max(100, Math.min(350, Number(e.target.value) || 235)); });
   $('historyBtn')?.addEventListener('click', (e) => openHistoryPopover(e.currentTarget));
+  $('saveTimesBtn')?.addEventListener('click', () => saveTimeAnchorsToServer({ silent: false }));
   $('exportCsvBtn').addEventListener('click', () => {
     const csv = rowsToCsv(state.rows, state.headers);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });

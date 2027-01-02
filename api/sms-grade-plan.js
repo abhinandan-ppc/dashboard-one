@@ -4,6 +4,10 @@ import { verifySession, readCookie } from './_session.js';
 import { resolveAccess } from './_acl.js';
 import { fetchWithSheetsAuth } from './_sheets-sa.js';
 import { recordAudit, readAudit } from './_audit.js';
+import { get, put } from './_blob.js';
+
+const TIME_ANCHORS_KEY = 'casting-sequencer/time-anchors.json';
+const localTimeAnchors = Object.create(null);
 
 const LOCAL_AUDIT_MAX = 40;
 const localAuditEvents = [];
@@ -771,6 +775,85 @@ async function handleCreateTab(body, actor = 'local') {
   return json({ ok: true, ...state });
 }
 
+function sanitizeAnchorsMap(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw)) {
+    const idx = Number(k);
+    if (!Number.isInteger(idx) || idx < 0 || idx > 500) continue;
+    const time = String(v?.time || '').trim();
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) continue;
+    out[idx] = {
+      time,
+      source: v?.source === 'vd' ? 'vd' : 'manual',
+      sig: String(v?.sig || '').slice(0, 120),
+    };
+  }
+  return out;
+}
+
+async function readAllServerAnchors() {
+  let store = {};
+  if (hasAclStoreConfigured()) {
+    try {
+      const res = await get(TIME_ANCHORS_KEY, { fresh: true });
+      if (res) {
+        const j = JSON.parse(await new Response(res.body).text());
+        if (j?.tabs && typeof j.tabs === 'object') store = j.tabs;
+      }
+    } catch { /* fresh store */ }
+  }
+  return { ...store, ...localTimeAnchors };
+}
+
+async function handleGetAnchors(tabTitle) {
+  const tab = String(tabTitle || '').trim();
+  const all = await readAllServerAnchors();
+  const anchors = tab ? (all[tab] || {}) : {};
+  return json({
+    ok: true,
+    tab,
+    anchors,
+    serverBacked: hasAclStoreConfigured(),
+  });
+}
+
+async function handleSaveAnchors(body, actor = 'local') {
+  const tab = String(body?.tab || '').trim().slice(0, 120);
+  if (!tab) return json({ error: 'Tab title required' }, 400);
+  const clean = sanitizeAnchorsMap(body?.anchors);
+  localTimeAnchors[tab] = clean;
+
+  let serverBacked = false;
+  if (hasAclStoreConfigured()) {
+    let tabs = {};
+    try {
+      const res = await get(TIME_ANCHORS_KEY, { fresh: true });
+      if (res) {
+        const j = JSON.parse(await new Response(res.body).text());
+        if (j?.tabs && typeof j.tabs === 'object') tabs = j.tabs;
+      }
+    } catch { /* fresh store */ }
+    if (Object.keys(clean).length) tabs[tab] = clean;
+    else delete tabs[tab];
+    await put(
+      TIME_ANCHORS_KEY,
+      JSON.stringify({ v: 1, updatedAt: new Date().toISOString(), updatedBy: actor, tabs }),
+      { contentType: 'application/json' }
+    );
+    serverBacked = true;
+  }
+
+  return json({
+    ok: true,
+    tab,
+    count: Object.keys(clean).length,
+    anchors: clean,
+    savedAt: new Date().toISOString(),
+    serverBacked,
+  });
+}
+
 async function handleReadAudit() {
   const remote = (await readAudit(80)).filter((e) => String(e?.action || '').startsWith('casting-'));
   const seen = new Set();
@@ -800,6 +883,9 @@ export default async function handler(req) {
       if (action === 'audit') {
         return await handleReadAudit();
       }
+      if (action === 'anchors') {
+        return await handleGetAnchors(url.searchParams.get('tab') || '');
+      }
       const tabTitle = url.searchParams.get('tab') || '';
       const gid = url.searchParams.get('gid') || '';
       return json(await fetchTabState(READ_SCOPE, { tabTitle, gid }));
@@ -810,6 +896,9 @@ export default async function handler(req) {
         return json({ error: 'Same-origin request required' }, 403);
       }
       const body = await req.json();
+      if (body?.action === 'saveAnchors') {
+        return await handleSaveAnchors(body, actor);
+      }
       if (body?.action === 'createTab') {
         return await handleCreateTab(body, actor);
       }
