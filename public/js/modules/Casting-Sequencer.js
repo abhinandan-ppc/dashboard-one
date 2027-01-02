@@ -59,7 +59,6 @@ import {
   suggestNextDateTitle,
   summarizeCasterStats,
   diffRows,
-  rowsToCsv,
   cloneRows,
   defaultColors,
   HistoryStack,
@@ -4441,15 +4440,6 @@ async function openHistoryPopover(triggerEl) {
   $('optTapWeight').addEventListener('change', (e) => { state.optTapWeight = Math.max(100, Math.min(350, Number(e.target.value) || 235)); });
   $('historyBtn')?.addEventListener('click', (e) => openHistoryPopover(e.currentTarget));
   $('saveTimesBtn')?.addEventListener('click', () => saveTimeAnchorsToServer({ silent: false }));
-  $('exportCsvBtn').addEventListener('click', () => {
-    const csv = rowsToCsv(state.rows, state.headers);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `slab-caster-${(state.currentTab?.title || 'plan').replace(/[^0-9A-Za-z_-]/g, '-')}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  });
 
   // Slab Caster header Select All checkbox
   $('casterHeaderRow').addEventListener('change', (e) => {
