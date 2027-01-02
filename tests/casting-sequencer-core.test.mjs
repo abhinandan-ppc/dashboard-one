@@ -5,6 +5,9 @@ import {
   UNDERHEAT_GROUP_MT_THRESHOLD,
   isUnderheatGroup,
   diffNewBalanceHeatGroupKeys,
+  roundToNearest15Min,
+  formatDurationLabel,
+  detectVdGreenTransitions,
   recalculateSequence,
   computeScheduledCounts,
   computeUncastedScheduledCounts,
@@ -533,4 +536,50 @@ test('isUnderheatGroup (<100 MT) and diffNewBalanceHeatGroupKeys detect new & un
   // Comparing against prior keys marks strictly added groups.
   const added = diffNewBalanceHeatGroupKeys(['300|2100|G1', '300|2100|G2'], cur);
   assert.deepEqual([...added], ['260|1900|G3']);
+});
+
+test('dynamic castStart anchors, 15-min rounding, duration labels, and VD green transition detection', () => {
+  assert.equal(roundToNearest15Min('12:07'), '12:00');
+  assert.equal(roundToNearest15Min('12:08'), '12:15');
+  assert.equal(roundToNearest15Min('12:22'), '12:15');
+  assert.equal(roundToNearest15Min('12:23'), '12:30');
+  assert.equal(roundToNearest15Min('12:38'), '12:45');
+  assert.equal(roundToNearest15Min('12:53'), '13:00');
+  assert.equal(roundToNearest15Min('23:55'), '00:00');
+  assert.equal(formatDurationLabel(60), '1h');
+  assert.equal(formatDurationLabel(90), '1h 30m');
+  assert.equal(formatDurationLabel(210), '3h 30m');
+
+  const mk = (id, gColor = '#ffffff', extra = {}) => ({
+    id, kind: 'heat', sec: '300', width: '2100', grade: 'G1',
+    castStart: '', castEnd: '',
+    colors: { A: '#fff', B: '#fff', C: '#fff', D: '#fff', E: '#fff', F: '#fff', G: gColor, H: '#fff', I: '#fff', J: '#fff', K: '#fff', L: '#fff' },
+    ...extra,
+  });
+
+  // Pinned heat after BREAK re-anchors schedule from there onward while rows above stay at 22:00.
+  const rows = [
+    mk('h1'),
+    createBreakRow('BREAK'),
+    mk('h2', '#34a853', { castStart: '04:15', castStartPinned: true }),
+    mk('h3'),
+  ];
+  const calc = recalculateSequence(rows, { autoSeq: false, autoTime: true, forceStartTime: true, preservePinned: true });
+  assert.equal(calc[0].castStart, '22:00');
+  assert.equal(calc[0].castEnd, '23:00');
+  assert.equal(calc[2].castStart, '04:15');
+  assert.equal(calc[2].castEnd, '05:15');
+  assert.equal(calc[3].castStart, '05:15');
+  assert.equal(calc[3].castEnd, '06:15');
+
+  // Unpinned cascades naturally from 22:00 -> 23:00 -> BREAK(1h) -> 00:00.
+  const unpinned = rows.map((r) => (r.id === 'h2' ? { ...r, castStartPinned: false } : r));
+  const calcUnpinned = recalculateSequence(unpinned, { autoSeq: false, autoTime: true, forceStartTime: true, preservePinned: true });
+  assert.equal(calcUnpinned[2].castStart, '00:00');
+  assert.equal(calcUnpinned[3].castStart, '01:00');
+
+  // VD green transitions: only non-green -> green triggers; already-green or pastel width green does not.
+  const prev = [mk('h1', '#ffffff'), mk('h2', '#34a853'), mk('h3', '#ffffff'), mk('h4', '#34a853')];
+  const next = [mk('h1', '#34a853'), mk('h2', '#34a853'), mk('h3', '#b6d7a8'), mk('h4', '#ffffff')];
+  assert.deepEqual(detectVdGreenTransitions(prev, next), [0]);
 });
