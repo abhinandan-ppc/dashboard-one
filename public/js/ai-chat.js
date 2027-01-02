@@ -1310,6 +1310,14 @@
       'Check slab stock split between PRI1 (Plate Mill) and SRLA (SMS)',
     'Show me the Aging Watchlist (oldest heats, plates & EXECUTABLE slabs)',
     ],
+    'casting-sequencer.html': [
+      'Summarize the visible Slab Caster plan (Casted, Under VD, Tapping, Planned)',
+      'Explain the >215 mm width jump and SEC change sequence alerts',
+      'Which Balance Heat groups are still unscheduled or oldest?',
+      'How do I paste heats from Excel or roll over rows after row 24?',
+      'Explain the HTC Order Type, AB BAY / SHEARLINE, and 22:00 timing rules',
+      'Compare open Balance Heat groups against heats currently in sequence',
+    ],
     'sms heat planner daily.html': [
       'How many balance heats are pending for daily planning?',
       'Summarize the visible daily heat plan table',

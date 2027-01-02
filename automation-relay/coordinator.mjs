@@ -1,4 +1,4 @@
-export const SCOPES = ['all', 'btr', 'btp', 'ebtp', 'balance-heat', 'btr-btp', 'btp-ebtp', 'ebtp-balance-heat', 'btr-btp-ebtp', 'btp-ebtp-balance-heat'];
+export const SCOPES = ['all', 'btr', 'btp', 'ebtp', 'balance-heat', 'balance-heat-ws', 'btr-btp', 'btp-ebtp', 'ebtp-balance-heat', 'btr-btp-ebtp', 'btp-ebtp-balance-heat'];
 const hasCheckpoint = (pc, state) => Boolean(pc?.checkpoint || pc?.checkpointRun || (state?.run?.checkpoint && state.run.pcId === pc?.id));
 function resolveCheckpointRun(state, request, machines) {
   if (request.pcId) {
