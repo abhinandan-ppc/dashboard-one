@@ -14,7 +14,7 @@
     --cs-measure: 1960px;
     --cs-gap: 12px;
     --cs-split: minmax(658px, 47.5%) minmax(0, 1fr);
-    --cs-panel-h: calc(100vh - 174px);
+    --cs-panel-h: calc(100vh - 220px);
     --cs-row-h: 30px;
   }
   * { box-sizing: border-box; }
@@ -54,10 +54,10 @@
   .cs-shell {
     max-width: var(--cs-measure);
     margin: 0 auto;
-    padding: 12px var(--page-gutter, 14px) 14px;
+    padding: 16px var(--page-gutter, 20px) 20px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 16px;
     min-height: 100vh;
   }
   .page-casting-sequencer .app-header {
@@ -67,7 +67,7 @@
     justify-content: space-between;
     gap: 10px 16px;
     min-height: 64px;
-    padding: 11px 18px;
+    padding: 12px 20px;
     background: var(--glass-bg, var(--s0));
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
@@ -75,7 +75,8 @@
     border-radius: var(--radius-lg, 14px);
     box-shadow: var(--shadow-md);
     position: sticky;
-    top: 10px;
+    top: 12px;
+    margin-bottom: 4px;
     z-index: 50;
   }
   .page-casting-sequencer .header-brand {
@@ -372,7 +373,7 @@
     overflow: hidden;
   }
   .cs-kpi {
-    padding: 10px 16px;
+    padding: 12px 18px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -506,12 +507,12 @@
     position: relative;
   }
   .cs-panel-hd {
-    padding: 9px 12px;
+    padding: 14px 18px;
     border-bottom: 1px solid var(--bdr);
     background: var(--s1);
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 10px;
     flex-shrink: 0;
   }
   .cs-panel-title-row {
@@ -646,6 +647,14 @@
     flex: 1;
     overflow: auto;
     min-height: 0;
+    margin: 12px 14px 14px;
+    border: 1px solid var(--bdr);
+    border-radius: var(--r-sm, 8px);
+    background: var(--s0);
+  }
+  html[data-theme-style="carbon"] .cs-panel-body,
+  html[data-theme-style="classic"] .cs-panel-body {
+    border-radius: 0;
   }
 
   /* ── Contextual Multi-Select Action Bar ── */
@@ -655,7 +664,7 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 6px 8px;
-    padding: 7px 12px;
+    padding: 9px 18px;
     border-top: 1.5px solid var(--primary);
     background: color-mix(in srgb, var(--primary) 13%, var(--s1));
     color: var(--text-hi);
@@ -2619,6 +2628,8 @@
     .cs-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cs-kpi:last-child { grid-column: 1 / -1; }
     .page-casting-sequencer .app-header { position: static; padding: 10px 12px; gap: 8px; }
+    .cs-panel-hd { padding: 12px 12px; }
+    .cs-panel-body { margin: 8px 10px 10px; }
     .page-casting-sequencer .jspl-brand-text,
     .page-casting-sequencer .jspl-divider { display: none; }
     .page-casting-sequencer .jspl-logo { width: 42px; height: 20px; }
@@ -2798,10 +2809,6 @@
             <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#flame"/></svg>
             SMS Grade Plan &middot; Slab Caster
           </h2>
-          <span class="caster-safety-note" title="Cols M+ hold formulas and other casters; this page reads and updates only A:L.">
-            <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#lock"/></svg>
-            Cols A:L only (M+ untouched)
-          </span>
         </div>
         <div class="cs-toolbar">
           <button type="button" id="addHeatBtn" class="cs-btn sm primary">+ Heat</button>
