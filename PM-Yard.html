@@ -785,7 +785,6 @@ html[data-theme-style="win11"] .dropdown-panel .ctab.on {
           <div class="ctrl-row"><span class="ctrl-label">Bin Floor Markings</span><div class="sw" id="sw-floor-lbl" onclick="toggleFloorLabels()"><div class="knob"></div></div></div>
           <div class="ctrl-row"><span class="ctrl-label">Dynamic Shadows</span><div class="sw" id="sw-shadow" onclick="toggleShadows()"><div class="knob"></div></div></div>
           <div class="ctrl-row"><span class="ctrl-label">Floor Grid</span><div class="sw on" id="sw-grid" onclick="toggleGrid()"><div class="knob"></div></div></div>
-          <div class="ctrl-row"><span class="ctrl-label">Pillars &amp; Overhead Cranes</span><div class="sw on" id="sw-cranes" onclick="toggleCranes()"><div class="knob"></div></div></div>
           <div class="ctrl-row"><span class="ctrl-label">Realistic Steel Shader</span><div class="sw on" id="sw-shader" onclick="toggleSteelShader()"><div class="knob"></div></div></div>
         </div>
 
@@ -1097,7 +1096,6 @@ let filterAge = 'all';
 let searchStr = '';
 let showFloorLabels = false;
 let showEquipLabels = true;
-let showCranes = true;
 let showEmpty = true;
 let shadowsEnabled = false;
 let steelShaderEnabled = true;
@@ -1463,327 +1461,6 @@ scene.add(bayLabelsGroup);
   });
 })();
 
-// ─── Clean Structural Steel Pillars & Autonomous EOT Overhead Cranes ────────
-const craneGroup = new THREE.Group();
-scene.add(craneGroup);
-const craneMaterials = { pillarMat: null, plinthMat: null, railMat: null, beaconMat: null };
-const cranes = [];
-
-(function buildPillarsAndCranes() {
-  const RAIL_TOP_Y = 9.55; // Clears tallest mapped bin stack (UV06H ≈ 8.40u)
-  const GIRDER_CY = 9.16;
-  const GIRDER_H = 0.62;
-
-  function makeMerger() {
-    const pos = [], norm = [];
-    const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
-    const _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
-    return {
-      add(geo, x, y, z, rx = 0, ry = 0, rz = 0) {
-        const g = geo.index ? geo.toNonIndexed() : geo;
-        _q.setFromEuler(_e.set(rx, ry, rz));
-        _m.compose(_p.set(x, y, z), _q, _s);
-        g.applyMatrix4(_m);
-        pos.push(g.attributes.position.array);
-        norm.push(g.attributes.normal.array);
-        if (g !== geo) g.dispose();
-        geo.dispose();
-      },
-      buildGeo() {
-        let total = 0; for (let i = 0; i < pos.length; i++) total += pos[i].length;
-        const pArr = new Float32Array(total), nArr = new Float32Array(total);
-        let off = 0;
-        for (let i = 0; i < pos.length; i++) { pArr.set(pos[i], off); nArr.set(norm[i], off); off += pos[i].length; }
-        const out = new THREE.BufferGeometry();
-        out.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
-        out.setAttribute('normal', new THREE.BufferAttribute(nArr, 3));
-        return out;
-      },
-      build(mat, cast = true, recv = true) {
-        const mesh = new THREE.Mesh(this.buildGeo(), mat);
-        mesh.castShadow = cast; mesh.receiveShadow = recv;
-        mesh.matrixAutoUpdate = false; mesh.updateMatrix();
-        return mesh;
-      }
-    };
-  }
-
-  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x3b4d63, roughness: 0.48, metalness: 0.68 });
-  const plinthMat = new THREE.MeshStandardMaterial({ color: 0x263244, roughness: 0.9, metalness: 0.06 });
-  const guardMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.44, metalness: 0.25 });
-  const girderMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.40, metalness: 0.36 });
-  const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.26, metalness: 0.88 });
-  const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.46, metalness: 0.74 });
-  const cableMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.82 });
-  const cabGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.14, metalness: 0.2, transparent: true, opacity: 0.58 });
-  const beaconMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 1.5, roughness: 0.25, metalness: 0.1 });
-
-  craneMaterials.pillarMat = pillarMat;
-  craneMaterials.plinthMat = plinthMat;
-  craneMaterials.railMat = railMat;
-  craneMaterials.beaconMat = beaconMat;
-
-  // 1. Structural Steel H-Pillars with corbel brackets & concrete plinths (strictly clear of bins, roads & CF PP1/PP2)
-  const colSpecs = [];
-  // North continuous bay wall (Z = -15.3)
-  [-68.2, -57.0, -45.8, -34.6, -30.5, -26.2, -16.0, -5.8, 4.4, 14.6, 24.8, 35.0, 45.2, 54.6]
-    .forEach(x => colSpecs.push([x, -15.3, 0]));
-  // South FG bay edge (Z = 15.6 — skips roadways at -59.7, -49.5, -39.4)
-  [-68.2, -62.5, -56.6, -52.4, -46.6, -42.3, -36.5, -30.5]
-    .forEach(x => colSpecs.push([x, 15.6, 0]));
-  // South AB/BC edge (Z = 2.2 — clears BC maxZ 0.79 and CF minZ 3.76)
-  [-26.2, -16.0, -5.8, 4.4, 14.6, 24.8, 35.0, 45.2, 54.6]
-    .forEach(x => colSpecs.push([x, 2.2, 0]));
-  // West FG end framing columns & East AB end column (rotated 90° so flanges align)
-  [-8.5, -1.5, 5.5, 11.2].forEach(z => colSpecs.push([-68.2, z, Math.PI / 2]));
-  colSpecs.push([54.6, -6.5, Math.PI / 2]);
-
-  // Shared H-beam pillar prototype geometry (web + 2 flanges + baseplate + cap + girder corbel)
-  const hGeoM = makeMerger();
-  hGeoM.add(new THREE.BoxGeometry(0.14, 8.65, 0.44), 0, 4.74, 0);    // Web
-  hGeoM.add(new THREE.BoxGeometry(0.46, 8.65, 0.08), 0, 4.74, -0.22); // Flange 1
-  hGeoM.add(new THREE.BoxGeometry(0.46, 8.65, 0.08), 0, 4.74, 0.22);  // Flange 2
-  hGeoM.add(new THREE.BoxGeometry(0.62, 0.08, 0.62), 0, 0.46, 0);     // Base anchor plate
-  hGeoM.add(new THREE.BoxGeometry(0.58, 0.26, 0.66), 0, 8.76, 0);     // Corbel seat under runway girder
-  hGeoM.add(new THREE.BoxGeometry(0.50, 0.14, 0.56), 0, 8.54, 0);     // Lower corbel haunch
-  const hColGeo = hGeoM.buildGeo();
-
-  const plinthGeoM = makeMerger();
-  plinthGeoM.add(new THREE.BoxGeometry(0.84, 0.34, 0.84), 0, 0.17, 0);
-  plinthGeoM.add(new THREE.BoxGeometry(0.68, 0.10, 0.68), 0, 0.39, 0);
-  const plinthGeo = plinthGeoM.buildGeo();
-
-  const colMesh = new THREE.InstancedMesh(hColGeo, pillarMat, colSpecs.length);
-  const plinthMesh = new THREE.InstancedMesh(plinthGeo, plinthMat, colSpecs.length);
-  const guardMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.60, 0.62, 0.60), guardMat, colSpecs.length);
-  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _yAxis = new THREE.Vector3(0, 1, 0);
-  colSpecs.forEach(([x, z, ry], i) => {
-    _q.setFromAxisAngle(_yAxis, ry);
-    _m.compose(_p.set(x, 0, z), _q, _s);
-    colMesh.setMatrixAt(i, _m);
-    plinthMesh.setMatrixAt(i, _m);
-    _m.compose(_p.set(x, 0.77, z), _q, _s);
-    guardMesh.setMatrixAt(i, _m);
-  });
-  [colMesh, plinthMesh, guardMesh].forEach(im => {
-    im.castShadow = true; im.receiveShadow = true;
-    im.instanceMatrix.needsUpdate = true; im.frustumCulled = false;
-    craneGroup.add(im);
-  });
-
-  // 2. Crane Runway Girders, Top Steel Running Rails & End-Stop Bumpers
-  const gM = makeMerger(), rM = makeMerger(), sM = makeMerger();
-  const addRunwayX = (x0, x1, z) => {
-    const len = x1 - x0, cx = (x0 + x1) * 0.5;
-    gM.add(new THREE.BoxGeometry(len, GIRDER_H, 0.42), cx, GIRDER_CY, z);
-    gM.add(new THREE.BoxGeometry(len, 0.08, 0.56), cx, GIRDER_CY + GIRDER_H * 0.5 - 0.04, z); // Top flange
-    gM.add(new THREE.BoxGeometry(len, 0.08, 0.52), cx, GIRDER_CY - GIRDER_H * 0.5 + 0.04, z); // Bottom flange
-    rM.add(new THREE.BoxGeometry(len, 0.10, 0.16), cx, RAIL_TOP_Y - 0.05, z);                 // Running rail
-    // End bumper stops
-    sM.add(new THREE.BoxGeometry(0.28, 0.48, 0.42), x0 + 0.24, RAIL_TOP_Y + 0.20, z);
-    sM.add(new THREE.BoxGeometry(0.28, 0.48, 0.42), x1 - 0.24, RAIL_TOP_Y + 0.20, z);
-  };
-  addRunwayX(-68.45, 54.85, -15.3); // North full-length runway
-  addRunwayX(-68.45, -30.25, 15.6); // South FG runway
-  addRunwayX(-26.45, 54.85, 2.2);   // South AB/BC runway
-
-  // End framing tie-beams along west/east ends
-  sM.add(new THREE.BoxGeometry(0.32, 0.36, 31.1), -68.2, GIRDER_CY - 0.10, 0.15);
-  sM.add(new THREE.BoxGeometry(0.32, 0.36, 17.7), 54.6, GIRDER_CY - 0.10, -6.55);
-
-  craneGroup.add(gM.build(girderMat, true, true));
-  craneGroup.add(rM.build(railMat, false, true));
-  craneGroup.add(sM.build(darkSteelMat, true, true));
-
-  // 3. Autonomous Double-Girder EOT Overhead Cranes with Hoist Trolleys & Magnet Spreaders
-  function buildMovingCrane(opts) {
-    const { zMin, zMax, xStart, xMin, xMax, tStart, sepGroup, minSep } = opts;
-    const zCenter = (zMin + zMax) * 0.5;
-    const span = zMax - zMin;
-    const root = new THREE.Group();
-    root.position.set(xStart, 0, zCenter);
-
-    const byM = makeMerger(), bdM = makeMerger(), glM = makeMerger();
-    const gOff = 0.88;
-    const gY = RAIL_TOP_Y + 0.62;
-    const gH = 0.72;
-
-    // Double box girders spanning N–S between rails
-    byM.add(new THREE.BoxGeometry(0.46, gH, span + 0.4), -gOff, gY, 0);
-    byM.add(new THREE.BoxGeometry(0.46, gH, span + 0.4), gOff, gY, 0);
-    // Vertical web stiffener ribs along both girders
-    const ribStep = Math.max(3.2, span / 8);
-    for (let z = -span * 0.42; z <= span * 0.42 + 0.01; z += ribStep) {
-      byM.add(new THREE.BoxGeometry(0.56, gH * 0.94, 0.09), -gOff, gY, z);
-      byM.add(new THREE.BoxGeometry(0.56, gH * 0.94, 0.09), gOff, gY, z);
-    }
-    // End tie plates, side maintenance walkway & handrail
-    bdM.add(new THREE.BoxGeometry(gOff * 2 + 0.5, 0.08, 0.44), 0, gY - 0.1, -span * 0.44);
-    bdM.add(new THREE.BoxGeometry(gOff * 2 + 0.5, 0.08, 0.44), 0, gY - 0.1, span * 0.44);
-    bdM.add(new THREE.BoxGeometry(0.48, 0.05, span * 0.96), gOff + 0.46, gY + gH * 0.25, 0);
-    byM.add(new THREE.BoxGeometry(0.05, 0.05, span * 0.96), gOff + 0.68, gY + gH * 0.25 + 0.68, 0);
-    byM.add(new THREE.BoxGeometry(0.05, 0.05, span * 0.96), gOff + 0.68, gY + gH * 0.25 + 0.34, 0);
-    for (let z = -span * 0.45; z <= span * 0.45 + 0.01; z += 4.2) {
-      byM.add(new THREE.BoxGeometry(0.05, 0.70, 0.05), gOff + 0.68, gY + gH * 0.25 + 0.35, z);
-    }
-
-    // End trucks riding atop runway rails with flanged steel wheels & bumpers
-    [-span * 0.5, span * 0.5].forEach(ez => {
-      bdM.add(new THREE.BoxGeometry(3.15, 0.48, 0.74), 0, RAIL_TOP_Y + 0.36, ez);
-      [-1.08, 1.08].forEach(wx => {
-        bdM.add(new THREE.CylinderGeometry(0.18, 0.18, 0.30, 10), wx, RAIL_TOP_Y + 0.18, ez, Math.PI / 2, 0, 0);
-      });
-      // Buffers
-      [-1.66, 1.66].forEach(bx => {
-        byM.add(new THREE.BoxGeometry(0.20, 0.20, 0.30), bx, RAIL_TOP_Y + 0.34, ez);
-      });
-    });
-
-    // Trolley rails atop the bridge girders
-    const trRailY = gY + gH * 0.5 + 0.05;
-    bdM.add(new THREE.BoxGeometry(0.10, 0.10, span - 0.6), -gOff, trRailY, 0);
-    bdM.add(new THREE.BoxGeometry(0.10, 0.10, span - 0.6), gOff, trRailY, 0);
-
-    // Underslung operator cabin near south end of bridge
-    const cabZ = span * 0.34;
-    byM.add(new THREE.BoxGeometry(1.15, 1.25, 1.35), gOff + 0.58, RAIL_TOP_Y - 0.52, cabZ);
-    bdM.add(new THREE.BoxGeometry(1.22, 0.14, 1.42), gOff + 0.58, RAIL_TOP_Y + 0.14, cabZ);
-    bdM.add(new THREE.BoxGeometry(0.12, 0.68, 0.12), gOff + 0.42, RAIL_TOP_Y + 0.48, cabZ);
-    glM.add(new THREE.BoxGeometry(1.18, 0.54, 0.08), gOff + 0.58, RAIL_TOP_Y - 0.40, cabZ - 0.66);
-    glM.add(new THREE.BoxGeometry(0.08, 0.54, 0.96), gOff + 1.15, RAIL_TOP_Y - 0.40, cabZ);
-    glM.add(new THREE.BoxGeometry(0.08, 0.54, 0.96), gOff + 0.01, RAIL_TOP_Y - 0.40, cabZ);
-
-    root.add(byM.build(girderMat, true, true));
-    root.add(bdM.build(darkSteelMat, true, true));
-    const glassMesh = glM.build(cabGlassMat, false, false);
-    root.add(glassMesh);
-
-    // Independent moving Hoist Trolley + Wire Ropes + Electromagnetic Plate Spreader Beam
-    const trolleyGroup = new THREE.Group();
-    const maxT = Math.max(2.0, span * 0.5 - 2.3);
-    trolleyGroup.position.set(0, 0, Math.max(-maxT, Math.min(maxT, tStart)));
-
-    const tyM = makeMerger(), tdM = makeMerger(), tcM = makeMerger();
-    const tBaseY = trRailY + 0.18;
-    tdM.add(new THREE.BoxGeometry(2.26, 0.24, 1.85), 0, tBaseY, 0);               // Chassis frame
-    tdM.add(new THREE.CylinderGeometry(0.32, 0.32, 1.15, 12), 0, tBaseY + 0.40, 0, 0, 0, Math.PI / 2); // Hoist drum
-    tyM.add(new THREE.BoxGeometry(1.38, 0.48, 0.92), -0.08, tBaseY + 0.46, 0);      // Drum shroud
-    tdM.add(new THREE.CylinderGeometry(0.20, 0.20, 0.55, 10), 0.72, tBaseY + 0.36, 0.46, Math.PI / 2, 0, 0); // Drive motor
-    tdM.add(new THREE.BoxGeometry(0.42, 0.36, 0.52), -0.68, tBaseY + 0.30, -0.42);  // Electrical control box
-    // Trolley wheels
-    [[-gOff, -0.62], [-gOff, 0.62], [gOff, -0.62], [gOff, 0.62]].forEach(([wx, wz]) => {
-      tdM.add(new THREE.CylinderGeometry(0.14, 0.14, 0.18, 10), wx, trRailY + 0.12, wz, 0, 0, Math.PI / 2);
-    });
-
-    // Wire ropes descending cleanly to elevated magnetic spreader beam (bottom y ≈ 8.92 > max stack 8.40u)
-    const beamY = 9.02;
-    const ropeTop = tBaseY - 0.05;
-    const ropeLen = ropeTop - (beamY + 0.18);
-    const ropeMid = (ropeTop + beamY + 0.18) * 0.5;
-    [[-0.36, -0.34], [0.36, -0.34], [-0.36, 0.34], [0.36, 0.34]].forEach(([rx, rz]) => {
-      tcM.add(new THREE.CylinderGeometry(0.025, 0.025, ropeLen, 5), rx, ropeMid, rz);
-    });
-    tyM.add(new THREE.BoxGeometry(0.95, 0.22, 0.85), 0, beamY + 0.18, 0);          // Sheave block
-    tyM.add(new THREE.BoxGeometry(0.30, 0.18, 2.80), 0, beamY, 0);                  // Plate spreader beam
-    [-1.05, -0.35, 0.35, 1.05].forEach(mz => {
-      tdM.add(new THREE.BoxGeometry(0.46, 0.12, 0.36), 0, beamY - 0.12, mz);        // Lifting magnet pods
-    });
-
-    trolleyGroup.add(tyM.build(girderMat, true, false));
-    trolleyGroup.add(tdM.build(darkSteelMat, true, false));
-    trolleyGroup.add(tcM.build(cableMat, false, false));
-    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.18, 8), beaconMat);
-    beacon.position.set(0.82, tBaseY + 0.64, 0.72);
-    trolleyGroup.add(beacon);
-    // Cab roof beacon
-    const cabBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.16, 8), beaconMat);
-    cabBeacon.position.set(gOff + 0.96, RAIL_TOP_Y + 0.28, cabZ + 0.50);
-    root.add(cabBeacon);
-
-    root.add(trolleyGroup);
-    craneGroup.add(root);
-
-    cranes.push({
-      root, trolleyGroup, sepGroup, minSep,
-      xMin, xMax, zMin: -maxT, zMax: maxT,
-      x: xStart, z: trolleyGroup.position.z,
-      targetX: xStart, targetZ: trolleyGroup.position.z,
-      speed: 1.9 + Math.random() * 1.1,
-      tSpeed: 1.4 + Math.random() * 0.9,
-      dwell: 0.4 + Math.random() * 1.2,
-      tDwell: 0.3 + Math.random() * 1.0
-    });
-  }
-
-  // 2 cranes on FG Bays (UV/VW/WX/XY), 2 cranes on Horizontal Bays (AA'/AB/BC)
-  buildMovingCrane({ zMin: -15.3, zMax: 15.6, xStart: -60.5, xMin: -65.5, xMax: -33.2, tStart: -4.5, sepGroup: 'fg', minSep: 7.0 });
-  buildMovingCrane({ zMin: -15.3, zMax: 15.6, xStart: -42.0, xMin: -65.5, xMax: -33.2, tStart: 5.5,  sepGroup: 'fg', minSep: 7.0 });
-  buildMovingCrane({ zMin: -15.3, zMax: 2.2,  xStart: -11.5, xMin: -23.8, xMax: 52.0,  tStart: -2.0, sepGroup: 'hb', minSep: 7.2 });
-  buildMovingCrane({ zMin: -15.3, zMax: 2.2,  xStart: 31.0,  xMin: -23.8, xMax: 52.0,  tStart: 2.5,  sepGroup: 'hb', minSep: 7.2 });
-})();
-
-function pickCraneTargetX(c) {
-  const siblings = cranes.filter(o => o !== c && o.sepGroup === c.sepGroup);
-  for (let tries = 0; tries < 16; tries++) {
-    const cand = c.xMin + Math.random() * (c.xMax - c.xMin);
-    if (siblings.every(o => Math.abs(cand - o.x) >= c.minSep && Math.abs(cand - o.targetX) >= c.minSep)) return cand;
-  }
-  return c.x;
-}
-
-function updateCranes(dt) {
-  for (let i = 0; i < cranes.length; i++) {
-    const c = cranes[i];
-    // Bridge traverse with smooth ease-out approach & random dwell
-    if (c.dwell > 0) {
-      c.dwell -= dt;
-      if (c.dwell <= 0) {
-        c.targetX = pickCraneTargetX(c);
-        c.speed = 1.65 + Math.random() * 1.15;
-      }
-    } else {
-      const dx = c.targetX - c.x;
-      const dist = Math.abs(dx);
-      if (dist < 0.08) {
-        c.x = c.targetX;
-        c.dwell = 1.4 + Math.random() * 3.4;
-      } else {
-        const step = Math.min(dist, Math.max(0.45, Math.min(c.speed, dist * 0.95)) * dt);
-        const nx = c.x + Math.sign(dx) * step;
-        // Runtime safety separation guard against sibling cranes on the same rail
-        const blocked = cranes.some(o => o !== c && o.sepGroup === c.sepGroup && Math.abs(nx - o.x) < c.minSep - 0.1);
-        if (blocked) {
-          c.dwell = 0.8 + Math.random() * 1.4;
-          c.targetX = c.x;
-        } else {
-          c.x = nx;
-        }
-      }
-      c.root.position.x = c.x;
-    }
-
-    // Hoist trolley traverse along the bridge
-    if (c.tDwell > 0) {
-      c.tDwell -= dt;
-      if (c.tDwell <= 0) {
-        c.targetZ = c.zMin + Math.random() * (c.zMax - c.zMin);
-        c.tSpeed = 1.3 + Math.random() * 1.0;
-      }
-    } else {
-      const dz = c.targetZ - c.z;
-      const distZ = Math.abs(dz);
-      if (distZ < 0.06) {
-        c.z = c.targetZ;
-        c.tDwell = 1.1 + Math.random() * 2.8;
-      } else {
-        const stepZ = Math.min(distZ, Math.max(0.35, Math.min(c.tSpeed, distZ * 1.05)) * dt);
-        c.z += Math.sign(dz) * stepZ;
-      }
-      c.trolleyGroup.position.z = c.z;
-    }
-  }
-}
-
 // Build Bin records & Single InstancedMesh for ALL base pads
 function makeFloorLabel(text, bay) {
   const c = document.createElement('canvas');
@@ -1948,16 +1625,16 @@ function createBayLabels(textColor = '#f8fafc', subTextColor = '#94a3b8') {
     const spr = makeBayLabel(`[ BAY ${bay} ]`, `${isFG ? 'FG BAY' : 'WIP BAY'} · ${bounds.count} BINS`, textColor, subTextColor);
     const cx = (bounds.minX + bounds.maxX) * 0.5;
     if (verticalBays.has(bay)) {
-      spr.position.set(cx, 11.4, bounds.minZ - 3.6);
+      spr.position.set(cx, 6.5, bounds.minZ - 4.5);
     } else if (bay === "AA'") {
       spr.scale.set(12.5, 1.95, 1);
-      spr.position.set(cx, 11.4, bounds.minZ - 3.0);
+      spr.position.set(cx, 6.2, bounds.minZ - 3.0);
     } else if (bay === 'AB') {
       spr.scale.set(12.5, 1.95, 1);
-      spr.position.set(cx + 18, 11.6, (bounds.minZ + bounds.maxZ) * 0.5);
+      spr.position.set(cx + 18, 6.8, (bounds.minZ + bounds.maxZ) * 0.5);
     } else if (bay === 'BC') {
       spr.scale.set(12.5, 1.95, 1);
-      spr.position.set(cx - 10, 11.4, bounds.maxZ + 3.0);
+      spr.position.set(cx - 10, 6.2, bounds.maxZ + 3.0);
     } else {
       spr.scale.set(11, 1.7, 1);
       spr.position.set(cx, 5.5, (bounds.minZ + bounds.maxZ) * 0.5);
@@ -2420,8 +2097,9 @@ let flatPlates = []; // Metadata for every rendered plate instance: { binIdx, lo
 function ensurePlatePools(neededCap) {
   if (opaquePool && opaquePool.cap >= neededCap) return;
   const newCap = Math.max(512, Math.ceil(neededCap * 1.25));
-  if (opaquePool) { scene.remove(opaquePool.mesh); opaquePool.geo.dispose(); opaquePool.mat.dispose(); }
-  if (ghostPool) { scene.remove(ghostPool.mesh); ghostPool.geo.dispose(); ghostPool.mat.dispose(); }
+  if (opaquePool) { scene.remove(opaquePool.mesh); opaquePool.mesh.dispose(); opaquePool.geo.dispose(); opaquePool.mat.dispose(); }
+  if (ghostPool) { scene.remove(ghostPool.mesh); ghostPool.mesh.dispose(); ghostPool.geo.dispose(); ghostPool.mat.dispose(); }
+  renderer.renderLists.dispose();
   opaquePool = createPlatePool(false, newCap);
   ghostPool = createPlatePool(true, newCap);
 }
@@ -3340,13 +3018,19 @@ renderer.domElement.addEventListener('touchend', e => {
 // ═══════════════════════════════════════════════════════════════════════════════
 // 9. THEMES, ENVIRONMENT & UI CONTROLS
 // ═══════════════════════════════════════════════════════════════════════════════
+let autoThemeTimer = 0;
+function stopAutoThemeTimer() { if (autoThemeTimer) { clearInterval(autoThemeTimer); autoThemeTimer = 0; } }
+function startAutoThemeTimer() {
+  stopAutoThemeTimer();
+  autoThemeTimer = setInterval(() => { if (isAutoTheme && !document.hidden) updateAutoLighting(); }, 60000);
+}
 function setEnvironment(themeName, syncTokens = true) {
   document.getElementById('theme-dropdown')?.classList.remove('show');
   if (themeName === 'auto') {
-    isAutoTheme = true; lastAutoUpdate = 0; updateAutoLighting(syncTokens);
+    isAutoTheme = true; lastAutoUpdate = 0; updateAutoLighting(syncTokens); startAutoThemeTimer();
     return;
   }
-  isAutoTheme = false;
+  isAutoTheme = false; stopAutoThemeTimer();
   applyTheme(themeName, syncTokens);
 }
 
@@ -3377,12 +3061,6 @@ function applyTheme(themeName, syncTokens = true) {
   if (!isAutoTheme) { sun.intensity = t.sunInt; sun.position.set(t.sunPos[0], t.sunPos[1], t.sunPos[2]); }
   fillLight.color.setHex(t.fillCol); fillLight.intensity = t.fillInt; fillLight.position.set(t.fillPos[0], t.fillPos[1], t.fillPos[2]);
   renderer.toneMappingExposure = t.exposure;
-  const isLight = t.dataTheme === 'light';
-  const isDusk = themeName === 'sunrise' || themeName === 'sunset';
-  if (craneMaterials.pillarMat) craneMaterials.pillarMat.color.setHex(isLight ? 0x64748b : 0x3b4d63);
-  if (craneMaterials.plinthMat) craneMaterials.plinthMat.color.setHex(isLight ? 0x94a3b8 : 0x263244);
-  if (craneMaterials.railMat) craneMaterials.railMat.color.setHex(isLight ? 0x475569 : 0x94a3b8);
-  if (craneMaterials.beaconMat) craneMaterials.beaconMat.emissiveIntensity = isLight ? 0.3 : isDusk ? 1.0 : 1.5;
   createBayLabels(t.textCol, t.subTextCol);
   if (shadowsEnabled) renderer.shadowMap.needsUpdate = true;
   requestRender();
@@ -3514,12 +3192,6 @@ function toggleShadows() {
 function toggleGrid() {
   grid.visible = !grid.visible;
   document.getElementById('sw-grid')?.classList.toggle('on', grid.visible);
-  requestRender();
-}
-function toggleCranes() {
-  showCranes = !showCranes;
-  craneGroup.visible = showCranes;
-  document.getElementById('sw-cranes')?.classList.toggle('on', showCranes);
   requestRender();
 }
 function toggleSteelShader() {
@@ -4524,18 +4196,6 @@ function tick(ts) {
     runHoverRaycast(ev);
   }
 
-  if (isAutoTheme) {
-    updateAutoLighting();
-    keepAnimating = true;
-  }
-
-  // Smooth autonomous EOT overhead cranes (random target + dwell + sibling separation)
-  if (showCranes && cranes.length > 0) {
-    updateCranes(dt);
-    keepAnimating = true;
-    renderRequested = true;
-  }
-
   if (isAnimatingCam) {
     const k = 1 - Math.exp(-7.5 * dt);
     sph.theta += (targetSph.theta - sph.theta) * k;
@@ -4575,14 +4235,14 @@ function tick(ts) {
     }
     if (oDirty) opaquePool.mesh.instanceMatrix.needsUpdate = true;
     if (gDirty) ghostPool.mesh.instanceMatrix.needsUpdate = true;
-    if (shadowsEnabled && (oDirty || gDirty)) renderer.shadowMap.needsUpdate = true;
     if (anyMoving) { keepAnimating = true; renderRequested = true; }
-    else dropActive = false;
+    else { dropActive = false; if (shadowsEnabled) renderer.shadowMap.needsUpdate = true; }
   }
 
   // Pure-float GPU BTR strobe wave (ZERO material cloning or disposal!)
   if (strobeActive && opaquePool) {
     const elapsed = (ts - strobeStartTime) / 1000;
+    if (isBtrStrobing && elapsed > 30) isBtrStrobing = false; // Safety guard against stuck sync
     const cycle = 1.6;
     const phase = (elapsed % cycle) / cycle;
     const arr = opaquePool.fxArr;
@@ -4631,7 +4291,13 @@ window.addEventListener('resize', () => {
   requestRender();
 });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { lastFrameTs = 0; requestRender(); }
+  if (document.hidden) {
+    if (animLoopId) { cancelAnimationFrame(animLoopId); animLoopId = 0; }
+  } else {
+    lastFrameTs = 0;
+    if (isAutoTheme) updateAutoLighting();
+    requestRender();
+  }
 });
 if (window.innerWidth <= 768) {
   document.getElementById('sidebar')?.classList.add('collapsed');
