@@ -3344,9 +3344,22 @@ async function openBalanceHeatRefreshModal() {
       const wrap = backdrop.querySelector('#bhRefLiveWrap');
       if (!wrap) { bhModalUpdater = null; return; }
       const j = state.bhRefreshJob || {};
+      const pct = Math.max(4, Math.min(100, Math.round(j.pct || 0)));
+      const chipState = j.phase === 'done' ? 'done' : j.phase === 'error' ? 'err' : 'active';
+      const botName = j.pcName || 'Bot PC';
       wrap.innerHTML =
-        `<div style="font-size:12.5px;font-weight:600;">${esc(j.label || 'Running…')}</div>` +
-        `<div class="bh-refresh-bar"><span style="width:${Math.max(4, Math.min(100, j.pct || 0))}%"></span></div>` +
+        `<div class="bh-ref-route" aria-hidden="true">` +
+          `<span class="bh-ref-chip${j.active || j.phase === 'done' ? ' done' : ''}">SAP</span>` +
+          `<span style="color:var(--mute);font-weight:700;">&rarr;</span>` +
+          `<span class="bh-ref-chip ${chipState}">${esc(botName)}</span>` +
+          `<span style="color:var(--mute);font-weight:700;">&rarr;</span>` +
+          `<span class="bh-ref-chip${j.phase === 'done' ? ' done' : j.phase === 'push' || j.phase === 'reload' ? ' active' : ''}">BALANCE HEAT</span>` +
+        `</div>` +
+        `<div class="bh-ref-top">` +
+          `<div style="font-size:13px;font-weight:700;color:var(--text-hi);">${esc(j.label || 'Running…')}</div>` +
+          `<span class="bh-ref-pct mono">${pct}%</span>` +
+        `</div>` +
+        `<div class="bh-refresh-bar"><span style="width:${pct}%"></span></div>` +
         (j.error ? `<div class="cs-warn-callout" style="margin:0;">${SVG_ICONS.warn}<div>${esc(j.error)}</div></div>` : '') +
         (j.logText ? `<pre class="bh-refresh-log mono">${esc(j.logText)}</pre>` : '');
       if (!j.active) {
