@@ -395,6 +395,7 @@ function shortLabel(id) {
 
 const TOOL_CATALOG = [
   { page: 'SMS-Heat-Planner.html', name: 'SMS Heat Planner', desc: 'Daily & monthly SMS heat planning shell and balance heat tracking' },
+  { page: 'Casting-Sequencer.html', name: 'Casting Sequencer', desc: 'Live Slab Caster sequencer synced with Copy of SMS GRADE PLAN (A:J write) & Balance Heat (SAP OPEN)' },
   { page: 'SMS Heat Planner Daily.html', name: 'SMS Heat Planner Daily', desc: 'Daily SMS heat planning optimizer & heat allocations' },
   { page: 'SMS Heat Planner Monthly.html', name: 'SMS Heat Planner Monthly', desc: 'Monthly SMS & Mills simulator' },
   { page: 'Rake-Planner.html', name: 'Rake Planner', desc: 'Rail rake planning, actual plan (Plan UID Bot sheet), freight rates & dispatch map' },
@@ -455,7 +456,7 @@ function extractActions(rawText) {
 }
 
 // STRICT navigation intent: NEVER match bare "open" in "open order lines" / "open Balance Heats" / "open pipeline"!
-const EXPLICIT_OPEN_RE = /\b(open\s+(?:up\s+)?(?:the\s+|this\s+)?(?:pm[\s-]*yard|3d[\s-]*yard|plate\s*mill\s*yard|rake\s*planner|rake\s*dashboard|order\s*status|osr|plate\s*tracker|tracker|grade\s*clubbing|plate\s*tagging|tagging\s*tool|tph\s*studio|orderbook\s*studio|vdo|sms\s*heat|heat\s*planner|truck\s*dashboard|auto[\s-]*bt[pr]|thickness\s*tolerance|admin|home|page|dashboard|report|planner|matrix|studio|map)|go\s+to|navigate\s+to|launch|take\s+me\s+to|bring\s+up|pull\s+(?:it|that|this|[\w-]+)?\s*up|jump\s+to|switch\s+(?:to|tab)|click(?:\s+on)?|show\s+(?:it|that|this|plate|batch|so|me\s+(?:it|that|this)?)\s+in|show\s+in\s+(?:the\s+)?(?:pm\s*yard|3d\s*yard|tracker|planner|map|page|report|matrix|studio)|locate\s+(?:it|that|this|plate|batch|[\w-]+)?\s*in|highlight\s+(?:it|that|this|plate|batch|[\w-]+)|find\s+(?:it|that|this)?\s*in|search\s+(?:it|that|this|for\s+[\w-]+)\s+in|show\s+me\s+the\s+page|open\s+up|close\s+the\s+page|back\s+to\s+home|filter\s+(?:the\s+)?(?:page|table|view)|type\s+in(?:to)?)\b/i;
+const EXPLICIT_OPEN_RE = /\b(open\s+(?:up\s+)?(?:the\s+|this\s+)?(?:pm[\s-]*yard|3d[\s-]*yard|plate\s*mill\s*yard|rake\s*planner|rake\s*dashboard|order\s*status|osr|plate\s*tracker|tracker|grade\s*clubbing|plate\s*tagging|tagging\s*tool|tph\s*studio|orderbook\s*studio|vdo|casting\s*sequencer|slab\s*caster|sms\s*grade\s*plan|sms\s*heat|heat\s*planner|truck\s*dashboard|auto[\s-]*bt[pr]|thickness\s*tolerance|admin|home|page|dashboard|report|planner|matrix|studio|map)|go\s+to|navigate\s+to|launch|take\s+me\s+to|bring\s+up|pull\s+(?:it|that|this|[\w-]+)?\s*up|jump\s+to|switch\s+(?:to|tab)|click(?:\s+on)?|show\s+(?:it|that|this|plate|batch|so|me\s+(?:it|that|this)?)\s+in|show\s+in\s+(?:the\s+)?(?:pm\s*yard|3d\s*yard|tracker|planner|map|page|report|matrix|studio)|locate\s+(?:it|that|this|plate|batch|[\w-]+)?\s*in|highlight\s+(?:it|that|this|plate|batch|[\w-]+)|find\s+(?:it|that|this)?\s*in|search\s+(?:it|that|this|for\s+[\w-]+)\s+in|show\s+me\s+the\s+page|open\s+up|close\s+the\s+page|back\s+to\s+home|filter\s+(?:the\s+)?(?:page|table|view)|type\s+in(?:to)?)\b/i;
 const SUMMARY_NO_NAV_RE = /\b(shift\s*brief|morning\s*brief|daily\s*brief|executive\s*summary|plant\s*summary|full\s*summary|summarize|summarise|overview|snapshot|breakdown|compare|report\s+using|using\s+live\s+sheets|released\s+vs\s+unreleased|top\s+\d+\s+customers|kpi\s+cards)\b/i;
 const YES_CONFIRM_RE = /^\s*(?:yes|yep|yeah|yup|sure|ok|okay|please|do\s+it|go\s+ahead|open(?:\s+it)?|show(?:\s+it)?|pull\s+it\s+up)\s*[.!]?\s*$/i;
 const OFFER_OPEN_RE = /\b(want\s+me\s+to\s+(?:open|pull|show|highlight|locate)|shall\s+i\s+(?:open|pull|show|highlight)|open\s+(?:the\s+)?(?:pm\s*yard|3d\s*yard|rake|order|tracker|grade|tagging|tph|vdo|sms|truck|auto\s*bt[pr]|thickness))\b/i;
@@ -479,6 +480,7 @@ const PAGE_MATCHERS = [
   { re: /\b(plate\s*tagging(?:\s*tool)?)\b/i, page: 'Plate-Tagging-Tool.html', title: 'Plate Tagging Tool' },
   { re: /\b(tph\s*studio|orderbook\s*studio)\b/i, page: 'Plate-Mill-Orderbook-Studio.html', title: 'Plate Mill TPH Studio' },
   { re: /\b(vdo\s*generator|\bvdo\b)\b/i, page: 'VDO-Generator.html', title: 'VDO Generator' },
+  { re: /\b(casting\s*sequencer|slab\s*caster\s*seq\w*|sms\s*grade\s*plan)\b/i, page: 'Casting-Sequencer.html', title: 'Casting Sequencer' },
   { re: /\b(sms\s*heat(?:\s*planner)?|heat\s*planner)\b/i, page: 'SMS-Heat-Planner.html', title: 'SMS Heat Planner' },
   { re: /\b(truck\s*dashboard|road\s*dispatch)\b/i, page: 'Truck-Dashboard.html', title: 'Truck Dashboard' },
   { re: /\b(auto[\s-]*btp|auto[\s-]*btr)\b/i, page: 'Auto-BTP.html', title: 'Auto BTR / BTP' },
@@ -542,6 +544,7 @@ const SYSTEM_PROMPT = [
   '- Hub (`index.html`): Tool cards, live sync chips, theme switcher (Modern M3, IBM Carbon, Win11 Fluent — dark/light).',
   '- `Rake-Planner.html`: Rail rake planning & map. Actual Plan = live Google Sheet "Plan UID Bot" (UID→MODE) joined with EBTP. Freight rates live in D1 (`freight/index.json`).',
   '- `SMS-Heat-Planner.html` (embeds `SMS Heat Planner Daily.html` & `SMS Heat Planner Monthly.html`): SMS & mills heat planning from Balance Heat (`SAP` tab).',
+  '- `Casting-Sequencer.html`: Live Slab Caster sequencer syncing `A:L` read / `A:J` write with `Copy of SMS GRADE PLAN` (`/api/sms-grade-plan`; `K:L` times are dashboard-only starting `22:00`, `+1h` heat/break, `+3h` orange section change `BREAK // THICKNESS CHANGE TO <SEC> MM`; never touch `M+`). Left panel = Balance Heat (`SAP` `OPEN`, `PIVOT` view, 4-color rows: Green=`Casted` (`G+H+I`), Yellow=`Under VD` (`G`) / `Under Tapping` (`H`), Blue=`In Seq`, Normal=`Free`). Enforces `>215 mm` width jump, SEC change & BH missing/over alerts on Planned heats, `HTC-FN`/`HTC-Q`/`HTC-Q&T` auto `#00ffff`, `AB BAY` `>32 mm` vs `SHEARLINE`, Excel paste (`Ctrl+V`), `24`-row rollover, Auto-save toggle, and bottom 5-day sheet tabs.',
   '- `PM-Yard.html`: 3D Plate Mill yard live inventory (ZSTK + AutoBTR + Slab Stock).',
   '- `Plate-Tagging-Tool.html`: Match/tag free-stock plates to orders (ZSTK + EBTP).',
   '- `Thickness-Tolerance.html`: Plate thickness tolerance calculator (`ASME SA-20M / ASTM A6M (SI)`).',

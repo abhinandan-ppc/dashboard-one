@@ -13,6 +13,7 @@
     { label: 'Plate Mill TPH Studio', page: 'Plate-Mill-Orderbook-Studio.html', desc: 'Orderbook, mill TPH & slitting' },
     { label: 'VDO Generator', page: 'VDO-Generator.html', desc: 'Value of Delayed Orders calculator' },
     { label: 'SMS Heat Planner', page: 'SMS-Heat-Planner.html', desc: 'Daily & monthly SMS heat planning' },
+    { label: 'Casting Sequencer', page: 'Casting-Sequencer.html', desc: 'Live slab caster sequencer synced with SMS Grade Plan' },
     { label: 'Truck Dashboard', page: 'Truck-Dashboard.html', desc: 'Road dispatch, freight & SOB' },
     { label: 'Grade Clubbing Matrix', page: 'Grade-Clubbing-Matrix.html', desc: 'Steel grade compatibility rules' },
     { label: 'Thickness Tolerance', page: 'Thickness-Tolerance.html', desc: 'ASME SA-20M / ASTM A6M calculator' },

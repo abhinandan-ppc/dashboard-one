@@ -21,7 +21,7 @@ import { renderErrorPage } from './api/_error-page.js';
 //                      and served HTML in place of JavaScript modules.
 export const config = {
   matcher: [
-    '/((?!api/auth|api/admin/|api/segment-proxy|api/ebtp-proxy|api/balance-heat-proxy|api/zstk-proxy|api/slab-stock-proxy|api/cron-sync-sheets|api/autobtr-proxy|api/truckdb-proxy|api/automation|api/rake-geocode|api/rake-config|api/plan-uid|api/freight-rates|theme-boot\\.js|favicon\\.|.*\\.(?:m?js|css|png|svg|woff2)|index\\.html|$).*)',
+    '/((?!api/auth|api/admin/|api/segment-proxy|api/ebtp-proxy|api/balance-heat-proxy|api/balance-heat-refresh|api/zstk-proxy|api/slab-stock-proxy|api/cron-sync-sheets|api/autobtr-proxy|api/truckdb-proxy|api/automation|api/rake-geocode|api/rake-config|api/plan-uid|api/sms-grade-plan|api/freight-rates|theme-boot\\.js|favicon\\.|.*\\.(?:m?js|css|png|svg|woff2)|index\\.html|$).*)',
   ],
 };
 

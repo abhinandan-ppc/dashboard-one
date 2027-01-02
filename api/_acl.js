@@ -233,6 +233,7 @@ export const KNOWN_PAGES = [
   'Rake-Planner.html',
   'SMS-Heat-Planner.html',
   'VDO-Generator.html',
+  'Casting-Sequencer.html',
   'Truck-Dashboard.html',
 ];
 
