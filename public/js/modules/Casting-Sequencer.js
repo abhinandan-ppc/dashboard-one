@@ -1444,15 +1444,15 @@ function renderBhFilterChips() {
   }
   const thks = ['ALL', ...state.bh.thicknesses];
   const priOpts = [
-    ['ALL', 'All'],
-    ['priority', 'Priority'],
-    ['last', 'Last'],
+    ['ALL', 'All', 'All priorities'],
+    ['priority', 'Pri', 'Priority orders only'],
+    ['last', 'Last', 'Last priority orders only'],
   ];
   const statusOpts = [
-    ['ALL', 'All', state.bh.groups.length],
-    ['inseq', 'In sequence', cntInSeq],
-    ['remaining', 'Remaining', cntRem],
-    ['full', 'Planned', cntFull],
+    ['ALL', 'All', state.bh.groups.length, 'All Balance Heat groups'],
+    ['inseq', 'In seq', cntInSeq, 'Groups with heats currently in sequence'],
+    ['remaining', 'Rem', cntRem, 'Groups with unscheduled heats remaining'],
+    ['full', 'Plan', cntFull, 'Groups fully planned'],
   ];
   const routeOpts = [
     ['ALL', 'All', state.bh.groups.length],
@@ -1463,32 +1463,31 @@ function renderBhFilterChips() {
     `<div class="bh-filter-line">` +
     `<span class="bh-filter-lbl">Thk</span>` +
     thks.map((t) =>
-      `<button type="button" class="cs-chip${state.bhThickness === t ? ' on' : ''}" data-thk="${esc(t)}">${t === 'ALL' ? 'All' : `${esc(t)}mm`}</button>`
+      `<button type="button" class="cs-chip${state.bhThickness === t ? ' on' : ''}" data-thk="${esc(t)}">${t === 'ALL' ? 'All' : `${esc(t)}`}</button>`
     ).join('') +
     `<span class="bh-filter-sep" aria-hidden="true"></span>` +
     `<span class="bh-filter-lbl" style="min-width:auto;">Pri</span>` +
-    priOpts.map(([k, lbl]) =>
-      `<button type="button" class="cs-chip${state.bhPriority === k ? ' on' : ''}" data-pri="${k}">${lbl}</button>`
+    priOpts.map(([k, lbl, tip]) =>
+      `<button type="button" class="cs-chip${state.bhPriority === k ? ' on' : ''}" data-pri="${k}" title="${esc(tip)}">${lbl}</button>`
+    ).join('') +
+    `<span class="bh-filter-sep" aria-hidden="true"></span>` +
+    `<span class="bh-filter-lbl" style="min-width:auto;">Rt</span>` +
+    routeOpts.map(([k, lbl, n]) =>
+      `<button type="button" class="cs-chip${state.bhRoute === k ? ' on' : ''}" data-bhroute="${k}" title="${esc(lbl)} route">${lbl} <span class="bh-chip-cnt">${n}</span></button>`
     ).join('') +
     `</div>` +
     `<div class="bh-filter-line">` +
     `<span class="bh-filter-lbl">State</span>` +
-    statusOpts.map(([k, lbl, n]) =>
-      `<button type="button" class="cs-chip${state.bhStatus === k ? ' on' : ''}" data-bstat="${k}">${lbl} <span class="bh-chip-cnt">${n}</span></button>`
+    statusOpts.map(([k, lbl, n, tip]) =>
+      `<button type="button" class="cs-chip${state.bhStatus === k ? ' on' : ''}" data-bstat="${k}" title="${esc(tip)}">${lbl} <span class="bh-chip-cnt">${n}</span></button>`
     ).join('') +
     `<span class="bh-filter-sep" aria-hidden="true"></span>` +
     `<button type="button" class="cs-chip${state.bhDueRisk ? ' warn on' : ''}" data-duerisk="1" title="Groups with Promise Date overdue or due within 7 days">Due &le;7d <span class="bh-chip-cnt">${cntRisk}</span></button>` +
-    `<button type="button" class="cs-chip${state.bhUnderheatOnly ? ' warn on' : ''}" data-bhunderheat="1" title="Groups below ${UNDERHEAT_GROUP_MT_THRESHOLD} MT (marked red)">Underheat <span class="bh-chip-cnt">${cntUnderheat}</span></button>` +
+    `<button type="button" class="cs-chip${state.bhUnderheatOnly ? ' warn on' : ''}" data-bhunderheat="1" title="Groups below ${UNDERHEAT_GROUP_MT_THRESHOLD} MT (marked red)">UH <span class="bh-chip-cnt">${cntUnderheat}</span></button>` +
     (cntNew > 0 || state.bhNewOnly
       ? `<button type="button" class="cs-chip${state.bhNewOnly ? ' on' : ''}" data-bhnew="1" title="Groups newly added since previous Balance Heat refresh">New <span class="bh-chip-cnt">${cntNew}</span></button>` +
-        (cntNew > 0 ? `<button type="button" class="cs-chip" data-bhnew-clear="1" title="Dismiss New badges until next refresh">Clear New</button>` : '')
+        (cntNew > 0 ? `<button type="button" class="cs-chip" data-bhnew-clear="1" title="Dismiss New badges until next refresh">&times; New</button>` : '')
       : '') +
-    `</div>` +
-    `<div class="bh-filter-line">` +
-    `<span class="bh-filter-lbl">Route</span>` +
-    routeOpts.map(([k, lbl, n]) =>
-      `<button type="button" class="cs-chip${state.bhRoute === k ? ' on' : ''}" data-bhroute="${k}">${lbl} <span class="bh-chip-cnt">${n}</span></button>`
-    ).join('') +
     `</div>`;
 }
 
