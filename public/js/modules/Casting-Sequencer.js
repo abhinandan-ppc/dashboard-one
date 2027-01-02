@@ -2438,10 +2438,10 @@ function updateBhRefreshButtonUi() {
   if (job?.active) {
     btn.classList.add('is-running');
     btn.textContent = job.btnLabel || 'Refreshing…';
-    btn.title = job.label || 'Balance Heat refresh in progress — click to view status';
+    btn.title = job.label || 'Balance Heat refresh from SAP in progress — click to view status';
   } else {
     btn.classList.remove('is-running');
-    btn.textContent = 'Refresh BH';
+    btn.textContent = 'Refresh from SAP';
     btn.title = 'Run SAP Balance Heat script (WS only), push to Google Sheet SAP tab, and reload';
   }
 }
@@ -2608,7 +2608,7 @@ async function fetchAndPushBalanceHeatWs(job) {
     setBhJobState({
       active: false,
       phase: 'done',
-      btnLabel: 'Refresh BH',
+      btnLabel: 'Refresh from SAP',
       pct: 100,
       error: '',
       label: `Updated ${Number(pushData.rowCount || 0).toLocaleString('en-US')} SAP rows · ${newCount} new group${newCount === 1 ? '' : 's'} · ${underheatCount} underheat (<${UNDERHEAT_GROUP_MT_THRESHOLD} MT)${pushData.blobUpdated ? ' · Snapshot synced' : ''}`,
@@ -2619,7 +2619,7 @@ async function fetchAndPushBalanceHeatWs(job) {
     setBhJobState({
       active: false,
       phase: 'error',
-      btnLabel: 'Refresh BH',
+      btnLabel: 'Refresh from SAP',
       error: err.message || 'Balance Heat refresh failed',
       label: err.message || 'Balance Heat refresh failed',
     });
@@ -2639,14 +2639,24 @@ function handleBhRunStatusUpdate(run) {
     return;
   }
   if (run.status === 'failed' || run.status === 'stopped') {
+    const grabLog = async () => {
+      try {
+        if (job.ws?.readyState === 1) {
+          const log = await bhRelayRead(job, 'log');
+          const tail = String(log || '').trim().split(/\r?\n/).slice(-18).join('\n');
+          if (tail) setBhJobState({ logText: tail });
+        }
+      } catch { /* ignore */ }
+      closeBhJobSocket();
+    };
     setBhJobState({
       active: false,
       phase: 'error',
-      btnLabel: 'Refresh BH',
+      btnLabel: 'Refresh from SAP',
       error: run.error || `Run ${run.status}`,
       label: `SAP run ${run.status}: ${run.error || 'check Auto BTP logs'}`,
     });
-    closeBhJobSocket();
+    grabLog();
     showToast(`Balance Heat SAP run ${run.status}`, 'error');
     return;
   }
@@ -2730,9 +2740,11 @@ async function openBalanceHeatRefreshModal() {
         `<div class="bh-refresh-bar"><span style="width:${Math.max(4, Math.min(100, j.pct || 0))}%"></span></div>` +
         (j.error ? `<div class="cs-warn-callout" style="margin:0;">${SVG_ICONS.warn}<div>${esc(j.error)}</div></div>` : '') +
         (j.logText ? `<pre class="bh-refresh-log mono">${esc(j.logText)}</pre>` : '');
-      if (!j.active && j.phase === 'done') {
+      if (!j.active) {
         const stopBtn = backdrop.querySelector('.cs-modal-ft .warn-solid');
         if (stopBtn) stopBtn.remove();
+        const hideBtn = backdrop.querySelector('.cs-modal-ft button');
+        if (hideBtn && hideBtn.textContent === 'Hide') hideBtn.textContent = 'Close';
       }
     };
     bhModalUpdater = paint;
