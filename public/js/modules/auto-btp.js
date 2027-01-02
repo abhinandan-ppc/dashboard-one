@@ -200,10 +200,10 @@ async function outputs(){
          }
         }catch{}
        }
-       const openOk=ticket?.openUrl&&/^http:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}\/p2p\/open\//.test(ticket.openUrl);
-       if(openOk){
-        const sig=new URL(ticket.openUrl).searchParams.get('sig')||'';
-        const a=document.createElement('a');a.href=ticket.openUrl;a.target='_blank';a.rel='noreferrer noopener';a.style.display='none';document.body.append(a);a.click();a.remove();
+       const lanTarget=(ticket?.url&&/^http:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}\/p2p\/dl\//.test(ticket.url))?ticket.url:((ticket?.openUrl&&/^http:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}\/p2p\/open\//.test(ticket.openUrl))?ticket.openUrl:'');
+       if(lanTarget){
+        const sig=new URL(lanTarget).searchParams.get('sig')||'';
+        const a=document.createElement('a');a.href=lanTarget;a.target='_blank';a.rel='noreferrer noopener';a.style.display='none';document.body.append(a);a.click();a.remove();
         if(/^[0-9a-f]{64}$/.test(sig)){
          progress(20,'Waiting for LAN…');
          for(const waitMs of [1200,1500,1500]){
