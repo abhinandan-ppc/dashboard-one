@@ -1677,7 +1677,7 @@ function renderBalanceHeat() {
       `<td class="bh-grade-cell" title="${esc(g.castingGrade)}${isNewGroup ? ' · New' : ''}${isUnderheat ? ` · Underheat (<${UNDERHEAT_GROUP_MT_THRESHOLD} MT)` : ''}${used > 0 ? ` · ${slotTip}` : ''}${g.customers.length ? ` · ${esc(g.customers.slice(0, 3).join(', '))}` : ''}"><div class="bh-grade-inline"><span class="bh-grade-name">${esc(g.castingGrade)}${newBadge}${underheatBadge}${priBadge} <span class="cs-panel-meta">(${g.rowCount})</span></span>${inlinePillsHtml}</div></td>`,
       `<td class="num mono">${Math.round(g.balanceMt).toLocaleString('en-US')}</td>`,
       `<td class="num mono">${Math.round(g.balanceSlabs)}</td>`,
-      `<td class="num mono"><div class="bh-heat-stack"><div class="bh-heat-wrap"><span class="bh-heat-num">${g.heats}</span><span class="bh-heat-pill-slot">${schedBadge}</span></div>${used > 0 ? `<span class="bh-mini-bar${isAllCasted ? ' done' : ''}"><span style="width:${pct}%${hasActiveStage ? ';background:#eab308;' : isOver ? ';background:var(--warning);' : ''}"></span></span>` : ''}</div></td>`,
+      `<td class="num mono"><div class="bh-heat-stack"><div class="bh-heat-wrap"><span class="bh-heat-pill-slot">${schedBadge}</span><span class="bh-heat-num">${g.heats}</span></div>${used > 0 ? `<span class="bh-mini-bar${isAllCasted ? ' done' : ''}"><span style="width:${pct}%${hasActiveStage ? ';background:#eab308;' : isOver ? ';background:var(--warning);' : ''}"></span></span>` : ''}</div></td>`,
       `<td class="mono col-created" title="Oldest slab Created On date">${esc(g.oldestCreatedOn || '—')}</td>`,
       `<td class="center bh-ctrl-cell"><div class="bh-ctrl-wrap" title="${esc(capTip)}">` +
         `<div class="bh-stepper${willExceedOnAdd ? ' is-at-cap' : ''}">` +

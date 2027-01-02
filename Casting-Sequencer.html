@@ -933,12 +933,15 @@
     width: 100%;
   }
   .bh-heat-num {
+    display: inline-block;
+    min-width: 20px;
     text-align: right;
     font-variant-numeric: tabular-nums;
     font-weight: 700;
     font-size: 12.5px;
     line-height: 1.15;
     color: var(--text-hi);
+    flex-shrink: 0;
   }
   .bh-heat-pill-slot {
     display: flex;
@@ -3117,6 +3120,6 @@
 <div id="toastWrap" class="cs-toast-wrap" aria-live="polite"></div>
 
 <script src="public/js/dashboard-api-url.js"></script>
-<script type="module" src="public/js/modules/Casting-Sequencer.js?v=20270102n"></script>
+<script type="module" src="public/js/modules/Casting-Sequencer.js?v=20270102o"></script>
 </body>
 </html>
