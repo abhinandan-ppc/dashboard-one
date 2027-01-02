@@ -50,76 +50,108 @@
     border: 0;
   }
 
-  /* ── Shell & Header ── */
+  /* ── Shell & Header (matches Dashboard One .app-header across all pages) ── */
   .cs-shell {
     max-width: var(--cs-measure);
     margin: 0 auto;
-    padding: 10px var(--page-gutter, 14px) 14px;
+    padding: 12px var(--page-gutter, 14px) 14px;
     display: flex;
     flex-direction: column;
     gap: 10px;
     min-height: 100vh;
   }
-  .cs-header {
+  .page-casting-sequencer .app-header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px 12px;
-    padding: 9px 14px;
-    background: var(--overlay-fill, var(--s0));
-    backdrop-filter: var(--overlay-blur, var(--glass-blur));
-    -webkit-backdrop-filter: var(--overlay-blur, var(--glass-blur));
-    border: 1px solid var(--bdrHi);
-    border-radius: var(--overlay-radius, var(--radius-lg));
-    box-shadow: var(--overlay-shadow, var(--shadow-md));
+    gap: 10px 16px;
+    min-height: 64px;
+    padding: 11px 18px;
+    background: var(--glass-bg, var(--s0));
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: var(--glass-border-rule, 1px solid var(--bdrHi));
+    border-radius: var(--radius-lg, 14px);
+    box-shadow: var(--shadow-md);
     position: sticky;
-    top: 8px;
+    top: 10px;
     z-index: 50;
   }
-  .cs-brand {
+  .page-casting-sequencer .header-brand {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 14px;
     min-width: 0;
   }
-  .cs-brand img {
-    width: 50px;
-    height: 24px;
+  .page-casting-sequencer .jspl-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    color: var(--text);
+    flex-shrink: 0;
+  }
+  .page-casting-sequencer .jspl-logo {
+    width: 62px;
+    height: 28px;
     object-fit: contain;
+    object-position: left center;
     flex-shrink: 0;
   }
-  .cs-divider {
-    width: 1px;
-    height: 26px;
-    background: var(--bdrHi);
-    flex-shrink: 0;
-  }
-  .cs-title-wrap { min-width: 0; }
-  .cs-eyebrow {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.11em;
-    text-transform: uppercase;
-    color: var(--mute);
+  .page-casting-sequencer .jspl-brand-text {
+    display: flex;
+    flex-direction: column;
     line-height: 1.2;
   }
-  .cs-title {
-    margin: 0;
-    font-size: 16.5px;
+  .page-casting-sequencer .jspl-brand-l1 {
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-hi, var(--tx));
+  }
+  .page-casting-sequencer .jspl-brand-l2 {
+    font-size: 10px;
     font-weight: 700;
-    color: var(--text-hi);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--mute, var(--tm));
+    margin-top: 2px;
+  }
+  .page-casting-sequencer .jspl-divider {
+    width: 1px;
+    height: 28px;
+    background: var(--bdrHi, var(--br));
+    flex-shrink: 0;
+  }
+  .page-casting-sequencer .page-copy { min-width: 0; }
+  .page-casting-sequencer .page-copy .eyebrow {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--mute, var(--tm));
+    line-height: 1.2;
+  }
+  .page-casting-sequencer .page-copy h1 {
+    margin: 2px 0 0;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--text-hi, var(--tx));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    line-height: 1.25;
+    line-height: 1.2;
   }
   .cs-header-controls {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     justify-content: flex-end;
+    margin-left: auto;
   }
   .cs-segmented {
     display: inline-flex;
@@ -144,17 +176,10 @@
     font-weight: 600;
   }
   #hubFrameHeaderSlot {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
-  }
-  #hubFrameHeaderSlot button {
-    width: 32px !important;
-    height: 32px !important;
-    min-width: 32px !important;
-    min-height: 32px !important;
-    padding: 0 !important;
-    border-radius: var(--radius-pill) !important;
+    gap: 8px;
+    flex-shrink: 0;
   }
 
   /* ── Buttons / Inputs ── */
@@ -2593,9 +2618,12 @@
   @media (max-width: 600px) {
     .cs-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cs-kpi:last-child { grid-column: 1 / -1; }
-    .cs-header { position: static; padding: 10px 12px; gap: 8px; }
-    .cs-title { font-size: 16px; }
-    .cs-header-controls { width: 100%; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+    .page-casting-sequencer .app-header { position: static; padding: 10px 12px; gap: 8px; }
+    .page-casting-sequencer .jspl-brand-text,
+    .page-casting-sequencer .jspl-divider { display: none; }
+    .page-casting-sequencer .jspl-logo { width: 42px; height: 20px; }
+    .page-casting-sequencer .page-copy h1 { font-size: 15.5px; }
+    .cs-header-controls { width: 100%; margin-left: 0; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
     .cs-panel { max-height: 72vh; min-height: 360px; }
     .cs-sheet-tabs { padding: 0 6px; -webkit-overflow-scrolling: touch; padding-bottom: env(safe-area-inset-bottom, 0px); }
     .cs-sheet-count { display: none; }
@@ -2610,19 +2638,25 @@
   }
 </style>
 </head>
-<body>
+<body class="page-casting-sequencer">
 <div class="cs-shell">
-  <header class="cs-header">
-    <div class="cs-brand">
-      <img src="public/assets/jspl-logo.png" alt="Jindal Steel">
-      <span class="cs-divider" aria-hidden="true"></span>
-      <div class="cs-title-wrap">
-        <div class="cs-eyebrow">SMS Slab Caster &middot; Live Sheet Sync</div>
-        <h1 class="cs-title">Casting Sequencer</h1>
+  <header class="app-header mobile-header">
+    <div class="header-brand mobile-header-identity">
+      <a class="jspl-badge" href="/" target="_top" aria-label="Dashboard-One home">
+        <img class="jspl-logo" src="public/assets/jspl-logo.png" alt="Jindal Steel">
+        <span class="jspl-brand-text">
+          <span class="jspl-brand-l1">Jindal Steel</span>
+          <span class="jspl-brand-l2">Angul &middot; Plate Mill</span>
+        </span>
+      </a>
+      <div class="jspl-divider" aria-hidden="true"></div>
+      <div class="page-copy">
+        <div class="eyebrow">SMS Slab Caster &middot; Live Sheet Sync</div>
+        <h1>Casting Sequencer</h1>
       </div>
     </div>
 
-    <div class="cs-header-controls">
+    <div class="h-actions mobile-header-controls cs-header-controls">
       <div class="cs-segmented cs-layout-seg" role="group" aria-label="Panel layout">
         <button type="button" class="cs-btn" data-layout-btn="focus-bh" title="Maximize Balance Heat">BH</button>
         <button type="button" class="cs-btn on" data-layout-btn="split" title="Split view">Split</button>
@@ -2725,7 +2759,7 @@
             <option value="remaining">Sort: Most Left</option>
           </select>
           <button type="button" id="bhExpandAllBtn" class="cs-btn sm">Expand all</button>
-          <button type="button" id="bhRefreshSapBtn" class="cs-btn sm bh-refresh-sap-btn" title="Run SAP Balance Heat script (WS only), push to Google Sheet SAP tab, and reload">Refresh BH</button>
+          <button type="button" id="bhRefreshSapBtn" class="cs-btn sm bh-refresh-sap-btn" title="Run SAP Balance Heat script (WS only), push to Google Sheet SAP tab, and reload">Refresh from SAP</button>
           <button type="button" id="bhRefreshBtn" class="cs-btn sm icon-only" title="Reload live Balance Heat from Google Sheet" aria-label="Reload Balance Heat">
             <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="public/js/ui-icons.svg#refresh"/></svg>
           </button>
