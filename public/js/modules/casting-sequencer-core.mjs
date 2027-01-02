@@ -61,7 +61,7 @@ export const WIDTH_COLOR_MAP = {
 export const BREAK_SWATCHES = ['#00ff00', '#ff9900', '#34a853', '#ffe599', '#00ffff'];
 export const SEQ_SWATCHES = ['#ffffff', '#00ff00', '#34a853', '#ffe599', '#00ffff'];
 export const WIDTH_SWATCHES = ['#ffffff', '#b6d7a8', '#ea9999', '#ffe599', '#cfe2f3', '#d9d2e9', '#f9cb9c'];
-export const GI_SWATCHES = ['#34a853', '#ffffff', '#00ffff', '#ffe599', '#ea9999'];
+export const GI_SWATCHES = ['#34a853', '#ffffff', '#ff0000'];
 
 export function defaultColors(kind = 'heat') {
   if (kind === 'break') {
