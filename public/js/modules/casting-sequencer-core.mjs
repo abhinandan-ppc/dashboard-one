@@ -1238,17 +1238,62 @@ export function getAgedGroupPriorities(group, nowMs = Date.now(), months = 1) {
 
 // One-click Auto-Sequence plan builder:
 // Sorts selected Balance Heat groups by SEC descending, then WIDTH descending (widest -> narrowest),
-// then priority rank (P-1 < normal < LAST) and oldest Created On.
+// and within the same width uses the learned grade compatibility graph (preferring 2026-active pairs)
+// to minimize incompatible transitions, breaking ties by priority rank and oldest Created On.
 // Emits an ordered list of { type: 'group', group, count } and { type: 'sec-break', sec, label, color } entries.
-export function buildAutoSequencePlan(groups, scheduledCounts = new Map()) {
+export function buildAutoSequencePlan(groups, scheduledCounts = new Map(), opts = {}) {
+  const compatData = opts?.compatData || null;
   const priOrder = (kind) => (kind === 'priority' ? 0 : kind === 'last' ? 2 : 1);
-  const sorted = [...(groups || [])].sort((a, b) =>
-    (cleanNum(b.thickness) - cleanNum(a.thickness)) ||
-    (cleanNum(b.width) - cleanNum(a.width)) ||
+  const baseCmp = (a, b) =>
     (priOrder(a.priorityKind) - priOrder(b.priorityKind)) ||
     ((a.sortDt || 9e15) - (b.sortDt || 9e15)) ||
-    String(a.castingGrade || '').localeCompare(String(b.castingGrade || ''))
+    String(a.castingGrade || '').localeCompare(String(b.castingGrade || ''));
+
+  // Group by SEC (desc), then WIDTH (desc). Within each (SEC, WIDTH) bucket, order greedily by compatibility.
+  const buckets = new Map();
+  for (const g of groups || []) {
+    const secKey = cleanNum(g.thickness);
+    const widthKey = cleanNum(g.width);
+    const bk = `${secKey}|${widthKey}`;
+    if (!buckets.has(bk)) buckets.set(bk, { secKey, widthKey, items: [] });
+    buckets.get(bk).items.push(g);
+  }
+  const orderedBuckets = [...buckets.values()].sort(
+    (a, b) => (b.secKey - a.secKey) || (b.widthKey - a.widthKey)
   );
+
+  const sorted = [];
+  let prevGrade = '';
+  let prevBucketSec = null;
+  for (const b of orderedBuckets) {
+    if (prevBucketSec !== null && b.secKey !== prevBucketSec) prevGrade = '';
+    const pool = [...b.items].sort(baseCmp);
+    if (!compatData || !pool.length) {
+      for (const g of pool) {
+        sorted.push(g);
+        prevGrade = g.castingGrade || prevGrade;
+      }
+    } else {
+      while (pool.length) {
+        let pickIdx = 0;
+        if (prevGrade && pool.length > 1) {
+          let bestScore = -1;
+          for (let i = 0; i < pool.length; i++) {
+            const sc = gradeTransitionScore(prevGrade, pool[i].castingGrade, compatData);
+            if (sc > bestScore) {
+              bestScore = sc;
+              pickIdx = i;
+            }
+          }
+        }
+        const [picked] = pool.splice(pickIdx, 1);
+        sorted.push(picked);
+        prevGrade = picked.castingGrade || prevGrade;
+      }
+    }
+    prevBucketSec = b.secKey;
+  }
+
   const plan = [];
   let prevSec = '';
   for (const g of sorted) {
@@ -1600,15 +1645,76 @@ export function normalizeBaseGrade(grade) {
   return String(grade ?? '').trim().toUpperCase().replace(/\s+/g, '').replace(/-(VD|RH|LF)$/, '');
 }
 
+// Canonical BIDIRECTIONAL pair key (sorted alphabetically: "A<>B").
 export function compatEdgeKey(fromGrade, toGrade) {
   const a = normalizeBaseGrade(fromGrade);
   const b = normalizeBaseGrade(toGrade);
   if (!a || !b) return '';
-  return `${a}>${b}`;
+  return a < b ? `${a}<>${b}` : `${b}<>${a}`;
 }
 
-// Evaluates whether `toGrade` can follow `fromGrade` inside the same tundish sequence.
-// Uses historical TCM edges (from tcm-full.xlsx), auto-learned live Casted edges, and planner-accepted pairs.
+function lookupPairStats(fromBase, toBase, compatData) {
+  const key = fromBase < toBase ? `${fromBase}<>${toBase}` : `${toBase}<>${fromBase}`;
+  const fwdLegacy = `${fromBase}>${toBase}`;
+  const revLegacy = `${toBase}>${fromBase}`;
+  const pairs = compatData?.pairs || {};
+  const legacyEdges = compatData?.edges || {};
+  const learned = compatData?.learnedEdges || {};
+  const accepted = compatData?.accepted || {};
+
+  const isAccepted = Boolean(accepted[key] || accepted[fwdLegacy] || accepted[revLegacy]);
+  const histArr = pairs[key] || null;
+  let histCount = histArr ? (Number(histArr[0]) || 0) : 0;
+  let lastDate = histArr ? String(histArr[1] || '') : '';
+  let is2026 = histArr ? Boolean(histArr[2]) : lastDate.startsWith('2026');
+
+  if (!histArr) {
+    const lf = legacyEdges[fwdLegacy];
+    const lr = legacyEdges[revLegacy];
+    if (lf) {
+      histCount += Number(lf[0]) || 0;
+      if (String(lf[2] || '') > lastDate) lastDate = String(lf[2] || '');
+    }
+    if (lr) {
+      histCount += Number(lr[0]) || 0;
+      if (String(lr[2] || '') > lastDate) lastDate = String(lr[2] || '');
+    }
+    is2026 = lastDate.startsWith('2026');
+  }
+
+  let learnedCount = 0;
+  for (const lk of [key, fwdLegacy, revLegacy]) {
+    if (learned[lk]) {
+      learnedCount += Number(learned[lk][0]) || 1;
+      const ld = String(learned[lk][1] || '');
+      if (ld > lastDate) lastDate = ld;
+      if (ld.startsWith('2026') || ld.startsWith('2027')) is2026 = true;
+    }
+  }
+  return { key, isAccepted, histCount, learnedCount, totalCount: histCount + learnedCount, lastDate, is2026 };
+}
+
+// Numeric compatibility score used by Auto-Sequence to order grades within the same width.
+// Strongly prefers: same grade > accepted > 2026-active proven (n>=2) > 2025 proven (n>=2) > one-off (n=1) > unseen.
+export function gradeTransitionScore(fromGrade, toGrade, compatData = null) {
+  const fromBase = normalizeBaseGrade(fromGrade);
+  const toBase = normalizeBaseGrade(toGrade);
+  if (!fromBase || !toBase) return 0;
+  if (fromBase === toBase) return 1000;
+  if (!compatData) return 0;
+  const minCount = Math.max(1, Number(compatData?.rules?.minCount) || 2);
+  const st = lookupPairStats(fromBase, toBase, compatData);
+  if (st.isAccepted) return 800;
+  if (st.totalCount >= minCount) {
+    return (st.is2026 ? 500 : 300) + Math.min(100, st.totalCount);
+  }
+  if (st.totalCount === 1) return 100;
+  return 0;
+}
+
+// Evaluates whether two grades can be sequenced together inside the same tundish block.
+// V2 rules: bidirectional (A<->B), minimum combined count >= 2, MIX holds ignored,
+// 2026-active pairs preferred in Auto-Sequence, unseen/new grades soft-warned until accepted.
 export function checkGradeCompatibility(fromGrade, toGrade, compatData = null) {
   const fromBase = normalizeBaseGrade(fromGrade);
   const toBase = normalizeBaseGrade(toGrade);
@@ -1617,78 +1723,69 @@ export function checkGradeCompatibility(fromGrade, toGrade, compatData = null) {
   }
   if (!compatData) return { ok: true, reason: 'unloaded', fromBase, toBase };
 
-  const key = `${fromBase}>${toBase}`;
-  const revKey = `${toBase}>${fromBase}`;
-  const accepted = compatData.accepted || {};
-  const learned = compatData.learnedEdges || {};
-  const edges = compatData.edges || {};
+  const minCount = Math.max(1, Number(compatData?.rules?.minCount) || 2);
   const grades = compatData.grades || {};
   const clusters = compatData.clusters || {};
+  const st = lookupPairStats(fromBase, toBase, compatData);
 
-  if (accepted[key]) {
-    return { ok: true, reason: 'accepted', fromBase, toBase, meta: accepted[key] };
+  if (st.isAccepted) {
+    return { ok: true, reason: 'accepted', fromBase, toBase, pairKey: st.key };
   }
-  if (learned[key]) {
-    return { ok: true, reason: 'learned', fromBase, toBase, count: Number(learned[key][0]) || 1, lastDate: learned[key][1] || '' };
-  }
-  if (edges[key]) {
-    const [count, mixHolds, lastDate] = edges[key];
-    return { ok: true, reason: 'edge-direct', fromBase, toBase, count: Number(count) || 1, mixHolds: Number(mixHolds) || 0, lastDate: lastDate || '' };
+  if (st.totalCount >= minCount) {
+    return {
+      ok: true,
+      reason: st.learnedCount > 0 && st.histCount < minCount ? 'learned' : 'compatible',
+      fromBase,
+      toBase,
+      pairKey: st.key,
+      count: st.totalCount,
+      lastDate: st.lastDate,
+      is2026: st.is2026,
+    };
   }
 
-  const revEdge = edges[revKey] || learned[revKey] || null;
-  const reverseCount = revEdge ? (Number(revEdge[0]) || 1) : 0;
   const fromHeats = Number(grades[fromBase]) || 0;
   const toHeats = Number(grades[toBase]) || 0;
   const fromCluster = clusters[fromBase] || null;
   const toCluster = clusters[toBase] || null;
 
-  // Check if either grade is a known standalone grade (cast >= 3 heats with zero transitions to any other grade).
-  const isConnected = (g) => {
-    for (const k of Object.keys(edges)) {
-      if (k.startsWith(`${g}>`) || k.endsWith(`>${g}`)) return true;
-    }
-    for (const k of Object.keys(learned)) {
-      if (k.startsWith(`${g}>`) || k.endsWith(`>${g}`)) return true;
-    }
-    return false;
-  };
-
   let reason = 'unseen-pair';
   let standaloneGrade = '';
   let standaloneHeats = 0;
-  let message = `${fromBase} → ${toBase}: grades not seen sequenced together in TCM history`;
+  let message = `${fromBase} ↔ ${toBase}: not seen together (≥${minCount}×) in TCM history`;
 
-  if (reverseCount > 0) {
-    reason = 'reverse-only';
-    message = `${fromBase} → ${toBase}: only seen in reverse (${toBase} → ${fromBase}, ${reverseCount}×) — confirm direction`;
-  } else if (fromHeats >= 3 && !isConnected(fromBase)) {
-    reason = 'standalone';
-    standaloneGrade = fromBase;
-    standaloneHeats = fromHeats;
-    message = `${fromBase} → ${toBase}: ${fromBase} cast ${fromHeats} heats standalone (never mixed)`;
-  } else if (toHeats >= 3 && !isConnected(toBase)) {
-    reason = 'standalone';
-    standaloneGrade = toBase;
-    standaloneHeats = toHeats;
-    message = `${fromBase} → ${toBase}: ${toBase} cast ${toHeats} heats standalone (never mixed)`;
+  if (st.totalCount === 1) {
+    reason = 'one-off';
+    message = `${fromBase} ↔ ${toBase}: seen only once${st.lastDate ? ` (${st.lastDate})` : ''} — confirm to allow`;
   } else if (!fromHeats || !toHeats) {
     reason = 'new-grade';
     const unseen = !fromHeats && !toHeats ? `${fromBase} & ${toBase}` : (!fromHeats ? fromBase : toBase);
-    message = `${fromBase} → ${toBase}: ${unseen} not in TCM history yet — confirm compatibility`;
+    message = `${fromBase} ↔ ${toBase}: ${unseen} not in TCM history yet — confirm compatibility`;
+  } else if (fromHeats >= 3 && !fromCluster) {
+    reason = 'standalone';
+    standaloneGrade = fromBase;
+    standaloneHeats = fromHeats;
+    message = `${fromBase} ↔ ${toBase}: ${fromBase} cast ${fromHeats} heats with no proven partner (≥${minCount}×)`;
+  } else if (toHeats >= 3 && !toCluster) {
+    reason = 'standalone';
+    standaloneGrade = toBase;
+    standaloneHeats = toHeats;
+    message = `${fromBase} ↔ ${toBase}: ${toBase} cast ${toHeats} heats with no proven partner (≥${minCount}×)`;
   }
 
   return {
     ok: false,
     severity: 'soft',
     reason,
+    pairKey: st.key,
     fromBase,
     toBase,
+    count: st.totalCount,
+    lastDate: st.lastDate,
     fromHeats,
     toHeats,
     fromCluster,
     toCluster,
-    reverseCount,
     standaloneGrade,
     standaloneHeats,
     message,
@@ -1722,12 +1819,11 @@ export function detectGradeCompatAlerts(rows, compatData = null) {
   return map;
 }
 
-// Discovers new directed grade transitions from consecutive Casted heat pairs (no BREAK between them).
+// Discovers bidirectional grade transitions from consecutive Casted heat pairs (no BREAK between them).
 export function learnGradeTransitionsFromRows(rows, compatData = null) {
   const seen = new Set();
   const out = [];
-  const edges = compatData?.edges || {};
-  const learned = compatData?.learnedEdges || {};
+  const minCount = Math.max(1, Number(compatData?.rules?.minCount) || 2);
   let prevHeat = null;
   for (const r of rows || []) {
     if (!r) continue;
@@ -1737,8 +1833,9 @@ export function learnGradeTransitionsFromRows(rows, compatData = null) {
       const from = normalizeBaseGrade(prevHeat.grade);
       const to = normalizeBaseGrade(r.grade);
       if (from && to && from !== to) {
-        const key = `${from}>${to}`;
-        if (!seen.has(key) && !edges[key] && !learned[key]) {
+        const key = from < to ? `${from}<>${to}` : `${to}<>${from}`;
+        const st = lookupPairStats(from, to, compatData);
+        if (!seen.has(key) && st.totalCount < minCount) {
           seen.add(key);
           out.push({ from, to, key });
         }

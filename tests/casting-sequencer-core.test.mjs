@@ -45,6 +45,7 @@ import {
   normalizeBaseGrade,
   compatEdgeKey,
   checkGradeCompatibility,
+  gradeTransitionScore,
   detectGradeCompatAlerts,
   learnGradeTransitionsFromRows,
   parseExcelHeatPaste,
@@ -589,30 +590,33 @@ test('getAgedGroupPriorities shows PRI only when explicitly set and >1 month old
   }, now).show, false);
 });
 
-test('grade compatibility checking, reverse-only soft warnings, acceptance, and learning from casted heats', () => {
+test('grade compatibility v2: bidirectional, n>=2, one-off soft warning, 2026 preference in Auto-Sequence, acceptance & learning', () => {
   assert.equal(normalizeBaseGrade('ja35optn01-vd'), 'JA35OPTN01');
-  assert.equal(compatEdgeKey('JA35OPTN01-VD', 'JA35WYNR01-VD'), 'JA35OPTN01>JA35WYNR01');
+  assert.equal(compatEdgeKey('JA35WYNR01-VD', 'JA35OPTN01-VD'), 'JA35OPTN01<>JA35WYNR01');
 
   const compat = {
-    grades: { JA35OPTN01: 400, JA35WYNR01: 200, JA69HYPQ01: 146, JA25STN05: 50 },
-    edges: {
-      'JA35OPTN01>JA35WYNR01': [24, 24, '2026-11-30'],
-      'JA35WYNR01>JA35OPTN01': [17, 16, '2026-11-28'],
-      'JA35OPTN01>JA25STN05': [4, 3, '2026-10-12'],
+    rules: { bidirectional: true, minCount: 2, preferYear: 2026 },
+    grades: { JA35OPTN01: 400, JA35WYNR01: 200, JA35XLNR01: 180, JA69HYPQ01: 146, JA25STN05: 50 },
+    pairs: {
+      'JA35OPTN01<>JA35WYNR01': [41, '2026-11-30', 1], // 2026-active, n>=2
+      'JA35OPTN01<>JA35XLNR01': [20, '2025-11-20', 0], // 2025-only, n>=2
+      'JA25STN05<>JA35OPTN01': [1, '2026-10-12', 1],   // one-off n=1 -> soft warning!
     },
-    clusters: { JA35OPTN01: 1, JA35WYNR01: 1 },
+    clusters: { JA35OPTN01: 1, JA35WYNR01: 1, JA35XLNR01: 1 },
     learnedEdges: {},
     accepted: {},
   };
 
   assert.equal(checkGradeCompatibility('JA35OPTN01-VD', 'JA35OPTN01-VD', compat).reason, 'same');
+  // Bidirectional: works both ways when n >= 2
   assert.equal(checkGradeCompatibility('JA35OPTN01-VD', 'JA35WYNR01-VD', compat).ok, true);
+  assert.equal(checkGradeCompatibility('JA35WYNR01-VD', 'JA35OPTN01-VD', compat).ok, true);
 
-  // Reverse-only -> soft warning
-  const rev = checkGradeCompatibility('JA25STN05-VD', 'JA35OPTN01-VD', compat);
-  assert.equal(rev.ok, false);
-  assert.equal(rev.reason, 'reverse-only');
-  assert.equal(rev.reverseCount, 4);
+  // One-off (n=1) -> soft warning
+  const oneOff = checkGradeCompatibility('JA25STN05-VD', 'JA35OPTN01-VD', compat);
+  assert.equal(oneOff.ok, false);
+  assert.equal(oneOff.reason, 'one-off');
+  assert.equal(oneOff.count, 1);
 
   // Standalone grade -> soft warning
   const sa = checkGradeCompatibility('JA69HYPQ01-VD', 'JA35OPTN01-VD', compat);
@@ -620,11 +624,34 @@ test('grade compatibility checking, reverse-only soft warnings, acceptance, and 
   assert.equal(sa.reason, 'standalone');
   assert.equal(sa.standaloneHeats, 146);
 
-  // Unseen pair -> soft warning, then accepted -> ok
-  assert.equal(checkGradeCompatibility('JA35WYNR01-VD', 'JA25STN05-VD', compat).ok, false);
-  compat.accepted['JA35WYNR01>JA25STN05'] = { at: '2027-01-02', by: 'planner' };
-  assert.equal(checkGradeCompatibility('JA35WYNR01-VD', 'JA25STN05-VD', compat).ok, true);
-  assert.equal(checkGradeCompatibility('JA35WYNR01-VD', 'JA25STN05-VD', compat).reason, 'accepted');
+  // New/unseen grade -> soft warning
+  const unseen = checkGradeCompatibility('JA99NEW01-VD', 'JA35OPTN01-VD', compat);
+  assert.equal(unseen.ok, false);
+  assert.equal(unseen.reason, 'new-grade');
+
+  // Accepted pair -> clears BOTH directions immediately
+  compat.accepted['JA25STN05<>JA35OPTN01'] = { at: '2027-01-03', by: 'planner' };
+  assert.equal(checkGradeCompatibility('JA25STN05-VD', 'JA35OPTN01-VD', compat).reason, 'accepted');
+  assert.equal(checkGradeCompatibility('JA35OPTN01-VD', 'JA25STN05-VD', compat).reason, 'accepted');
+
+  // 2026-active proven pair outranks 2025-only pair inside Auto-Sequence
+  assert.ok(
+    gradeTransitionScore('JA35OPTN01', 'JA35WYNR01', compat) >
+    gradeTransitionScore('JA35OPTN01', 'JA35XLNR01', compat)
+  );
+  const mkG = (sec, width, grade, sortDt) => ({
+    key: `${sec}|${width}|${grade}`, thickness: String(sec), width: String(width),
+    castingGrade: grade, heats: 1, balanceMt: 230, priorityKind: 'normal', sortDt,
+  });
+  const plan = buildAutoSequencePlan([
+    mkG(300, 2100, 'JA35OPTN01', 1),
+    mkG(300, 2100, 'JA35XLNR01', 2), // older 2025-only partner
+    mkG(300, 2100, 'JA35WYNR01', 3), // 2026-active partner should come right after OPTN01!
+  ], new Map(), { compatData: compat });
+  assert.deepEqual(
+    plan.filter((p) => p.type === 'group').map((p) => p.group.castingGrade),
+    ['JA35OPTN01', 'JA35WYNR01', 'JA35XLNR01']
+  );
 
   // detectGradeCompatAlerts resets at BREAK and skips committed heats
   const mkH = (id, grade, gColor = '#ffffff') => ({
@@ -643,16 +670,16 @@ test('grade compatibility checking, reverse-only soft warnings, acceptance, and 
   assert.equal(compatAlerts.has(1), true);
   assert.equal(compatAlerts.has(3), false);
 
-  // Learning discovers only consecutive casted pairs without BREAK
+  // Learning discovers consecutive casted pairs not yet at n>=2 (incl. one-off -> n=2!)
   const learnRows = [
     mkH('a', 'JA69HYPQ01-VD', '#34a853'),
-    mkH('b', 'JA25STN05-VD', '#34a853'), // new casted pair!
+    mkH('b', 'JA25STN05-VD', '#34a853'),
     createBreakRow('BREAK'),
     mkH('c', 'JA69HYPQ01-VD', '#34a853'),
     mkH('d', 'JA35OPTN01-VD', '#ffffff'), // not casted yet
   ];
-  const learned = learnGradeTransitionsFromRows(learnRows, compat);
-  assert.deepEqual(learned.map((x) => x.key), ['JA69HYPQ01>JA25STN05']);
+  const learned = learnGradeTransitionsFromRows(learnRows, { ...compat, accepted: {} });
+  assert.deepEqual(learned.map((x) => x.key), ['JA25STN05<>JA69HYPQ01']);
 });
 
 test('dynamic castStart anchors, 15-min rounding, duration labels, and VD green transition detection', () => {
