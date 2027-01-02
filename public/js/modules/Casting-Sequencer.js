@@ -1155,7 +1155,6 @@ async function loadCasterTab({ gid = '', tab = '', background = false } = {}) {
     }
 
     state.optStartOffset = detectInitialOffset(state.rows);
-    $('optStartOffset').value = String(state.optStartOffset);
 
     renderTabPicker();
     updateUndoButtons();
@@ -3663,7 +3662,6 @@ function openNewTabModal() {
             state.casterSelected.clear();
             state.history.clear();
             state.optStartOffset = detectInitialOffset(state.rows);
-            $('optStartOffset').value = String(state.optStartOffset);
             renderTabPicker();
             updateUndoButtons();
             updateKpis();
@@ -3832,6 +3830,16 @@ function finishInlineEdit(saveVal) {
         const hit = checkBalanceHeatMatch(state.bh?.groups || [], next, rowIdx);
         if (hit) {
           showToast(hit.message, 'error');
+        }
+      }
+      if (field === 'seq') {
+        const firstHeatIdx = next.findIndex((r) => r?.kind === 'heat');
+        const m = cleaned.match(/^(?:L\+)?(\d+)$/i);
+        if (state.optAutoSeq && rowIdx === firstHeatIdx && m) {
+          state.optStartOffset = Math.max(0, Math.min(99, Number(m[1]) || 0));
+          next[rowIdx].seq = `L+${state.optStartOffset}`;
+          commitMutation(next, { recalc: true });
+          return;
         }
       }
       commitMutation(next, { recalc: field === 'castStart' });
@@ -4451,10 +4459,6 @@ async function openHistoryPopover(triggerEl) {
   $('addThkBreakBtn').addEventListener('click', () => commitMutation([...cloneRows(state.rows), createBreakRow(formatSectionBreakLabel('300'), SECTION_BREAK_COLOR)]));
   $('optAutoSeq').addEventListener('change', (e) => { state.optAutoSeq = e.target.checked; if (state.optAutoSeq) commitMutation(cloneRows(state.rows)); });
   $('optAutoTime').addEventListener('change', (e) => { state.optAutoTime = e.target.checked; if (state.optAutoTime) commitMutation(cloneRows(state.rows)); });
-  $('optStartOffset').addEventListener('change', (e) => {
-    state.optStartOffset = Math.max(0, Math.min(99, Number(e.target.value) || 0));
-    if (state.optAutoSeq) commitMutation(cloneRows(state.rows));
-  });
   $('optTapWeight').addEventListener('change', (e) => { state.optTapWeight = Math.max(100, Math.min(350, Number(e.target.value) || 235)); });
   $('historyBtn')?.addEventListener('click', (e) => openHistoryPopover(e.currentTarget));
   $('saveTimesBtn')?.addEventListener('click', () => saveTimeAnchorsToServer({ silent: false }));

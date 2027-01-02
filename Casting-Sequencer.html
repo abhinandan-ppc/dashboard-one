@@ -2932,12 +2932,8 @@
           </button>
           <button type="button" id="addBreakBtn" class="cs-btn sm">+ Break</button>
           <button type="button" id="addThkBreakBtn" class="cs-btn sm">+ Thk Break</button>
-          <label class="caster-opt-label" title="Automatically compute L+0, L+1… resetting after each BREAK">
+          <label class="caster-opt-label" title="Automatically compute L+0, L+1… (edit the first heat's SEQ to shift the starting number; resets after each BREAK)">
             <input type="checkbox" id="optAutoSeq" checked> Auto-SEQ
-          </label>
-          <label class="caster-opt-label" title="First block starting sequence index (e.g., 6 gives L+6)">
-            Start L+
-            <input type="number" id="optStartOffset" class="cs-input mono" min="0" max="99" value="0">
           </label>
           <label class="caster-opt-label" title="Step CAST START by +1 hr per heat from previous heat">
             <input type="checkbox" id="optAutoTime" checked> Auto +1h
@@ -3047,6 +3043,6 @@
 <div id="toastWrap" class="cs-toast-wrap" aria-live="polite"></div>
 
 <script src="public/js/dashboard-api-url.js"></script>
-<script type="module" src="public/js/modules/Casting-Sequencer.js?v=20270102j"></script>
+<script type="module" src="public/js/modules/Casting-Sequencer.js?v=20270102k"></script>
 </body>
 </html>
