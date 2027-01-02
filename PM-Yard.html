@@ -423,17 +423,27 @@ html[data-reduce-transparency="1"] body.page-pm :is(aside, .inspector).collapsed
 .kv .v { font-weight: 700; text-align: right; color: var(--tx); }
 .sec-head { font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--tm); border-bottom: 1px solid var(--br); padding-bottom: 4px; margin-top: 8px; margin-bottom: 8px; }
 
-.stack-viz { display: flex; flex-direction: column-reverse; gap: 1px; max-height: 340px; overflow-y: auto; padding: 0; transition: max-height 0.3s ease; }
+.stack-viz {
+  display: flex; flex-direction: column; gap: 3px;
+  flex: 0 0 auto; height: 280px; min-height: 160px; max-height: 600px;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: 2px 4px 2px 0; transition: height 0.25s ease;
+}
 .plate-layer {
   display: flex; align-items: stretch; justify-content: space-between;
-  margin-bottom: 3px; border-radius: 4px; cursor: pointer; transition: opacity 0.15s, border-color 0.15s, box-shadow 0.15s;
+  border-radius: 4px; cursor: pointer; transition: opacity 0.15s, border-color 0.15s, box-shadow 0.15s;
   color: var(--tx); background: var(--input-bg); border: 1px solid var(--br);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow: hidden; padding: 0; min-height: 24px; flex-shrink: 0;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow: hidden; padding: 0; min-height: 26px; flex: 0 0 auto;
 }
 .plate-layer.hl-glow { box-shadow: 0 0 8px #22d3ee, inset 0 0 4px #22d3ee; border-color: #22d3ee; z-index: 1; }
 .plate-layer.hl-dim { opacity: 0.25 !important; }
 
-.plate-list { max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; margin-bottom: 16px; }
+.plate-list {
+  display: flex; flex-direction: column; gap: 6px;
+  flex: 0 0 auto; height: 260px; min-height: 140px;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding-right: 4px; margin-bottom: 16px;
+}
 .prow { background: var(--input-bg); border: 1px solid var(--br); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; transition: opacity 0.15s, border-color 0.15s, box-shadow 0.15s; cursor: pointer; }
 .prow:hover { background: var(--input-hover); }
 .prow.hl-glow { border-color: #22d3ee; box-shadow: 0 0 12px rgba(34,211,238,0.3); }
@@ -588,8 +598,8 @@ html[data-theme-style="win11"] .dropdown-panel .ctab.on {
   .insp-head { padding: 12px 14px; }
   .insp-id { font-size: 18px; }
   .insp-body { padding: 12px 14px; max-height: calc(100dvh - 100px); }
-  .stack-viz { max-height: 200px; }
-  .plate-list { max-height: 180px; }
+  .stack-viz { height: 200px; max-height: 460px; }
+  .plate-list { height: 180px; }
   .empty-msg { padding: 20px 8px; font-size: 12px; }
   .toolbar { padding: 4px; gap: 3px; }
   .tbtn { padding: 7px 10px; font-size: 10px; }
@@ -775,6 +785,7 @@ html[data-theme-style="win11"] .dropdown-panel .ctab.on {
           <div class="ctrl-row"><span class="ctrl-label">Bin Floor Markings</span><div class="sw" id="sw-floor-lbl" onclick="toggleFloorLabels()"><div class="knob"></div></div></div>
           <div class="ctrl-row"><span class="ctrl-label">Dynamic Shadows</span><div class="sw" id="sw-shadow" onclick="toggleShadows()"><div class="knob"></div></div></div>
           <div class="ctrl-row"><span class="ctrl-label">Floor Grid</span><div class="sw on" id="sw-grid" onclick="toggleGrid()"><div class="knob"></div></div></div>
+          <div class="ctrl-row"><span class="ctrl-label">Plant Surroundings</span><div class="sw on" id="sw-plant" onclick="togglePlant()"><div class="knob"></div></div></div>
           <div class="ctrl-row"><span class="ctrl-label">Realistic Steel Shader</span><div class="sw on" id="sw-shader" onclick="toggleSteelShader()"><div class="knob"></div></div></div>
         </div>
 
@@ -1086,6 +1097,7 @@ let filterAge = 'all';
 let searchStr = '';
 let showFloorLabels = false;
 let showEquipLabels = true;
+let showPlant = true;
 let showEmpty = true;
 let shadowsEnabled = false;
 let steelShaderEnabled = true;
@@ -1182,9 +1194,10 @@ const fillLight = new THREE.DirectionalLight(0x38bdf8, 1.4);
 fillLight.position.set(-60, 35, -40);
 scene.add(fillLight);
 
-// Ground shader (procedural yard concrete slab, zero texture downloads)
-const groundMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9, metalness: 0.05 });
+// Ground shader (procedural yard concrete/tarmac slab, zero texture downloads)
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.92, metalness: 0.04 });
 const groundUniforms = { uShaderOn: { value: 1.0 } };
+const envUniforms = { uShaderOn: { value: 1.0 }, uNightGlow: { value: 1.0 } };
 groundMat.onBeforeCompile = (shader) => {
   shader.uniforms.uShaderOn = groundUniforms.uShaderOn;
   shader.vertexShader = shader.vertexShader
@@ -1195,18 +1208,27 @@ groundMat.onBeforeCompile = (shader) => {
       uniform float uShaderOn;
       varying vec3 vYardWorldPos;
       float ygHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float ygNoise(vec2 p){
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(ygHash(i), ygHash(i + vec2(1.0, 0.0)), f.x), mix(ygHash(i + vec2(0.0, 1.0)), ygHash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
     `)
     .replace('#include <color_fragment>', `#include <color_fragment>
       if (uShaderOn > 0.5) {
         vec2 gp = vYardWorldPos.xz;
-        float grain = (ygHash(floor(gp * 3.5)) - 0.5) * 0.055;
-        float slab = smoothstep(0.0, 0.09, abs(fract(gp.x * 0.1) - 0.5)) * smoothstep(0.0, 0.09, abs(fract(gp.y * 0.1) - 0.5));
-        float distFade = clamp(1.0 - length(gp - vec2(-8.0, 0.0)) / 145.0, 0.0, 1.0);
-        diffuseColor.rgb *= (0.94 + grain + slab * 0.05) * (0.86 + 0.18 * distFade);
+        float grain = (ygHash(floor(gp * 3.8)) - 0.5) * 0.06;
+        float patchN = (ygNoise(gp * 0.085) - 0.5) * 0.14;
+        float fineN = (ygNoise(gp * 0.45) - 0.5) * 0.05;
+        float slabX = smoothstep(0.0, 0.06, abs(fract(gp.x * 0.1) - 0.5));
+        float slabZ = smoothstep(0.0, 0.06, abs(fract(gp.y * 0.1) - 0.5));
+        float slab = slabX * slabZ;
+        float distFade = clamp(1.0 - length(gp - vec2(-8.0, 0.0)) / 165.0, 0.0, 1.0);
+        diffuseColor.rgb *= (0.93 + grain + patchN + fineN + slab * 0.05) * (0.80 + 0.24 * distFade);
       }
     `);
 };
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 180), groundMat);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(460, 220), groundMat);
 ground.rotation.x = -Math.PI / 2;
 ground.position.set(3, 0, 0);
 ground.receiveShadow = true;
@@ -1451,6 +1473,315 @@ scene.add(bayLabelsGroup);
   });
 })();
 
+// ─── Procedural Plant Surroundings (GPU-instanced & batched, ~15 draw calls) ──
+const plantGroup = new THREE.Group();
+scene.add(plantGroup);
+const plantMaterials = { apronMat: null, windowMat: null, lampHeadMat: null, foliageMat: null };
+
+(function buildPlantSurroundings() {
+  // Lightweight helper to merge non-indexed Box/Cylinder geometries per material
+  function makeMerger() {
+    const pos = [], norm = [];
+    const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1,1,1);
+    return {
+      add(geo, x, y, z, rx = 0, ry = 0, rz = 0) {
+        const g = geo.index ? geo.toNonIndexed() : geo;
+        _q.setFromEuler(_e.set(rx, ry, rz));
+        _m.compose(_p.set(x, y, z), _q, _s);
+        g.applyMatrix4(_m);
+        pos.push(g.attributes.position.array);
+        norm.push(g.attributes.normal.array);
+        if (g !== geo) g.dispose();
+        geo.dispose();
+      },
+      build(mat, cast = false, recv = true) {
+        let total = 0; for (let i = 0; i < pos.length; i++) total += pos[i].length;
+        const pArr = new Float32Array(total), nArr = new Float32Array(total);
+        let off = 0;
+        for (let i = 0; i < pos.length; i++) { pArr.set(pos[i], off); nArr.set(norm[i], off); off += pos[i].length; }
+        const out = new THREE.BufferGeometry();
+        out.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
+        out.setAttribute('normal', new THREE.BufferAttribute(nArr, 3));
+        const mesh = new THREE.Mesh(out, mat);
+        mesh.castShadow = cast; mesh.receiveShadow = recv;
+        mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+        return mesh;
+      }
+    };
+  }
+
+  // Corrugated industrial steel cladding shader (zero textures)
+  function attachCorrugatedShader(mat, ribFreq = 2.8, ribStrength = 0.24) {
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uShaderOn = envUniforms.uShaderOn;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPlantWPos;\nvarying vec3 vPlantWNorm;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vPlantWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          vPlantWNorm = normalize(mat3(modelMatrix) * objectNormal);
+        `);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          uniform float uShaderOn;
+          varying vec3 vPlantWPos;
+          varying vec3 vPlantWNorm;
+          float plHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        `)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          if (uShaderOn > 0.5) {
+            float isRoof = step(0.65, abs(vPlantWNorm.y));
+            float coord = mix(mix(vPlantWPos.x, vPlantWPos.z, step(0.5, abs(vPlantWNorm.x))), vPlantWPos.z, isRoof);
+            float rib = sin(coord * ${ribFreq.toFixed(2)} * 6.28318);
+            float panelSeam = smoothstep(0.0, 0.04, abs(fract(coord * 0.25) - 0.5));
+            float grime = mix(0.66, 1.04, smoothstep(0.0, 3.6, vPlantWPos.y));
+            float grit = (plHash(floor(vPlantWPos.xz * 1.4)) - 0.5) * 0.04;
+            diffuseColor.rgb *= (1.0 + rib * ${ribStrength.toFixed(2)} * (1.0 - isRoof * 0.45)) * mix(0.84, 1.0, panelSeam) * grime + grit;
+          }
+        `)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          if (uShaderOn > 0.5) {
+            float coord = mix(vPlantWPos.x, vPlantWPos.z, step(0.5, abs(vPlantWNorm.x)));
+            float rib = sin(coord * ${ribFreq.toFixed(2)} * 6.28318) * 0.5 + 0.5;
+            roughnessFactor = clamp(0.46 + (1.0 - rib) * 0.28, 0.34, 0.86);
+          }
+        `);
+    };
+    mat.customProgramCacheKey = () => `pm-corrugated-${ribFreq}-${ribStrength}`;
+  }
+
+  // Weathered industrial concrete apron shader (expansion joints + tire wear + grain)
+  const apronMat = new THREE.MeshStandardMaterial({ color: 0x1a2434, roughness: 0.9, metalness: 0.05 });
+  apronMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uShaderOn = envUniforms.uShaderOn;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vApronPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvApronPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uShaderOn;
+        varying vec3 vApronPos;
+        float apHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float apNoise(vec2 p){
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(apHash(i), apHash(i + vec2(1.0, 0.0)), f.x), mix(apHash(i + vec2(0.0, 1.0)), apHash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+      `)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (uShaderOn > 0.5) {
+          vec2 p = vApronPos.xz;
+          float jointX = smoothstep(0.0, 0.045, abs(fract(p.x * 0.22) - 0.5));
+          float jointZ = smoothstep(0.0, 0.045, abs(fract(p.y * 0.22) - 0.5));
+          float joint = jointX * jointZ;
+          float wear = (apNoise(p * 0.14) - 0.5) * 0.18 + (apNoise(p * 0.65) - 0.5) * 0.07;
+          float speckle = (apHash(floor(p * 4.5)) - 0.5) * 0.05;
+          diffuseColor.rgb *= (0.94 + wear + speckle) * mix(0.72, 1.0, joint);
+        }
+      `)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        if (uShaderOn > 0.5) {
+          float apPatch = apNoise(vApronPos.xz * 0.25);
+          roughnessFactor = clamp(0.72 + apPatch * 0.22, 0.62, 0.96);
+        }
+      `);
+  };
+  apronMat.customProgramCacheKey = () => 'pm-apron-v1';
+  plantMaterials.apronMat = apronMat;
+
+  // 1. Concrete Yard Apron (L-shape + VB buffer apron + plant campus pad)
+  const apronM = makeMerger();
+  apronM.add(new THREE.BoxGeometry(44, 0.02, 34.5), -50.5, 0.004, 0.0); // vertical arm
+  apronM.add(new THREE.BoxGeometry(108, 0.02, 22.8), 25.0, 0.004, -6.2); // horizontal arm + VB bays
+  plantGroup.add(apronM.build(apronMat, false, true));
+
+  // 2. Perimeter Asphalt Campus Loop Road (outside bin footprints)
+  const loopRoadMat = new THREE.MeshStandardMaterial({ color: 0x0e131b, roughness: 0.94, metalness: 0.03 });
+  plantMaterials.loopRoadMat = loopRoadMat;
+  const loopM = makeMerger();
+  loopM.add(new THREE.BoxGeometry(142, 0.02, 4.6), -6.5, 0.008, 19.6);   // South main haul road
+  loopM.add(new THREE.BoxGeometry(4.4, 0.02, 41.0), -75.0, 0.008, 1.0);  // West loop road
+  loopM.add(new THREE.BoxGeometry(4.4, 0.02, 17.5), 59.0, 0.008, 13.0);  // East spur road
+  loopM.add(new THREE.BoxGeometry(156, 0.02, 3.8), -1.0, 0.008, -19.6);  // North rail service road (clear of apron)
+  plantGroup.add(loopM.build(loopRoadMat, false, true));
+
+  // Yellow safety perimeter striping + haul-road center dashes (1 LineSegments draw call)
+  const stripePts = [];
+  const pushSeg = (x1, z1, x2, z2) => stripePts.push(new THREE.Vector3(x1, 0.032, z1), new THREE.Vector3(x2, 0.032, z2));
+  pushSeg(-68.6, -15.6, -68.6, 16.0);
+  pushSeg(-68.6, 16.0, -28.4, 16.0);
+  pushSeg(-28.4, 16.0, -28.4, 3.4);
+  pushSeg(-28.4, 3.4, 54.0, 3.4);
+  pushSeg(54.0, 3.4, 54.0, -15.6);
+  pushSeg(-68.6, -15.6, 54.0, -15.6);
+  for (let x = -72; x <= 60; x += 4.5) pushSeg(x, 19.6, x + 2.2, 19.6);
+  for (let z = -16; z <= 18; z += 4.5) pushSeg(-75.0, z, -75.0, z + 2.2);
+  plantGroup.add(new THREE.LineSegments(
+    new THREE.BufferGeometry().setFromPoints(stripePts),
+    new THREE.LineBasicMaterial({ color: 0xeab308, transparent: true, opacity: 0.58 })
+  ));
+
+  // 3. Industrial Mill Halls, Dispatch Sheds, Quality Lab & Utility Structures
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.62, metalness: 0.42 });
+  attachCorrugatedShader(wallMat, 2.2, 0.22);
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.56, metalness: 0.52 });
+  attachCorrugatedShader(roofMat, 3.0, 0.16);
+  plantMaterials.wallMat = wallMat;
+  plantMaterials.roofMat = roofMat;
+  const winMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8, emissive: 0xfde68a, emissiveIntensity: 0.9, roughness: 0.2, metalness: 0.6
+  });
+  plantMaterials.windowMat = winMat;
+
+  const wallM = makeMerger(), roofM = makeMerger(), winM = makeMerger();
+  function addHall(cx, cz, w, h, d, hasMonitor = true, winSide = 'both') {
+    wallM.add(new THREE.BoxGeometry(w, h, d), cx, h * 0.5, cz);
+    roofM.add(new THREE.BoxGeometry(w + 0.6, 0.42, d + 0.6), cx, h + 0.21, cz);
+    if (hasMonitor) {
+      wallM.add(new THREE.BoxGeometry(w * 0.88, 1.05, d * 0.3), cx, h + 0.94, cz);
+      roofM.add(new THREE.BoxGeometry(w * 0.9, 0.25, d * 0.36), cx, h + 1.56, cz);
+      winM.add(new THREE.BoxGeometry(w * 0.84, 0.42, d * 0.32), cx, h + 0.95, cz);
+    }
+    const wy = h * 0.72;
+    if (winSide === 'both' || winSide === 'z') {
+      winM.add(new THREE.BoxGeometry(w * 0.86, 0.55, 0.18), cx, wy, cz + d * 0.5 + 0.04);
+      winM.add(new THREE.BoxGeometry(w * 0.86, 0.55, 0.18), cx, wy, cz - d * 0.5 - 0.04);
+    }
+    if (winSide === 'both' || winSide === 'x') {
+      winM.add(new THREE.BoxGeometry(0.18, 0.55, d * 0.82), cx + w * 0.5 + 0.04, wy, cz);
+      winM.add(new THREE.BoxGeometry(0.18, 0.55, d * 0.82), cx - w * 0.5 - 0.04, wy, cz);
+    }
+  }
+  // East Main Plate Mill Hall / Shearline (safely behind ONLINE-VB / OFFLINE-VB at X≈70.4)
+  addHall(91.5, -5.0, 17.5, 9.2, 23.0, true, 'x');
+  // North Dispatch Warehouses (north of rail corridor Z=-18.2)
+  addHall(-43.0, -26.5, 44.0, 7.0, 10.5, true, 'z');
+  addHall(28.5, -26.5, 48.0, 7.2, 10.5, true, 'z');
+  // South-East L-corner pocket: Quality Control Lab + Electrical Substation + Utility Annex
+  addHall(-9.5, 11.2, 18.0, 4.4, 7.2, false, 'both');
+  addHall(9.0, 11.6, 12.0, 3.8, 6.4, false, 'z');
+  addHall(24.5, 11.2, 10.0, 5.2, 6.8, true, 'z');
+  // West Weighbridge / Security Gatehouse
+  addHall(-82.5, -2.0, 5.8, 3.8, 16.0, false, 'x');
+  // Twin Cooling Towers / Silo Stacks tucked next to the utility annex
+  [-1.0, 1.5].forEach(ox => {
+    wallM.add(new THREE.CylinderGeometry(1.05, 1.35, 6.4, 14), 34.0 + ox * 2.4, 3.2, 11.5);
+    roofM.add(new THREE.CylinderGeometry(1.12, 1.12, 0.25, 14), 34.0 + ox * 2.4, 6.45, 11.5);
+  });
+  plantGroup.add(wallM.build(wallMat, true, true));
+  plantGroup.add(roofM.build(roofMat, true, true));
+  plantGroup.add(winM.build(winMat, false, false));
+
+  // 4. Perimeter Structural Steel H-Columns + Safety Yellow Bollards (Instanced)
+  const colPositions = [];
+  for (let x = -68; x <= 53; x += 12) colPositions.push([x, -15.5]);        // North wall
+  [-68, -63.8, -54.6, -44.4, -34.2, -29.0].forEach(x => colPositions.push([x, 15.8])); // South FG edge (clear of roadways!)
+  for (let x = -22; x <= 53; x += 12.5) colPositions.push([x, 3.3]);        // South AB/BC edge
+  [-9, -3, 3, 9].forEach(z => colPositions.push([-68.4, z]));               // West FG outer wall
+
+  const colMat = new THREE.MeshStandardMaterial({ color: 0x3b4f6b, roughness: 0.48, metalness: 0.65 });
+  const colMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 7.6, 0.42), colMat, colPositions.length);
+  const bollardMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.25 });
+  const bollardMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.9, 0.62), bollardMat, colPositions.length);
+  const _cm = new THREE.Matrix4();
+  colPositions.forEach(([x, z], i) => {
+    _cm.makeTranslation(x, 3.8, z); colMesh.setMatrixAt(i, _cm);
+    _cm.makeTranslation(x, 0.45, z); bollardMesh.setMatrixAt(i, _cm);
+  });
+  colMesh.instanceMatrix.needsUpdate = true; colMesh.frustumCulled = false;
+  bollardMesh.instanceMatrix.needsUpdate = true; bollardMesh.frustumCulled = false;
+  plantGroup.add(colMesh, bollardMesh);
+
+  // 5. Crane Runway Girders & 3 Iconic Yellow EOT Gantry Cranes (merged, parked cleanly at edges!)
+  const craneYellowMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.42, metalness: 0.35 });
+  attachCorrugatedShader(craneYellowMat, 1.4, 0.12);
+  const craneDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.72 });
+  const cyM = makeMerger(), cdM = makeMerger();
+
+  // Outer crane runway girders along bay perimeters (sitting at y=7.6 atop columns)
+  cyM.add(new THREE.BoxGeometry(122.0, 0.48, 0.36), -7.5, 7.6, -15.5);
+  cyM.add(new THREE.BoxGeometry(82.5, 0.48, 0.36), 12.8, 7.6, 3.3);
+  cyM.add(new THREE.BoxGeometry(0.36, 0.48, 31.6), -68.4, 7.6, 0.15);
+  cyM.add(new THREE.BoxGeometry(0.36, 0.48, 12.8), -29.0, 7.6, 9.5);
+
+  function addEOTCrane(cx, cz, spanLen, axisX) {
+    // Double box girder bridge spanning north-south (axisX=false) or east-west (axisX=true)
+    const g1 = axisX ? new THREE.BoxGeometry(spanLen, 0.72, 0.52) : new THREE.BoxGeometry(0.52, 0.72, spanLen);
+    const g2 = g1.clone();
+    if (axisX) {
+      cyM.add(g1, cx, 8.2, cz - 0.85);
+      cyM.add(g2, cx, 8.2, cz + 0.85);
+      cdM.add(new THREE.BoxGeometry(1.1, 0.55, 2.35), cx - spanLen * 0.49, 8.1, cz);
+      cdM.add(new THREE.BoxGeometry(1.1, 0.55, 2.35), cx + spanLen * 0.49, 8.1, cz);
+      cdM.add(new THREE.BoxGeometry(1.9, 0.65, 2.1), cx + spanLen * 0.18, 8.55, cz);
+    } else {
+      cyM.add(g1, cx - 0.85, 8.2, cz);
+      cyM.add(g2, cx + 0.85, 8.2, cz);
+      cdM.add(new THREE.BoxGeometry(2.35, 0.55, 1.1), cx, 8.1, cz - spanLen * 0.49);
+      cdM.add(new THREE.BoxGeometry(2.35, 0.55, 1.1), cx, 8.1, cz + spanLen * 0.49);
+      cdM.add(new THREE.BoxGeometry(2.1, 0.65, 1.9), cx, 8.55, cz - spanLen * 0.12);
+    }
+  }
+  addEOTCrane(-48.7, 14.5, 39.4, true);  // FG bay crane parked near south entrance
+  addEOTCrane(49.5, -6.1, 18.8, false);  // AB/BC east end crane
+  addEOTCrane(-13.5, -6.1, 18.8, false); // AB/BC west process crane
+  plantGroup.add(cyM.build(craneYellowMat, true, true));
+  plantGroup.add(cdM.build(craneDarkMat, true, true));
+
+  // 6. High-Mast Perimeter Floodlight Poles + Glowing LED Luminaires (2 InstancedMeshes)
+  // Clear of apron overlap in north/east corners
+  const mastCoords = [
+    [-71.5, 22.4], [-50, 22.4], [-25, 22.4], [0, 22.4], [25, 22.4], [52, 22.4],
+    [-71.5, -21.8], [-22, -21.8], [4, -21.8], [54, -21.8],
+    [-77.8, 2.0], [62.2, 8.0], [78.5, -16.5], [78.5, 5.5]
+  ];
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45, metalness: 0.72 });
+  const poleMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.24, 11.2, 6), poleMat, mastCoords.length);
+  const lampHeadMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc, emissive: 0xfff3c4, emissiveIntensity: 2.2, roughness: 0.2, metalness: 0.1
+  });
+  plantMaterials.lampHeadMat = lampHeadMat;
+  const lampMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.15, 0.26, 0.65), lampHeadMat, mastCoords.length);
+  mastCoords.forEach(([x, z], i) => {
+    _cm.makeTranslation(x, 5.6, z); poleMesh.setMatrixAt(i, _cm);
+    _cm.makeTranslation(x, 11.3, z); lampMesh.setMatrixAt(i, _cm);
+  });
+  poleMesh.instanceMatrix.needsUpdate = true; poleMesh.frustumCulled = false;
+  lampMesh.instanceMatrix.needsUpdate = true; lampMesh.frustumCulled = false;
+  plantGroup.add(poleMesh, lampMesh);
+
+  // 7. Outer Campus Greenbelt Trees (2 InstancedMeshes — natural scale & warmth)
+  const treeCoords = [];
+  for (let x = -78; x <= 62; x += 8.5) treeCoords.push([x + ((Math.sin(x * 1.7) * 1.4)), 25.8 + (Math.cos(x * 2.3) * 1.3)]);
+  for (let z = -14; z <= 22; z += 9.0) treeCoords.push([-87.5 + Math.sin(z) * 1.5, z]);
+  for (let x = -66; x <= 56; x += 14.0) treeCoords.push([x, -34.5 + Math.cos(x) * 0.9]);
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b3621, roughness: 0.95, metalness: 0.0 });
+  const foliageMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.0 });
+  plantMaterials.foliageMat = foliageMat;
+  const trunkMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.25, 2.3, 6), trunkMat, treeCoords.length);
+  const crownGeo = new THREE.IcosahedronGeometry(1.55, 1);
+  const cp = crownGeo.attributes.position;
+  for (let i = 0; i < cp.count; i++) {
+    const vx = cp.getX(i), vy = cp.getY(i), vz = cp.getZ(i);
+    const n = 0.88 + 0.24 * Math.abs(Math.sin(vx * 2.1 + vy * 1.7 + vz * 2.3));
+    cp.setXYZ(i, vx * n * 1.12, vy * (vy > 0 ? 0.92 : 0.72) * n, vz * n * 1.12);
+  }
+  crownGeo.computeVertexNormals();
+  const crownMesh = new THREE.InstancedMesh(crownGeo, foliageMat, treeCoords.length);
+  const _tc = new THREE.Color(), _tp = new THREE.Vector3(), _ts = new THREE.Vector3(), _tq = new THREE.Quaternion();
+  const greens = [0x15803d, 0x166534, 0x1f7a3f, 0x2f855a, 0x14532d];
+  treeCoords.forEach(([x, z], i) => {
+    const sc = 0.82 + hashStr(`t_${i}`) * 0.58;
+    _cm.compose(_tp.set(x, 1.15 * sc, z), _tq, _ts.set(sc, sc, sc)); trunkMesh.setMatrixAt(i, _cm);
+    _cm.compose(_tp.set(x, 3.05 * sc, z), _tq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), hashStr(`tr_${i}`) * Math.PI * 2), _ts.set(sc, sc, sc));
+    crownMesh.setMatrixAt(i, _cm);
+    _tc.setHex(greens[i % greens.length]); crownMesh.setColorAt(i, _tc);
+  });
+  _tq.identity();
+  trunkMesh.instanceMatrix.needsUpdate = true; trunkMesh.frustumCulled = false;
+  crownMesh.instanceMatrix.needsUpdate = true; if (crownMesh.instanceColor) crownMesh.instanceColor.needsUpdate = true;
+  crownMesh.frustumCulled = false;
+  plantGroup.add(trunkMesh, crownMesh);
+})();
+
 // Build Bin records & Single InstancedMesh for ALL base pads
 function makeFloorLabel(text, bay) {
   const c = document.createElement('canvas');
@@ -1615,16 +1946,16 @@ function createBayLabels(textColor = '#f8fafc', subTextColor = '#94a3b8') {
     const spr = makeBayLabel(`[ BAY ${bay} ]`, `${isFG ? 'FG BAY' : 'WIP BAY'} · ${bounds.count} BINS`, textColor, subTextColor);
     const cx = (bounds.minX + bounds.maxX) * 0.5;
     if (verticalBays.has(bay)) {
-      spr.position.set(cx, 6.5, bounds.minZ - 4.5);
+      spr.position.set(cx, 8.9, bounds.minZ - 3.6);
     } else if (bay === "AA'") {
       spr.scale.set(12.5, 1.95, 1);
-      spr.position.set(cx, 6.2, bounds.minZ - 3.0);
+      spr.position.set(cx, 8.6, bounds.minZ - 3.0);
     } else if (bay === 'AB') {
       spr.scale.set(12.5, 1.95, 1);
-      spr.position.set(cx + 18, 6.8, (bounds.minZ + bounds.maxZ) * 0.5);
+      spr.position.set(cx + 18, 9.0, (bounds.minZ + bounds.maxZ) * 0.5);
     } else if (bay === 'BC') {
       spr.scale.set(12.5, 1.95, 1);
-      spr.position.set(cx - 10, 6.2, bounds.maxZ + 3.0);
+      spr.position.set(cx - 10, 8.6, bounds.maxZ + 3.0);
     } else {
       spr.scale.set(11, 1.7, 1);
       spr.position.set(cx, 5.5, (bounds.minZ + bounds.maxZ) * 0.5);
@@ -2441,7 +2772,7 @@ function openInspector(obj) {
   head.className = 'sec-head';
   head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;';
   const headTitle = document.createElement('span');
-  headTitle.textContent = 'STACK (BOTTOM→TOP)';
+  headTitle.textContent = 'STACK (TOP→BOTTOM)';
   const btnExpand = document.createElement('button');
   btnExpand.type = 'button'; btnExpand.textContent = 'EXPAND ⤢';
   btnExpand.style.cssText = 'background:transparent;border:none;color:var(--md-sys-color-secondary);font-size:9.5px;font-weight:800;cursor:pointer;text-transform:uppercase;padding:2px 4px;border-radius:4px;';
@@ -2453,7 +2784,8 @@ function openInspector(obj) {
   const showLayers = plates.slice(0, MAX_V);
   const domLimit = Math.min(showLayers.length, 300);
   const vizFrag = document.createDocumentFragment();
-  for (let i = 0; i < domLimit; i++) {
+  // Render top-to-bottom so the top plate (↓1) sits at scrollTop=0 (avoids Chrome's buggy column-reverse scrolling)
+  for (let i = domLimit - 1; i >= 0; i--) {
     const p = showLayers[i];
     const row = document.createElement('div');
     row.className = 'plate-layer';
@@ -2492,7 +2824,7 @@ function openInspector(obj) {
   let isExpanded = false;
   btnExpand.onclick = () => {
     isExpanded = !isExpanded;
-    viz.style.maxHeight = isExpanded ? '600px' : '340px';
+    viz.style.height = isExpanded ? 'min(600px, calc(100dvh - 340px))' : '280px';
     ph.style.display = isExpanded ? 'none' : 'block';
     pl.style.display = isExpanded ? 'none' : 'flex';
     btnExpand.textContent = isExpanded ? 'COLLAPSE ⇲' : 'EXPAND ⤢';
@@ -2597,7 +2929,7 @@ let prevMX = 0, prevMY = 0, touchPinchDist = 0;
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
 const VIEW_PRESETS = {
-  persp: { theta: Math.PI * 0.2, phi: Math.PI * 0.25, r: 90, tx: -5, tz: 5 },
+  persp: { theta: Math.PI * 0.22, phi: Math.PI * 0.29, r: 112, tx: -3, tz: 0 },
   top:   { theta: Math.PI, phi: 0.0001, r: 108, tx: -4.5, tz: -0.5 },
   fg:    { theta: Math.PI * 1.5, phi: Math.PI * 0.2, r: 75, tx: -55, tz: 0 },
   aa:    { theta: Math.PI * 0.3, phi: Math.PI * 0.18, r: 65, tx: 12, tz: -11 },
@@ -2837,6 +3169,15 @@ function applyTheme(themeName, syncTokens = true) {
   if (!isAutoTheme) { sun.intensity = t.sunInt; sun.position.set(t.sunPos[0], t.sunPos[1], t.sunPos[2]); }
   fillLight.color.setHex(t.fillCol); fillLight.intensity = t.fillInt; fillLight.position.set(t.fillPos[0], t.fillPos[1], t.fillPos[2]);
   renderer.toneMappingExposure = t.exposure;
+  const isLight = t.dataTheme === 'light';
+  const isDusk = themeName === 'sunrise' || themeName === 'sunset';
+  const nightGlow = isLight ? 0.0 : isDusk ? 0.6 : 1.0;
+  if (plantMaterials.apronMat) plantMaterials.apronMat.color.setHex(isLight ? 0xb4bfcc : themeName === 'blueprint' ? 0x10213a : 0x1a2434);
+  if (plantMaterials.windowMat) plantMaterials.windowMat.emissiveIntensity = nightGlow * 0.9;
+  if (plantMaterials.lampHeadMat) plantMaterials.lampHeadMat.emissiveIntensity = nightGlow * 2.2;
+  if (plantMaterials.wallMat) plantMaterials.wallMat.color.setHex(isLight ? 0x94a3b8 : 0x334155);
+  if (plantMaterials.roofMat) plantMaterials.roofMat.color.setHex(isLight ? 0x64748b : 0x1e293b);
+  if (plantMaterials.loopRoadMat) plantMaterials.loopRoadMat.color.setHex(isLight ? 0x475569 : 0x0e131b);
   createBayLabels(t.textCol, t.subTextCol);
   if (shadowsEnabled) renderer.shadowMap.needsUpdate = true;
   requestRender();
@@ -2970,11 +3311,18 @@ function toggleGrid() {
   document.getElementById('sw-grid')?.classList.toggle('on', grid.visible);
   requestRender();
 }
+function togglePlant() {
+  showPlant = !showPlant;
+  plantGroup.visible = showPlant;
+  document.getElementById('sw-plant')?.classList.toggle('on', showPlant);
+  requestRender();
+}
 function toggleSteelShader() {
   steelShaderEnabled = !steelShaderEnabled;
   const v = steelShaderEnabled ? 1.0 : 0.0;
   steelUniforms.uShaderOn.value = v;
   groundUniforms.uShaderOn.value = v;
+  envUniforms.uShaderOn.value = v;
   document.getElementById('sw-shader')?.classList.toggle('on', steelShaderEnabled);
   requestRender();
 }
