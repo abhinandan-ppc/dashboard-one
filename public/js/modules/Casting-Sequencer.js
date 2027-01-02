@@ -387,16 +387,16 @@ function writeLocalGradeCompat(compat) {
 
 async function loadGradeCompatibility() {
   const local = readLocalGradeCompat();
-  let base = { grades: {}, edges: {}, clusters: {}, learnedEdges: { ...local.learnedEdges }, accepted: { ...local.accepted } };
+  let base = { grades: {}, pairs: {}, clusters: {}, rules: { bidirectional: true, minCount: 2, preferYear: 2026 }, learnedEdges: { ...local.learnedEdges }, accepted: { ...local.accepted } };
   try {
-    const res = await fetch('public/data/grade-compatibility.json', { cache: 'force-cache' });
+    const res = await fetch('public/data/grade-compatibility.json?v=2', { cache: 'no-cache' });
     if (res.ok) {
       const j = await res.json();
       if (j && typeof j === 'object') {
         base = {
           ...j,
           grades: j.grades || {},
-          edges: j.edges || {},
+          pairs: j.pairs || {},
           clusters: j.clusters || {},
           learnedEdges: { ...local.learnedEdges },
           accepted: { ...local.accepted },
@@ -428,33 +428,26 @@ function getCompatAlertsMap() {
   return detectGradeCompatAlerts(state.rows, state.gradeCompat);
 }
 
-async function acceptGradeCompatPair(fromGrade, toGrade, { bothWays = false } = {}) {
+async function acceptGradeCompatPair(fromGrade, toGrade) {
   const from = normalizeBaseGrade(fromGrade);
   const to = normalizeBaseGrade(toGrade);
   if (!from || !to || from === to) return;
   if (!state.gradeCompat) {
-    state.gradeCompat = { grades: {}, edges: {}, clusters: {}, learnedEdges: {}, accepted: {} };
+    state.gradeCompat = { grades: {}, pairs: {}, clusters: {}, rules: { bidirectional: true, minCount: 2 }, learnedEdges: {}, accepted: {} };
   }
-  const acceptList = [{ from, to }];
-  if (bothWays) acceptList.push({ from: to, to: from });
+  const [x, y] = from < to ? [from, to] : [to, from];
+  const pairKey = `${x}<>${y}`;
   const nowIso = new Date().toISOString();
-  for (const p of acceptList) {
-    state.gradeCompat.accepted[`${p.from}>${p.to}`] = { at: nowIso, by: 'planner' };
-  }
+  state.gradeCompat.accepted[pairKey] = { at: nowIso, by: 'planner' };
   writeLocalGradeCompat(state.gradeCompat);
   updateKpis();
   renderCaster();
-  showToast(
-    bothWays
-      ? `Remembered: ${from} ↔ ${to} compatible both ways`
-      : `Remembered: ${from} → ${to} compatible`,
-    'success'
-  );
+  showToast(`Remembered: ${from} ↔ ${to} compatible`, 'success');
   try {
     const res = await fetch('/api/sms-grade-plan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'saveCompat', accept: acceptList }),
+      body: JSON.stringify({ action: 'saveCompat', accept: [{ from, to }] }),
     });
     if (res.ok) {
       const srv = await res.json();
@@ -2856,8 +2849,7 @@ function openAlertFixPopover(rowIdx, triggerEl) {
           `<div class="cs-alert-msg amber">${SVG_ICONS.warn}<span>${esc(compatAlert.message)}</span></div>` +
           `<div class="cs-alert-fixes-lbl">Acknowledge &amp; remember (or break)</div>` +
           `<div class="cs-alert-fixes">` +
-          `<button type="button" class="cs-btn sm primary" data-accept-compat="one">Accept ${esc(compatAlert.fromBase)} &rarr; ${esc(compatAlert.toBase)}</button>` +
-          `<button type="button" class="cs-btn sm" data-accept-compat="both">Accept both ways</button>` +
+          `<button type="button" class="cs-btn sm primary" data-accept-compat="pair">Accept ${esc(compatAlert.fromBase)} &harr; ${esc(compatAlert.toBase)}</button>` +
           (bfi >= 0 ? `<button type="button" class="cs-btn sm" data-apply-fix="${bfi}">${esc(breakFix.label)}</button>` : '') +
           `</div></div>`
         );
@@ -2906,9 +2898,8 @@ function openAlertFixPopover(rowIdx, triggerEl) {
     }
     const acceptCompat = ev.target.closest('[data-accept-compat]');
     if (acceptCompat && compatAlert) {
-      const bothWays = acceptCompat.dataset.acceptCompat === 'both';
       closePopover();
-      acceptGradeCompatPair(compatAlert.fromBase, compatAlert.toBase, { bothWays });
+      acceptGradeCompatPair(compatAlert.fromBase, compatAlert.toBase);
       return;
     }
     const bhJump = ev.target.closest('[data-bh-jump]');
@@ -4401,7 +4392,7 @@ function autoSequenceSelectedGroups(skipWarning = false) {
   if (!groups.length && !looseRows.length) return;
 
   const sched = computeUncastedScheduledCounts(state.rows);
-  const plan = buildAutoSequencePlan(groups, sched);
+  const plan = buildAutoSequencePlan(groups, sched, { compatData: state.gradeCompat });
   const checkItems = [
     ...plan.filter((p) => p.type === 'group').map((p) => ({ gkey: p.group.key, count: p.count })),
     ...looseRows,

@@ -866,7 +866,8 @@ function normCompatPair(p) {
   const to = normCompatGrade(p?.to);
   if (!from || !to || from === to || from.length > 32 || to.length > 32) return null;
   if (!/^[A-Z0-9._-]+$/.test(from) || !/^[A-Z0-9._-]+$/.test(to)) return null;
-  return { from, to, key: `${from}>${to}` };
+  const [x, y] = from < to ? [from, to] : [to, from];
+  return { from: x, to: y, key: `${x}<>${y}` };
 }
 
 async function readServerGradeCompat() {
