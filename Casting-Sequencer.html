@@ -1562,7 +1562,7 @@
     font-size: 11px;
     color: #000000;
   }
-  .caster-table col.c-act { width: 174px; }
+  .caster-table col.c-act { width: 164px; }
   .caster-table col.c-A { width: 108px; }
   .caster-table col.c-B { width: 44px; }
   .caster-table col.c-C { width: 42px; }
@@ -1856,8 +1856,9 @@
   .caster-row td.caster-act-cell {
     background: #f8fafc !important;
     color: #334155 !important;
-    padding: 0 5px !important;
+    padding: 0 4px !important;
     white-space: nowrap;
+    overflow: hidden;
     position: sticky;
     left: 0;
     z-index: 6;
@@ -1867,24 +1868,28 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 4px;
+    gap: 3px;
     width: 100%;
+    overflow: hidden;
   }
   .caster-act-left {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    gap: 2px;
+    min-width: 0;
+    flex-shrink: 0;
   }
   .caster-act-right {
     display: inline-flex;
     align-items: center;
-    gap: 1px;
-    padding-left: 5px;
+    gap: 0;
+    padding-left: 3px;
     border-left: 1px solid #cbd5e1;
+    flex-shrink: 0;
   }
   .caster-rownum {
     display: inline-block;
-    min-width: 18px;
+    min-width: 16px;
     font-size: 10px;
     font-weight: 600;
     color: #64748b;
@@ -1892,8 +1897,8 @@
     font-family: var(--font-data, monospace);
   }
   .c-act-btn {
-    width: 21px;
-    height: 22px;
+    width: 18px;
+    height: 20px;
     padding: 0;
     border: 1px solid transparent;
     border-radius: 4px;
@@ -1907,8 +1912,8 @@
     transition: opacity 120ms ease, background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }
   .c-act-btn svg {
-    width: 13px;
-    height: 13px;
+    width: 12px;
+    height: 12px;
     stroke: currentColor;
     fill: none;
     stroke-width: 1.9;
@@ -1931,7 +1936,7 @@
     color: #b91c1c;
   }
   .c-act-btn:disabled { opacity: 0.22; cursor: not-allowed; }
-  .c-drag-handle { cursor: grab; color: #64748b; opacity: 0.72; width: 18px; }
+  .c-drag-handle { cursor: grab; color: #64748b; opacity: 0.72; width: 14px; }
   .c-drag-handle:active { cursor: grabbing; }
 
   /* Single crisp outer-only glowing frame over B:I (ZERO interior borders or cell bleed!) */
@@ -3040,6 +3045,6 @@
 <div id="toastWrap" class="cs-toast-wrap" aria-live="polite"></div>
 
 <script src="public/js/dashboard-api-url.js"></script>
-<script type="module" src="public/js/modules/Casting-Sequencer.js?v=20270102f"></script>
+<script type="module" src="public/js/modules/Casting-Sequencer.js?v=20270102g"></script>
 </body>
 </html>

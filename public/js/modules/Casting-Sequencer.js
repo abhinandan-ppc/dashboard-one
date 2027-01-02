@@ -74,11 +74,11 @@ const CASTER_COL_WIDTHS_KEY = 'cs-caster-col-widths-v1';
 const BH_CACHE_KEY = 'cs-bh-csv-cache-v1';
 
 const DEFAULT_CASTER_COL_WIDTHS = {
-  act: 174, A: 108, B: 44, C: 42, D: 50, E: 112,
+  act: 164, A: 108, B: 44, C: 42, D: 50, E: 112,
   F: 50, G: 46, H: 94, I: 78, J: 156, K: 54, L: 52,
 };
 const MIN_CASTER_COL_WIDTHS = {
-  act: 120, A: 64, B: 38, C: 36, D: 40, E: 72,
+  act: 158, A: 64, B: 38, C: 36, D: 40, E: 72,
   F: 40, G: 38, H: 60, I: 60, J: 80, K: 46, L: 44,
 };
 const BH_NEW_KEYS_STORAGE = 'cs-bh-new-keys-v1';
