@@ -1595,6 +1595,160 @@ export function checkBalanceHeatMatch(bhGroups, casterRows, rowIdx) {
   return null;
 }
 
+// Normalizes a casting grade for compatibility matching (strips -VD/-RH/-LF suffix and whitespace).
+export function normalizeBaseGrade(grade) {
+  return String(grade ?? '').trim().toUpperCase().replace(/\s+/g, '').replace(/-(VD|RH|LF)$/, '');
+}
+
+export function compatEdgeKey(fromGrade, toGrade) {
+  const a = normalizeBaseGrade(fromGrade);
+  const b = normalizeBaseGrade(toGrade);
+  if (!a || !b) return '';
+  return `${a}>${b}`;
+}
+
+// Evaluates whether `toGrade` can follow `fromGrade` inside the same tundish sequence.
+// Uses historical TCM edges (from tcm-full.xlsx), auto-learned live Casted edges, and planner-accepted pairs.
+export function checkGradeCompatibility(fromGrade, toGrade, compatData = null) {
+  const fromBase = normalizeBaseGrade(fromGrade);
+  const toBase = normalizeBaseGrade(toGrade);
+  if (!fromBase || !toBase || fromBase === toBase) {
+    return { ok: true, reason: 'same', fromBase, toBase };
+  }
+  if (!compatData) return { ok: true, reason: 'unloaded', fromBase, toBase };
+
+  const key = `${fromBase}>${toBase}`;
+  const revKey = `${toBase}>${fromBase}`;
+  const accepted = compatData.accepted || {};
+  const learned = compatData.learnedEdges || {};
+  const edges = compatData.edges || {};
+  const grades = compatData.grades || {};
+  const clusters = compatData.clusters || {};
+
+  if (accepted[key]) {
+    return { ok: true, reason: 'accepted', fromBase, toBase, meta: accepted[key] };
+  }
+  if (learned[key]) {
+    return { ok: true, reason: 'learned', fromBase, toBase, count: Number(learned[key][0]) || 1, lastDate: learned[key][1] || '' };
+  }
+  if (edges[key]) {
+    const [count, mixHolds, lastDate] = edges[key];
+    return { ok: true, reason: 'edge-direct', fromBase, toBase, count: Number(count) || 1, mixHolds: Number(mixHolds) || 0, lastDate: lastDate || '' };
+  }
+
+  const revEdge = edges[revKey] || learned[revKey] || null;
+  const reverseCount = revEdge ? (Number(revEdge[0]) || 1) : 0;
+  const fromHeats = Number(grades[fromBase]) || 0;
+  const toHeats = Number(grades[toBase]) || 0;
+  const fromCluster = clusters[fromBase] || null;
+  const toCluster = clusters[toBase] || null;
+
+  // Check if either grade is a known standalone grade (cast >= 3 heats with zero transitions to any other grade).
+  const isConnected = (g) => {
+    for (const k of Object.keys(edges)) {
+      if (k.startsWith(`${g}>`) || k.endsWith(`>${g}`)) return true;
+    }
+    for (const k of Object.keys(learned)) {
+      if (k.startsWith(`${g}>`) || k.endsWith(`>${g}`)) return true;
+    }
+    return false;
+  };
+
+  let reason = 'unseen-pair';
+  let standaloneGrade = '';
+  let standaloneHeats = 0;
+  let message = `${fromBase} → ${toBase}: grades not seen sequenced together in TCM history`;
+
+  if (reverseCount > 0) {
+    reason = 'reverse-only';
+    message = `${fromBase} → ${toBase}: only seen in reverse (${toBase} → ${fromBase}, ${reverseCount}×) — confirm direction`;
+  } else if (fromHeats >= 3 && !isConnected(fromBase)) {
+    reason = 'standalone';
+    standaloneGrade = fromBase;
+    standaloneHeats = fromHeats;
+    message = `${fromBase} → ${toBase}: ${fromBase} cast ${fromHeats} heats standalone (never mixed)`;
+  } else if (toHeats >= 3 && !isConnected(toBase)) {
+    reason = 'standalone';
+    standaloneGrade = toBase;
+    standaloneHeats = toHeats;
+    message = `${fromBase} → ${toBase}: ${toBase} cast ${toHeats} heats standalone (never mixed)`;
+  } else if (!fromHeats || !toHeats) {
+    reason = 'new-grade';
+    const unseen = !fromHeats && !toHeats ? `${fromBase} & ${toBase}` : (!fromHeats ? fromBase : toBase);
+    message = `${fromBase} → ${toBase}: ${unseen} not in TCM history yet — confirm compatibility`;
+  }
+
+  return {
+    ok: false,
+    severity: 'soft',
+    reason,
+    fromBase,
+    toBase,
+    fromHeats,
+    toHeats,
+    fromCluster,
+    toCluster,
+    reverseCount,
+    standaloneGrade,
+    standaloneHeats,
+    message,
+  };
+}
+
+// Detects soft grade-compatibility warnings on consecutive un-broken heat rows.
+// Resets at BREAK rows and skips committed (Under VD / Under Tapping / Casted) heats.
+export function detectGradeCompatAlerts(rows, compatData = null) {
+  const map = new Map();
+  if (!compatData) return map;
+  let prevHeat = null;
+  (rows || []).forEach((r, i) => {
+    if (!r) return;
+    if (r.kind === 'break') { prevHeat = null; return; }
+    if (r.kind !== 'heat') return;
+    if (prevHeat && prevHeat.grade && r.grade && !isHeatCommitted(r)) {
+      const res = checkGradeCompatibility(prevHeat.grade, r.grade, compatData);
+      if (!res.ok) {
+        map.set(i, {
+          ...res,
+          kind: 'grade-compat',
+          fromGrade: prevHeat.grade,
+          toGrade: r.grade,
+          fixes: [{ kind: 'insert-break', atIdx: i, label: `Insert BREAK before Row ${i + 1}` }],
+        });
+      }
+    }
+    prevHeat = r;
+  });
+  return map;
+}
+
+// Discovers new directed grade transitions from consecutive Casted heat pairs (no BREAK between them).
+export function learnGradeTransitionsFromRows(rows, compatData = null) {
+  const seen = new Set();
+  const out = [];
+  const edges = compatData?.edges || {};
+  const learned = compatData?.learnedEdges || {};
+  let prevHeat = null;
+  for (const r of rows || []) {
+    if (!r) continue;
+    if (r.kind === 'break') { prevHeat = null; continue; }
+    if (r.kind !== 'heat') continue;
+    if (prevHeat && isHeatCasted(prevHeat) && isHeatCasted(r)) {
+      const from = normalizeBaseGrade(prevHeat.grade);
+      const to = normalizeBaseGrade(r.grade);
+      if (from && to && from !== to) {
+        const key = `${from}>${to}`;
+        if (!seen.has(key) && !edges[key] && !learned[key]) {
+          seen.add(key);
+          out.push({ from, to, key });
+        }
+      }
+    }
+    prevHeat = r;
+  }
+  return out;
+}
+
 // Parses Excel/Sheets tab-separated (or comma/multi-space) paste rows like:
 //   300\t2100\tJA35WYNR01-VD\t455
 // 4th column is Balance MT -> ROUND(MT / 230, 0) heats; 3-column rows default to 1 heat.
