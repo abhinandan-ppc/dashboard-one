@@ -751,6 +751,96 @@ export function pickGradeColor(grade, existingRows = [], insertIndex = existingR
   return candidates[0] || GRADE_PALETTE[0];
 }
 
+const WIDTH_ALT_PALETTE = ['#b6d7a8', '#ea9999', '#ffe599', '#cfe2f3', '#d9d2e9', '#f9cb9c', '#a2c4c9'];
+
+// Automatically assigns a distinct color whenever GRADE (col E) or WIDTH (col D)
+// changes between consecutive heat rows in a cast block (resetting after BREAK).
+// Preserves contiguous same-grade/same-width colors, distinct custom colors, and G/H/I stage fills.
+export function autoColorSequenceChanges(rows) {
+  if (!Array.isArray(rows) || !rows.length) return rows;
+  let prevGrade = '';
+  let prevGradeColor = '';
+  let prevWidth = '';
+  let prevWidthColor = '';
+  let gradeIdx = 0;
+  let widthIdx = 0;
+
+  return rows.map((row) => {
+    if (!row || row.kind === 'break') {
+      prevGrade = '';
+      prevGradeColor = '';
+      prevWidth = '';
+      prevWidthColor = '';
+      return row;
+    }
+    const gKey = normalizeGradeKey(row.grade);
+    const wKey = normalizeDimKey(row.width);
+    const colors = { ...(row.colors || defaultColors('heat')) };
+    let nextGCol = String(colors.E || '#ffffff').trim().toLowerCase();
+    let nextWCol = String(colors.D || '#ffffff').trim().toLowerCase();
+
+    if (gKey) {
+      if (gKey === prevGrade) {
+        if (prevGradeColor) nextGCol = prevGradeColor;
+      } else {
+        const isBlank = !nextGCol || nextGCol === '#ffffff';
+        const collides = Boolean(prevGradeColor && nextGCol === prevGradeColor);
+        if (isBlank || collides) {
+          let chosen = GRADE_PALETTE[gradeIdx % GRADE_PALETTE.length];
+          for (let tries = 0; tries < GRADE_PALETTE.length; tries++) {
+            const cand = GRADE_PALETTE[(gradeIdx + tries) % GRADE_PALETTE.length].toLowerCase();
+            if (cand !== prevGradeColor) {
+              chosen = cand;
+              gradeIdx = (gradeIdx + tries + 1) % GRADE_PALETTE.length;
+              break;
+            }
+          }
+          nextGCol = chosen;
+        }
+      }
+      prevGrade = gKey;
+      prevGradeColor = nextGCol;
+    }
+
+    if (wKey) {
+      if (wKey === prevWidth) {
+        if (prevWidthColor) nextWCol = prevWidthColor;
+      } else {
+        const mapped = String(widthColorFor(row.width) || '#ffffff').toLowerCase();
+        const isBlank = !nextWCol || nextWCol === '#ffffff';
+        const collides = Boolean(prevWidthColor && nextWCol === prevWidthColor);
+        if (isBlank || collides) {
+          if (mapped && mapped !== '#ffffff' && mapped !== prevWidthColor) {
+            nextWCol = mapped;
+          } else if (mapped === '#ffffff' && !prevWidthColor) {
+            nextWCol = '#ffffff';
+          } else {
+            let chosen = WIDTH_ALT_PALETTE[widthIdx % WIDTH_ALT_PALETTE.length];
+            for (let tries = 0; tries < WIDTH_ALT_PALETTE.length; tries++) {
+              const cand = WIDTH_ALT_PALETTE[(widthIdx + tries) % WIDTH_ALT_PALETTE.length].toLowerCase();
+              if (cand !== prevWidthColor) {
+                chosen = cand;
+                widthIdx = (widthIdx + tries + 1) % WIDTH_ALT_PALETTE.length;
+                break;
+              }
+            }
+            nextWCol = chosen;
+          }
+        }
+      }
+      prevWidth = wKey;
+      prevWidthColor = nextWCol;
+    }
+
+    if (nextGCol === String(colors.E || '').toLowerCase() && nextWCol === String(colors.D || '').toLowerCase()) {
+      return row;
+    }
+    colors.E = nextGCol;
+    colors.D = nextWCol;
+    return { ...row, colors };
+  });
+}
+
 export function inferRouteFromGrade(grade) {
   const g = String(grade || '').toUpperCase();
   if (g.endsWith('-VD') || g.includes('VD')) return 'VD';
@@ -1207,10 +1297,11 @@ export function computeScheduledDetails(casterRows) {
 }
 
 // Checks whether adding `items` ({ gkey, count }) would exceed each group's max rounded heats (Balance MT / 230).
-// Excludes casted (green ROUTE) heats from the current count since they leave open Balance Heat.
+// Counts ALL heats currently in sequence (including Casted, Under VD, Under Tapping, and Planned)
+// so already-processing heats trigger the underheat/in-progress warning until Balance Heat refreshes.
 export function checkUnderheatOverflow(groups, casterRows, items) {
   const groupByKey = new Map((groups || []).map((g) => [g.key, g]));
-  const scheduled = computeUncastedScheduledCounts(casterRows);
+  const details = computeScheduledDetails(casterRows);
   const addingByKey = new Map();
   for (const it of items || []) {
     if (!it?.gkey) continue;
@@ -1221,7 +1312,9 @@ export function checkUnderheatOverflow(groups, casterRows, items) {
     const g = groupByKey.get(gkey);
     if (!g || addCount <= 0) continue;
     const maxHeats = Math.max(0, Number(g.heats) || 0);
-    const inSeq = scheduled.get(gkey) || 0;
+    const entry = details.byGroup.get(gkey);
+    const inSeq = entry?.count || 0;
+    const stageCounts = entry?.stageCounts || { casted: 0, 'under-vd': 0, 'under-tapping': 0, planned: 0 };
     const totalAfter = inSeq + addCount;
     if (totalAfter > maxHeats) {
       const targetMt = totalAfter * BALANCE_HEAT_MT_PER_HEAT;
@@ -1231,6 +1324,7 @@ export function checkUnderheatOverflow(groups, casterRows, items) {
         group: g,
         maxHeats,
         inSeq,
+        stageCounts,
         addCount,
         totalAfter,
         shortfallMt,

@@ -45,6 +45,7 @@ import {
   moveRowIndices,
   applyBulkPatchToIndices,
   expandColorTargetIndices,
+  autoColorSequenceChanges,
 } from '../public/js/modules/casting-sequencer-core.mjs';
 
 const SAMPLE_CSV = [
@@ -424,7 +425,10 @@ test('checkBalanceHeatMatch flags missing or over-quantity heats only when SEC/W
   const mixed = [castedHeat('300', '2100', 'JA35WYNR03-VD'), makeH('300', '2100', 'JA35WYNR03-VD')];
   assert.equal(computeUncastedScheduledCounts(mixed).get(g1.key), 1);
   assert.equal(checkBalanceHeatMatch(res.groups, mixed, 1), null); // 1 planned <= 1 open BH!
-  assert.equal(checkUnderheatOverflow(res.groups, [castedHeat('300', '2100', 'JA35WYNR03-VD')], [{ gkey: g1.key, count: 1 }]).length, 0);
+  // checkUnderheatOverflow counts ALL heats in sequence (incl. VD/Tapping/Casted) and attaches stageCounts.
+  const uhWithCasted = checkUnderheatOverflow(res.groups, [castedHeat('300', '2100', 'JA35WYNR03-VD')], [{ gkey: g1.key, count: 1 }]);
+  assert.equal(uhWithCasted.length, 1);
+  assert.equal(uhWithCasted[0].stageCounts['under-vd'], 1);
 
   // Sequence alerts skip active/done (Under VD, Under Tapping, Casted) rows, while still checking Planned rows after them.
   const seqWithCasted = [
@@ -610,4 +614,25 @@ test('computeDayCutoffIndex dynamically tracks 24h casting day across delays and
   assert.equal(delCut.hasOverflow, true);
   assert.equal(delCalc[21].castEnd, '22:00');
   assert.equal(delCalc[22].castStart, '22:00');
+});
+
+test('autoColorSequenceChanges switches colors on grade or width changes and keeps contiguous matches uniform', () => {
+  const mk = (id, width, grade, d = '#ffffff', e = '#ffffff') => ({
+    id, kind: 'heat', sec: '300', width, grade,
+    colors: { A: '#fff', B: '#fff', C: '#fff', D: d, E: e, F: '#fff', G: '#34a853', H: '#fff', I: '#fff', J: '#fff', K: '#fff', L: '#fff' },
+  });
+  const rows = [
+    mk('1', '2100', 'G1', '#b6d7a8', '#9fc5e8'),
+    mk('2', '2100', 'G1', '#b6d7a8', '#9fc5e8'),
+    mk('3', '2100', 'G2', '#b6d7a8', '#9fc5e8'),
+    mk('4', '1900', 'G2', '#b6d7a8', '#9fc5e8'),
+    mk('5', '2300', 'G2', '#ffffff', '#9fc5e8'),
+  ];
+  const out = autoColorSequenceChanges(rows);
+  assert.equal(out[0].colors.E, '#9fc5e8');
+  assert.equal(out[1].colors.E, '#9fc5e8');
+  assert.notEqual(out[2].colors.E, out[1].colors.E);
+  assert.notEqual(out[3].colors.D, out[2].colors.D);
+  assert.notEqual(out[4].colors.D, out[3].colors.D);
+  assert.equal(out[2].colors.G, '#34a853');
 });

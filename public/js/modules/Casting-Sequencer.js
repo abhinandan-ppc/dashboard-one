@@ -44,6 +44,7 @@ import {
   parseExcelHeatPaste,
   inferRouteFromGrade,
   pickGradeColor,
+  autoColorSequenceChanges,
   isHtcBlueOrderType,
   isYellowGoodsOrderType,
   orderTypeColorFor,
@@ -779,16 +780,17 @@ function updateSelectionBars() {
   }
 }
 
-function commitMutation(nextRows, { pushHistory = true, recalc = true } = {}) {
+function commitMutation(nextRows, { pushHistory = true, recalc = true, autoColor = recalc } = {}) {
   const prevRows = state.rows;
   if (pushHistory) state.history.push(prevRows);
   const vdRes = autoPinVdGreenRows(prevRows, nextRows);
+  const colored = autoColor ? autoColorSequenceChanges(vdRes.rows) : vdRes.rows;
   // Always cascade dashboard times when a VD green auto-pin fires, even on color-only edits (recalc: false).
   const processed = recalc
-    ? applySequenceRules(vdRes.rows)
+    ? applySequenceRules(colored)
     : vdRes.pinned.length
-      ? applyDashboardTimes(vdRes.rows, { hydrate: false })
-      : vdRes.rows;
+      ? applyDashboardTimes(colored, { hydrate: false })
+      : colored;
   state.rows = processed;
   if (vdRes.pinned.length) {
     saveTimeAnchors(state.rows, state.currentTab?.title, { markServerDirty: true });
@@ -1331,7 +1333,7 @@ function getGroupCapInfo(g, schedDetails) {
   const castedCount = entry?.castedCount || 0;
   const committedCount = entry?.committedCount || 0;
   const uncastedInSeq = Math.max(0, inSeq - committedCount);
-  const remaining = Math.max(0, maxHeats - uncastedInSeq);
+  const remaining = Math.max(0, maxHeats - inSeq);
   const stageCounts = entry?.stageCounts || { casted: 0, 'under-vd': 0, 'under-tapping': 0, planned: 0 };
   return { maxHeats, inSeq, castedCount, committedCount, uncastedInSeq, remaining, stageCounts, slots: entry?.slots || [] };
 }
@@ -1367,21 +1369,30 @@ function jumpToCasterRows(rowIds) {
 }
 
 function confirmUnderheatModal(overflows, onAccept, onCancel = null) {
-  const rowsHtml = overflows.map((o) =>
-    `<tr>` +
-    `<td class="mono"><strong>${esc(o.group.thickness)}×${esc(o.group.width)}</strong> ${esc(o.group.castingGrade)}</td>` +
-    `<td class="mono" style="text-align:right;">${Math.round(o.group.balanceMt).toLocaleString('en-US')} MT</td>` +
-    `<td class="mono" style="text-align:right;">${o.maxHeats}</td>` +
-    `<td class="mono" style="text-align:right;">${o.inSeq}</td>` +
-    `<td class="mono" style="text-align:right;">+${o.addCount} → <strong>${o.totalAfter}</strong></td>` +
-    `<td class="mono neg" style="text-align:right;">-${Math.round(o.shortfallMt).toLocaleString('en-US')} MT</td>` +
-    `</tr>`
-  ).join('');
+  const hasProcessing = overflows.some((o) => {
+    const sc = o.stageCounts || {};
+    return (sc.casted || 0) > 0 || (sc['under-vd'] || 0) > 0 || (sc['under-tapping'] || 0) > 0;
+  });
+  const rowsHtml = overflows.map((o) => {
+    const sc = o.stageCounts || {};
+    const stageStr = formatStageSummary(sc, { short: true });
+    const inSeqCell = stageStr
+      ? `${o.inSeq} <span class="cs-panel-meta">(${esc(stageStr)})</span>`
+      : String(o.inSeq);
+    return `<tr>` +
+      `<td class="mono"><strong>${esc(o.group.thickness)}×${esc(o.group.width)}</strong> ${esc(o.group.castingGrade)}</td>` +
+      `<td class="mono" style="text-align:right;">${Math.round(o.group.balanceMt).toLocaleString('en-US')} MT</td>` +
+      `<td class="mono" style="text-align:right;">${o.maxHeats}</td>` +
+      `<td class="mono" style="text-align:right;">${inSeqCell}</td>` +
+      `<td class="mono" style="text-align:right;">+${o.addCount} → <strong>${o.totalAfter}</strong></td>` +
+      `<td class="mono neg" style="text-align:right;">-${Math.round(o.shortfallMt).toLocaleString('en-US')} MT</td>` +
+      `</tr>`;
+  }).join('');
 
   const { backdrop } = openModal(
-    'Underheat warning',
-    `<div class="cs-warn-callout">${SVG_ICONS.warn}<div>Underheat quantities — no plan will be generated.</div></div>` +
-    `<div class="cs-panel-meta" style="margin-bottom:8px;">The requested heat count exceeds available Balance Heat capacity (@ 230 MT/heat). Proceed only if you intentionally want to schedule an underheat.</div>` +
+    hasProcessing ? 'Underheat / Already in processing' : 'Underheat warning',
+    `<div class="cs-warn-callout">${SVG_ICONS.warn}<div>${hasProcessing ? 'Heat(s) are already under VD, Tapping, or Casted — adding more triggers underheat quantity (no plan will be generated).' : 'Underheat quantities — no plan will be generated.'}</div></div>` +
+    `<div class="cs-panel-meta" style="margin-bottom:8px;">The requested heat count exceeds available Balance Heat capacity (@ 230 MT/heat). Proceed only if you intentionally want to schedule an extra/underheat.</div>` +
     `<table class="bh-subtable" style="width:100%;"><thead><tr>` +
     `<th>Group</th><th style="text-align:right;">Bal MT</th><th style="text-align:right;">Max</th><th style="text-align:right;">In Seq</th><th style="text-align:right;">Total</th><th style="text-align:right;">Shortfall</th>` +
     `</tr></thead><tbody>${rowsHtml}</tbody></table>`,
@@ -1551,7 +1562,7 @@ function renderBalanceHeat() {
     `<col>`,
     `<col style="width:66px;">`,
     `<col style="width:58px;">`,
-    `<col style="width:68px;">`,
+    `<col style="width:78px;">`,
     `<col style="width:84px;">`,
     `<col style="width:100px;">`,
     `</colgroup>`,
@@ -1586,8 +1597,8 @@ function renderBalanceHeat() {
     const pct = maxHeats > 0 ? Math.min(100, Math.round((used / maxHeats) * 100)) : (used > 0 ? 100 : 0);
     const hasActiveStage = (stageCounts['under-vd'] || 0) > 0 || (stageCounts['under-tapping'] || 0) > 0;
     const isAllCasted = used > 0 && stageCounts.casted === used && !hasActiveStage && (stageCounts.planned || 0) === 0;
-    const isOver = uncastedInSeq > maxHeats;
-    const isFull = maxHeats > 0 && uncastedInSeq === maxHeats;
+    const isOver = used > maxHeats;
+    const isFull = maxHeats > 0 && used === maxHeats;
     const isInSeqOnly = used > 0 && !hasActiveStage && !isAllCasted;
     const isUnderheat = isUnderheatGroup(g);
     const isNewGroup = state.bhNewKeys.has(g.key);
@@ -1651,11 +1662,11 @@ function renderBalanceHeat() {
       : '';
 
     const cntVal = getGroupCount(g.key);
-    const willExceedOnInc = uncastedInSeq + cntVal >= maxHeats;
-    const willExceedOnAdd = uncastedInSeq + cntVal > maxHeats;
+    const willExceedOnInc = used + cntVal >= maxHeats;
+    const willExceedOnAdd = used + cntVal > maxHeats;
     const capTip = maxHeats === 0
       ? `0 full heats (${Math.round(g.balanceMt)} MT < 115 MT) — adding triggers underheat warning`
-      : `Max ${maxHeats} heat${maxHeats === 1 ? '' : 's'} (${Math.round(g.balanceMt)} MT). ${rem} remaining${committedCount ? ` (${stageSummaryShort})` : ''}.`;
+      : `Max ${maxHeats} heat${maxHeats === 1 ? '' : 's'} (${Math.round(g.balanceMt)} MT). ${rem} free${stageSummaryShort ? ` (${stageSummaryShort})` : ''}.`;
 
     html.push(
       `<tr class="bh-group-row${isExp ? ' expanded' : ''}${isSel ? ' selected' : ''}${statusCls}" draggable="true" data-gkey="${esc(g.key)}">`,
@@ -1663,10 +1674,10 @@ function renderBalanceHeat() {
       `<td class="center"><button type="button" class="bh-expand-btn" data-toggle="${esc(g.key)}" aria-expanded="${isExp}" aria-label="Toggle details for ${esc(g.thickness)}x${esc(g.width)} ${esc(g.castingGrade)}"><span class="bh-chevron" aria-hidden="true">&#9654;</span></button></td>`,
       `<td class="mono">${esc(g.thickness)}</td>`,
       `<td class="mono"><span class="bh-width-cell"><span class="cs-w-dot" style="background:${esc(wHex)};"></span>${esc(g.widthNum > 0 ? g.widthNum.toLocaleString('en-US') : g.width)}</span></td>`,
-      `<td class="bh-grade-cell" title="${esc(g.castingGrade)}${isNewGroup ? ' · New' : ''}${isUnderheat ? ` · Underheat (<${UNDERHEAT_GROUP_MT_THRESHOLD} MT)` : ''}${used > 0 ? ` · ${slotTip}` : ''}${g.customers.length ? ` · ${esc(g.customers.slice(0, 3).join(', '))}` : ''}"><div>${esc(g.castingGrade)}${newBadge}${underheatBadge}${priBadge} <span class="cs-panel-meta">(${g.rowCount})</span></div>${inlinePillsHtml}</td>`,
+      `<td class="bh-grade-cell" title="${esc(g.castingGrade)}${isNewGroup ? ' · New' : ''}${isUnderheat ? ` · Underheat (<${UNDERHEAT_GROUP_MT_THRESHOLD} MT)` : ''}${used > 0 ? ` · ${slotTip}` : ''}${g.customers.length ? ` · ${esc(g.customers.slice(0, 3).join(', '))}` : ''}"><div class="bh-grade-inline"><span class="bh-grade-name">${esc(g.castingGrade)}${newBadge}${underheatBadge}${priBadge} <span class="cs-panel-meta">(${g.rowCount})</span></span>${inlinePillsHtml}</div></td>`,
       `<td class="num mono">${Math.round(g.balanceMt).toLocaleString('en-US')}</td>`,
       `<td class="num mono">${Math.round(g.balanceSlabs)}</td>`,
-      `<td class="num mono"><div class="bh-heat-wrap"><span class="bh-heat-num">${g.heats}</span><span class="bh-heat-pill-slot">${schedBadge}</span>${used > 0 ? `<span class="bh-mini-bar${isAllCasted ? ' done' : ''}"><span style="width:${pct}%${hasActiveStage ? ';background:#eab308;' : isOver ? ';background:var(--warning);' : ''}"></span></span>` : ''}</div></td>`,
+      `<td class="num mono"><div class="bh-heat-stack"><div class="bh-heat-wrap"><span class="bh-heat-num">${g.heats}</span><span class="bh-heat-pill-slot">${schedBadge}</span></div>${used > 0 ? `<span class="bh-mini-bar${isAllCasted ? ' done' : ''}"><span style="width:${pct}%${hasActiveStage ? ';background:#eab308;' : isOver ? ';background:var(--warning);' : ''}"></span></span>` : ''}</div></td>`,
       `<td class="mono col-created" title="Oldest slab Created On date">${esc(g.oldestCreatedOn || '—')}</td>`,
       `<td class="center bh-ctrl-cell"><div class="bh-ctrl-wrap" title="${esc(capTip)}">` +
         `<div class="bh-stepper${willExceedOnAdd ? ' is-at-cap' : ''}">` +
@@ -3842,7 +3853,7 @@ function finishInlineEdit(saveVal) {
           return;
         }
       }
-      commitMutation(next, { recalc: field === 'castStart' });
+      commitMutation(next, { recalc: field === 'castStart', autoColor: field === 'grade' || field === 'width' });
       return;
     }
   }
