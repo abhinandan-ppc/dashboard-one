@@ -4716,7 +4716,7 @@ async function openHistoryPopover(triggerEl) {
     if (tp && !tp.contains(e.target) && !e.target.closest('#allTabsMenuBtn')) {
       closeTabsPopup();
     }
-    if (state.activePopover && !state.activePopover.contains(e.target) && !cp?.contains(e.target) && !e.target.closest('[data-palette], #cSelColorBtn, #historyBtn, [data-alert-row], #jumpSeqAlertBtn, #jumpBhAlertBtn')) {
+    if (state.activePopover && !state.activePopover.contains(e.target) && !cp?.contains(e.target) && !e.target.closest('[data-palette], #cSelColorBtn, #historyBtn, [data-alert-row], #jumpSeqAlertBtn, #jumpBhAlertBtn, [data-field="castStart"]')) {
       closePopover();
     }
   });
