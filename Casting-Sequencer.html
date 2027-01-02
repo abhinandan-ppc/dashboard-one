@@ -537,12 +537,12 @@
     position: relative;
   }
   .cs-panel-hd {
-    padding: 10px 14px;
+    padding: 12px 16px 10px;
     border-bottom: 1px solid var(--bdr);
     background: var(--s1);
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
     flex-shrink: 0;
   }
   .cs-panel-title-row {
@@ -588,38 +588,134 @@
   .cs-toolbar .cs-select { height: 28px; font-size: 11.5px; }
   .cs-chip-row {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .bh-filter-line {
-    display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
   }
-  .bh-filter-lbl {
-    font-size: 9.5px;
+  .bh-filter-dd {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 2px 0 8px;
+    border-radius: var(--radius-sm, 7px);
+    border: 1px solid var(--bdr);
+    background: color-mix(in srgb, var(--s0) 82%, var(--s1));
+    transition: border-color 140ms ease;
+  }
+  .bh-filter-dd:hover,
+  .bh-filter-dd:focus-within {
+    border-color: var(--bdrHi);
+  }
+  .bh-filter-dd.is-active {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 10%, var(--s0));
+  }
+  .bh-filter-dd label {
+    font-size: 10px;
     font-weight: 700;
     color: var(--mute);
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    min-width: 28px;
+    white-space: nowrap;
+    cursor: pointer;
   }
-  .bh-filter-sep {
-    width: 1px;
-    height: 13px;
-    background: var(--bdrHi);
-    margin: 0 2px;
+  .bh-filter-dd select {
+    border: none;
+    background: transparent;
+    color: var(--text-hi);
+    font: 600 11px/1 var(--font-body, system-ui, sans-serif);
+    height: 24px;
+    padding: 0 4px 0 2px;
+    cursor: pointer;
+    outline: none;
   }
+  .bh-filter-dd select option {
+    background: var(--overlay-solid, var(--s0));
+    color: var(--text-hi);
+  }
+  .bh-state-seg {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 2px;
+    border-radius: var(--radius-sm, 7px);
+    border: 1px solid var(--bdr);
+    background: color-mix(in srgb, var(--s0) 82%, var(--s1));
+    gap: 1px;
+  }
+  .bh-state-seg .cs-chip {
+    height: 20px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--dim);
+    font-size: 11px;
+    font-weight: 600;
+    gap: 4px;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .bh-state-seg .cs-chip:hover {
+    color: var(--text-hi);
+    background: color-mix(in srgb, var(--text-hi) 7%, transparent);
+  }
+  .bh-state-seg .cs-chip.on {
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+  .bh-filter-flags {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    flex-wrap: wrap;
+  }
+  .bh-flag-chip {
+    height: 26px;
+    padding: 0 9px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: var(--radius-sm, 7px);
+    border: 1px solid var(--bdr);
+    background: color-mix(in srgb, var(--s0) 82%, var(--s1));
+    color: var(--dim);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  }
+  .bh-flag-chip:hover {
+    border-color: var(--bdrHi);
+    color: var(--text-hi);
+  }
+  .bh-flag-chip.warn.on {
+    border-color: var(--warning);
+    background: color-mix(in srgb, var(--warning) 16%, var(--s0));
+    color: var(--warning);
+  }
+  .bh-flag-chip.new-flag.on {
+    border-color: #10b981;
+    background: color-mix(in srgb, #10b981 16%, var(--s0));
+    color: #34d399;
+  }
+  html[data-theme="light"] .bh-flag-chip.new-flag.on { color: #047857; }
   .bh-chip-cnt {
     font-family: var(--font-data, monospace);
-    font-size: 9px;
+    font-size: 10px;
     opacity: 0.78;
   }
+  .bh-filter-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .bh-filter-lbl { font-size: 10px; font-weight: 700; color: var(--mute); text-transform: uppercase; letter-spacing: 0.04em; }
+  .bh-filter-sep { width: 1px; height: 14px; background: var(--bdrHi); margin: 0 2px; }
   .cs-chip {
-    height: 20px;
-    padding: 0 6.5px;
-    font-size: 10px;
+    height: 22px;
+    padding: 0 8px;
+    font-size: 10.5px;
     font-weight: 600;
     border-radius: var(--radius-pill, 999px);
     border: 1px solid var(--bdr);
@@ -3120,6 +3216,6 @@
 <div id="toastWrap" class="cs-toast-wrap" aria-live="polite"></div>
 
 <script src="public/js/dashboard-api-url.js"></script>
-<script type="module" src="public/js/modules/Casting-Sequencer.js?v=20270102p"></script>
+<script type="module" src="public/js/modules/Casting-Sequencer.js?v=20270102q"></script>
 </body>
 </html>
