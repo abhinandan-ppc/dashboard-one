@@ -1563,7 +1563,7 @@ function renderBalanceHeat() {
     `<col>`,
     `<col style="width:66px;">`,
     `<col style="width:58px;">`,
-    `<col style="width:78px;">`,
+    `<col style="width:94px;">`,
     `<col style="width:84px;">`,
     `<col style="width:100px;">`,
     `</colgroup>`,
@@ -1575,7 +1575,7 @@ function renderBalanceHeat() {
     `<th>Grade Casting</th>`,
     `<th class="num">MT</th>`,
     `<th class="num">Slabs</th>`,
-    `<th class="num">Heats</th>`,
+    `<th class="num col-heats">Heats</th>`,
     `<th class="col-created" title="Oldest slab Created On date in each group">Created</th>`,
     `<th class="center">Add</th>`,
     `</tr></thead><tbody>`,
@@ -1678,7 +1678,7 @@ function renderBalanceHeat() {
       `<td class="bh-grade-cell" title="${esc(g.castingGrade)}${isNewGroup ? ' · New' : ''}${isUnderheat ? ` · Underheat (<${UNDERHEAT_GROUP_MT_THRESHOLD} MT)` : ''}${used > 0 ? ` · ${slotTip}` : ''}${g.customers.length ? ` · ${esc(g.customers.slice(0, 3).join(', '))}` : ''}"><div class="bh-grade-inline"><span class="bh-grade-name">${esc(g.castingGrade)}${newBadge}${underheatBadge}${priBadge} <span class="cs-panel-meta">(${g.rowCount})</span></span>${inlinePillsHtml}</div></td>`,
       `<td class="num mono">${Math.round(g.balanceMt).toLocaleString('en-US')}</td>`,
       `<td class="num mono">${Math.round(g.balanceSlabs)}</td>`,
-      `<td class="num mono"><div class="bh-heat-stack"><div class="bh-heat-wrap"><span class="bh-heat-pill-slot">${schedBadge}</span><span class="bh-heat-num">${g.heats}</span></div>${used > 0 ? `<span class="bh-mini-bar${isAllCasted ? ' done' : ''}"><span style="width:${pct}%${hasActiveStage ? ';background:#eab308;' : isOver ? ';background:var(--warning);' : ''}"></span></span>` : ''}</div></td>`,
+      `<td class="num mono col-heats"><div class="bh-heat-stack"><div class="bh-heat-wrap"><span class="bh-heat-pill-slot">${schedBadge}</span><span class="bh-heat-num">${g.heats}</span></div>${used > 0 ? `<span class="bh-mini-bar${isAllCasted ? ' done' : ''}"><span style="width:${pct}%${hasActiveStage ? ';background:#eab308;' : isOver ? ';background:var(--warning);' : ''}"></span></span>` : ''}</div></td>`,
       `<td class="mono col-created" title="Oldest slab Created On date">${esc(g.oldestCreatedOn || '—')}</td>`,
       `<td class="center bh-ctrl-cell"><div class="bh-ctrl-wrap" title="${esc(capTip)}">` +
         `<div class="bh-stepper${willExceedOnAdd ? ' is-at-cap' : ''}">` +
@@ -1835,7 +1835,7 @@ function renderBalanceHeat() {
         `<td colspan="5" style="padding-left:10px;">${esc(tk)} Total</td>` +
         `<td class="num mono">${Math.round(subMt).toLocaleString('en-US')}</td>` +
         `<td class="num mono">${Math.round(subSlabs).toLocaleString('en-US')}</td>` +
-        `<td class="num mono"><div class="bh-heat-wrap"><span class="bh-heat-num">${subHeatsPivot}</span><span class="bh-heat-pill-slot">${subUsed ? `<span class="bh-badge ${subUsed >= subHeatsPivot ? 'done' : 'sched'}">${subUsed}/${subHeatsPivot}</span>` : ''}</span></div></td>` +
+        `<td class="num mono col-heats"><div class="bh-heat-wrap"><span class="bh-heat-pill-slot">${subUsed ? `<span class="bh-badge ${subUsed >= subHeatsPivot ? 'done' : 'sched'}">${subUsed}/${subHeatsPivot}</span>` : ''}</span><span class="bh-heat-num">${subHeatsPivot}</span></div></td>` +
         `<td class="mono col-created" title="Oldest slab Created On date in ${esc(tk)} mm section">${esc(subOldest)}</td>` +
         `<td></td>` +
         `</tr>`
@@ -1853,7 +1853,7 @@ function renderBalanceHeat() {
     `<td colspan="5" style="padding-left:10px;">Grand Total (${groups.length} group${groups.length === 1 ? '' : 's'})</td>` +
     `<td class="num mono">${Math.round(grandMt).toLocaleString('en-US')}</td>` +
     `<td class="num mono">${Math.round(grandSlabs).toLocaleString('en-US')}</td>` +
-    `<td class="num mono"><div class="bh-heat-wrap"><span class="bh-heat-num">${grandHeatsPivot}</span><span class="bh-heat-pill-slot">${grandUsed ? `<span class="bh-badge ${grandUsed >= grandHeatsPivot ? 'done' : 'sched'}">${grandUsed}/${grandHeatsPivot}</span>` : ''}</span></div></td>` +
+    `<td class="num mono col-heats"><div class="bh-heat-wrap"><span class="bh-heat-pill-slot">${grandUsed ? `<span class="bh-badge ${grandUsed >= grandHeatsPivot ? 'done' : 'sched'}">${grandUsed}/${grandHeatsPivot}</span>` : ''}</span><span class="bh-heat-num">${grandHeatsPivot}</span></div></td>` +
     `<td class="mono col-created" title="Oldest slab Created On date across all visible groups">${esc(grandOldest)}</td>` +
     `<td></td>` +
     `</tr>`
