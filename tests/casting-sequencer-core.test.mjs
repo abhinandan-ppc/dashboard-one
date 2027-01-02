@@ -20,6 +20,7 @@ import {
   groupDragHeatCount,
   isGroupHtc,
   isGroupPromiseAtRisk,
+  getAgedGroupPriorities,
   buildAutoSequencePlan,
   checkUnderheatOverflow,
   mapOrderTypeFromSupply,
@@ -541,6 +542,46 @@ test('isUnderheatGroup (<100 MT) and diffNewBalanceHeatGroupKeys detect new & un
   // Comparing against prior keys marks strictly added groups.
   const added = diffNewBalanceHeatGroupKeys(['300|2100|G1', '300|2100|G2'], cur);
   assert.deepEqual([...added], ['260|1900|G3']);
+});
+
+test('getAgedGroupPriorities shows PRI only when explicitly set and >1 month old', () => {
+  const now = new Date('2027-01-02T12:00:00Z').getTime();
+  const d = (iso) => new Date(iso).getTime();
+
+  // Recent priority row (<1 month old) -> hidden
+  assert.equal(getAgedGroupPriorities({
+    rows: [{ priority: 'P-1', priorityKind: 'priority', createdTs: d('2026-12-15'), createdOn: '15/12/2026' }],
+  }, now).show, false);
+
+  // Old normal row + recent priority row -> hidden (must be the priority row itself >1 month old)
+  assert.equal(getAgedGroupPriorities({
+    rows: [
+      { priority: '', priorityKind: 'normal', createdTs: d('2026-10-01'), createdOn: '01/10/2026' },
+      { priority: 'P-1', priorityKind: 'priority', createdTs: d('2026-12-20'), createdOn: '20/12/2026' },
+    ],
+  }, now).show, false);
+
+  // Old LAS row -> hidden
+  assert.equal(getAgedGroupPriorities({
+    rows: [{ priority: 'LAS', priorityKind: 'last', createdTs: d('2026-10-01'), createdOn: '01/10/2026' }],
+  }, now).show, false);
+
+  // Old explicit priority row (>1 month old) -> shown with label & oldest date
+  const aged = getAgedGroupPriorities({
+    rows: [
+      { priority: 'P-2', priorityKind: 'priority', createdTs: d('2026-11-20'), createdOn: '20/11/2026' },
+      { priority: 'P-1', priorityKind: 'priority', createdTs: d('2026-11-05'), createdOn: '05/11/2026' },
+      { priority: 'P-3', priorityKind: 'priority', createdTs: d('2026-12-25'), createdOn: '25/12/2026' },
+    ],
+  }, now);
+  assert.equal(aged.show, true);
+  assert.deepEqual(aged.labels, ['P-2', 'P-1']);
+  assert.equal(aged.oldestDate, '05/11/2026');
+
+  // Missing createdTs -> hidden
+  assert.equal(getAgedGroupPriorities({
+    rows: [{ priority: 'P-1', priorityKind: 'priority', createdTs: 0, createdOn: '' }],
+  }, now).show, false);
 });
 
 test('dynamic castStart anchors, 15-min rounding, duration labels, and VD green transition detection', () => {

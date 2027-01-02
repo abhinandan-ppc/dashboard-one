@@ -1214,6 +1214,28 @@ export function isGroupPromiseAtRisk(group, nowMs = Date.now(), days = 7) {
   return false;
 }
 
+// Returns explicitly-mentioned priority labels whose row Created On date is strictly more than `months` calendar month(s) old.
+export function getAgedGroupPriorities(group, nowMs = Date.now(), months = 1) {
+  const cutoffDate = new Date(nowMs);
+  cutoffDate.setMonth(cutoffDate.getMonth() - months);
+  const cutoffTs = cutoffDate.getTime();
+  const labels = new Set();
+  let oldestTs = 0;
+  let oldestDate = '';
+  for (const r of group?.rows || []) {
+    if (r.priorityKind !== 'priority' || !r.priority) continue;
+    const ts = r.createdTs || 0;
+    if (ts > 0 && ts < cutoffTs) {
+      labels.add(r.priority);
+      if (!oldestTs || ts < oldestTs) {
+        oldestTs = ts;
+        oldestDate = r.createdOn || formatIsoDate(ts);
+      }
+    }
+  }
+  return { show: labels.size > 0, labels: [...labels], oldestTs, oldestDate };
+}
+
 // One-click Auto-Sequence plan builder:
 // Sorts selected Balance Heat groups by SEC descending, then WIDTH descending (widest -> narrowest),
 // then priority rank (P-1 < normal < LAST) and oldest Created On.

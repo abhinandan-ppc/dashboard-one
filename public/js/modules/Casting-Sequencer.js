@@ -33,6 +33,7 @@ import {
   groupDragHeatCount,
   isGroupHtc,
   isGroupPromiseAtRisk,
+  getAgedGroupPriorities,
   buildAutoSequencePlan,
   checkUnderheatOverflow,
   computeWidthBreakdown,
@@ -1582,6 +1583,7 @@ function renderBalanceHeat() {
   ];
 
   const isPivotView = state.bhSort === 'pivot';
+  const bhNowMs = Date.now();
   let grandMt = 0;
   let grandSlabs = 0;
   let grandUsed = 0;
@@ -1622,8 +1624,9 @@ function renderBalanceHeat() {
       ? `${stageSummaryLong ? `${stageSummaryLong} — ` : ''}In sequence: ${slots.map((s) => `${s.seq || 'Heat'} (R${s.rowNum ?? s.idx + 1} · ${s.stageLabel}${s.castStart ? ` · ${s.castStart}` : ''})`).join(', ')}${committedCount ? ` · ${committedCount} active/casted excluded from open BH cap` : ''} — click to jump`
       : '';
     const wHex = widthColorFor(g.width);
-    const priBadge = g.priorityKind === 'priority'
-      ? ` <span class="bh-badge pri" title="${esc(g.priorities.join(', '))}">PRI</span>`
+    const agedPri = getAgedGroupPriorities(g, bhNowMs, 1);
+    const priBadge = agedPri.show
+      ? ` <span class="bh-badge pri" title="Priority (${esc(agedPri.labels.join(', '))}) · oldest ${esc(agedPri.oldestDate)} (&gt;1 mo old)">PRI</span>`
       : g.priorityKind === 'last'
         ? ` <span class="bh-badge last">LAS</span>`
         : '';
