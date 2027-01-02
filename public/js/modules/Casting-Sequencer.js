@@ -2347,13 +2347,163 @@ function buildSelectedBhItems({ useFullHeats = false, useRemainingForDrag = fals
   return items;
 }
 
-function insertBatchFromBh(items, insertIndex, { withBreaks = false, skipWarning = false } = {}) {
+function confirmMoveExistingHeatsModal(matches, targetIndex, { onCutMove, onKeepAndAdd }) {
+  const tabTitle = state.currentTab?.title || 'current sheet';
+  const movableCount = matches.reduce((sum, m) => sum + m.movableSlots.length, 0);
+  const rowsHtml = matches.map((m) => {
+    const slotText = m.allSlots
+      .map((s) => `${s.seq || 'Heat'} (R${s.rowNum ?? s.idx + 1}${s.stage !== 'planned' ? ` · ${s.stageLabel}` : ''})`)
+      .join(', ');
+    const stageNote = m.lockedSlots.length && m.movableSlots.length
+      ? `${m.movableSlots.length} movable · ${m.lockedSlots.length} active/casted`
+      : m.lockedSlots.length
+        ? `${m.lockedSlots.length} active/casted (locked)`
+        : `${m.movableSlots.length} planned`;
+    return `<tr>` +
+      `<td class="mono"><strong>${esc(m.group.thickness)}×${esc(m.group.width)}</strong> ${esc(m.group.castingGrade)}</td>` +
+      `<td class="mono">${esc(tabTitle)}</td>` +
+      `<td class="mono" style="white-space:normal;min-width:150px;">${esc(slotText)}</td>` +
+      `<td class="cs-panel-meta">${esc(stageNote)}</td>` +
+      `</tr>`;
+  }).join('');
+
+  const buttons = [
+    { label: 'Cancel', onClick: (close) => close() },
+    {
+      label: 'Keep & add copy',
+      onClick: (close) => {
+        close();
+        onKeepAndAdd();
+      },
+    },
+  ];
+  if (movableCount > 0) {
+    buttons.push({
+      label: `Cut & move here (${movableCount})`,
+      primary: true,
+      onClick: (close) => {
+        close();
+        onCutMove();
+      },
+    });
+  }
+
+  openModal(
+    'Heats already planned',
+    `<div class="cs-warn-callout">${SVG_ICONS.warn}<div>` +
+      (movableCount > 0
+        ? `These heats were already planned on <strong>${esc(tabTitle)}</strong>. Do you want to <strong>cut them from their current sequence</strong> and move them to <strong>row ${Math.min(targetIndex + 1, state.rows.length + 1)}</strong>?`
+        : `These heats are already on <strong>${esc(tabTitle)}</strong> and are currently <strong>Under VD, Under Tapping, or Casted</strong> (locked from cutting).`) +
+    `</div></div>` +
+    `<table class="bh-subtable" style="width:100%;margin-top:8px;"><thead><tr>` +
+    `<th>Group</th><th>Date</th><th>Existing Sequence(s)</th><th>Status</th>` +
+    `</tr></thead><tbody>${rowsHtml}</tbody></table>`,
+    buttons
+  );
+}
+
+function insertBatchFromBh(items, insertIndex, { withBreaks = false, skipWarning = false, skipMovePrompt = false } = {}) {
   if (!items.length) return;
+  if (!skipMovePrompt && state.rows.length > 0 && state.bh?.groups) {
+    const details = computeScheduledDetails(state.rows);
+    const seenKeys = new Set();
+    const matches = [];
+    for (const it of items) {
+      if (!it?.gkey || seenKeys.has(it.gkey)) continue;
+      seenKeys.add(it.gkey);
+      const entry = details.byGroup.get(it.gkey);
+      const group = state.bh.groups.find((g) => g.key === it.gkey);
+      if (!entry || !entry.slots?.length || !group) continue;
+      const movableSlots = entry.slots.filter((s) => s.stage === 'planned');
+      const lockedSlots = entry.slots.filter((s) => s.stage !== 'planned');
+      matches.push({
+        gkey: it.gkey,
+        group,
+        allSlots: entry.slots,
+        movableSlots,
+        lockedSlots,
+      });
+    }
+    if (matches.length > 0) {
+      const movableIds = new Set();
+      for (const m of matches) {
+        const reqCount = items
+          .filter((it) => it.gkey === m.gkey)
+          .reduce((s, it) => s + Math.max(1, Number(it.count) || 1), 0);
+        // Cut up to the requested number of planned heats (keeping any extras untouched).
+        m.movableSlots.slice(0, reqCount).forEach((slot) => movableIds.add(slot.id));
+      }
+      confirmMoveExistingHeatsModal(matches, insertIndex, {
+        onCutMove: () => {
+          const baseRows = cloneRows(state.rows);
+          const cutRows = baseRows.filter((r) => movableIds.has(r.id));
+          let removedBefore = 0;
+          baseRows.forEach((r, idx) => {
+            if (movableIds.has(r.id) && idx < insertIndex) removedBefore++;
+          });
+          const remaining = baseRows.filter((r) => !movableIds.has(r.id));
+          const pos = Math.max(0, Math.min(remaining.length, insertIndex - removedBefore));
+          // Re-insert the cut heat rows intact at the new target slot (preserving Order Type/Hydris/etc.)
+          // plus insert any remaining un-cut heat count requested.
+          let cursor = pos;
+          const byGroupCount = new Map();
+          items.forEach((it) => {
+            byGroupCount.set(it.gkey, (byGroupCount.get(it.gkey) || 0) + Math.max(1, Number(it.count) || 1));
+          });
+          let cutPlaced = 0;
+          const cutByKey = new Map();
+          for (const r of cutRows) {
+            const k = `${String(r.sec || '').trim()}|${String(r.width || '').trim()}|${String(r.grade || '').trim().toUpperCase()}`;
+            if (!cutByKey.has(k)) cutByKey.set(k, []);
+            cutByKey.get(k).push(r);
+          }
+          const matchedGkeys = new Set(matches.map((m) => m.gkey));
+          const extraItems = [];
+          items.forEach((it, itemIdx) => {
+            const { group, row } = findGroupAndRow(it.gkey, it.rid);
+            if (!group) return;
+            if (withBreaks && itemIdx > 0) {
+              remaining.splice(cursor++, 0, createBreakRow('BREAK', '#00ff00'));
+            }
+            const want = Math.max(1, Math.min(200, Number(it.count) || 1));
+            const pool = cutByKey.get(group.key) || [];
+            const take = Math.min(want, pool.length);
+            for (let i = 0; i < take; i++) {
+              remaining.splice(cursor++, 0, pool.shift());
+              cutPlaced++;
+            }
+            if (want > take) {
+              if (matchedGkeys.has(group.key)) {
+                extraItems.push({ ...it, count: want - take });
+              } else {
+                for (let i = 0; i < want - take; i++) {
+                  remaining.splice(cursor, 0, rowFromBalanceHeat(group, row, remaining, cursor, { tapWeight: state.optTapWeight }));
+                  cursor++;
+                }
+              }
+            }
+          });
+          commitMutation(remaining);
+          showToast(
+            `Moved ${cutPlaced} heat${cutPlaced === 1 ? '' : 's'} from ${state.currentTab?.title || 'sequence'} to R${pos + 1} (Ctrl+Z to undo)`,
+            'success'
+          );
+          if (extraItems.length > 0) {
+            insertBatchFromBh(extraItems, cursor, { withBreaks, skipWarning: false, skipMovePrompt: true });
+          }
+        },
+        onKeepAndAdd: () => {
+          insertBatchFromBh(items, insertIndex, { withBreaks, skipWarning, skipMovePrompt: true });
+        },
+      });
+      return;
+    }
+  }
   if (!skipWarning && state.bh?.groups) {
     const overflows = checkUnderheatOverflow(state.bh.groups, state.rows, items);
     if (overflows.length > 0) {
       confirmUnderheatModal(overflows, () => {
-        insertBatchFromBh(items, insertIndex, { withBreaks, skipWarning: true });
+        insertBatchFromBh(items, insertIndex, { withBreaks, skipWarning: true, skipMovePrompt: true });
       });
       return;
     }
