@@ -7,6 +7,7 @@ import {
   diffNewBalanceHeatGroupKeys,
   roundToNearest15Min,
   formatDurationLabel,
+  computeDayCutoffIndex,
   detectVdGreenTransitions,
   recalculateSequence,
   computeScheduledCounts,
@@ -582,4 +583,31 @@ test('dynamic castStart anchors, 15-min rounding, duration labels, and VD green 
   const prev = [mk('h1', '#ffffff'), mk('h2', '#34a853'), mk('h3', '#ffffff'), mk('h4', '#34a853')];
   const next = [mk('h1', '#34a853'), mk('h2', '#34a853'), mk('h3', '#b6d7a8'), mk('h4', '#ffffff')];
   assert.deepEqual(detectVdGreenTransitions(prev, next), [0]);
+});
+
+test('computeDayCutoffIndex dynamically tracks 24h casting day across delays and 3h breaks', () => {
+  // 26 consecutive 1h heats starting 22:00 -> cutoff right after row 24 (21:00-22:00).
+  const stdRows = Array.from({ length: 26 }, (_, i) => ({
+    id: `s${i}`, kind: 'heat', sec: '300', width: '2100', grade: 'G1',
+    castStart: '', castEnd: '',
+    colors: { A: '#fff', B: '#fff', C: '#fff', D: '#fff', E: '#fff', F: '#fff', G: '#fff', H: '#fff', I: '#fff', J: '#fff', K: '#fff', L: '#fff' },
+  }));
+  const stdCalc = recalculateSequence(stdRows, { autoSeq: false, autoTime: true, forceStartTime: true });
+  const stdCut = computeDayCutoffIndex(stdCalc, { autoTime: true });
+  assert.equal(stdCut.cutoffIdx, 24);
+  assert.equal(stdCut.hasOverflow, true);
+  assert.equal(stdCut.dynamic, true);
+
+  // Injecting a 4h idle delay (12:00 -> 16:00) via pinned heat after BREAK pulls cutoff up to row 22!
+  const delayed = stdRows.slice(0, 24).map((r, i) => (
+    i === 15 ? createBreakRow('BREAK')
+      : i === 16 ? { ...r, castStart: '16:00', castStartPinned: true }
+        : r
+  ));
+  const delCalc = recalculateSequence(delayed, { autoSeq: false, autoTime: true, forceStartTime: true, preservePinned: true });
+  const delCut = computeDayCutoffIndex(delCalc, { autoTime: true });
+  assert.equal(delCut.cutoffIdx, 22);
+  assert.equal(delCut.hasOverflow, true);
+  assert.equal(delCalc[21].castEnd, '22:00');
+  assert.equal(delCalc[22].castStart, '22:00');
 });

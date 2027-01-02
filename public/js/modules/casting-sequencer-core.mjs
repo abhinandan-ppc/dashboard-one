@@ -872,6 +872,88 @@ export function formatDurationLabel(minutes) {
   return `${m}m`;
 }
 
+// Dynamically locates the 24-hour casting day boundary (default 22:00 -> next 22:00).
+// Falls back to DAY_ROLLOVER_ROWS (24) when autoTime is disabled or times are absent.
+export function computeDayCutoffIndex(rows, {
+  autoTime = true,
+  dayHours = 24,
+  fallbackRows = DAY_ROLLOVER_ROWS,
+  defaultStartTime = DEFAULT_CAST_START,
+} = {}) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) return { cutoffIdx: fallbackRows, hasOverflow: false, dynamic: false, endTime: defaultStartTime };
+
+  if (!autoTime) {
+    return {
+      cutoffIdx: fallbackRows,
+      hasOverflow: list.length > fallbackRows,
+      dynamic: false,
+      endTime: defaultStartTime,
+    };
+  }
+
+  const limitMin = Math.max(60, Math.round(dayHours * 60));
+  let hasAnyTime = false;
+  let dayStartStr = defaultStartTime;
+  let prevEndClockMin = null;
+  let elapsedMin = 0;
+
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i];
+    if (!r || r.kind !== 'heat') continue;
+    const sMin = parseHHMM(r.castStart);
+    const eMin = parseHHMM(r.castEnd);
+    if (sMin === null || eMin === null) continue;
+
+    if (!hasAnyTime) {
+      hasAnyTime = true;
+      dayStartStr = formatHHMM(sMin);
+    }
+
+    const gapFromPrev = prevEndClockMin === null ? 0 : ((sMin - prevEndClockMin + 1440) % 1440);
+    elapsedMin += gapFromPrev;
+    const durMin = ((eMin - sMin + 1440) % 1440) || DEFAULT_STEP_MINUTES;
+
+    // This heat starts at or after the 24h boundary -> cutoff sits right before it.
+    if (elapsedMin >= limitMin) {
+      return { cutoffIdx: i, hasOverflow: true, dynamic: true, endTime: dayStartStr };
+    }
+    const endElapsed = elapsedMin + durMin;
+    // This heat runs past the 24h boundary -> spill it to next day cleanly.
+    if (endElapsed > limitMin) {
+      return { cutoffIdx: i, hasOverflow: true, dynamic: true, endTime: dayStartStr };
+    }
+    // Finishes right on the 24h mark -> overflow begins after this row.
+    if (endElapsed === limitMin) {
+      const nextIdx = i + 1;
+      return {
+        cutoffIdx: nextIdx,
+        hasOverflow: list.length > nextIdx,
+        dynamic: true,
+        endTime: dayStartStr,
+      };
+    }
+    elapsedMin = endElapsed;
+    prevEndClockMin = eMin;
+  }
+
+  if (!hasAnyTime) {
+    return {
+      cutoffIdx: fallbackRows,
+      hasOverflow: list.length > fallbackRows,
+      dynamic: false,
+      endTime: defaultStartTime,
+    };
+  }
+
+  return {
+    cutoffIdx: list.length,
+    hasOverflow: false,
+    dynamic: true,
+    endTime: dayStartStr,
+  };
+}
+
 // Returns row indices where ROUTE (col G) transitioned from NOT green -> green.
 export function detectVdGreenTransitions(prevRows, nextRows) {
   if (!Array.isArray(prevRows) || !Array.isArray(nextRows)) return [];
