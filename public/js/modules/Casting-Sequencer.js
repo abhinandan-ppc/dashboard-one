@@ -338,10 +338,14 @@ function hydrateTimeAnchors(rows, tabTitle = state.currentTab?.title) {
 function autoPinVdGreenRows(prevRows, nextRows) {
   const hits = detectVdGreenTransitions(prevRows, nextRows);
   if (!hits.length) return { rows: nextRows, pinned: [] };
+  const hitSet = new Set(hits);
   const stamp = roundToNearest15Min(new Date());
   const out = nextRows.map((r) => ({ ...r }));
   const pinned = [];
   for (const idx of hits) {
+    // Only pin the first heat of a contiguous run turning green together so the
+    // following heats cascade +1h instead of overlapping on the same start time.
+    if (hitSet.has(idx - 1)) continue;
     const r = out[idx];
     if (!r || r.kind !== 'heat' || r.castStartPinned) continue;
     r.castStart = stamp;
@@ -602,7 +606,12 @@ function commitMutation(nextRows, { pushHistory = true, recalc = true } = {}) {
   const prevRows = state.rows;
   if (pushHistory) state.history.push(prevRows);
   const vdRes = autoPinVdGreenRows(prevRows, nextRows);
-  const processed = recalc ? applySequenceRules(vdRes.rows) : vdRes.rows;
+  // Always cascade dashboard times when a VD green auto-pin fires, even on color-only edits (recalc: false).
+  const processed = recalc
+    ? applySequenceRules(vdRes.rows)
+    : vdRes.pinned.length
+      ? applyDashboardTimes(vdRes.rows, { hydrate: false })
+      : vdRes.rows;
   state.rows = processed;
   if (vdRes.pinned.length) {
     saveTimeAnchors(state.rows);
@@ -610,7 +619,7 @@ function commitMutation(nextRows, { pushHistory = true, recalc = true } = {}) {
     showToast(
       vdRes.pinned.length === 1
         ? `VD green on R${p.rowNum} · CAST START auto-pinned to ${p.time}`
-        : `VD green on ${vdRes.pinned.length} heats · CAST START auto-pinned to ${p.time}`,
+        : `VD green on ${vdRes.pinned.length} blocks · CAST START auto-pinned to ${p.time}`,
       'info'
     );
   } else {
@@ -917,6 +926,13 @@ async function loadCasterTab({ gid = '', tab = '', background = false } = {}) {
       return;
     }
 
+    const isSameTabReload = Boolean(
+      state.currentTab?.sheetId &&
+      data.tab?.sheetId === state.currentTab.sheetId &&
+      state.rows.length > 0
+    );
+    const prevRowsBeforeReload = isSameTabReload ? state.rows : null;
+
     state.tabs = data.tabs || [];
     state.currentTab = data.tab;
     state.bannerText = data.bannerText || 'SLAB CASTER';
@@ -944,7 +960,19 @@ async function loadCasterTab({ gid = '', tab = '', background = false } = {}) {
       showConflictBanner(data);
       setSyncPill('conflict', 'Draft conflict');
     } else {
-      state.rows = applyDashboardTimes(data.rows || []);
+      const incoming = hydrateTimeAnchors(data.rows || [], data.tab?.title);
+      const vdRes = prevRowsBeforeReload ? autoPinVdGreenRows(prevRowsBeforeReload, incoming) : { rows: incoming, pinned: [] };
+      state.rows = applyDashboardTimes(vdRes.rows, { hydrate: false });
+      if (vdRes.pinned.length) {
+        saveTimeAnchors(state.rows, data.tab?.title);
+        const p = vdRes.pinned[0];
+        showToast(
+          vdRes.pinned.length === 1
+            ? `VD turned green on R${p.rowNum} · CAST START set to ${p.time}`
+            : `VD turned green on ${vdRes.pinned.length} blocks · CAST START set to ${p.time}`,
+          'info'
+        );
+      }
       state.dirty = false;
       setSyncPill('synced', `Synced ${fmtClock(data.fetchedAt)}`);
     }
