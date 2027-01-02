@@ -785,7 +785,7 @@ html[data-theme-style="win11"] .dropdown-panel .ctab.on {
           <div class="ctrl-row"><span class="ctrl-label">Bin Floor Markings</span><div class="sw" id="sw-floor-lbl" onclick="toggleFloorLabels()"><div class="knob"></div></div></div>
           <div class="ctrl-row"><span class="ctrl-label">Dynamic Shadows</span><div class="sw" id="sw-shadow" onclick="toggleShadows()"><div class="knob"></div></div></div>
           <div class="ctrl-row"><span class="ctrl-label">Floor Grid</span><div class="sw on" id="sw-grid" onclick="toggleGrid()"><div class="knob"></div></div></div>
-          <div class="ctrl-row"><span class="ctrl-label">Plant Surroundings</span><div class="sw on" id="sw-plant" onclick="togglePlant()"><div class="knob"></div></div></div>
+          <div class="ctrl-row"><span class="ctrl-label">Pillars &amp; Overhead Cranes</span><div class="sw on" id="sw-cranes" onclick="toggleCranes()"><div class="knob"></div></div></div>
           <div class="ctrl-row"><span class="ctrl-label">Realistic Steel Shader</span><div class="sw on" id="sw-shader" onclick="toggleSteelShader()"><div class="knob"></div></div></div>
         </div>
 
@@ -1097,7 +1097,7 @@ let filterAge = 'all';
 let searchStr = '';
 let showFloorLabels = false;
 let showEquipLabels = true;
-let showPlant = true;
+let showCranes = true;
 let showEmpty = true;
 let shadowsEnabled = false;
 let steelShaderEnabled = true;
@@ -1194,10 +1194,9 @@ const fillLight = new THREE.DirectionalLight(0x38bdf8, 1.4);
 fillLight.position.set(-60, 35, -40);
 scene.add(fillLight);
 
-// Ground shader (procedural yard concrete/tarmac slab, zero texture downloads)
-const groundMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.92, metalness: 0.04 });
+// Ground shader (procedural yard concrete slab, zero texture downloads)
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9, metalness: 0.05 });
 const groundUniforms = { uShaderOn: { value: 1.0 } };
-const envUniforms = { uShaderOn: { value: 1.0 }, uNightGlow: { value: 1.0 } };
 groundMat.onBeforeCompile = (shader) => {
   shader.uniforms.uShaderOn = groundUniforms.uShaderOn;
   shader.vertexShader = shader.vertexShader
@@ -1208,27 +1207,18 @@ groundMat.onBeforeCompile = (shader) => {
       uniform float uShaderOn;
       varying vec3 vYardWorldPos;
       float ygHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float ygNoise(vec2 p){
-        vec2 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(ygHash(i), ygHash(i + vec2(1.0, 0.0)), f.x), mix(ygHash(i + vec2(0.0, 1.0)), ygHash(i + vec2(1.0, 1.0)), f.x), f.y);
-      }
     `)
     .replace('#include <color_fragment>', `#include <color_fragment>
       if (uShaderOn > 0.5) {
         vec2 gp = vYardWorldPos.xz;
-        float grain = (ygHash(floor(gp * 3.8)) - 0.5) * 0.06;
-        float patchN = (ygNoise(gp * 0.085) - 0.5) * 0.14;
-        float fineN = (ygNoise(gp * 0.45) - 0.5) * 0.05;
-        float slabX = smoothstep(0.0, 0.06, abs(fract(gp.x * 0.1) - 0.5));
-        float slabZ = smoothstep(0.0, 0.06, abs(fract(gp.y * 0.1) - 0.5));
-        float slab = slabX * slabZ;
-        float distFade = clamp(1.0 - length(gp - vec2(-8.0, 0.0)) / 165.0, 0.0, 1.0);
-        diffuseColor.rgb *= (0.93 + grain + patchN + fineN + slab * 0.05) * (0.80 + 0.24 * distFade);
+        float grain = (ygHash(floor(gp * 3.5)) - 0.5) * 0.055;
+        float slab = smoothstep(0.0, 0.09, abs(fract(gp.x * 0.1) - 0.5)) * smoothstep(0.0, 0.09, abs(fract(gp.y * 0.1) - 0.5));
+        float distFade = clamp(1.0 - length(gp - vec2(-8.0, 0.0)) / 145.0, 0.0, 1.0);
+        diffuseColor.rgb *= (0.94 + grain + slab * 0.05) * (0.86 + 0.18 * distFade);
       }
     `);
 };
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(460, 220), groundMat);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 180), groundMat);
 ground.rotation.x = -Math.PI / 2;
 ground.position.set(3, 0, 0);
 ground.receiveShadow = true;
@@ -1473,16 +1463,21 @@ scene.add(bayLabelsGroup);
   });
 })();
 
-// ─── Procedural Plant Surroundings (GPU-instanced & batched, ~15 draw calls) ──
-const plantGroup = new THREE.Group();
-scene.add(plantGroup);
-const plantMaterials = { apronMat: null, windowMat: null, lampHeadMat: null, foliageMat: null };
+// ─── Clean Structural Steel Pillars & Autonomous EOT Overhead Cranes ────────
+const craneGroup = new THREE.Group();
+scene.add(craneGroup);
+const craneMaterials = { pillarMat: null, plinthMat: null, railMat: null, beaconMat: null };
+const cranes = [];
 
-(function buildPlantSurroundings() {
-  // Lightweight helper to merge non-indexed Box/Cylinder geometries per material
+(function buildPillarsAndCranes() {
+  const RAIL_TOP_Y = 9.55; // Clears tallest mapped bin stack (UV06H ≈ 8.40u)
+  const GIRDER_CY = 9.16;
+  const GIRDER_H = 0.62;
+
   function makeMerger() {
     const pos = [], norm = [];
-    const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1,1,1);
+    const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+    const _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
     return {
       add(geo, x, y, z, rx = 0, ry = 0, rz = 0) {
         const g = geo.index ? geo.toNonIndexed() : geo;
@@ -1494,7 +1489,7 @@ const plantMaterials = { apronMat: null, windowMat: null, lampHeadMat: null, fol
         if (g !== geo) g.dispose();
         geo.dispose();
       },
-      build(mat, cast = false, recv = true) {
+      buildGeo() {
         let total = 0; for (let i = 0; i < pos.length; i++) total += pos[i].length;
         const pArr = new Float32Array(total), nArr = new Float32Array(total);
         let off = 0;
@@ -1502,7 +1497,10 @@ const plantMaterials = { apronMat: null, windowMat: null, lampHeadMat: null, fol
         const out = new THREE.BufferGeometry();
         out.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
         out.setAttribute('normal', new THREE.BufferAttribute(nArr, 3));
-        const mesh = new THREE.Mesh(out, mat);
+        return out;
+      },
+      build(mat, cast = true, recv = true) {
+        const mesh = new THREE.Mesh(this.buildGeo(), mat);
         mesh.castShadow = cast; mesh.receiveShadow = recv;
         mesh.matrixAutoUpdate = false; mesh.updateMatrix();
         return mesh;
@@ -1510,277 +1508,281 @@ const plantMaterials = { apronMat: null, windowMat: null, lampHeadMat: null, fol
     };
   }
 
-  // Corrugated industrial steel cladding shader (zero textures)
-  function attachCorrugatedShader(mat, ribFreq = 2.8, ribStrength = 0.24) {
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.uShaderOn = envUniforms.uShaderOn;
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vPlantWPos;\nvarying vec3 vPlantWNorm;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-          vPlantWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-          vPlantWNorm = normalize(mat3(modelMatrix) * objectNormal);
-        `);
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>
-          uniform float uShaderOn;
-          varying vec3 vPlantWPos;
-          varying vec3 vPlantWNorm;
-          float plHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        `)
-        .replace('#include <color_fragment>', `#include <color_fragment>
-          if (uShaderOn > 0.5) {
-            float isRoof = step(0.65, abs(vPlantWNorm.y));
-            float coord = mix(mix(vPlantWPos.x, vPlantWPos.z, step(0.5, abs(vPlantWNorm.x))), vPlantWPos.z, isRoof);
-            float rib = sin(coord * ${ribFreq.toFixed(2)} * 6.28318);
-            float panelSeam = smoothstep(0.0, 0.04, abs(fract(coord * 0.25) - 0.5));
-            float grime = mix(0.66, 1.04, smoothstep(0.0, 3.6, vPlantWPos.y));
-            float grit = (plHash(floor(vPlantWPos.xz * 1.4)) - 0.5) * 0.04;
-            diffuseColor.rgb *= (1.0 + rib * ${ribStrength.toFixed(2)} * (1.0 - isRoof * 0.45)) * mix(0.84, 1.0, panelSeam) * grime + grit;
-          }
-        `)
-        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-          if (uShaderOn > 0.5) {
-            float coord = mix(vPlantWPos.x, vPlantWPos.z, step(0.5, abs(vPlantWNorm.x)));
-            float rib = sin(coord * ${ribFreq.toFixed(2)} * 6.28318) * 0.5 + 0.5;
-            roughnessFactor = clamp(0.46 + (1.0 - rib) * 0.28, 0.34, 0.86);
-          }
-        `);
-    };
-    mat.customProgramCacheKey = () => `pm-corrugated-${ribFreq}-${ribStrength}`;
-  }
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x3b4d63, roughness: 0.48, metalness: 0.68 });
+  const plinthMat = new THREE.MeshStandardMaterial({ color: 0x263244, roughness: 0.9, metalness: 0.06 });
+  const guardMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.44, metalness: 0.25 });
+  const girderMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.40, metalness: 0.36 });
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.26, metalness: 0.88 });
+  const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.46, metalness: 0.74 });
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.82 });
+  const cabGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.14, metalness: 0.2, transparent: true, opacity: 0.58 });
+  const beaconMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 1.5, roughness: 0.25, metalness: 0.1 });
 
-  // Weathered industrial concrete apron shader (expansion joints + tire wear + grain)
-  const apronMat = new THREE.MeshStandardMaterial({ color: 0x1a2434, roughness: 0.9, metalness: 0.05 });
-  apronMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uShaderOn = envUniforms.uShaderOn;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vApronPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvApronPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        uniform float uShaderOn;
-        varying vec3 vApronPos;
-        float apHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float apNoise(vec2 p){
-          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(apHash(i), apHash(i + vec2(1.0, 0.0)), f.x), mix(apHash(i + vec2(0.0, 1.0)), apHash(i + vec2(1.0, 1.0)), f.x), f.y);
-        }
-      `)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        if (uShaderOn > 0.5) {
-          vec2 p = vApronPos.xz;
-          float jointX = smoothstep(0.0, 0.045, abs(fract(p.x * 0.22) - 0.5));
-          float jointZ = smoothstep(0.0, 0.045, abs(fract(p.y * 0.22) - 0.5));
-          float joint = jointX * jointZ;
-          float wear = (apNoise(p * 0.14) - 0.5) * 0.18 + (apNoise(p * 0.65) - 0.5) * 0.07;
-          float speckle = (apHash(floor(p * 4.5)) - 0.5) * 0.05;
-          diffuseColor.rgb *= (0.94 + wear + speckle) * mix(0.72, 1.0, joint);
-        }
-      `)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        if (uShaderOn > 0.5) {
-          float apPatch = apNoise(vApronPos.xz * 0.25);
-          roughnessFactor = clamp(0.72 + apPatch * 0.22, 0.62, 0.96);
-        }
-      `);
+  craneMaterials.pillarMat = pillarMat;
+  craneMaterials.plinthMat = plinthMat;
+  craneMaterials.railMat = railMat;
+  craneMaterials.beaconMat = beaconMat;
+
+  // 1. Structural Steel H-Pillars with corbel brackets & concrete plinths (strictly clear of bins, roads & CF PP1/PP2)
+  const colSpecs = [];
+  // North continuous bay wall (Z = -15.3)
+  [-68.2, -57.0, -45.8, -34.6, -30.5, -26.2, -16.0, -5.8, 4.4, 14.6, 24.8, 35.0, 45.2, 54.6]
+    .forEach(x => colSpecs.push([x, -15.3, 0]));
+  // South FG bay edge (Z = 15.6 — skips roadways at -59.7, -49.5, -39.4)
+  [-68.2, -62.5, -56.6, -52.4, -46.6, -42.3, -36.5, -30.5]
+    .forEach(x => colSpecs.push([x, 15.6, 0]));
+  // South AB/BC edge (Z = 2.2 — clears BC maxZ 0.79 and CF minZ 3.76)
+  [-26.2, -16.0, -5.8, 4.4, 14.6, 24.8, 35.0, 45.2, 54.6]
+    .forEach(x => colSpecs.push([x, 2.2, 0]));
+  // West FG end framing columns & East AB end column (rotated 90° so flanges align)
+  [-8.5, -1.5, 5.5, 11.2].forEach(z => colSpecs.push([-68.2, z, Math.PI / 2]));
+  colSpecs.push([54.6, -6.5, Math.PI / 2]);
+
+  // Shared H-beam pillar prototype geometry (web + 2 flanges + baseplate + cap + girder corbel)
+  const hGeoM = makeMerger();
+  hGeoM.add(new THREE.BoxGeometry(0.14, 8.65, 0.44), 0, 4.74, 0);    // Web
+  hGeoM.add(new THREE.BoxGeometry(0.46, 8.65, 0.08), 0, 4.74, -0.22); // Flange 1
+  hGeoM.add(new THREE.BoxGeometry(0.46, 8.65, 0.08), 0, 4.74, 0.22);  // Flange 2
+  hGeoM.add(new THREE.BoxGeometry(0.62, 0.08, 0.62), 0, 0.46, 0);     // Base anchor plate
+  hGeoM.add(new THREE.BoxGeometry(0.58, 0.26, 0.66), 0, 8.76, 0);     // Corbel seat under runway girder
+  hGeoM.add(new THREE.BoxGeometry(0.50, 0.14, 0.56), 0, 8.54, 0);     // Lower corbel haunch
+  const hColGeo = hGeoM.buildGeo();
+
+  const plinthGeoM = makeMerger();
+  plinthGeoM.add(new THREE.BoxGeometry(0.84, 0.34, 0.84), 0, 0.17, 0);
+  plinthGeoM.add(new THREE.BoxGeometry(0.68, 0.10, 0.68), 0, 0.39, 0);
+  const plinthGeo = plinthGeoM.buildGeo();
+
+  const colMesh = new THREE.InstancedMesh(hColGeo, pillarMat, colSpecs.length);
+  const plinthMesh = new THREE.InstancedMesh(plinthGeo, plinthMat, colSpecs.length);
+  const guardMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.60, 0.62, 0.60), guardMat, colSpecs.length);
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _yAxis = new THREE.Vector3(0, 1, 0);
+  colSpecs.forEach(([x, z, ry], i) => {
+    _q.setFromAxisAngle(_yAxis, ry);
+    _m.compose(_p.set(x, 0, z), _q, _s);
+    colMesh.setMatrixAt(i, _m);
+    plinthMesh.setMatrixAt(i, _m);
+    _m.compose(_p.set(x, 0.77, z), _q, _s);
+    guardMesh.setMatrixAt(i, _m);
+  });
+  [colMesh, plinthMesh, guardMesh].forEach(im => {
+    im.castShadow = true; im.receiveShadow = true;
+    im.instanceMatrix.needsUpdate = true; im.frustumCulled = false;
+    craneGroup.add(im);
+  });
+
+  // 2. Crane Runway Girders, Top Steel Running Rails & End-Stop Bumpers
+  const gM = makeMerger(), rM = makeMerger(), sM = makeMerger();
+  const addRunwayX = (x0, x1, z) => {
+    const len = x1 - x0, cx = (x0 + x1) * 0.5;
+    gM.add(new THREE.BoxGeometry(len, GIRDER_H, 0.42), cx, GIRDER_CY, z);
+    gM.add(new THREE.BoxGeometry(len, 0.08, 0.56), cx, GIRDER_CY + GIRDER_H * 0.5 - 0.04, z); // Top flange
+    gM.add(new THREE.BoxGeometry(len, 0.08, 0.52), cx, GIRDER_CY - GIRDER_H * 0.5 + 0.04, z); // Bottom flange
+    rM.add(new THREE.BoxGeometry(len, 0.10, 0.16), cx, RAIL_TOP_Y - 0.05, z);                 // Running rail
+    // End bumper stops
+    sM.add(new THREE.BoxGeometry(0.28, 0.48, 0.42), x0 + 0.24, RAIL_TOP_Y + 0.20, z);
+    sM.add(new THREE.BoxGeometry(0.28, 0.48, 0.42), x1 - 0.24, RAIL_TOP_Y + 0.20, z);
   };
-  apronMat.customProgramCacheKey = () => 'pm-apron-v1';
-  plantMaterials.apronMat = apronMat;
+  addRunwayX(-68.45, 54.85, -15.3); // North full-length runway
+  addRunwayX(-68.45, -30.25, 15.6); // South FG runway
+  addRunwayX(-26.45, 54.85, 2.2);   // South AB/BC runway
 
-  // 1. Concrete Yard Apron (L-shape + VB buffer apron + plant campus pad)
-  const apronM = makeMerger();
-  apronM.add(new THREE.BoxGeometry(44, 0.02, 34.5), -50.5, 0.004, 0.0); // vertical arm
-  apronM.add(new THREE.BoxGeometry(108, 0.02, 22.8), 25.0, 0.004, -6.2); // horizontal arm + VB bays
-  plantGroup.add(apronM.build(apronMat, false, true));
+  // End framing tie-beams along west/east ends
+  sM.add(new THREE.BoxGeometry(0.32, 0.36, 31.1), -68.2, GIRDER_CY - 0.10, 0.15);
+  sM.add(new THREE.BoxGeometry(0.32, 0.36, 17.7), 54.6, GIRDER_CY - 0.10, -6.55);
 
-  // 2. Perimeter Asphalt Campus Loop Road (outside bin footprints)
-  const loopRoadMat = new THREE.MeshStandardMaterial({ color: 0x0e131b, roughness: 0.94, metalness: 0.03 });
-  plantMaterials.loopRoadMat = loopRoadMat;
-  const loopM = makeMerger();
-  loopM.add(new THREE.BoxGeometry(142, 0.02, 4.6), -6.5, 0.008, 19.6);   // South main haul road
-  loopM.add(new THREE.BoxGeometry(4.4, 0.02, 41.0), -75.0, 0.008, 1.0);  // West loop road
-  loopM.add(new THREE.BoxGeometry(4.4, 0.02, 17.5), 59.0, 0.008, 13.0);  // East spur road
-  loopM.add(new THREE.BoxGeometry(156, 0.02, 3.8), -1.0, 0.008, -19.6);  // North rail service road (clear of apron)
-  plantGroup.add(loopM.build(loopRoadMat, false, true));
+  craneGroup.add(gM.build(girderMat, true, true));
+  craneGroup.add(rM.build(railMat, false, true));
+  craneGroup.add(sM.build(darkSteelMat, true, true));
 
-  // Yellow safety perimeter striping + haul-road center dashes (1 LineSegments draw call)
-  const stripePts = [];
-  const pushSeg = (x1, z1, x2, z2) => stripePts.push(new THREE.Vector3(x1, 0.032, z1), new THREE.Vector3(x2, 0.032, z2));
-  pushSeg(-68.6, -15.6, -68.6, 16.0);
-  pushSeg(-68.6, 16.0, -28.4, 16.0);
-  pushSeg(-28.4, 16.0, -28.4, 3.4);
-  pushSeg(-28.4, 3.4, 54.0, 3.4);
-  pushSeg(54.0, 3.4, 54.0, -15.6);
-  pushSeg(-68.6, -15.6, 54.0, -15.6);
-  for (let x = -72; x <= 60; x += 4.5) pushSeg(x, 19.6, x + 2.2, 19.6);
-  for (let z = -16; z <= 18; z += 4.5) pushSeg(-75.0, z, -75.0, z + 2.2);
-  plantGroup.add(new THREE.LineSegments(
-    new THREE.BufferGeometry().setFromPoints(stripePts),
-    new THREE.LineBasicMaterial({ color: 0xeab308, transparent: true, opacity: 0.58 })
-  ));
+  // 3. Autonomous Double-Girder EOT Overhead Cranes with Hoist Trolleys & Magnet Spreaders
+  function buildMovingCrane(opts) {
+    const { zMin, zMax, xStart, xMin, xMax, tStart, sepGroup, minSep } = opts;
+    const zCenter = (zMin + zMax) * 0.5;
+    const span = zMax - zMin;
+    const root = new THREE.Group();
+    root.position.set(xStart, 0, zCenter);
 
-  // 3. Industrial Mill Halls, Dispatch Sheds, Quality Lab & Utility Structures
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.62, metalness: 0.42 });
-  attachCorrugatedShader(wallMat, 2.2, 0.22);
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.56, metalness: 0.52 });
-  attachCorrugatedShader(roofMat, 3.0, 0.16);
-  plantMaterials.wallMat = wallMat;
-  plantMaterials.roofMat = roofMat;
-  const winMat = new THREE.MeshStandardMaterial({
-    color: 0x38bdf8, emissive: 0xfde68a, emissiveIntensity: 0.9, roughness: 0.2, metalness: 0.6
-  });
-  plantMaterials.windowMat = winMat;
+    const byM = makeMerger(), bdM = makeMerger(), glM = makeMerger();
+    const gOff = 0.88;
+    const gY = RAIL_TOP_Y + 0.62;
+    const gH = 0.72;
 
-  const wallM = makeMerger(), roofM = makeMerger(), winM = makeMerger();
-  function addHall(cx, cz, w, h, d, hasMonitor = true, winSide = 'both') {
-    wallM.add(new THREE.BoxGeometry(w, h, d), cx, h * 0.5, cz);
-    roofM.add(new THREE.BoxGeometry(w + 0.6, 0.42, d + 0.6), cx, h + 0.21, cz);
-    if (hasMonitor) {
-      wallM.add(new THREE.BoxGeometry(w * 0.88, 1.05, d * 0.3), cx, h + 0.94, cz);
-      roofM.add(new THREE.BoxGeometry(w * 0.9, 0.25, d * 0.36), cx, h + 1.56, cz);
-      winM.add(new THREE.BoxGeometry(w * 0.84, 0.42, d * 0.32), cx, h + 0.95, cz);
+    // Double box girders spanning N–S between rails
+    byM.add(new THREE.BoxGeometry(0.46, gH, span + 0.4), -gOff, gY, 0);
+    byM.add(new THREE.BoxGeometry(0.46, gH, span + 0.4), gOff, gY, 0);
+    // Vertical web stiffener ribs along both girders
+    const ribStep = Math.max(3.2, span / 8);
+    for (let z = -span * 0.42; z <= span * 0.42 + 0.01; z += ribStep) {
+      byM.add(new THREE.BoxGeometry(0.56, gH * 0.94, 0.09), -gOff, gY, z);
+      byM.add(new THREE.BoxGeometry(0.56, gH * 0.94, 0.09), gOff, gY, z);
     }
-    const wy = h * 0.72;
-    if (winSide === 'both' || winSide === 'z') {
-      winM.add(new THREE.BoxGeometry(w * 0.86, 0.55, 0.18), cx, wy, cz + d * 0.5 + 0.04);
-      winM.add(new THREE.BoxGeometry(w * 0.86, 0.55, 0.18), cx, wy, cz - d * 0.5 - 0.04);
+    // End tie plates, side maintenance walkway & handrail
+    bdM.add(new THREE.BoxGeometry(gOff * 2 + 0.5, 0.08, 0.44), 0, gY - 0.1, -span * 0.44);
+    bdM.add(new THREE.BoxGeometry(gOff * 2 + 0.5, 0.08, 0.44), 0, gY - 0.1, span * 0.44);
+    bdM.add(new THREE.BoxGeometry(0.48, 0.05, span * 0.96), gOff + 0.46, gY + gH * 0.25, 0);
+    byM.add(new THREE.BoxGeometry(0.05, 0.05, span * 0.96), gOff + 0.68, gY + gH * 0.25 + 0.68, 0);
+    byM.add(new THREE.BoxGeometry(0.05, 0.05, span * 0.96), gOff + 0.68, gY + gH * 0.25 + 0.34, 0);
+    for (let z = -span * 0.45; z <= span * 0.45 + 0.01; z += 4.2) {
+      byM.add(new THREE.BoxGeometry(0.05, 0.70, 0.05), gOff + 0.68, gY + gH * 0.25 + 0.35, z);
     }
-    if (winSide === 'both' || winSide === 'x') {
-      winM.add(new THREE.BoxGeometry(0.18, 0.55, d * 0.82), cx + w * 0.5 + 0.04, wy, cz);
-      winM.add(new THREE.BoxGeometry(0.18, 0.55, d * 0.82), cx - w * 0.5 - 0.04, wy, cz);
-    }
+
+    // End trucks riding atop runway rails with flanged steel wheels & bumpers
+    [-span * 0.5, span * 0.5].forEach(ez => {
+      bdM.add(new THREE.BoxGeometry(3.15, 0.48, 0.74), 0, RAIL_TOP_Y + 0.36, ez);
+      [-1.08, 1.08].forEach(wx => {
+        bdM.add(new THREE.CylinderGeometry(0.18, 0.18, 0.30, 10), wx, RAIL_TOP_Y + 0.18, ez, Math.PI / 2, 0, 0);
+      });
+      // Buffers
+      [-1.66, 1.66].forEach(bx => {
+        byM.add(new THREE.BoxGeometry(0.20, 0.20, 0.30), bx, RAIL_TOP_Y + 0.34, ez);
+      });
+    });
+
+    // Trolley rails atop the bridge girders
+    const trRailY = gY + gH * 0.5 + 0.05;
+    bdM.add(new THREE.BoxGeometry(0.10, 0.10, span - 0.6), -gOff, trRailY, 0);
+    bdM.add(new THREE.BoxGeometry(0.10, 0.10, span - 0.6), gOff, trRailY, 0);
+
+    // Underslung operator cabin near south end of bridge
+    const cabZ = span * 0.34;
+    byM.add(new THREE.BoxGeometry(1.15, 1.25, 1.35), gOff + 0.58, RAIL_TOP_Y - 0.52, cabZ);
+    bdM.add(new THREE.BoxGeometry(1.22, 0.14, 1.42), gOff + 0.58, RAIL_TOP_Y + 0.14, cabZ);
+    bdM.add(new THREE.BoxGeometry(0.12, 0.68, 0.12), gOff + 0.42, RAIL_TOP_Y + 0.48, cabZ);
+    glM.add(new THREE.BoxGeometry(1.18, 0.54, 0.08), gOff + 0.58, RAIL_TOP_Y - 0.40, cabZ - 0.66);
+    glM.add(new THREE.BoxGeometry(0.08, 0.54, 0.96), gOff + 1.15, RAIL_TOP_Y - 0.40, cabZ);
+    glM.add(new THREE.BoxGeometry(0.08, 0.54, 0.96), gOff + 0.01, RAIL_TOP_Y - 0.40, cabZ);
+
+    root.add(byM.build(girderMat, true, true));
+    root.add(bdM.build(darkSteelMat, true, true));
+    const glassMesh = glM.build(cabGlassMat, false, false);
+    root.add(glassMesh);
+
+    // Independent moving Hoist Trolley + Wire Ropes + Electromagnetic Plate Spreader Beam
+    const trolleyGroup = new THREE.Group();
+    const maxT = Math.max(2.0, span * 0.5 - 2.3);
+    trolleyGroup.position.set(0, 0, Math.max(-maxT, Math.min(maxT, tStart)));
+
+    const tyM = makeMerger(), tdM = makeMerger(), tcM = makeMerger();
+    const tBaseY = trRailY + 0.18;
+    tdM.add(new THREE.BoxGeometry(2.26, 0.24, 1.85), 0, tBaseY, 0);               // Chassis frame
+    tdM.add(new THREE.CylinderGeometry(0.32, 0.32, 1.15, 12), 0, tBaseY + 0.40, 0, 0, 0, Math.PI / 2); // Hoist drum
+    tyM.add(new THREE.BoxGeometry(1.38, 0.48, 0.92), -0.08, tBaseY + 0.46, 0);      // Drum shroud
+    tdM.add(new THREE.CylinderGeometry(0.20, 0.20, 0.55, 10), 0.72, tBaseY + 0.36, 0.46, Math.PI / 2, 0, 0); // Drive motor
+    tdM.add(new THREE.BoxGeometry(0.42, 0.36, 0.52), -0.68, tBaseY + 0.30, -0.42);  // Electrical control box
+    // Trolley wheels
+    [[-gOff, -0.62], [-gOff, 0.62], [gOff, -0.62], [gOff, 0.62]].forEach(([wx, wz]) => {
+      tdM.add(new THREE.CylinderGeometry(0.14, 0.14, 0.18, 10), wx, trRailY + 0.12, wz, 0, 0, Math.PI / 2);
+    });
+
+    // Wire ropes descending cleanly to elevated magnetic spreader beam (bottom y ≈ 8.92 > max stack 8.40u)
+    const beamY = 9.02;
+    const ropeTop = tBaseY - 0.05;
+    const ropeLen = ropeTop - (beamY + 0.18);
+    const ropeMid = (ropeTop + beamY + 0.18) * 0.5;
+    [[-0.36, -0.34], [0.36, -0.34], [-0.36, 0.34], [0.36, 0.34]].forEach(([rx, rz]) => {
+      tcM.add(new THREE.CylinderGeometry(0.025, 0.025, ropeLen, 5), rx, ropeMid, rz);
+    });
+    tyM.add(new THREE.BoxGeometry(0.95, 0.22, 0.85), 0, beamY + 0.18, 0);          // Sheave block
+    tyM.add(new THREE.BoxGeometry(0.30, 0.18, 2.80), 0, beamY, 0);                  // Plate spreader beam
+    [-1.05, -0.35, 0.35, 1.05].forEach(mz => {
+      tdM.add(new THREE.BoxGeometry(0.46, 0.12, 0.36), 0, beamY - 0.12, mz);        // Lifting magnet pods
+    });
+
+    trolleyGroup.add(tyM.build(girderMat, true, false));
+    trolleyGroup.add(tdM.build(darkSteelMat, true, false));
+    trolleyGroup.add(tcM.build(cableMat, false, false));
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.18, 8), beaconMat);
+    beacon.position.set(0.82, tBaseY + 0.64, 0.72);
+    trolleyGroup.add(beacon);
+    // Cab roof beacon
+    const cabBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.16, 8), beaconMat);
+    cabBeacon.position.set(gOff + 0.96, RAIL_TOP_Y + 0.28, cabZ + 0.50);
+    root.add(cabBeacon);
+
+    root.add(trolleyGroup);
+    craneGroup.add(root);
+
+    cranes.push({
+      root, trolleyGroup, sepGroup, minSep,
+      xMin, xMax, zMin: -maxT, zMax: maxT,
+      x: xStart, z: trolleyGroup.position.z,
+      targetX: xStart, targetZ: trolleyGroup.position.z,
+      speed: 1.9 + Math.random() * 1.1,
+      tSpeed: 1.4 + Math.random() * 0.9,
+      dwell: 0.4 + Math.random() * 1.2,
+      tDwell: 0.3 + Math.random() * 1.0
+    });
   }
-  // East Main Plate Mill Hall / Shearline (safely behind ONLINE-VB / OFFLINE-VB at X≈70.4)
-  addHall(91.5, -5.0, 17.5, 9.2, 23.0, true, 'x');
-  // North Dispatch Warehouses (north of rail corridor Z=-18.2)
-  addHall(-43.0, -26.5, 44.0, 7.0, 10.5, true, 'z');
-  addHall(28.5, -26.5, 48.0, 7.2, 10.5, true, 'z');
-  // South-East L-corner pocket: Quality Control Lab + Electrical Substation + Utility Annex
-  addHall(-9.5, 11.2, 18.0, 4.4, 7.2, false, 'both');
-  addHall(9.0, 11.6, 12.0, 3.8, 6.4, false, 'z');
-  addHall(24.5, 11.2, 10.0, 5.2, 6.8, true, 'z');
-  // West Weighbridge / Security Gatehouse
-  addHall(-82.5, -2.0, 5.8, 3.8, 16.0, false, 'x');
-  // Twin Cooling Towers / Silo Stacks tucked next to the utility annex
-  [-1.0, 1.5].forEach(ox => {
-    wallM.add(new THREE.CylinderGeometry(1.05, 1.35, 6.4, 14), 34.0 + ox * 2.4, 3.2, 11.5);
-    roofM.add(new THREE.CylinderGeometry(1.12, 1.12, 0.25, 14), 34.0 + ox * 2.4, 6.45, 11.5);
-  });
-  plantGroup.add(wallM.build(wallMat, true, true));
-  plantGroup.add(roofM.build(roofMat, true, true));
-  plantGroup.add(winM.build(winMat, false, false));
 
-  // 4. Perimeter Structural Steel H-Columns + Safety Yellow Bollards (Instanced)
-  const colPositions = [];
-  for (let x = -68; x <= 53; x += 12) colPositions.push([x, -15.5]);        // North wall
-  [-68, -63.8, -54.6, -44.4, -34.2, -29.0].forEach(x => colPositions.push([x, 15.8])); // South FG edge (clear of roadways!)
-  for (let x = -22; x <= 53; x += 12.5) colPositions.push([x, 3.3]);        // South AB/BC edge
-  [-9, -3, 3, 9].forEach(z => colPositions.push([-68.4, z]));               // West FG outer wall
-
-  const colMat = new THREE.MeshStandardMaterial({ color: 0x3b4f6b, roughness: 0.48, metalness: 0.65 });
-  const colMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 7.6, 0.42), colMat, colPositions.length);
-  const bollardMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.25 });
-  const bollardMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.9, 0.62), bollardMat, colPositions.length);
-  const _cm = new THREE.Matrix4();
-  colPositions.forEach(([x, z], i) => {
-    _cm.makeTranslation(x, 3.8, z); colMesh.setMatrixAt(i, _cm);
-    _cm.makeTranslation(x, 0.45, z); bollardMesh.setMatrixAt(i, _cm);
-  });
-  colMesh.instanceMatrix.needsUpdate = true; colMesh.frustumCulled = false;
-  bollardMesh.instanceMatrix.needsUpdate = true; bollardMesh.frustumCulled = false;
-  plantGroup.add(colMesh, bollardMesh);
-
-  // 5. Crane Runway Girders & 3 Iconic Yellow EOT Gantry Cranes (merged, parked cleanly at edges!)
-  const craneYellowMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.42, metalness: 0.35 });
-  attachCorrugatedShader(craneYellowMat, 1.4, 0.12);
-  const craneDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.72 });
-  const cyM = makeMerger(), cdM = makeMerger();
-
-  // Outer crane runway girders along bay perimeters (sitting at y=7.6 atop columns)
-  cyM.add(new THREE.BoxGeometry(122.0, 0.48, 0.36), -7.5, 7.6, -15.5);
-  cyM.add(new THREE.BoxGeometry(82.5, 0.48, 0.36), 12.8, 7.6, 3.3);
-  cyM.add(new THREE.BoxGeometry(0.36, 0.48, 31.6), -68.4, 7.6, 0.15);
-  cyM.add(new THREE.BoxGeometry(0.36, 0.48, 12.8), -29.0, 7.6, 9.5);
-
-  function addEOTCrane(cx, cz, spanLen, axisX) {
-    // Double box girder bridge spanning north-south (axisX=false) or east-west (axisX=true)
-    const g1 = axisX ? new THREE.BoxGeometry(spanLen, 0.72, 0.52) : new THREE.BoxGeometry(0.52, 0.72, spanLen);
-    const g2 = g1.clone();
-    if (axisX) {
-      cyM.add(g1, cx, 8.2, cz - 0.85);
-      cyM.add(g2, cx, 8.2, cz + 0.85);
-      cdM.add(new THREE.BoxGeometry(1.1, 0.55, 2.35), cx - spanLen * 0.49, 8.1, cz);
-      cdM.add(new THREE.BoxGeometry(1.1, 0.55, 2.35), cx + spanLen * 0.49, 8.1, cz);
-      cdM.add(new THREE.BoxGeometry(1.9, 0.65, 2.1), cx + spanLen * 0.18, 8.55, cz);
-    } else {
-      cyM.add(g1, cx - 0.85, 8.2, cz);
-      cyM.add(g2, cx + 0.85, 8.2, cz);
-      cdM.add(new THREE.BoxGeometry(2.35, 0.55, 1.1), cx, 8.1, cz - spanLen * 0.49);
-      cdM.add(new THREE.BoxGeometry(2.35, 0.55, 1.1), cx, 8.1, cz + spanLen * 0.49);
-      cdM.add(new THREE.BoxGeometry(2.1, 0.65, 1.9), cx, 8.55, cz - spanLen * 0.12);
-    }
-  }
-  addEOTCrane(-48.7, 14.5, 39.4, true);  // FG bay crane parked near south entrance
-  addEOTCrane(49.5, -6.1, 18.8, false);  // AB/BC east end crane
-  addEOTCrane(-13.5, -6.1, 18.8, false); // AB/BC west process crane
-  plantGroup.add(cyM.build(craneYellowMat, true, true));
-  plantGroup.add(cdM.build(craneDarkMat, true, true));
-
-  // 6. High-Mast Perimeter Floodlight Poles + Glowing LED Luminaires (2 InstancedMeshes)
-  // Clear of apron overlap in north/east corners
-  const mastCoords = [
-    [-71.5, 22.4], [-50, 22.4], [-25, 22.4], [0, 22.4], [25, 22.4], [52, 22.4],
-    [-71.5, -21.8], [-22, -21.8], [4, -21.8], [54, -21.8],
-    [-77.8, 2.0], [62.2, 8.0], [78.5, -16.5], [78.5, 5.5]
-  ];
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45, metalness: 0.72 });
-  const poleMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.24, 11.2, 6), poleMat, mastCoords.length);
-  const lampHeadMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc, emissive: 0xfff3c4, emissiveIntensity: 2.2, roughness: 0.2, metalness: 0.1
-  });
-  plantMaterials.lampHeadMat = lampHeadMat;
-  const lampMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.15, 0.26, 0.65), lampHeadMat, mastCoords.length);
-  mastCoords.forEach(([x, z], i) => {
-    _cm.makeTranslation(x, 5.6, z); poleMesh.setMatrixAt(i, _cm);
-    _cm.makeTranslation(x, 11.3, z); lampMesh.setMatrixAt(i, _cm);
-  });
-  poleMesh.instanceMatrix.needsUpdate = true; poleMesh.frustumCulled = false;
-  lampMesh.instanceMatrix.needsUpdate = true; lampMesh.frustumCulled = false;
-  plantGroup.add(poleMesh, lampMesh);
-
-  // 7. Outer Campus Greenbelt Trees (2 InstancedMeshes — natural scale & warmth)
-  const treeCoords = [];
-  for (let x = -78; x <= 62; x += 8.5) treeCoords.push([x + ((Math.sin(x * 1.7) * 1.4)), 25.8 + (Math.cos(x * 2.3) * 1.3)]);
-  for (let z = -14; z <= 22; z += 9.0) treeCoords.push([-87.5 + Math.sin(z) * 1.5, z]);
-  for (let x = -66; x <= 56; x += 14.0) treeCoords.push([x, -34.5 + Math.cos(x) * 0.9]);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b3621, roughness: 0.95, metalness: 0.0 });
-  const foliageMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.0 });
-  plantMaterials.foliageMat = foliageMat;
-  const trunkMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.25, 2.3, 6), trunkMat, treeCoords.length);
-  const crownGeo = new THREE.IcosahedronGeometry(1.55, 1);
-  const cp = crownGeo.attributes.position;
-  for (let i = 0; i < cp.count; i++) {
-    const vx = cp.getX(i), vy = cp.getY(i), vz = cp.getZ(i);
-    const n = 0.88 + 0.24 * Math.abs(Math.sin(vx * 2.1 + vy * 1.7 + vz * 2.3));
-    cp.setXYZ(i, vx * n * 1.12, vy * (vy > 0 ? 0.92 : 0.72) * n, vz * n * 1.12);
-  }
-  crownGeo.computeVertexNormals();
-  const crownMesh = new THREE.InstancedMesh(crownGeo, foliageMat, treeCoords.length);
-  const _tc = new THREE.Color(), _tp = new THREE.Vector3(), _ts = new THREE.Vector3(), _tq = new THREE.Quaternion();
-  const greens = [0x15803d, 0x166534, 0x1f7a3f, 0x2f855a, 0x14532d];
-  treeCoords.forEach(([x, z], i) => {
-    const sc = 0.82 + hashStr(`t_${i}`) * 0.58;
-    _cm.compose(_tp.set(x, 1.15 * sc, z), _tq, _ts.set(sc, sc, sc)); trunkMesh.setMatrixAt(i, _cm);
-    _cm.compose(_tp.set(x, 3.05 * sc, z), _tq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), hashStr(`tr_${i}`) * Math.PI * 2), _ts.set(sc, sc, sc));
-    crownMesh.setMatrixAt(i, _cm);
-    _tc.setHex(greens[i % greens.length]); crownMesh.setColorAt(i, _tc);
-  });
-  _tq.identity();
-  trunkMesh.instanceMatrix.needsUpdate = true; trunkMesh.frustumCulled = false;
-  crownMesh.instanceMatrix.needsUpdate = true; if (crownMesh.instanceColor) crownMesh.instanceColor.needsUpdate = true;
-  crownMesh.frustumCulled = false;
-  plantGroup.add(trunkMesh, crownMesh);
+  // 2 cranes on FG Bays (UV/VW/WX/XY), 2 cranes on Horizontal Bays (AA'/AB/BC)
+  buildMovingCrane({ zMin: -15.3, zMax: 15.6, xStart: -60.5, xMin: -65.5, xMax: -33.2, tStart: -4.5, sepGroup: 'fg', minSep: 7.0 });
+  buildMovingCrane({ zMin: -15.3, zMax: 15.6, xStart: -42.0, xMin: -65.5, xMax: -33.2, tStart: 5.5,  sepGroup: 'fg', minSep: 7.0 });
+  buildMovingCrane({ zMin: -15.3, zMax: 2.2,  xStart: -11.5, xMin: -23.8, xMax: 52.0,  tStart: -2.0, sepGroup: 'hb', minSep: 7.2 });
+  buildMovingCrane({ zMin: -15.3, zMax: 2.2,  xStart: 31.0,  xMin: -23.8, xMax: 52.0,  tStart: 2.5,  sepGroup: 'hb', minSep: 7.2 });
 })();
+
+function pickCraneTargetX(c) {
+  const siblings = cranes.filter(o => o !== c && o.sepGroup === c.sepGroup);
+  for (let tries = 0; tries < 16; tries++) {
+    const cand = c.xMin + Math.random() * (c.xMax - c.xMin);
+    if (siblings.every(o => Math.abs(cand - o.x) >= c.minSep && Math.abs(cand - o.targetX) >= c.minSep)) return cand;
+  }
+  return c.x;
+}
+
+function updateCranes(dt) {
+  for (let i = 0; i < cranes.length; i++) {
+    const c = cranes[i];
+    // Bridge traverse with smooth ease-out approach & random dwell
+    if (c.dwell > 0) {
+      c.dwell -= dt;
+      if (c.dwell <= 0) {
+        c.targetX = pickCraneTargetX(c);
+        c.speed = 1.65 + Math.random() * 1.15;
+      }
+    } else {
+      const dx = c.targetX - c.x;
+      const dist = Math.abs(dx);
+      if (dist < 0.08) {
+        c.x = c.targetX;
+        c.dwell = 1.4 + Math.random() * 3.4;
+      } else {
+        const step = Math.min(dist, Math.max(0.45, Math.min(c.speed, dist * 0.95)) * dt);
+        const nx = c.x + Math.sign(dx) * step;
+        // Runtime safety separation guard against sibling cranes on the same rail
+        const blocked = cranes.some(o => o !== c && o.sepGroup === c.sepGroup && Math.abs(nx - o.x) < c.minSep - 0.1);
+        if (blocked) {
+          c.dwell = 0.8 + Math.random() * 1.4;
+          c.targetX = c.x;
+        } else {
+          c.x = nx;
+        }
+      }
+      c.root.position.x = c.x;
+    }
+
+    // Hoist trolley traverse along the bridge
+    if (c.tDwell > 0) {
+      c.tDwell -= dt;
+      if (c.tDwell <= 0) {
+        c.targetZ = c.zMin + Math.random() * (c.zMax - c.zMin);
+        c.tSpeed = 1.3 + Math.random() * 1.0;
+      }
+    } else {
+      const dz = c.targetZ - c.z;
+      const distZ = Math.abs(dz);
+      if (distZ < 0.06) {
+        c.z = c.targetZ;
+        c.tDwell = 1.1 + Math.random() * 2.8;
+      } else {
+        const stepZ = Math.min(distZ, Math.max(0.35, Math.min(c.tSpeed, distZ * 1.05)) * dt);
+        c.z += Math.sign(dz) * stepZ;
+      }
+      c.trolleyGroup.position.z = c.z;
+    }
+  }
+}
 
 // Build Bin records & Single InstancedMesh for ALL base pads
 function makeFloorLabel(text, bay) {
@@ -1946,16 +1948,16 @@ function createBayLabels(textColor = '#f8fafc', subTextColor = '#94a3b8') {
     const spr = makeBayLabel(`[ BAY ${bay} ]`, `${isFG ? 'FG BAY' : 'WIP BAY'} · ${bounds.count} BINS`, textColor, subTextColor);
     const cx = (bounds.minX + bounds.maxX) * 0.5;
     if (verticalBays.has(bay)) {
-      spr.position.set(cx, 8.9, bounds.minZ - 3.6);
+      spr.position.set(cx, 11.4, bounds.minZ - 3.6);
     } else if (bay === "AA'") {
       spr.scale.set(12.5, 1.95, 1);
-      spr.position.set(cx, 8.6, bounds.minZ - 3.0);
+      spr.position.set(cx, 11.4, bounds.minZ - 3.0);
     } else if (bay === 'AB') {
       spr.scale.set(12.5, 1.95, 1);
-      spr.position.set(cx + 18, 9.0, (bounds.minZ + bounds.maxZ) * 0.5);
+      spr.position.set(cx + 18, 11.6, (bounds.minZ + bounds.maxZ) * 0.5);
     } else if (bay === 'BC') {
       spr.scale.set(12.5, 1.95, 1);
-      spr.position.set(cx - 10, 8.6, bounds.maxZ + 3.0);
+      spr.position.set(cx - 10, 11.4, bounds.maxZ + 3.0);
     } else {
       spr.scale.set(11, 1.7, 1);
       spr.position.set(cx, 5.5, (bounds.minZ + bounds.maxZ) * 0.5);
@@ -1965,7 +1967,7 @@ function createBayLabels(textColor = '#f8fafc', subTextColor = '#94a3b8') {
 }
 createBayLabels();
 
-// Static process equipment — merged per material (cuts ~220 draw calls down to ~13!)
+// Static process equipment — detailed realistic industrial models, merged per material (~22 draw calls)
 (function buildEquipmentModels() {
   const matBuckets = new Map();
   function pushGeo(mat, geo, mat4) {
@@ -1986,108 +1988,314 @@ createBayLabels();
     _m.compose(_p.set(ox + (x||0), (y||0) + h/2, oz + (z||0)), _q.identity(), _s);
     pushGeo(mat, new THREE.BoxGeometry(w, h, d), _m);
   }
-  function addCY(ox, oz, mat, r, h, x, y, z, sg) {
+  function addCY(ox, oz, mat, rTop, rBot, h, x, y, z, sg) {
     _m.compose(_p.set(ox + (x||0), (y||0) + h/2, oz + (z||0)), _q.identity(), _s);
-    pushGeo(mat, new THREE.CylinderGeometry(r, r * 1.08, h, sg || 8), _m);
+    pushGeo(mat, new THREE.CylinderGeometry(rTop, rBot, h, sg || 10), _m);
   }
   function addRZ(ox, oz, mat, r, len, x, y, z, sg) {
     _q.setFromEuler(_e.set(Math.PI/2, 0, 0));
     _m.compose(_p.set(ox + (x||0), (y||0) + r, oz + (z||0)), _q, _s);
-    pushGeo(mat, new THREE.CylinderGeometry(r, r, len, sg || 6), _m);
+    pushGeo(mat, new THREE.CylinderGeometry(r, r, len, sg || 8), _m);
   }
   function addRX(ox, oz, mat, r, len, x, y, z, sg) {
     _q.setFromEuler(_e.set(0, 0, Math.PI/2));
     _m.compose(_p.set(ox + (x||0), (y||0) + r, oz + (z||0)), _q, _s);
-    pushGeo(mat, new THREE.CylinderGeometry(r, r, len, sg || 6), _m);
+    pushGeo(mat, new THREE.CylinderGeometry(r, r, len, sg || 8), _m);
   }
   const mk = (col, ro, me, em, ei) => {
-    const mat = new THREE.MeshStandardMaterial({ color: col, roughness: ro ?? 0.7, metalness: me ?? 0.3 });
+    const mat = new THREE.MeshStandardMaterial({ color: col, roughness: ro ?? 0.65, metalness: me ?? 0.35 });
     if (em) { mat.emissive.setHex(em); mat.emissiveIntensity = ei || 0; }
     return mat;
   };
   const MS = {
-    sbmBody: mk(0x2d3340, 0.58, 0.65), sbmTurb: mk(0x7c8490, 0.28, 0.92), sbmDark: mk(0x111520, 0.9, 0.2),
-    afShell: mk(0x7c2d12, 0.85, 0.1), afRefr: mk(0xb45309, 0.95, 0.0), afStack: mk(0x4b5563, 0.5, 0.6), afGlow: mk(0x000000, 0.8, 0.0, 0xff4400, 0.85),
-    tfShell: mk(0x252216, 0.85, 0.1), tfRefr: mk(0x7c5a1a, 0.95, 0.0), tfStack: mk(0x505560, 0.5, 0.6),
-    qFrame: mk(0x1a3050, 0.7, 0.45), qManif: mk(0x0c8cc4, 0.38, 0.62, 0x0077aa, 0.12), qPipe: mk(0x111e2e, 0.5, 0.75),
-    hlFrame: mk(0x14532d, 0.7, 0.4), hlRolls: mk(0xc0cdd8, 0.2, 0.92), hlHydro: mk(0xe8b308, 0.28, 0.88),
-    rtFrame: mk(0x2e3540, 0.65, 0.5), rtRoller: mk(0xb8c4d0, 0.22, 0.9),
-    imFrame: mk(0x363d48, 0.6, 0.55), imRoller: mk(0xdce8f0, 0.2, 0.96),
-    htcFrame: mk(0x312e81, 0.6, 0.4), htcRoll: mk(0x818cf8, 0.25, 0.82)
+    concrete:  mk(0x334155, 0.92, 0.04),
+    darkSteel: mk(0x161c26, 0.72, 0.52),
+    structStl: mk(0x334155, 0.52, 0.68),
+    safetyYel: mk(0xeab308, 0.42, 0.32),
+    motorBlue: mk(0x1d4ed8, 0.44, 0.55),
+    chrome:    mk(0xcbd5e1, 0.18, 0.94),
+    sbmBody:   mk(0x313a49, 0.54, 0.62),
+    sbmTurb:   mk(0x8892a0, 0.28, 0.88),
+    afShell:   mk(0x8a3216, 0.78, 0.18),
+    afRefr:    mk(0xb45309, 0.92, 0.04),
+    afGlow:    mk(0x1f0a00, 0.65, 0.0, 0xff4d00, 1.35),
+    tfShell:   mk(0x2f3528, 0.76, 0.22),
+    tfRefr:    mk(0x7c5a22, 0.90, 0.05),
+    tfGlow:    mk(0x1a0c04, 0.70, 0.0, 0xc2410c, 0.85),
+    stackStl:  mk(0x525d6b, 0.44, 0.72),
+    qFrame:    mk(0x1a365d, 0.60, 0.48),
+    qManif:    mk(0x0284c7, 0.34, 0.68, 0x0369a1, 0.14),
+    qPipe:     mk(0x1e293b, 0.46, 0.76),
+    hlFrame:   mk(0x14532d, 0.58, 0.44),
+    hlHydro:   mk(0xeab308, 0.26, 0.86),
+    rtFrame:   mk(0x2b3340, 0.58, 0.56),
+    rtRoller:  mk(0xc8d4e0, 0.20, 0.92),
+    imFrame:   mk(0x333c4a, 0.56, 0.58),
+    imRoller:  mk(0xe2ecf5, 0.18, 0.95),
+    htcFrame:  mk(0x312e81, 0.54, 0.46),
+    htcRoll:   mk(0x93c5fd, 0.22, 0.86),
+    ledOk:     mk(0x000000, 0.3, 0.0, 0x22c55e, 1.4)
   };
 
+  function addHandrailX(x, z, len, baseY, rz) {
+    addB(x, z, MS.safetyYel, len, 0.024, 0.024, 0, baseY + 0.24, rz);
+    addB(x, z, MS.safetyYel, len, 0.018, 0.018, 0, baseY + 0.12, rz);
+    const nP = Math.max(2, Math.round(len / 0.95));
+    for (let i = 0; i <= nP; i++) addB(x, z, MS.safetyYel, 0.022, 0.25, 0.022, -len/2 + i*(len/nP), baseY, rz);
+  }
+
   const builders = {
-    SBM(x,z,W,D) {
-      const H = 2.7;
-      addB(x,z,MS.sbmDark,W,0.2,D,0,0,0); addB(x,z,MS.sbmBody,W*0.87,H,D*0.91,0,0.2,0); addB(x,z,MS.sbmDark,W,0.14,D,0,0.2+H,0);
-      const tr = Math.min(0.28, D*0.22), th = 0.5;
-      [-W*0.22,W*0.22].forEach(ox => { addCY(x,z,MS.sbmTurb,tr,th,ox,0.2+H+0.14,0,10); addB(x,z,MS.sbmDark,tr*2.1,0.06,tr*2.2,ox,0.2+H+0.14+th,0); });
-      [-W*0.52,W*0.52].forEach(ox => addB(x,z,MS.sbmDark,W*0.15,H*0.66,D*0.84,ox,0.2,0));
-      addB(x,z,MS.sbmDark,W*0.06,H*0.48,D*0.18,-W*0.46,0.2,D*0.37);
-      return 3.5;
+    SBM(x, z, W, D) {
+      const H = 2.65;
+      // Stepped foundation curb + blast chamber housing with bolted stiffener ribs
+      addB(x, z, MS.concrete, W * 1.04, 0.16, D * 1.04, 0, 0, 0);
+      addB(x, z, MS.darkSteel, W * 0.94, 0.10, D * 0.94, 0, 0.16, 0);
+      addB(x, z, MS.sbmBody, W * 0.72, H, D * 0.86, 0, 0.26, 0);
+      addB(x, z, MS.darkSteel, W * 0.78, 0.14, D * 0.92, 0, 0.26 + H, 0);
+      [-W * 0.24, -W * 0.08, W * 0.08, W * 0.24].forEach(rx => {
+        addB(x, z, MS.structStl, 0.045, H + 0.06, D * 0.90, rx, 0.26, 0);
+      });
+      // Entry & exit vestibule tunnels with yellow hazard portal trim frames
+      [-W * 0.45, W * 0.45].forEach(ox => {
+        addB(x, z, MS.darkSteel, W * 0.20, H * 0.56, D * 0.82, ox, 0.26, 0);
+        addB(x, z, MS.safetyYel, 0.04, H * 0.58, D * 0.86, ox + Math.sign(ox) * W * 0.09, 0.26, 0);
+        addB(x, z, MS.safetyYel, 0.04, 0.05, D * 0.86, ox + Math.sign(ox) * W * 0.09, 0.26 + H * 0.56, 0);
+      });
+      // Twin top centrifugal blast turbines + horizontal electric drive motors
+      const tr = Math.min(0.24, D * 0.21);
+      [-W * 0.17, W * 0.17].forEach(ox => {
+        addCY(x, z, MS.sbmTurb, tr, tr * 1.05, 0.44, ox, 0.40 + H, 0, 12);
+        addRX(x, z, MS.motorBlue, tr * 0.46, 0.34, ox + 0.24, 0.46 + H, 0, 8);
+        addB(x, z, MS.darkSteel, tr * 1.9, 0.05, tr * 1.9, ox, 0.84 + H, 0);
+      });
+      // Side dust-collector cyclone + exhaust duct + grit elevator casing
+      const cycX = -W * 0.30, cycZ = D * 0.42;
+      addCY(x, z, MS.sbmBody, 0.18, 0.18, 1.35, cycX, 1.05, cycZ, 10);
+      addCY(x, z, MS.sbmBody, 0.18, 0.04, 0.65, cycX, 0.40, cycZ, 10);
+      addCY(x, z, MS.stackStl, 0.075, 0.075, 1.05, cycX, 2.40, cycZ, 8);
+      addB(x, z, MS.structStl, 0.16, H * 0.96, 0.18, W * 0.22, 0.26, D * 0.44);
+      // Side control cabinet + green run indicator + catwalk handrail
+      addB(x, z, MS.darkSteel, 0.28, 0.95, 0.18, -W * 0.02, 0.26, D * 0.48);
+      addB(x, z, MS.ledOk, 0.05, 0.05, 0.03, -W * 0.02, 1.06, D * 0.57);
+      addHandrailX(x, z, W * 0.72, 0.40 + H, D * 0.42);
+      return 3.7;
     },
-    AF(x,z,W,D) { return buildFurnace(x,z,W,D,MS.afShell,MS.afRefr,MS.afStack,true); },
-    TF(x,z,W,D) { return buildFurnace(x,z,W,D,MS.tfShell,MS.tfRefr,MS.tfStack,false); },
-    Q(x,z,W,D) {
-      const H = 2.12;
-      addB(x,z,MS.qFrame,W*1.06,0.38,D*1.1,0,0,0); addB(x,z,MS.qFrame,W,H,D*0.87,0,0.38,0); addB(x,z,MS.qManif,W*0.92,0.3,D*0.64,0,0.38+H,0);
-      const np = Math.max(3, Math.ceil(W/0.46));
-      for (let i=0;i<np;i++) addRZ(x,z,MS.qPipe,0.038,D*0.8,-W/2+W/(np*2)+i*(W/np),0.38+H*0.55,0,5);
-      [-W*0.5-0.07,W*0.5+0.07].forEach(sx => addB(x,z,MS.qPipe,0.12,H*0.62,D*0.88,sx,0.38+H*0.2,0));
-      addCY(x,z,MS.qPipe,0.09,0.3,0,0.08,0,6);
-      return 2.9;
+
+    AF(x, z, W, D) { return buildFurnace(x, z, W, D, MS.afShell, MS.afRefr, MS.afGlow, true); },
+    TF(x, z, W, D) { return buildFurnace(x, z, W, D, MS.tfShell, MS.tfRefr, MS.tfGlow, false); },
+
+    Q(x, z, W, D) {
+      const H = 2.15;
+      // Catch-basin sump tank + reinforced quench housing
+      addB(x, z, MS.concrete, W * 1.08, 0.18, D * 1.12, 0, 0, 0);
+      addB(x, z, MS.qFrame, W * 1.04, 0.30, D * 1.06, 0, 0.18, 0);
+      addB(x, z, MS.qFrame, W * 0.94, H, D * 0.80, 0, 0.48, 0);
+      // Prominent overhead cyan water manifold header + twin axial supply risers
+      addB(x, z, MS.qManif, W * 0.90, 0.32, D * 0.58, 0, 0.48 + H, 0);
+      addRZ(x, z, MS.qManif, 0.12, D * 0.96, -W * 0.32, 0.62 + H, 0, 10);
+      addRZ(x, z, MS.qManif, 0.12, D * 0.96,  W * 0.32, 0.62 + H, 0, 10);
+      // Downcomer high-pressure spray pipes & isolation valves along both sides
+      const np = Math.max(4, Math.ceil(W / 0.42));
+      for (let i = 0; i < np; i++) {
+        const px = -W * 0.44 + i * (W * 0.88 / Math.max(1, np - 1));
+        [-D * 0.42, D * 0.42].forEach(pz => {
+          addCY(x, z, MS.qPipe, 0.036, 0.036, H * 0.96, px, 0.48, pz, 6);
+          if (i % 2 === 0) addCY(x, z, MS.safetyYel, 0.055, 0.055, 0.04, px, 1.35, pz + Math.sign(pz) * 0.04, 8);
+        });
+      }
+      // Paired vertical surge accumulator vessels + pump motors on ends
+      [-W * 0.52, W * 0.52].forEach(sx => {
+        addCY(x, z, MS.qManif, 0.11, 0.11, 1.65, sx, 0.48, -D * 0.24, 10);
+        addCY(x, z, MS.qManif, 0.11, 0.11, 1.65, sx, 0.48,  D * 0.24, 10);
+        addB(x, z, MS.qPipe, 0.14, 0.12, D * 0.56, sx, 1.82, 0);
+        addB(x, z, MS.motorBlue, 0.16, 0.22, 0.22, sx, 0.48, 0);
+      });
+      addHandrailX(x, z, W * 0.86, 0.80 + H, D * 0.26);
+      return 3.35;
     },
-    HL(x,z,W,D) {
-      const H = 0.85, exW = W*0.38, mW = W*0.24, enW = W*0.38;
-      const exCX = -W/2+exW/2, mCX = -W/2+exW+mW/2, enCX = W/2-enW/2;
-      addB(x,z,MS.hlFrame,W,0.14,D,0,0,0);
-      addB(x,z,MS.rtFrame,enW*0.98,0.24,D*0.88,enCX,0.14,0);
-      const nEn = Math.max(4, Math.ceil(enW/0.42));
-      for (let i=0;i<nEn;i++) addRZ(x,z,MS.rtRoller,0.06,D*0.84,enCX-enW/2+enW/(nEn*2)+i*(enW/nEn),0.38,0,6);
-      addB(x,z,MS.hlFrame,mW,H,D,mCX,0.14,0); addB(x,z,MS.hlRolls,mW*0.97,0.16,D*0.82,mCX,0.14+H,0);
-      const nR = Math.max(7, Math.ceil(mW/0.32));
-      for (let i=0;i<nR;i++) addRZ(x,z,MS.hlRolls,0.065,D*0.83,mCX-mW/2+0.04+(i+0.5)*(mW/nR),0.14+H,0,8);
-      [[-mW*0.36,-D*0.3],[mW*0.36,-D*0.3],[-mW*0.36,D*0.3],[mW*0.36,D*0.3]].forEach(([cx,cz]) => addCY(x,z,MS.hlHydro,0.07,(H+0.14)*0.9,mCX+cx,0,cz,8));
-      addB(x,z,MS.hlFrame,0.18,(H+0.14)*0.65,D*0.26,mCX+mW*0.55,0,0);
-      addB(x,z,MS.rtFrame,exW*0.98,0.24,D*0.88,exCX,0.14,0);
-      const nEx = Math.max(4, Math.ceil(exW/0.42));
-      for (let i=0;i<nEx;i++) addRZ(x,z,MS.rtRoller,0.06,D*0.84,exCX-exW/2+exW/(nEx*2)+i*(exW/nEx),0.38,0,6);
-      [-D*0.46,D*0.46].forEach(oz => addB(x,z,MS.hlFrame,W*0.99,0.05,0.045,0,0.14+H+0.16,oz));
-      return 1.3;
+
+    HL(x, z, W, D) {
+      const H = 0.95, exW = W * 0.37, mW = W * 0.26, enW = W * 0.37;
+      const exCX = -W/2 + exW/2, mCX = -W/2 + exW + mW/2, enCX = W/2 - enW/2;
+      // Continuous concrete plinth bed
+      addB(x, z, MS.concrete, W * 1.01, 0.12, D * 1.04, 0, 0, 0);
+
+      // Entry & Exit precision roller tables with stanchions, side rails & pillow-block bearings
+      const buildSubRT = (cx, sw) => {
+        [-D * 0.42, D * 0.42].forEach(rz => {
+          addB(x, z, MS.rtFrame, sw * 0.98, 0.24, 0.08, cx, 0.18, rz);
+        });
+        addB(x, z, MS.darkSteel, sw * 0.96, 0.06, D * 0.78, cx, 0.12, 0);
+        const nLegs = Math.max(3, Math.ceil(sw / 1.4));
+        for (let i = 0; i <= nLegs; i++) {
+          const lx = cx - sw * 0.46 + i * (sw * 0.92 / nLegs);
+          [-D * 0.40, D * 0.40].forEach(rz => addB(x, z, MS.structStl, 0.08, 0.16, 0.08, lx, 0.12, rz));
+        }
+        const nR = Math.max(5, Math.ceil(sw / 0.36));
+        for (let i = 0; i < nR; i++) {
+          const rx = cx - sw/2 + sw/(nR*2) + i*(sw/nR);
+          addRZ(x, z, MS.rtRoller, 0.056, D * 0.80, rx, 0.36, 0, 8);
+          [-D * 0.42, D * 0.42].forEach(rz => addB(x, z, MS.structStl, 0.075, 0.08, 0.09, rx, 0.38, rz));
+          if (i % 2 === 0) addB(x, z, MS.motorBlue, 0.08, 0.08, 0.12, rx, 0.35, -D * 0.50);
+        }
+      };
+      buildSubRT(enCX, enW);
+      buildSubRT(exCX, exW);
+
+      // Central massive 4-high hot leveller housing + work-roll cassette + hydraulic screwdown cylinders
+      addB(x, z, MS.hlFrame, mW, H, D * 1.04, mCX, 0.12, 0);
+      addB(x, z, MS.structStl, mW * 0.96, 0.24, D * 0.92, mCX, 0.12 + H, 0);
+      addB(x, z, MS.hlFrame, mW * 0.90, 0.18, D * 0.86, mCX, 0.36 + H, 0);
+      const nR = Math.max(8, Math.ceil(mW / 0.28));
+      for (let i = 0; i < nR; i++) {
+        addRZ(x, z, MS.chrome, 0.062, D * 0.82, mCX - mW/2 + 0.08 + (i + 0.5) * ((mW - 0.16) / nR), 0.12 + H, 0, 8);
+      }
+      // 4 hydraulic screwdown rams + gleaming chrome rods
+      [[-mW * 0.34, -D * 0.32], [mW * 0.34, -D * 0.32], [-mW * 0.34, D * 0.32], [mW * 0.34, D * 0.32]].forEach(([cx, cz]) => {
+        addCY(x, z, MS.hlHydro, 0.085, 0.085, 0.62, mCX + cx, 0.54 + H, cz, 10);
+        addCY(x, z, MS.chrome, 0.048, 0.048, 0.34, mCX + cx, 0.28 + H, cz, 8);
+      });
+      // Main drive gearbox + coupled motor bank on north flank of leveller
+      addB(x, z, MS.darkSteel, mW * 0.68, 0.72, 0.34, mCX, 0.12, -D * 0.66);
+      [-mW * 0.22, mW * 0.22].forEach(ox => {
+        addRZ(x, z, MS.motorBlue, 0.16, 0.32, mCX + ox, 0.26, -D * 0.88, 10);
+        addRZ(x, z, MS.chrome, 0.045, 0.22, mCX + ox, 0.36, -D * 0.52, 8);
+      });
+      // Operator pulpit beside south edge
+      addB(x, z, MS.structStl, 0.42, 0.55, 0.28, mCX + mW * 0.25, 0.12, D * 0.66);
+      addB(x, z, MS.safetyYel, 0.44, 0.06, 0.30, mCX + mW * 0.25, 0.67, D * 0.66);
+      addHandrailX(x, z, W * 0.98, 0.42, D * 0.46);
+      return 2.25;
     },
-    IMRT(x,z,W,D) {
-      addB(x,z,MS.imFrame,W,0.22,D,0,0,0);
-      const nL = Math.max(3, Math.ceil(W/0.38));
-      for (let i=0;i<nL;i++) addRZ(x,z,MS.imRoller,0.056,D*0.9,-W/2+W/(nL*2)+i*(W/nL),0.22,0,6);
-      const nC = Math.max(2, Math.ceil(D/0.32));
-      for (let i=0;i<nC;i++) addRX(x,z,MS.imRoller,0.05,W*0.9,0,0.316,-D/2+D/(nC*2)+i*(D/nC),6);
-      [-W*0.5,W*0.5].forEach(sx => addB(x,z,MS.imFrame,0.033,0.38,D,sx,0,0));
-      return 0.55;
+
+    IMRT(x, z, W, D) {
+      // Elevated cross-transfer conveyor table with H-leg stanchions, steel rollers & chain rails
+      addB(x, z, MS.darkSteel, W * 0.98, 0.05, D * 0.88, 0, 0.10, 0); // Scale pan
+      [-D * 0.44, D * 0.44].forEach(rz => {
+        addB(x, z, MS.imFrame, W, 0.16, 0.075, 0, 0.15, rz);
+      });
+      [-W * 0.42, 0, W * 0.42].forEach(lx => {
+        [-D * 0.42, D * 0.42].forEach(rz => addB(x, z, MS.structStl, 0.07, 0.18, 0.07, lx, 0, rz));
+      });
+      const nL = Math.max(4, Math.ceil(W / 0.34));
+      for (let i = 0; i < nL; i++) {
+        const rx = -W/2 + W/(nL*2) + i*(W/nL);
+        addRZ(x, z, MS.imRoller, 0.052, D * 0.84, rx, 0.24, 0, 8);
+        [-D * 0.44, D * 0.44].forEach(rz => addB(x, z, MS.darkSteel, 0.06, 0.065, 0.08, rx, 0.26, rz));
+      }
+      // Cross-transfer skew/chain bars + corner drive motors + yellow bumper stops
+      const nC = Math.max(3, Math.ceil(D / 0.24));
+      for (let i = 0; i < nC; i++) {
+        addRX(x, z, MS.chrome, 0.036, W * 0.90, 0, 0.325, -D/2 + D/(nC*2) + i*(D/nC), 6);
+      }
+      addB(x, z, MS.motorBlue, 0.12, 0.12, 0.16, -W * 0.32, 0.20, -D * 0.52);
+      addB(x, z, MS.motorBlue, 0.12, 0.12, 0.16,  W * 0.32, 0.20,  D * 0.52);
+      [[-W*0.49,-D*0.45],[-W*0.49,D*0.45],[W*0.49,-D*0.45],[W*0.49,D*0.45]].forEach(([bx,bz]) => {
+        addB(x, z, MS.safetyYel, 0.06, 0.42, 0.06, bx, 0, bz);
+      });
+      return 0.58;
     },
-    RT(x,z,W,D) {
-      addB(x,z,MS.rtFrame,W,0.26,D,0,0,0);
-      const nR = Math.max(2, Math.ceil(W/0.42));
-      for (let i=0;i<nR;i++) addRZ(x,z,MS.rtRoller,0.06,D*0.88,-W/2+W/(nR*2)+i*(W/nR),0.26,0,6);
-      [-W*0.5,W*0.5].forEach(sx => addB(x,z,MS.rtFrame,0.03,0.3,D,sx,0,0));
-      return 0.5;
+
+    RT(x, z, W, D) {
+      // Twin-channel roller table on spaced legs, scale trough, bearing pillow blocks & drive motors
+      addB(x, z, MS.darkSteel, W * 0.98, 0.05, D * 0.84, 0, 0.10, 0);
+      [-D * 0.43, D * 0.43].forEach(rz => addB(x, z, MS.rtFrame, W, 0.18, 0.075, 0, 0.14, rz));
+      const nLegs = Math.max(2, Math.ceil(W / 1.25));
+      for (let i = 0; i <= nLegs; i++) {
+        const lx = -W * 0.45 + i * (W * 0.90 / nLegs);
+        [-D * 0.42, D * 0.42].forEach(rz => addB(x, z, MS.structStl, 0.075, 0.16, 0.075, lx, 0, rz));
+      }
+      const nR = Math.max(3, Math.ceil(W / 0.36));
+      for (let i = 0; i < nR; i++) {
+        const rx = -W/2 + W/(nR*2) + i*(W/nR);
+        addRZ(x, z, MS.rtRoller, 0.058, D * 0.84, rx, 0.27, 0, 8);
+        [-D * 0.43, D * 0.43].forEach(rz => addB(x, z, MS.structStl, 0.065, 0.07, 0.08, rx, 0.29, rz));
+        if (i % 2 === 0) addB(x, z, MS.motorBlue, 0.09, 0.09, 0.13, rx, 0.26, -D * 0.51);
+      }
+      return 0.54;
     },
-    HTCRT(x,z,W,D) {
-      addB(x,z,MS.htcFrame,W,0.3,D,0,0,0);
-      const nR = Math.max(3, Math.ceil(W/0.5));
-      for (let i=0;i<nR;i++) addRZ(x,z,MS.htcRoll,0.066,D*0.86,-W/2+W/(nR*2)+i*(W/nR),0.3,0,6);
-      return 0.55;
+
+    HTCRT(x, z, W, D) {
+      addB(x, z, MS.darkSteel, W * 0.98, 0.06, D * 0.86, 0, 0.12, 0);
+      [-D * 0.43, D * 0.43].forEach(rz => {
+        addB(x, z, MS.htcFrame, W, 0.19, 0.08, 0, 0.15, rz);
+        addB(x, z, MS.safetyYel, W * 0.98, 0.035, 0.04, 0, 0.36, rz + Math.sign(rz) * 0.05);
+      });
+      const nLegs = Math.max(3, Math.ceil(W / 1.4));
+      for (let i = 0; i <= nLegs; i++) {
+        const lx = -W * 0.46 + i * (W * 0.92 / nLegs);
+        [-D * 0.42, D * 0.42].forEach(rz => addB(x, z, MS.structStl, 0.075, 0.18, 0.075, lx, 0, rz));
+      }
+      const nR = Math.max(4, Math.ceil(W / 0.42));
+      for (let i = 0; i < nR; i++) {
+        const rx = -W/2 + W/(nR*2) + i*(W/nR);
+        addRZ(x, z, MS.htcRoll, 0.062, D * 0.84, rx, 0.29, 0, 8);
+        if (i % 3 === 0) addB(x, z, MS.motorBlue, 0.09, 0.09, 0.14, rx, 0.28, -D * 0.51);
+      }
+      // Optical sensor portal arch at entry end
+      addB(x, z, MS.structStl, 0.06, 0.72, 0.06, -W * 0.44, 0.34, -D * 0.43);
+      addB(x, z, MS.structStl, 0.06, 0.72, 0.06, -W * 0.44, 0.34,  D * 0.43);
+      addB(x, z, MS.safetyYel, 0.08, 0.07, D * 0.94, -W * 0.44, 1.06, 0);
+      return 1.25;
     }
   };
-  function buildFurnace(x,z,W,D,shl,rfr,stk,hasGlow) {
-    const H = 1.82, CH = 0.52;
-    addB(x,z,shl,W,H,D,0,0,0); addB(x,z,rfr,W*0.97,CH,D*0.8,0,H,0);
-    if (hasGlow) addB(x,z,MS.afGlow,W*0.92,H*0.55,D*0.62,0,H*0.28,0);
-    const nj = Math.max(3, Math.round(W/1.4));
-    for (let i=1;i<nj;i++) addB(x,z,stk,0.047,H+CH+0.06,D*0.88,-W/2+i*(W/nj),-0.03,0);
-    const ns = Math.max(2, Math.round(W/2.0));
-    for (let i=0;i<ns;i++) addCY(x,z,stk,0.12,0.9,-W/2+0.55+i*(W-0.8)/Math.max(1,ns-1),H+CH,0,6);
-    [-W/2,W/2].forEach(ox => addB(x,z,shl,W*0.052,(H+CH)*1.07,D*0.87,ox,0,0));
-    return 3.3;
+
+  function buildFurnace(x, z, W, D, shl, rfr, glow, isAF) {
+    const H = 1.92, CH = 0.48;
+    // Heavy insulated plinth foundation
+    addB(x, z, MS.concrete, W * 1.02, 0.16, D * 1.08, 0, 0, 0);
+    // Main kiln shell + chamfered refractory crown + side heat-shield recesses
+    addB(x, z, shl, W * 0.94, H, D * 0.88, 0, 0.16, 0);
+    addB(x, z, rfr, W * 0.92, CH, D * 0.72, 0, 0.16 + H, 0);
+    // Glowing hearth viewing slots (entry/exit faces + recessed side slots for AF)
+    addB(x, z, glow, W * 0.96, 0.20, D * 0.62, 0, 0.52, 0);
+    if (isAF) {
+      const nView = Math.max(3, Math.round(W / 1.8));
+      for (let i = 0; i < nView; i++) {
+        const vx = -W * 0.36 + i * (W * 0.72 / Math.max(1, nView - 1));
+        [-D * 0.445, D * 0.445].forEach(vz => addB(x, z, glow, 0.18, 0.14, 0.04, vx, 1.05, vz));
+      }
+    }
+    // Structural steel buckstay I-beam ribs wrapping both flanks & roof crown
+    const nj = Math.max(4, Math.round(W / 1.15));
+    for (let i = 0; i <= nj; i++) {
+      const bx = -W * 0.46 + i * (W * 0.92 / nj);
+      addB(x, z, MS.structStl, 0.065, H + CH + 0.08, 0.09, bx, 0.16, -D * 0.46);
+      addB(x, z, MS.structStl, 0.065, H + CH + 0.08, 0.09, bx, 0.16,  D * 0.46);
+      addB(x, z, MS.structStl, 0.065, 0.09, D * 0.98, bx, 0.16 + H + CH + 0.03, 0);
+    }
+    // Safety yellow gas fuel header pipe + combustion air manifold + burner nozzles along sides
+    [-D * 0.51, D * 0.51].forEach(pz => {
+      addRX(x, z, MS.safetyYel, 0.048, W * 0.92, 0, 1.48, pz, 8);
+      addRX(x, z, MS.stackStl, 0.062, W * 0.90, 0, 0.92, pz, 8);
+    });
+    const nb = Math.max(3, Math.round(W / 1.05));
+    for (let i = 0; i < nb; i++) {
+      const bx = -W * 0.40 + i * (W * 0.80 / Math.max(1, nb - 1));
+      [-D * 0.47, D * 0.47].forEach(pz => {
+        addRZ(x, z, MS.darkSteel, 0.055, 0.14, bx, 0.90, pz, 8);
+        addCY(x, z, MS.safetyYel, 0.022, 0.022, 0.54, bx, 0.96, pz + Math.sign(pz) * 0.04, 6);
+      });
+    }
+    // Entry & exit guillotine charging door frames + hydraulic lift cylinders
+    [-W * 0.48, W * 0.48].forEach(ox => {
+      addB(x, z, MS.darkSteel, 0.22, H + 0.65, D * 0.84, ox, 0.16, 0);
+      addB(x, z, MS.safetyYel, 0.05, H + 0.65, 0.06, ox, 0.16, -D * 0.44);
+      addB(x, z, MS.safetyYel, 0.05, H + 0.65, 0.06, ox, 0.16,  D * 0.44);
+      addCY(x, z, MS.hlHydro, 0.05, 0.05, 0.52, ox, 0.82 + H, 0, 8);
+    });
+    // Horizontal exhaust collector duct + tall tapered recuperator smokestacks with ring stiffeners
+    const ns = Math.max(2, Math.round(W / 2.6));
+    const stackH = isAF ? 1.75 : 1.45;
+    addRX(x, z, MS.stackStl, 0.14, W * 0.72, 0, 0.22 + H + CH, -D * 0.18, 10);
+    for (let i = 0; i < ns; i++) {
+      const sx = -W * 0.34 + i * (W * 0.68 / Math.max(1, ns - 1));
+      addCY(x, z, MS.stackStl, 0.105, 0.155, stackH, sx, 0.26 + H + CH, -D * 0.18, 12);
+      addCY(x, z, MS.darkSteel, 0.165, 0.165, 0.06, sx, 0.26 + H + CH + stackH * 0.55, -D * 0.18, 12);
+      addCY(x, z, MS.darkSteel, 0.125, 0.125, 0.05, sx, 0.26 + H + CH + stackH, -D * 0.18, 12);
+    }
+    addHandrailX(x, z, W * 0.88, 0.16 + H + CH, D * 0.32);
+    return 0.26 + H + CH + stackH + 0.2;
   }
 
   function makeEquipLabel(name, type) {
@@ -2108,10 +2316,10 @@ createBayLabels();
 
   const MACHINES = [
     ['SBM','SBM-1','AB',2415,2922.5,75,40,4.1], ['SBM','SBM-2','AB',2565,2815,75,40,4.1],
-    ['AF','AF-1','AB',2040,2922.5,225,40,3.6], ['AF','AF-2','AB',2190,2815,225,40,3.6],
-    ['Q','QUENCH-1','AB',1840,2922.5,125,40,3.9], ['Q','QUENCH-2','AB',1990,2815,125,40,3.9],
-    ['HL','HOT LEVELLER','AB',1234,2922.5,538,40,2.2],
-    ['TF','TF-1','AB',1265,2815,475,40,3.6], ['TF','TF-2',"AA'",1265,2765,475,40,3.6],
+    ['AF','AF-1','AB',2040,2922.5,225,40,5.0], ['AF','AF-2','AB',2190,2815,225,40,5.0],
+    ['Q','QUENCH-1','AB',1840,2922.5,125,40,4.1], ['Q','QUENCH-2','AB',1990,2815,125,40,4.1],
+    ['HL','HOT LEVELLER','AB',1234,2922.5,538,40,2.8],
+    ['TF','TF-1','AB',1265,2815,475,40,4.7], ['TF','TF-2',"AA'",1265,2765,475,40,4.7],
     ['IMRT','IM-RT 1','AB',1625,2877.5,115,22.5,1.7], ['IMRT','IM-RT 2','AB',1505,2877.5,120,22.5,1.7],
     ['IMRT','IM-RT 3','AB',1392.5,2877.5,112.5,22.5,1.7], ['IMRT','IM-RT 4','AB',1280,2877.5,112.5,22.5,1.7],
     ['RT','AF-1 RT','AB',2340,2922.5,75,40,1.5], ['RT','AF-2 RT','AB',2490,2815,75,40,1.5],
@@ -2929,7 +3137,7 @@ let prevMX = 0, prevMY = 0, touchPinchDist = 0;
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
 const VIEW_PRESETS = {
-  persp: { theta: Math.PI * 0.22, phi: Math.PI * 0.29, r: 112, tx: -3, tz: 0 },
+  persp: { theta: Math.PI * 0.2, phi: Math.PI * 0.25, r: 90, tx: -5, tz: 5 },
   top:   { theta: Math.PI, phi: 0.0001, r: 108, tx: -4.5, tz: -0.5 },
   fg:    { theta: Math.PI * 1.5, phi: Math.PI * 0.2, r: 75, tx: -55, tz: 0 },
   aa:    { theta: Math.PI * 0.3, phi: Math.PI * 0.18, r: 65, tx: 12, tz: -11 },
@@ -3171,13 +3379,10 @@ function applyTheme(themeName, syncTokens = true) {
   renderer.toneMappingExposure = t.exposure;
   const isLight = t.dataTheme === 'light';
   const isDusk = themeName === 'sunrise' || themeName === 'sunset';
-  const nightGlow = isLight ? 0.0 : isDusk ? 0.6 : 1.0;
-  if (plantMaterials.apronMat) plantMaterials.apronMat.color.setHex(isLight ? 0xb4bfcc : themeName === 'blueprint' ? 0x10213a : 0x1a2434);
-  if (plantMaterials.windowMat) plantMaterials.windowMat.emissiveIntensity = nightGlow * 0.9;
-  if (plantMaterials.lampHeadMat) plantMaterials.lampHeadMat.emissiveIntensity = nightGlow * 2.2;
-  if (plantMaterials.wallMat) plantMaterials.wallMat.color.setHex(isLight ? 0x94a3b8 : 0x334155);
-  if (plantMaterials.roofMat) plantMaterials.roofMat.color.setHex(isLight ? 0x64748b : 0x1e293b);
-  if (plantMaterials.loopRoadMat) plantMaterials.loopRoadMat.color.setHex(isLight ? 0x475569 : 0x0e131b);
+  if (craneMaterials.pillarMat) craneMaterials.pillarMat.color.setHex(isLight ? 0x64748b : 0x3b4d63);
+  if (craneMaterials.plinthMat) craneMaterials.plinthMat.color.setHex(isLight ? 0x94a3b8 : 0x263244);
+  if (craneMaterials.railMat) craneMaterials.railMat.color.setHex(isLight ? 0x475569 : 0x94a3b8);
+  if (craneMaterials.beaconMat) craneMaterials.beaconMat.emissiveIntensity = isLight ? 0.3 : isDusk ? 1.0 : 1.5;
   createBayLabels(t.textCol, t.subTextCol);
   if (shadowsEnabled) renderer.shadowMap.needsUpdate = true;
   requestRender();
@@ -3311,10 +3516,10 @@ function toggleGrid() {
   document.getElementById('sw-grid')?.classList.toggle('on', grid.visible);
   requestRender();
 }
-function togglePlant() {
-  showPlant = !showPlant;
-  plantGroup.visible = showPlant;
-  document.getElementById('sw-plant')?.classList.toggle('on', showPlant);
+function toggleCranes() {
+  showCranes = !showCranes;
+  craneGroup.visible = showCranes;
+  document.getElementById('sw-cranes')?.classList.toggle('on', showCranes);
   requestRender();
 }
 function toggleSteelShader() {
@@ -3322,7 +3527,6 @@ function toggleSteelShader() {
   const v = steelShaderEnabled ? 1.0 : 0.0;
   steelUniforms.uShaderOn.value = v;
   groundUniforms.uShaderOn.value = v;
-  envUniforms.uShaderOn.value = v;
   document.getElementById('sw-shader')?.classList.toggle('on', steelShaderEnabled);
   requestRender();
 }
@@ -4323,6 +4527,13 @@ function tick(ts) {
   if (isAutoTheme) {
     updateAutoLighting();
     keepAnimating = true;
+  }
+
+  // Smooth autonomous EOT overhead cranes (random target + dwell + sibling separation)
+  if (showCranes && cranes.length > 0) {
+    updateCranes(dt);
+    keepAnimating = true;
+    renderRequested = true;
   }
 
   if (isAnimatingCam) {
