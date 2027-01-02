@@ -42,6 +42,10 @@ import {
   computeAlertRanges,
   applySequenceFix,
   checkBalanceHeatMatch,
+  normalizeBaseGrade,
+  checkGradeCompatibility,
+  detectGradeCompatAlerts,
+  learnGradeTransitionsFromRows,
   parseExcelHeatPaste,
   inferRouteFromGrade,
   pickGradeColor,
@@ -146,6 +150,7 @@ const state = {
   alertCycleIdx: 0,
   manualCheckIds: new Set(), // row.id of manually added or edited heats to validate against Balance Heat
   bhAlertDismissed: new Set(), // row.id dismissed by user
+  gradeCompat: null, // { grades, edges, clusters, learnedEdges, accepted }
   tabs: [],
   currentTab: null,
   bannerText: 'SLAB CASTER',
@@ -355,6 +360,130 @@ function saveTimeAnchors(rows, tabTitle = state.currentTab?.title, { markServerD
     state.timesDirty = true;
     updateSaveTimesUi();
   }
+}
+
+const GRADE_COMPAT_LOCAL_KEY = 'cs-grade-compat-v1';
+
+function readLocalGradeCompat() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GRADE_COMPAT_LOCAL_KEY) || '{}');
+    return {
+      accepted: raw?.accepted && typeof raw.accepted === 'object' ? raw.accepted : {},
+      learnedEdges: raw?.learnedEdges && typeof raw.learnedEdges === 'object' ? raw.learnedEdges : {},
+    };
+  } catch {
+    return { accepted: {}, learnedEdges: {} };
+  }
+}
+
+function writeLocalGradeCompat(compat) {
+  try {
+    localStorage.setItem(GRADE_COMPAT_LOCAL_KEY, JSON.stringify({
+      accepted: compat?.accepted || {},
+      learnedEdges: compat?.learnedEdges || {},
+    }));
+  } catch { /* ignore quota */ }
+}
+
+async function loadGradeCompatibility() {
+  const local = readLocalGradeCompat();
+  let base = { grades: {}, edges: {}, clusters: {}, learnedEdges: { ...local.learnedEdges }, accepted: { ...local.accepted } };
+  try {
+    const res = await fetch('public/data/grade-compatibility.json', { cache: 'force-cache' });
+    if (res.ok) {
+      const j = await res.json();
+      if (j && typeof j === 'object') {
+        base = {
+          ...j,
+          grades: j.grades || {},
+          edges: j.edges || {},
+          clusters: j.clusters || {},
+          learnedEdges: { ...local.learnedEdges },
+          accepted: { ...local.accepted },
+        };
+      }
+    }
+  } catch { /* offline fallback */ }
+
+  try {
+    const res = await fetch('/api/sms-grade-plan?action=compat', { cache: 'no-store' });
+    if (res.ok) {
+      const srv = await res.json();
+      if (srv?.ok) {
+        base.accepted = { ...local.accepted, ...(srv.accepted || {}) };
+        base.learnedEdges = { ...local.learnedEdges, ...(srv.learnedEdges || {}) };
+        writeLocalGradeCompat(base);
+      }
+    }
+  } catch { /* local fallback */ }
+
+  state.gradeCompat = base;
+  autoLearnGradeTransitions(state.rows);
+  updateKpis();
+  renderCaster();
+}
+
+function getCompatAlertsMap() {
+  if (!state.gradeCompat) return new Map();
+  return detectGradeCompatAlerts(state.rows, state.gradeCompat);
+}
+
+async function acceptGradeCompatPair(fromGrade, toGrade, { bothWays = false } = {}) {
+  const from = normalizeBaseGrade(fromGrade);
+  const to = normalizeBaseGrade(toGrade);
+  if (!from || !to || from === to) return;
+  if (!state.gradeCompat) {
+    state.gradeCompat = { grades: {}, edges: {}, clusters: {}, learnedEdges: {}, accepted: {} };
+  }
+  const acceptList = [{ from, to }];
+  if (bothWays) acceptList.push({ from: to, to: from });
+  const nowIso = new Date().toISOString();
+  for (const p of acceptList) {
+    state.gradeCompat.accepted[`${p.from}>${p.to}`] = { at: nowIso, by: 'planner' };
+  }
+  writeLocalGradeCompat(state.gradeCompat);
+  updateKpis();
+  renderCaster();
+  showToast(
+    bothWays
+      ? `Remembered: ${from} ↔ ${to} compatible both ways`
+      : `Remembered: ${from} → ${to} compatible`,
+    'success'
+  );
+  try {
+    const res = await fetch('/api/sms-grade-plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'saveCompat', accept: acceptList }),
+    });
+    if (res.ok) {
+      const srv = await res.json();
+      if (srv?.ok) {
+        state.gradeCompat.accepted = { ...state.gradeCompat.accepted, ...(srv.accepted || {}) };
+        state.gradeCompat.learnedEdges = { ...state.gradeCompat.learnedEdges, ...(srv.learnedEdges || {}) };
+        writeLocalGradeCompat(state.gradeCompat);
+      }
+    }
+  } catch { /* kept in localStorage */ }
+}
+
+async function autoLearnGradeTransitions(rows) {
+  if (!state.gradeCompat || !rows?.length) return;
+  const fresh = learnGradeTransitionsFromRows(rows, state.gradeCompat);
+  if (!fresh.length) return;
+  const today = new Date().toISOString().slice(0, 10);
+  if (!state.gradeCompat.learnedEdges) state.gradeCompat.learnedEdges = {};
+  for (const p of fresh) {
+    state.gradeCompat.learnedEdges[p.key] = [1, today];
+  }
+  writeLocalGradeCompat(state.gradeCompat);
+  try {
+    await fetch('/api/sms-grade-plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'saveCompat', learn: fresh.map((p) => ({ from: p.from, to: p.to })) }),
+    });
+  } catch { /* local fallback */ }
 }
 
 async function saveTimeAnchorsToServer({ silent = false } = {}) {
@@ -680,11 +809,17 @@ function renderCasterWidthStrip(alerts) {
   const strip = $('casterWidthStrip');
   if (!strip) return;
   const bhAlerts = getBhAlertsMap();
+  const compatAlerts = getCompatAlertsMap();
   const chips = [];
 
   if (alerts.size > 0) {
     chips.push(
       `<button type="button" class="cs-chip warn" id="jumpSeqAlertBtn" title="Click to jump to alerted row and view fixes">${SVG_ICONS.warn} ${alerts.size} seq alert${alerts.size === 1 ? '' : 's'}</button>`
+    );
+  }
+  if (compatAlerts.size > 0) {
+    chips.push(
+      `<button type="button" class="cs-chip" style="border-color:var(--warning);color:var(--warning);background:color-mix(in srgb, var(--warning) 10%, transparent);" id="jumpCompatAlertBtn" title="Soft grade-compatibility warning — click to review, accept, or break">${SVG_ICONS.warn} ${compatAlerts.size} grade compat</button>`
     );
   }
   if (bhAlerts.size > 0) {
@@ -894,6 +1029,7 @@ async function flushSave(force = false) {
       state.dirty = false;
       clearDraft(tabTitle);
       setSyncPill('synced', `Synced ${fmtClock(state.lastSyncedAt)}`);
+      autoLearnGradeTransitions(state.rows);
     } else {
       state.dirty = true;
       saveDraft();
@@ -1899,8 +2035,9 @@ function renderCaster() {
       trailingRootByIdx.set(k, rg.rootIdx);
     }
   }
-  const bhAlertsMap = getBhAlertsMap();
-  const blockTotals = computeBlockStats(state.rows);
+    const bhAlertsMap = getBhAlertsMap();
+    const compatAlertsMap = getCompatAlertsMap();
+    const blockTotals = computeBlockStats(state.rows);
 
   const priSpan = new Array(state.rows.length).fill(1);
   const priSkip = new Array(state.rows.length).fill(false);
@@ -1932,13 +2069,16 @@ function renderCaster() {
     const isRootAlert = rowAlerts.length > 0;
     const isTrailingAlert = !isRootAlert && rootAlertIdx !== null;
     const bhAlert = bhAlertsMap.get(idx) || null;
+    const compatAlert = compatAlertsMap.get(idx) || null;
     const hasRedAlert = isRootAlert || isTrailingAlert;
     const hasBhAlert = Boolean(bhAlert);
-    const hasAnyAlert = hasRedAlert || hasBhAlert;
+    const hasCompatAlert = Boolean(compatAlert);
+    const hasAnyAlert = hasRedAlert || hasBhAlert || hasCompatAlert;
     const clickAlertIdx = isTrailingAlert ? rootAlertIdx : idx;
     const tipParts = [
       ...rowAlerts.map((a) => a.message),
       ...(isTrailingAlert ? [`Follows sequence alert on Row ${rootAlertIdx + 1}`] : []),
+      ...(compatAlert ? [compatAlert.message] : []),
       ...(bhAlert ? [bhAlert.message] : []),
     ];
     const alertTip = hasAnyAlert ? `${tipParts.join(' · ')} — click for fixes` : '';
@@ -2675,20 +2815,23 @@ function openAlertFixPopover(rowIdx, triggerEl) {
   const alertsMap = detectSequenceAlerts(state.rows);
   const alerts = alertsMap.get(rowIdx) || [];
   const bhAlert = getBhAlertsMap().get(rowIdx) || null;
-  if (!alerts.length && !bhAlert) return;
+  const compatAlert = getCompatAlertsMap().get(rowIdx) || null;
+  if (!alerts.length && !bhAlert && !compatAlert) return;
   lastPopoverTrigger = triggerEl;
 
   const pop = document.createElement('div');
-  pop.className = `cs-popover cs-alert-popover${!alerts.length && bhAlert ? ' amber' : ''}`;
+  pop.className = `cs-popover cs-alert-popover${!alerts.length && (bhAlert || compatAlert) ? ' amber' : ''}`;
   pop.setAttribute('role', 'dialog');
   pop.setAttribute('aria-label', `Alert fixes for row ${rowIdx + 1}`);
 
-  const totalCount = alerts.length + (bhAlert ? 1 : 0);
-  const hdLabel = alerts.length && bhAlert
+  const totalCount = alerts.length + (bhAlert ? 1 : 0) + (compatAlert ? 1 : 0);
+  const hdLabel = totalCount > 1
     ? `Row ${rowIdx + 1} · ${totalCount} alerts`
     : alerts.length
-      ? `Row ${rowIdx + 1} · ${alerts.length > 1 ? `${alerts.length} sequence alerts` : 'Sequence alert'}`
-      : `Row ${rowIdx + 1} · Balance Heat alert`;
+      ? `Row ${rowIdx + 1} · Sequence alert`
+      : compatAlert
+        ? `Row ${rowIdx + 1} · Grade compatibility`
+        : `Row ${rowIdx + 1} · Balance Heat alert`;
 
   const fixLookup = [];
   const seqHtml = alerts.map((a) => {
@@ -2703,6 +2846,23 @@ function openAlertFixPopover(rowIdx, triggerEl) {
       `</div>`
     );
   }).join('');
+
+  const compatHtml = compatAlert
+    ? (() => {
+        const breakFix = compatAlert.fixes?.[0];
+        const bfi = breakFix ? fixLookup.push(breakFix) - 1 : -1;
+        return (
+          `<div class="cs-alert-item">` +
+          `<div class="cs-alert-msg amber">${SVG_ICONS.warn}<span>${esc(compatAlert.message)}</span></div>` +
+          `<div class="cs-alert-fixes-lbl">Acknowledge &amp; remember (or break)</div>` +
+          `<div class="cs-alert-fixes">` +
+          `<button type="button" class="cs-btn sm primary" data-accept-compat="one">Accept ${esc(compatAlert.fromBase)} &rarr; ${esc(compatAlert.toBase)}</button>` +
+          `<button type="button" class="cs-btn sm" data-accept-compat="both">Accept both ways</button>` +
+          (bfi >= 0 ? `<button type="button" class="cs-btn sm" data-apply-fix="${bfi}">${esc(breakFix.label)}</button>` : '') +
+          `</div></div>`
+        );
+      })()
+    : '';
 
   const bhHtml = bhAlert
     ? `<div class="cs-alert-item">` +
@@ -2720,7 +2880,7 @@ function openAlertFixPopover(rowIdx, triggerEl) {
   pop.innerHTML =
     `<div class="cs-alert-pop-hd"><span>${esc(hdLabel)}</span>` +
     `<button type="button" class="cs-alert-close" data-close-alert="1" aria-label="Close alert popover">&times;</button></div>` +
-    seqHtml + bhHtml;
+    seqHtml + compatHtml + bhHtml;
 
   document.body.appendChild(pop);
   const rect = triggerEl.getBoundingClientRect();
@@ -2742,6 +2902,13 @@ function openAlertFixPopover(rowIdx, triggerEl) {
       closePopover();
       commitMutation(applySequenceFix(state.rows, fix));
       showToast(`Applied fix: ${fix.label} (Ctrl+Z to undo)`, 'success');
+      return;
+    }
+    const acceptCompat = ev.target.closest('[data-accept-compat]');
+    if (acceptCompat && compatAlert) {
+      const bothWays = acceptCompat.dataset.acceptCompat === 'both';
+      closePopover();
+      acceptGradeCompatPair(compatAlert.fromBase, compatAlert.toBase, { bothWays });
       return;
     }
     const bhJump = ev.target.closest('[data-bh-jump]');
@@ -4775,6 +4942,20 @@ async function openHistoryPopover(triggerEl) {
       }
       return;
     }
+    const compatBtn = e.target.closest('#jumpCompatAlertBtn');
+    if (compatBtn) {
+      const list = [...getCompatAlertsMap().keys()].sort((a, b) => a - b);
+      if (!list.length) return;
+      const targetIdx = list[state.alertCycleIdx % list.length];
+      state.alertCycleIdx++;
+      const tr = $('casterTbody').querySelector(`[data-cidx="${targetIdx}"]`);
+      if (tr) {
+        tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        const alertBtn = tr.querySelector('[data-alert-row]');
+        setTimeout(() => { if (alertBtn && document.contains(alertBtn)) openAlertFixPopover(targetIdx, alertBtn); }, 180);
+      }
+      return;
+    }
     const bhBtn = e.target.closest('#jumpBhAlertBtn');
     if (bhBtn) {
       const list = [...getBhAlertsMap().keys()].sort((a, b) => a - b);
@@ -5097,7 +5278,7 @@ async function openHistoryPopover(triggerEl) {
     if (tp && !tp.contains(e.target) && !e.target.closest('#allTabsMenuBtn')) {
       closeTabsPopup();
     }
-    if (state.activePopover && !state.activePopover.contains(e.target) && !cp?.contains(e.target) && !e.target.closest('[data-palette], #cSelColorBtn, #historyBtn, [data-alert-row], #jumpSeqAlertBtn, #jumpBhAlertBtn, [data-field="castStart"]')) {
+    if (state.activePopover && !state.activePopover.contains(e.target) && !cp?.contains(e.target) && !e.target.closest('[data-palette], #cSelColorBtn, #historyBtn, [data-alert-row], #jumpSeqAlertBtn, #jumpCompatAlertBtn, #jumpBhAlertBtn, [data-field="castStart"]')) {
       closePopover();
     }
   });
@@ -5116,4 +5297,4 @@ function startPolling() {
 }
 
 wireEvents();
-Promise.all([loadBalanceHeat({ useCacheFirst: true }), loadCasterTab(), loadEbtpRegions()]).then(() => startPolling());
+Promise.all([loadBalanceHeat({ useCacheFirst: true }), loadCasterTab(), loadGradeCompatibility(), loadEbtpRegions()]).then(() => { autoLearnGradeTransitions(state.rows); startPolling(); });

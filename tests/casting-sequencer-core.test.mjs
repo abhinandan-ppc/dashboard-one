@@ -42,6 +42,11 @@ import {
   computeAlertRanges,
   applySequenceFix,
   checkBalanceHeatMatch,
+  normalizeBaseGrade,
+  compatEdgeKey,
+  checkGradeCompatibility,
+  detectGradeCompatAlerts,
+  learnGradeTransitionsFromRows,
   parseExcelHeatPaste,
   moveRowIndices,
   applyBulkPatchToIndices,
@@ -582,6 +587,72 @@ test('getAgedGroupPriorities shows PRI only when explicitly set and >1 month old
   assert.equal(getAgedGroupPriorities({
     rows: [{ priority: 'P-1', priorityKind: 'priority', createdTs: 0, createdOn: '' }],
   }, now).show, false);
+});
+
+test('grade compatibility checking, reverse-only soft warnings, acceptance, and learning from casted heats', () => {
+  assert.equal(normalizeBaseGrade('ja35optn01-vd'), 'JA35OPTN01');
+  assert.equal(compatEdgeKey('JA35OPTN01-VD', 'JA35WYNR01-VD'), 'JA35OPTN01>JA35WYNR01');
+
+  const compat = {
+    grades: { JA35OPTN01: 400, JA35WYNR01: 200, JA69HYPQ01: 146, JA25STN05: 50 },
+    edges: {
+      'JA35OPTN01>JA35WYNR01': [24, 24, '2026-11-30'],
+      'JA35WYNR01>JA35OPTN01': [17, 16, '2026-11-28'],
+      'JA35OPTN01>JA25STN05': [4, 3, '2026-10-12'],
+    },
+    clusters: { JA35OPTN01: 1, JA35WYNR01: 1 },
+    learnedEdges: {},
+    accepted: {},
+  };
+
+  assert.equal(checkGradeCompatibility('JA35OPTN01-VD', 'JA35OPTN01-VD', compat).reason, 'same');
+  assert.equal(checkGradeCompatibility('JA35OPTN01-VD', 'JA35WYNR01-VD', compat).ok, true);
+
+  // Reverse-only -> soft warning
+  const rev = checkGradeCompatibility('JA25STN05-VD', 'JA35OPTN01-VD', compat);
+  assert.equal(rev.ok, false);
+  assert.equal(rev.reason, 'reverse-only');
+  assert.equal(rev.reverseCount, 4);
+
+  // Standalone grade -> soft warning
+  const sa = checkGradeCompatibility('JA69HYPQ01-VD', 'JA35OPTN01-VD', compat);
+  assert.equal(sa.ok, false);
+  assert.equal(sa.reason, 'standalone');
+  assert.equal(sa.standaloneHeats, 146);
+
+  // Unseen pair -> soft warning, then accepted -> ok
+  assert.equal(checkGradeCompatibility('JA35WYNR01-VD', 'JA25STN05-VD', compat).ok, false);
+  compat.accepted['JA35WYNR01>JA25STN05'] = { at: '2027-01-02', by: 'planner' };
+  assert.equal(checkGradeCompatibility('JA35WYNR01-VD', 'JA25STN05-VD', compat).ok, true);
+  assert.equal(checkGradeCompatibility('JA35WYNR01-VD', 'JA25STN05-VD', compat).reason, 'accepted');
+
+  // detectGradeCompatAlerts resets at BREAK and skips committed heats
+  const mkH = (id, grade, gColor = '#ffffff') => ({
+    id, kind: 'heat', sec: '300', width: '2100', grade,
+    colors: { G: gColor, H: gColor, I: gColor },
+  });
+  const rows = [
+    mkH('1', 'JA69HYPQ01-VD'),
+    mkH('2', 'JA35OPTN01-VD'), // soft warning
+    createBreakRow('BREAK'),
+    mkH('3', 'JA69HYPQ01-VD'),
+    mkH('4', 'JA35OPTN01-VD', '#34a853'), // casted -> skip alert
+  ];
+  const compatAlerts = detectGradeCompatAlerts(rows, { ...compat, accepted: {} });
+  assert.equal(compatAlerts.size, 1);
+  assert.equal(compatAlerts.has(1), true);
+  assert.equal(compatAlerts.has(3), false);
+
+  // Learning discovers only consecutive casted pairs without BREAK
+  const learnRows = [
+    mkH('a', 'JA69HYPQ01-VD', '#34a853'),
+    mkH('b', 'JA25STN05-VD', '#34a853'), // new casted pair!
+    createBreakRow('BREAK'),
+    mkH('c', 'JA69HYPQ01-VD', '#34a853'),
+    mkH('d', 'JA35OPTN01-VD', '#ffffff'), // not casted yet
+  ];
+  const learned = learnGradeTransitionsFromRows(learnRows, compat);
+  assert.deepEqual(learned.map((x) => x.key), ['JA69HYPQ01>JA25STN05']);
 });
 
 test('dynamic castStart anchors, 15-min rounding, duration labels, and VD green transition detection', () => {

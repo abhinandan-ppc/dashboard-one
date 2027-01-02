@@ -9,6 +9,9 @@ import { get, put } from './_blob.js';
 const TIME_ANCHORS_KEY = 'casting-sequencer/time-anchors.json';
 const localTimeAnchors = Object.create(null);
 
+const GRADE_COMPAT_KEY = 'casting-sequencer/grade-compat.json';
+const localGradeCompat = { accepted: Object.create(null), learnedEdges: Object.create(null), updatedAt: '' };
+
 const LOCAL_AUDIT_MAX = 40;
 const localAuditEvents = [];
 
@@ -854,6 +857,128 @@ async function handleSaveAnchors(body, actor = 'local') {
   });
 }
 
+function normCompatGrade(g) {
+  return String(g || '').trim().toUpperCase().replace(/\s+/g, '').replace(/-(VD|RH|LF)$/, '');
+}
+
+function normCompatPair(p) {
+  const from = normCompatGrade(p?.from);
+  const to = normCompatGrade(p?.to);
+  if (!from || !to || from === to || from.length > 32 || to.length > 32) return null;
+  if (!/^[A-Z0-9._-]+$/.test(from) || !/^[A-Z0-9._-]+$/.test(to)) return null;
+  return { from, to, key: `${from}>${to}` };
+}
+
+async function readServerGradeCompat() {
+  let remote = { accepted: {}, learnedEdges: {}, updatedAt: '' };
+  if (hasAclStoreConfigured()) {
+    try {
+      const res = await get(GRADE_COMPAT_KEY, { fresh: true });
+      if (res) {
+        const j = JSON.parse(await new Response(res.body).text());
+        if (j && typeof j === 'object') {
+          remote = {
+            accepted: j.accepted && typeof j.accepted === 'object' ? j.accepted : {},
+            learnedEdges: j.learnedEdges && typeof j.learnedEdges === 'object' ? j.learnedEdges : {},
+            updatedAt: String(j.updatedAt || ''),
+          };
+        }
+      }
+    } catch { /* fresh store */ }
+  }
+  return {
+    accepted: { ...remote.accepted, ...localGradeCompat.accepted },
+    learnedEdges: { ...remote.learnedEdges, ...localGradeCompat.learnedEdges },
+    updatedAt: localGradeCompat.updatedAt || remote.updatedAt || '',
+  };
+}
+
+async function writeServerGradeCompat(store, actor = 'local') {
+  const updatedAt = new Date().toISOString();
+  localGradeCompat.accepted = { ...store.accepted };
+  localGradeCompat.learnedEdges = { ...store.learnedEdges };
+  localGradeCompat.updatedAt = updatedAt;
+
+  let serverBacked = false;
+  if (hasAclStoreConfigured()) {
+    await put(
+      GRADE_COMPAT_KEY,
+      JSON.stringify({ v: 1, updatedAt, updatedBy: actor, accepted: store.accepted, learnedEdges: store.learnedEdges }),
+      { contentType: 'application/json' }
+    );
+    serverBacked = true;
+  }
+  return { updatedAt, serverBacked };
+}
+
+async function handleGetCompat() {
+  const data = await readServerGradeCompat();
+  return json({
+    ok: true,
+    accepted: data.accepted,
+    learnedEdges: data.learnedEdges,
+    updatedAt: data.updatedAt,
+    serverBacked: hasAclStoreConfigured(),
+  });
+}
+
+async function handleSaveCompat(body, actor = 'local') {
+  const cur = await readServerGradeCompat();
+  const today = new Date().toISOString().slice(0, 10);
+  let acceptedAdded = 0;
+  let learnedAdded = 0;
+  const acceptedList = Array.isArray(body?.accept) ? body.accept.slice(0, 40) : [];
+  for (const item of acceptedList) {
+    const pair = normCompatPair(item);
+    if (!pair) continue;
+    cur.accepted[pair.key] = { at: new Date().toISOString(), by: String(actor).slice(0, 80) };
+    acceptedAdded++;
+  }
+  const learnList = Array.isArray(body?.learn) ? body.learn.slice(0, 120) : [];
+  for (const item of learnList) {
+    const pair = normCompatPair(item);
+    if (!pair) continue;
+    const prev = cur.learnedEdges[pair.key];
+    if (Array.isArray(prev)) {
+      cur.learnedEdges[pair.key] = [Math.max(1, Number(prev[0]) || 1), today];
+    } else {
+      cur.learnedEdges[pair.key] = [1, today];
+      learnedAdded++;
+    }
+  }
+  const { updatedAt, serverBacked } = await writeServerGradeCompat(cur, actor);
+  if (acceptedAdded > 0) {
+    const label = acceptedList.map((x) => `${normCompatGrade(x?.from)}->${normCompatGrade(x?.to)}`).filter(Boolean).slice(0, 3).join(', ');
+    recordLocalCastingAudit({ actor, action: 'casting-compat-accept', target: label, detail: `Accepted ${acceptedAdded} pair(s)` });
+    try { await recordAudit({ actor, action: 'casting-compat-accept', target: label, detail: `Accepted ${acceptedAdded} pair(s)` }); } catch { /* ignore */ }
+  }
+  return json({
+    ok: true,
+    acceptedAdded,
+    learnedAdded,
+    accepted: cur.accepted,
+    learnedEdges: cur.learnedEdges,
+    updatedAt,
+    serverBacked,
+  });
+}
+
+async function handleRemoveCompat(body, actor = 'local') {
+  const pair = normCompatPair(body);
+  if (!pair) return json({ error: 'Valid from/to grades required' }, 400);
+  const cur = await readServerGradeCompat();
+  delete cur.accepted[pair.key];
+  const { updatedAt, serverBacked } = await writeServerGradeCompat(cur, actor);
+  return json({
+    ok: true,
+    removed: pair.key,
+    accepted: cur.accepted,
+    learnedEdges: cur.learnedEdges,
+    updatedAt,
+    serverBacked,
+  });
+}
+
 async function handleReadAudit() {
   const remote = (await readAudit(80)).filter((e) => String(e?.action || '').startsWith('casting-'));
   const seen = new Set();
@@ -886,6 +1011,9 @@ export default async function handler(req) {
       if (action === 'anchors') {
         return await handleGetAnchors(url.searchParams.get('tab') || '');
       }
+      if (action === 'compat') {
+        return await handleGetCompat();
+      }
       const tabTitle = url.searchParams.get('tab') || '';
       const gid = url.searchParams.get('gid') || '';
       return json(await fetchTabState(READ_SCOPE, { tabTitle, gid }));
@@ -898,6 +1026,12 @@ export default async function handler(req) {
       const body = await req.json();
       if (body?.action === 'saveAnchors') {
         return await handleSaveAnchors(body, actor);
+      }
+      if (body?.action === 'saveCompat') {
+        return await handleSaveCompat(body, actor);
+      }
+      if (body?.action === 'removeCompat') {
+        return await handleRemoveCompat(body, actor);
       }
       if (body?.action === 'createTab') {
         return await handleCreateTab(body, actor);
