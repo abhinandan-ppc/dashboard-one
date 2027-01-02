@@ -20,6 +20,7 @@ import {
   formatHHMM,
   roundToNearest15Min,
   formatDurationLabel,
+  computeDayCutoffIndex,
   detectVdGreenTransitions,
   computeScheduledCounts,
   computeUncastedScheduledCounts,
@@ -73,11 +74,11 @@ const CASTER_COL_WIDTHS_KEY = 'cs-caster-col-widths-v1';
 const BH_CACHE_KEY = 'cs-bh-csv-cache-v1';
 
 const DEFAULT_CASTER_COL_WIDTHS = {
-  act: 144, A: 108, B: 44, C: 42, D: 50, E: 112,
+  act: 136, A: 108, B: 44, C: 42, D: 50, E: 112,
   F: 50, G: 46, H: 94, I: 78, J: 156, K: 54, L: 52,
 };
 const MIN_CASTER_COL_WIDTHS = {
-  act: 140, A: 64, B: 38, C: 36, D: 40, E: 72,
+  act: 132, A: 64, B: 38, C: 36, D: 40, E: 72,
   F: 40, G: 38, H: 60, I: 60, J: 80, K: 46, L: 44,
 };
 const BH_NEW_KEYS_STORAGE = 'cs-bh-new-keys-v1';
@@ -664,6 +665,15 @@ function addManualHeat() {
   });
 }
 
+function getDayCutoff() {
+  return computeDayCutoffIndex(state.rows, {
+    autoTime: state.optAutoTime,
+    dayHours: 24,
+    fallbackRows: DAY_ROLLOVER_ROWS,
+    defaultStartTime: DEFAULT_CAST_START,
+  });
+}
+
 function renderCasterWidthStrip(alerts) {
   const strip = $('casterWidthStrip');
   if (!strip) return;
@@ -694,10 +704,11 @@ function renderCasterWidthStrip(alerts) {
       `<button type="button" class="cs-chip" style="border-color:var(--warning);color:var(--warning);background:color-mix(in srgb, var(--warning) 12%, transparent);" id="jumpBhAlertBtn" title="${esc(`${tipParts.join(' · ')} (active/casted heats excluded) — click to jump`)}">${SVG_ICONS.warn} ${esc(label)}</button>`
     );
   }
-  const overflowCount = Math.max(0, state.rows.length - DAY_ROLLOVER_ROWS);
+  const cutoff = getDayCutoff();
+  const overflowCount = cutoff.hasOverflow ? Math.max(0, state.rows.length - cutoff.cutoffIdx) : 0;
   if (overflowCount > 0) {
     chips.push(
-      `<button type="button" class="cs-chip" id="jumpDayCutoffBtn" style="border-color:#f97316;color:#fb923c;background:color-mix(in srgb, #f97316 12%, transparent);" title="Rows after row ${DAY_ROLLOVER_ROWS} carry over when creating a new day sheet — click to scroll to row ${DAY_ROLLOVER_ROWS}">${overflowCount} row${overflowCount === 1 ? '' : 's'} past row ${DAY_ROLLOVER_ROWS}</button>`
+      `<button type="button" class="cs-chip" id="jumpDayCutoffBtn" style="border-color:#f97316;color:#fb923c;background:color-mix(in srgb, #f97316 12%, transparent);" title="24h casting day boundary (${cutoff.dynamic ? `${cutoff.endTime}→${cutoff.endTime} · ` : ''}row ${cutoff.cutoffIdx}) — click to scroll">${overflowCount} row${overflowCount === 1 ? '' : 's'} past R${cutoff.cutoffIdx}</button>`
     );
   }
 
@@ -1894,13 +1905,14 @@ function renderCaster() {
     i = j;
   }
 
+  const dayCutoff = getDayCutoff();
   const out = [];
   let lastHeatEndStr = '';
   state.rows.forEach((r, idx) => {
     const isSel = state.casterSelected.has(r.id);
     const rowNum = idx + 1;
     const sheetRowNum = idx + 3;
-    const isDayCutoff = idx === DAY_ROLLOVER_ROWS - 1 && state.rows.length > DAY_ROLLOVER_ROWS;
+    const isDayCutoff = dayCutoff.hasOverflow && idx === dayCutoff.cutoffIdx - 1;
     const rowAlerts = alertsMap.get(idx) || [];
     const rootAlertIdx = trailingRootByIdx.has(idx) ? trailingRootByIdx.get(idx) : null;
     const isRootAlert = rowAlerts.length > 0;
@@ -1924,14 +1936,15 @@ function renderCaster() {
       ? `<span class="c-stage-dot ${heatStage}" title="${esc(HEAT_STAGE_LABELS[heatStage])}" aria-label="${esc(HEAT_STAGE_LABELS[heatStage])}"></span>`
       : '';
     const dayTag = isDayCutoff
-      ? `<span class="caster-day-tag" title="End of 24-row day block — rows below carry over when creating a new day sheet">24</span>`
+      ? `<span class="caster-day-tag" title="End of 24h casting day (${esc(dayCutoff.endTime)} &rarr; ${esc(dayCutoff.endTime)}, row ${dayCutoff.cutoffIdx}) — rows below carry over when creating a new day sheet">${dayCutoff.cutoffIdx}</span>`
       : '';
     const actCell =
       `<td class="caster-act-cell"><div class="caster-act-inner">` +
       `<div class="caster-act-left">` +
       `<input type="checkbox" class="cs-check" data-c-chk="${idx}" aria-label="Select row ${rowNum}"${isSel ? ' checked' : ''}>` +
-      `<span class="caster-rownum" title="Row ${rowNum} (Google Sheet row ${sheetRowNum})${heatStage ? ` · ${HEAT_STAGE_LABELS[heatStage]}` : ''}${isDayCutoff ? ' · 24-row rollover cutoff' : ''}">${rowNum}</span>${stageDot}${dayTag}` +
-      (hasAnyAlert ? alertIconBtn : `<button type="button" class="c-act-btn c-drag-handle" title="Drag to reorder (drags all selected)" aria-label="Drag row ${rowNum}">${SVG_ICONS.grip}</button>`) +
+      `<span class="caster-rownum" title="Row ${rowNum} (Google Sheet row ${sheetRowNum})${heatStage ? ` · ${HEAT_STAGE_LABELS[heatStage]}` : ''}${isDayCutoff ? ` · 24h day-end cutoff (${dayCutoff.endTime})` : ''}">${rowNum}</span>${stageDot}${dayTag}` +
+      `<button type="button" class="c-act-btn c-drag-handle" title="Drag to reorder (drags all selected)" aria-label="Drag row ${rowNum}">${SVG_ICONS.grip}</button>` +
+      (hasAnyAlert ? alertIconBtn : '') +
       `</div>` +
       `<div class="caster-act-right">` +
       `<button type="button" class="c-act-btn" data-move="up" data-idx="${idx}" title="Move up" aria-label="Move row ${rowNum} up"${idx === 0 ? ' disabled' : ''}>${SVG_ICONS.up}</button>` +
@@ -2071,21 +2084,24 @@ function renderAlertOverlayFrames(redRanges, bhAlertsMap, trailingRootByIdx) {
     placeBox(idx, idx, 'amber');
   }
 
-  // Interactive hoverable red day-end line after row 24 when overflow rows exist.
-  if (state.rows.length > DAY_ROLLOVER_ROWS) {
-    const tr24 = $('casterTbody').querySelector(`[data-cidx="${DAY_ROLLOVER_ROWS - 1}"]`);
-    if (tr24) {
-      const r24 = tr24.getBoundingClientRect();
-      const overflowCount = state.rows.length - DAY_ROLLOVER_ROWS;
+  // Interactive hoverable red day-end line adjusted dynamically to 24h casting day (22:00 -> 22:00).
+  const dayCutoff = getDayCutoff();
+  if (dayCutoff.hasOverflow && dayCutoff.cutoffIdx > 0) {
+    const cutRowIdx = dayCutoff.cutoffIdx - 1;
+    const trCut = $('casterTbody').querySelector(`[data-cidx="${cutRowIdx}"]`);
+    if (trCut) {
+      const rCut = trCut.getBoundingClientRect();
+      const overflowCount = Math.max(0, state.rows.length - dayCutoff.cutoffIdx);
       const nextTitle = suggestNextDateTitle(state.currentTab?.title || '');
       const existingNext = state.tabs.find((t) => t.title === nextTitle);
       const line = document.createElement('div');
       line.className = 'cs-day-cutoff-line';
-      line.style.top = `${r24.bottom - frameRect.top - 7}px`;
+      line.style.top = `${rCut.bottom - frameRect.top - 7}px`;
       line.style.width = `${frame.scrollWidth}px`;
+      const daySpanTxt = dayCutoff.dynamic ? ` (${dayCutoff.endTime}→${dayCutoff.endTime})` : '';
       line.innerHTML =
         `<div class="cs-day-cutoff-tip" role="tooltip">` +
-          `<span>Day end (row ${DAY_ROLLOVER_ROWS}) &middot; ${overflowCount} row${overflowCount === 1 ? '' : 's'} below</span>` +
+          `<span>Day end · R${dayCutoff.cutoffIdx}${esc(daySpanTxt)} · ${overflowCount} row${overflowCount === 1 ? '' : 's'} below</span>` +
           `<button type="button" class="cs-btn sm primary" data-move-overflow="1">${existingNext ? `Move to ${esc(nextTitle)}` : `New day ${esc(nextTitle)}`} &rarr;</button>` +
         `</div>`;
       line.addEventListener('click', (ev) => {
@@ -2100,7 +2116,8 @@ function renderAlertOverlayFrames(redRanges, bhAlertsMap, trailingRootByIdx) {
 }
 
 function openMoveOverflowModal() {
-  const overflowRows = state.rows.slice(DAY_ROLLOVER_ROWS);
+  const dayCutoff = getDayCutoff();
+  const overflowRows = dayCutoff.hasOverflow ? state.rows.slice(dayCutoff.cutoffIdx) : [];
   if (!overflowRows.length) return;
   const nextTitle = suggestNextDateTitle(state.currentTab?.title || '');
   const existingNext = state.tabs.find((t) => t.title === nextTitle) || null;
@@ -2113,10 +2130,10 @@ function openMoveOverflowModal() {
     `Move ${overflowRows.length} row${overflowRows.length === 1 ? '' : 's'} to ${nextTitle}`,
     `<div class="cs-form-field">` +
       `<div style="font-size:12.5px;color:var(--text-hi);margin-bottom:8px;">` +
-        `Next day's tab <strong>${esc(nextTitle)}</strong> already exists. Rows <strong>${DAY_ROLLOVER_ROWS + 1}–${state.rows.length}</strong> from <strong>${esc(srcTitle)}</strong> will be inserted at the top of <strong>${esc(nextTitle)}</strong> (dashboard times start at 22:00, never synced to Google Sheet).` +
+        `Next day's tab <strong>${esc(nextTitle)}</strong> already exists. Rows <strong>${dayCutoff.cutoffIdx + 1}–${state.rows.length}</strong> from <strong>${esc(srcTitle)}</strong> will be inserted at the top of <strong>${esc(nextTitle)}</strong> (dashboard times start at 22:00, never synced to Google Sheet).` +
       `</div>` +
       `<label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px;">` +
-        `<input type="checkbox" id="moveOverflowRemoveSrc" checked> Remove rows ${DAY_ROLLOVER_ROWS + 1}–${state.rows.length} from ${esc(srcTitle)} after moving` +
+        `<input type="checkbox" id="moveOverflowRemoveSrc" checked> Remove rows ${dayCutoff.cutoffIdx + 1}–${state.rows.length} from ${esc(srcTitle)} after moving` +
       `</label>` +
     `</div>`,
     [
@@ -2158,7 +2175,7 @@ function openMoveOverflowModal() {
             if (!saveRes.ok) throw new Error(saveData.error || `Save ${nextTitle} failed (${saveRes.status})`);
             close();
             if (removeFromSrc) {
-              commitMutation(cloneRows(state.rows.slice(0, DAY_ROLLOVER_ROWS)));
+              commitMutation(cloneRows(state.rows.slice(0, dayCutoff.cutoffIdx)));
             }
             showToast(`Moved ${overflowRows.length} row${overflowRows.length === 1 ? '' : 's'} to ${nextTitle}`, 'success');
           } catch (err) {
@@ -3558,7 +3575,8 @@ function openBulkEditModal() {
 
 function openNewTabModal() {
   const suggested = suggestNextDateTitle(state.currentTab?.title || '');
-  const overflowRows = state.rows.slice(DAY_ROLLOVER_ROWS);
+  const dayCutoff = getDayCutoff();
+  const overflowRows = dayCutoff.hasOverflow ? state.rows.slice(dayCutoff.cutoffIdx) : [];
   const overflowCount = overflowRows.length;
   const srcTitle = state.currentTab?.title || 'current sheet';
   openModal(
@@ -3570,8 +3588,8 @@ function openNewTabModal() {
     `<div class="cs-form-field">` +
     `<label style="display:flex;align-items:flex-start;gap:7px;cursor:pointer;">` +
       `<input type="radio" name="newTabMode" value="overflow"${overflowCount > 0 ? ' checked' : ' disabled'} style="margin-top:2px;">` +
-      `<span><strong>Carry over rows after row 24 (${overflowCount} row${overflowCount === 1 ? '' : 's'})</strong>` +
-      `<div class="cs-panel-meta">${overflowCount > 0 ? `Copies rows ${DAY_ROLLOVER_ROWS + 1}–${state.rows.length} from <strong>${esc(srcTitle)}</strong> (source sheet untouched) starting at row 1. Dashboard times reset to 22:00 (+1h heat/break, +3h section change) and are never synced to Google Sheet.` : `Current sheet has ${state.rows.length} row${state.rows.length === 1 ? '' : 's'} (≤ 24) — nothing after row 24 to carry over.`}</div></span>` +
+      `<span><strong>Carry over rows after row ${dayCutoff.cutoffIdx} (${overflowCount} row${overflowCount === 1 ? '' : 's'})</strong>` +
+      `<div class="cs-panel-meta">${overflowCount > 0 ? `Copies rows ${dayCutoff.cutoffIdx + 1}–${state.rows.length} from <strong>${esc(srcTitle)}</strong> (source sheet untouched) starting at row 1. Dashboard times reset to 22:00 (+1h heat/break, +3h section change) and are never synced to Google Sheet.` : `Current sheet fits inside the 24h casting day (${state.rows.length} row${state.rows.length === 1 ? '' : 's'}) — nothing past the cutoff to carry over.`}</div></span>` +
     `</label>` +
     `<label style="display:flex;align-items:flex-start;gap:7px;cursor:pointer;margin-top:6px;">` +
       `<input type="radio" name="newTabMode" value="empty"${overflowCount === 0 ? ' checked' : ''} style="margin-top:2px;">` +
@@ -4550,7 +4568,8 @@ async function openHistoryPopover(triggerEl) {
   $('casterWidthStrip').addEventListener('click', (e) => {
     const cutBtn = e.target.closest('#jumpDayCutoffBtn');
     if (cutBtn) {
-      const tr = $('casterTbody').querySelector(`[data-cidx="${DAY_ROLLOVER_ROWS - 1}"]`);
+      const cutIdx = Math.max(0, getDayCutoff().cutoffIdx - 1);
+      const tr = $('casterTbody').querySelector(`[data-cidx="${cutIdx}"]`);
       if (tr) tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
       const line = document.querySelector('.cs-day-cutoff-line');
       if (line) {
