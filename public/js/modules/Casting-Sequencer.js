@@ -1444,50 +1444,52 @@ function renderBhFilterChips() {
   }
   const thks = ['ALL', ...state.bh.thicknesses];
   const priOpts = [
-    ['ALL', 'All', 'All priorities'],
-    ['priority', 'Pri', 'Priority orders only'],
-    ['last', 'Last', 'Last priority orders only'],
+    ['ALL', 'All'],
+    ['priority', 'Priority'],
+    ['last', 'Last'],
   ];
   const statusOpts = [
     ['ALL', 'All', state.bh.groups.length, 'All Balance Heat groups'],
     ['inseq', 'In seq', cntInSeq, 'Groups with heats currently in sequence'],
-    ['remaining', 'Rem', cntRem, 'Groups with unscheduled heats remaining'],
-    ['full', 'Plan', cntFull, 'Groups fully planned'],
+    ['remaining', 'Left', cntRem, 'Groups with unscheduled heats remaining'],
+    ['full', 'Done', cntFull, 'Groups fully planned'],
   ];
   const routeOpts = [
-    ['ALL', 'All', state.bh.groups.length],
-    ['HTC', 'HTC', cntHtc],
-    ['NON_HTC', 'Non-HTC', cntNonHtc],
+    ['ALL', `All (${state.bh.groups.length})`],
+    ['HTC', `HTC (${cntHtc})`],
+    ['NON_HTC', `Non-HTC (${cntNonHtc})`],
   ];
   row.innerHTML =
-    `<div class="bh-filter-line">` +
-    `<span class="bh-filter-lbl">Thk</span>` +
-    thks.map((t) =>
-      `<button type="button" class="cs-chip${state.bhThickness === t ? ' on' : ''}" data-thk="${esc(t)}">${t === 'ALL' ? 'All' : `${esc(t)}`}</button>`
-    ).join('') +
-    `<span class="bh-filter-sep" aria-hidden="true"></span>` +
-    `<span class="bh-filter-lbl" style="min-width:auto;">Pri</span>` +
-    priOpts.map(([k, lbl, tip]) =>
-      `<button type="button" class="cs-chip${state.bhPriority === k ? ' on' : ''}" data-pri="${k}" title="${esc(tip)}">${lbl}</button>`
-    ).join('') +
-    `<span class="bh-filter-sep" aria-hidden="true"></span>` +
-    `<span class="bh-filter-lbl" style="min-width:auto;">Rt</span>` +
-    routeOpts.map(([k, lbl, n]) =>
-      `<button type="button" class="cs-chip${state.bhRoute === k ? ' on' : ''}" data-bhroute="${k}" title="${esc(lbl)} route">${lbl} <span class="bh-chip-cnt">${n}</span></button>`
-    ).join('') +
+    `<div class="bh-filter-dd${state.bhThickness !== 'ALL' ? ' is-active' : ''}">` +
+      `<label for="bhThkSel">Thk</label>` +
+      `<select id="bhThkSel" data-bh-sel="thk">` +
+        thks.map((t) => `<option value="${esc(t)}"${state.bhThickness === t ? ' selected' : ''}>${t === 'ALL' ? 'All' : `${esc(t)} mm`}</option>`).join('') +
+      `</select>` +
     `</div>` +
-    `<div class="bh-filter-line">` +
-    `<span class="bh-filter-lbl">State</span>` +
-    statusOpts.map(([k, lbl, n, tip]) =>
-      `<button type="button" class="cs-chip${state.bhStatus === k ? ' on' : ''}" data-bstat="${k}" title="${esc(tip)}">${lbl} <span class="bh-chip-cnt">${n}</span></button>`
-    ).join('') +
-    `<span class="bh-filter-sep" aria-hidden="true"></span>` +
-    `<button type="button" class="cs-chip${state.bhDueRisk ? ' warn on' : ''}" data-duerisk="1" title="Groups with Promise Date overdue or due within 7 days">Due &le;7d <span class="bh-chip-cnt">${cntRisk}</span></button>` +
-    `<button type="button" class="cs-chip${state.bhUnderheatOnly ? ' warn on' : ''}" data-bhunderheat="1" title="Groups below ${UNDERHEAT_GROUP_MT_THRESHOLD} MT (marked red)">UH <span class="bh-chip-cnt">${cntUnderheat}</span></button>` +
-    (cntNew > 0 || state.bhNewOnly
-      ? `<button type="button" class="cs-chip${state.bhNewOnly ? ' on' : ''}" data-bhnew="1" title="Groups newly added since previous Balance Heat refresh">New <span class="bh-chip-cnt">${cntNew}</span></button>` +
-        (cntNew > 0 ? `<button type="button" class="cs-chip" data-bhnew-clear="1" title="Dismiss New badges until next refresh">&times; New</button>` : '')
-      : '') +
+    `<div class="bh-filter-dd${state.bhPriority !== 'ALL' ? ' is-active' : ''}">` +
+      `<label for="bhPriSel">Pri</label>` +
+      `<select id="bhPriSel" data-bh-sel="pri">` +
+        priOpts.map(([k, lbl]) => `<option value="${k}"${state.bhPriority === k ? ' selected' : ''}>${lbl}</option>`).join('') +
+      `</select>` +
+    `</div>` +
+    `<div class="bh-filter-dd${state.bhRoute !== 'ALL' ? ' is-active' : ''}">` +
+      `<label for="bhRtSel">Route</label>` +
+      `<select id="bhRtSel" data-bh-sel="route">` +
+        routeOpts.map(([k, lbl]) => `<option value="${k}"${state.bhRoute === k ? ' selected' : ''}>${esc(lbl)}</option>`).join('') +
+      `</select>` +
+    `</div>` +
+    `<div class="bh-state-seg" role="group" aria-label="Filter by sequence state">` +
+      statusOpts.map(([k, lbl, n, tip]) =>
+        `<button type="button" class="cs-chip${state.bhStatus === k ? ' on' : ''}" data-bstat="${k}" title="${esc(tip)}">${lbl} <span class="bh-chip-cnt">${n}</span></button>`
+      ).join('') +
+    `</div>` +
+    `<div class="bh-filter-flags">` +
+      `<button type="button" class="bh-flag-chip warn${state.bhDueRisk ? ' on' : ''}" data-duerisk="1" title="Groups with Promise Date overdue or due within 7 days">Due &le;7d <span class="bh-chip-cnt">${cntRisk}</span></button>` +
+      `<button type="button" class="bh-flag-chip warn${state.bhUnderheatOnly ? ' on' : ''}" data-bhunderheat="1" title="Groups below ${UNDERHEAT_GROUP_MT_THRESHOLD} MT (marked red)">Underheat <span class="bh-chip-cnt">${cntUnderheat}</span></button>` +
+      (cntNew > 0 || state.bhNewOnly
+        ? `<button type="button" class="bh-flag-chip new-flag${state.bhNewOnly ? ' on' : ''}" data-bhnew="1" title="Groups newly added since previous Balance Heat refresh">New <span class="bh-chip-cnt">${cntNew}</span></button>` +
+          (cntNew > 0 ? `<button type="button" class="bh-flag-chip" data-bhnew-clear="1" title="Dismiss New badges until next refresh">&times; Clear</button>` : '')
+        : '') +
     `</div>`;
 }
 
@@ -4403,6 +4405,15 @@ async function openHistoryPopover(triggerEl) {
   });
   $('bhRefreshBtn').addEventListener('click', () => loadBalanceHeat({ useCacheFirst: false }));
   $('bhRefreshSapBtn')?.addEventListener('click', () => openBalanceHeatRefreshModal());
+  $('bhFilterChips').addEventListener('change', (e) => {
+    const sel = e.target.closest('[data-bh-sel]');
+    if (!sel) return;
+    if (sel.dataset.bhSel === 'thk') state.bhThickness = sel.value;
+    else if (sel.dataset.bhSel === 'pri') state.bhPriority = sel.value;
+    else if (sel.dataset.bhSel === 'route') state.bhRoute = sel.value;
+    renderBhFilterChips();
+    renderBalanceHeat();
+  });
   $('bhFilterChips').addEventListener('click', (e) => {
     const thk = e.target.closest('[data-thk]');
     if (thk) { state.bhThickness = thk.dataset.thk; renderBhFilterChips(); renderBalanceHeat(); return; }
