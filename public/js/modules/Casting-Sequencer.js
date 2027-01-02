@@ -18,6 +18,9 @@ import {
   isSectionChangeBreak,
   parseHHMM,
   formatHHMM,
+  roundToNearest15Min,
+  formatDurationLabel,
+  detectVdGreenTransitions,
   computeScheduledCounts,
   computeUncastedScheduledCounts,
   computeScheduledDetails,
@@ -66,6 +69,7 @@ import {
 const POLL_INTERVAL_MS = 12000;
 const SAVE_DEBOUNCE_MS = 1400;
 const DRAFT_PREFIX = 'cs-draft-v1:';
+const TIME_ANCHORS_PREFIX = 'cs-time-anchors-v1:';
 const BH_CACHE_KEY = 'cs-bh-csv-cache-v1';
 const BH_NEW_KEYS_STORAGE = 'cs-bh-new-keys-v1';
 const BH_BASELINE_KEYS_STORAGE = 'cs-bh-baseline-keys-v1';
@@ -277,6 +281,77 @@ function detectInitialOffset(rows) {
   return m ? Number(m[1]) : 0;
 }
 
+function anchorRowSig(row) {
+  if (!row || row.kind !== 'heat') return '';
+  return `${String(row.sec || '').trim()}|${String(row.width || '').trim()}|${String(row.grade || '').trim().toUpperCase()}`;
+}
+
+function readTimeAnchors(tabTitle) {
+  if (!tabTitle) return {};
+  try {
+    const raw = localStorage.getItem(`${TIME_ANCHORS_PREFIX}${tabTitle}`);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch { return {}; }
+}
+
+function saveTimeAnchors(rows, tabTitle = state.currentTab?.title) {
+  if (!tabTitle) return;
+  const out = {};
+  (rows || []).forEach((r, idx) => {
+    if (r?.kind === 'heat' && r.castStartPinned && parseHHMM(r.castStart) !== null) {
+      out[idx] = {
+        time: formatHHMM(parseHHMM(r.castStart)),
+        source: r.castStartPinSource === 'vd' ? 'vd' : 'manual',
+        sig: anchorRowSig(r),
+      };
+    }
+  });
+  try {
+    if (Object.keys(out).length) {
+      localStorage.setItem(`${TIME_ANCHORS_PREFIX}${tabTitle}`, JSON.stringify(out));
+    } else {
+      localStorage.removeItem(`${TIME_ANCHORS_PREFIX}${tabTitle}`);
+    }
+  } catch { /* ignore quota */ }
+}
+
+function hydrateTimeAnchors(rows, tabTitle = state.currentTab?.title) {
+  if (!Array.isArray(rows) || !rows.length || !tabTitle) return rows;
+  const saved = readTimeAnchors(tabTitle);
+  const keys = Object.keys(saved);
+  if (!keys.length) return rows;
+  return rows.map((r, idx) => {
+    if (!r || r.kind !== 'heat') return r;
+    const entry = saved[idx];
+    if (!entry || parseHHMM(entry.time) === null) return r;
+    if (entry.sig && entry.sig !== anchorRowSig(r)) return r;
+    return {
+      ...r,
+      castStart: formatHHMM(parseHHMM(entry.time)),
+      castStartPinned: true,
+      castStartPinSource: entry.source === 'vd' ? 'vd' : 'manual',
+    };
+  });
+}
+
+function autoPinVdGreenRows(prevRows, nextRows) {
+  const hits = detectVdGreenTransitions(prevRows, nextRows);
+  if (!hits.length) return { rows: nextRows, pinned: [] };
+  const stamp = roundToNearest15Min(new Date());
+  const out = nextRows.map((r) => ({ ...r }));
+  const pinned = [];
+  for (const idx of hits) {
+    const r = out[idx];
+    if (!r || r.kind !== 'heat' || r.castStartPinned) continue;
+    r.castStart = stamp;
+    r.castStartPinned = true;
+    r.castStartPinSource = 'vd';
+    pinned.push({ rowNum: idx + 1, time: stamp, grade: r.grade || '' });
+  }
+  return { rows: out, pinned };
+}
+
 function applySequenceRules(rows, { forceStartTime = false } = {}) {
   return recalculateSequence(rows, {
     autoSeq: state.optAutoSeq,
@@ -285,18 +360,21 @@ function applySequenceRules(rows, { forceStartTime = false } = {}) {
     stepMinutes: 60,
     defaultStartTime: DEFAULT_CAST_START,
     forceStartTime,
+    preservePinned: true,
   });
 }
 
-function applyDashboardTimes(rows) {
-  if (!state.optAutoTime) return rows;
-  return recalculateSequence(rows, {
+function applyDashboardTimes(rows, { hydrate = true, tabTitle = state.currentTab?.title } = {}) {
+  const withAnchors = hydrate ? hydrateTimeAnchors(rows, tabTitle) : rows;
+  if (!state.optAutoTime) return withAnchors;
+  return recalculateSequence(withAnchors, {
     autoSeq: false,
     autoTime: true,
     startOffset: state.optStartOffset,
     stepMinutes: 60,
     defaultStartTime: DEFAULT_CAST_START,
     forceStartTime: true,
+    preservePinned: true,
   });
 }
 
@@ -521,8 +599,23 @@ function updateSelectionBars() {
 }
 
 function commitMutation(nextRows, { pushHistory = true, recalc = true } = {}) {
-  if (pushHistory) state.history.push(state.rows);
-  state.rows = recalc ? applySequenceRules(nextRows) : nextRows;
+  const prevRows = state.rows;
+  if (pushHistory) state.history.push(prevRows);
+  const vdRes = autoPinVdGreenRows(prevRows, nextRows);
+  const processed = recalc ? applySequenceRules(vdRes.rows) : vdRes.rows;
+  state.rows = processed;
+  if (vdRes.pinned.length) {
+    saveTimeAnchors(state.rows);
+    const p = vdRes.pinned[0];
+    showToast(
+      vdRes.pinned.length === 1
+        ? `VD green on R${p.rowNum} · CAST START auto-pinned to ${p.time}`
+        : `VD green on ${vdRes.pinned.length} heats · CAST START auto-pinned to ${p.time}`,
+      'info'
+    );
+  } else {
+    saveTimeAnchors(state.rows);
+  }
   pruneCasterSelection();
   state.dirty = true;
   state.saveError = '';
@@ -794,7 +887,20 @@ async function loadCasterTab({ gid = '', tab = '', background = false } = {}) {
         setSyncPill('conflict', 'Conflict detected');
         return;
       }
-      state.rows = applyDashboardTimes(data.rows || []);
+      const prevRows = state.rows;
+      const incoming = hydrateTimeAnchors(data.rows || [], data.tab?.title || state.currentTab?.title);
+      const vdRes = autoPinVdGreenRows(prevRows, incoming);
+      state.rows = applyDashboardTimes(vdRes.rows, { hydrate: false });
+      if (vdRes.pinned.length) {
+        saveTimeAnchors(state.rows, data.tab?.title || state.currentTab?.title);
+        const p = vdRes.pinned[0];
+        showToast(
+          vdRes.pinned.length === 1
+            ? `VD turned green on R${p.rowNum} · CAST START set to ${p.time}`
+            : `VD turned green on ${vdRes.pinned.length} heats · CAST START set to ${p.time}`,
+          'info'
+        );
+      }
       state.serverHash = data.hash;
       state.lastSyncedAt = data.fetchedAt;
       state.bannerText = data.bannerText || 'SLAB CASTER';
@@ -1639,12 +1745,22 @@ function renderCaster() {
       const isEditing = state.editing?.rowIdx === idx && state.editing?.field === 'breakLabel';
       const nextBlk = blockTotals.get(idx + 1);
       const isSecBrk = isSectionChangeBreak(r);
-      const brkHours = isSecBrk ? 3 : 1;
+      const defaultBrkHours = isSecBrk ? 3 : 1;
       const brkStartMin = lastHeatEndStr ? parseHHMM(lastHeatEndStr) : null;
+      let brkEndMin = brkStartMin !== null ? (brkStartMin + defaultBrkHours * 60) % 1440 : null;
+      let gapMins = defaultBrkHours * 60;
+      const nextHeat = state.rows.slice(idx + 1).find((x) => x?.kind === 'heat');
+      if (brkStartMin !== null && nextHeat?.castStartPinned && parseHHMM(nextHeat.castStart) !== null) {
+        const pinnedMin = parseHHMM(nextHeat.castStart);
+        gapMins = ((pinnedMin - brkStartMin) + 1440) % 1440;
+        brkEndMin = pinnedMin;
+      }
       const brkStartStr = brkStartMin !== null ? formatHHMM(brkStartMin) : '';
-      const brkEndStr = brkStartMin !== null ? formatHHMM((brkStartMin + brkHours * 60) % 1440) : '';
+      const brkEndStr = brkEndMin !== null ? formatHHMM(brkEndMin) : '';
       if (brkEndStr) lastHeatEndStr = brkEndStr;
-      const brkTimeTag = brkStartStr ? `${brkStartStr}–${brkEndStr} · ${brkHours}h` : `${brkHours}h`;
+      const brkTimeTag = brkStartStr
+        ? `${brkStartStr}–${brkEndStr} · ${formatDurationLabel(gapMins)}`
+        : formatDurationLabel(gapMins);
       const metaTag = nextBlk
         ? `<span class="brk-meta-tag" title="Cast block summary below this break">Block ${nextBlk.blockIdx}: ${nextBlk.heats}h · ${Math.round(nextBlk.mt)} MT</span>`
         : '';
@@ -1689,6 +1805,9 @@ function renderCaster() {
         if (priSpan[idx] > 1) {
           spanBadge = `<span class="pri-span-badge" title="Merged across ${priSpan[idx]} heats">${priSpan[idx]}h</span>`;
         }
+      }
+      if (c.key === 'K' && r.castStartPinned) {
+        extraClass += r.castStartPinSource === 'vd' ? ' is-time-pinned-vd' : ' is-time-pinned';
       }
       const styleAttr = c.key === 'A' ? '' : ` style="background:${esc(bg)};color:${ink};"`;
       cells.push(
@@ -1959,7 +2078,18 @@ function renderCellContent(rowIdx, field, val, align, bold, listId) {
     return `<input class="caster-cell-input" data-edit-input="1" value="${esc(val)}"${listId ? ` list="${listId}"` : ''} aria-label="Edit ${esc(field)}">`;
   }
   const cls = `caster-cell-btn${align === 'left' ? ' align-left' : ''}${bold ? ' bold' : ''}`;
-  return `<button type="button" class="${cls}" data-edit="${rowIdx}" data-field="${field}">${esc(val)}</button>`;
+  let pinHtml = '';
+  if (field === 'castStart') {
+    const row = state.rows[rowIdx];
+    if (row?.castStartPinned) {
+      const isVd = row.castStartPinSource === 'vd';
+      const tip = isVd
+        ? 'Auto-pinned when VD turned green (nearest 15m). Click to adjust or reset.'
+        : 'Pinned start time — rows below cascade from here. Click to adjust or reset.';
+      pinHtml = `<span class="c-pin-dot${isVd ? ' vd' : ''}" title="${esc(tip)}" aria-label="${esc(tip)}"><svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M9.8 1.5 14.5 6.2l-1.4 1.4-1.2-.5-3.1 3.1.4 2.1-1.3 1.3-2.5-2.5-3.2 3.2-1-1 3.2-3.2L1.9 7.6l1.3-1.3 2.1.4 3.1-3.1-.5-1.2z"/></svg></span>`;
+    }
+  }
+  return `<button type="button" class="${cls}" data-edit="${rowIdx}" data-field="${field}">${esc(val)}${pinHtml}</button>`;
 }
 
 function findGroupAndRow(gkey, rid = null) {
@@ -2391,6 +2521,107 @@ function openColorPopover(targetIndices, triggerEl, { title = 'Row color options
 
   state.activePopover = pop;
   pop.querySelector('button')?.focus();
+}
+
+function openCastStartPopover(rowIdx, triggerEl) {
+  closePopover();
+  const row = state.rows[rowIdx];
+  if (!row || row.kind !== 'heat') return;
+  const pop = document.createElement('div');
+  pop.className = 'cs-popover cs-time-pop';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', 'Adjust cast start time');
+  const isPinned = Boolean(row.castStartPinned);
+  const subTxt = isPinned
+    ? (row.castStartPinSource === 'vd' ? 'Auto-pinned when VD turned green' : 'Pinned start time (cascades below)')
+    : 'Auto-calculated — editing pins a new anchor';
+  const curVal = /^\d{2}:\d{2}$/.test(String(row.castStart || '')) ? row.castStart : '22:00';
+  pop.innerHTML =
+    `<div class="cs-time-pop-hd">` +
+      `<div class="cs-time-pop-title">R${rowIdx + 1} &middot; ${esc(row.grade || 'Heat')}</div>` +
+      `<div class="cs-time-pop-sub">${esc(subTxt)}</div>` +
+    `</div>` +
+    `<div class="cs-time-pop-row">` +
+      `<input type="time" id="csTimeAnchorInp" value="${esc(curVal)}" aria-label="Cast start time (HH:mm)">` +
+    `</div>` +
+    `<div class="cs-time-shifts">` +
+      `<button type="button" class="cs-btn sm" data-tshift="30">+30m</button>` +
+      `<button type="button" class="cs-btn sm" data-tshift="60">+1h</button>` +
+      `<button type="button" class="cs-btn sm" data-tshift="120">+2h</button>` +
+      `<button type="button" class="cs-btn sm" data-tshift="180">+3h</button>` +
+      `<button type="button" class="cs-btn sm" data-tnow="1" title="Round current time to nearest 15-min block">Now (15m)</button>` +
+    `</div>` +
+    `<div class="cs-time-pop-ft">` +
+      (isPinned ? `<button type="button" class="cs-btn sm" data-treset="1">Reset</button>` : '') +
+      `<button type="button" class="cs-btn sm" data-tclose="1">Cancel</button>` +
+      `<button type="button" class="cs-btn sm primary" data-tapply="1">Apply</button>` +
+    `</div>`;
+  document.body.appendChild(pop);
+  state.activePopover = pop;
+  lastPopoverTrigger = triggerEl;
+
+  const rect = triggerEl.getBoundingClientRect();
+  const popRect = pop.getBoundingClientRect();
+  let left = Math.min(window.innerWidth - popRect.width - 10, Math.max(10, rect.left - popRect.width + rect.width));
+  let top = rect.bottom + 6;
+  if (top + popRect.height > window.innerHeight - 10) top = Math.max(10, rect.top - popRect.height - 6);
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+
+  const inp = pop.querySelector('#csTimeAnchorInp');
+  const applyAnchor = (timeStr) => {
+    const mins = parseHHMM(timeStr);
+    if (mins === null) { showToast('Enter a valid HH:mm time', 'error'); return; }
+    const fmt = formatHHMM(mins);
+    const next = state.rows.map((r, i) => (
+      i === rowIdx ? { ...r, castStart: fmt, castStartPinned: true, castStartPinSource: 'manual' } : { ...r }
+    ));
+    state.rows = applyDashboardTimes(next, { hydrate: false });
+    saveTimeAnchors(state.rows);
+    updateKpis();
+    renderCaster();
+    closePopover();
+    showToast(`R${rowIdx + 1} CAST START pinned to ${fmt} (cascading below)`, 'info');
+  };
+
+  pop.addEventListener('click', (e) => {
+    const sh = e.target.closest('[data-tshift]');
+    if (sh) {
+      const base = parseHHMM(inp.value) ?? parseHHMM(curVal) ?? 22 * 60;
+      inp.value = formatHHMM((base + Number(sh.dataset.tshift)) % 1440);
+      return;
+    }
+    if (e.target.closest('[data-tnow]')) {
+      inp.value = roundToNearest15Min(new Date());
+      return;
+    }
+    if (e.target.closest('[data-tapply]')) {
+      applyAnchor(inp.value);
+      return;
+    }
+    if (e.target.closest('[data-treset]')) {
+      const next = state.rows.map((r, i) => {
+        if (i !== rowIdx) return { ...r };
+        const copy = { ...r };
+        delete copy.castStartPinned;
+        delete copy.castStartPinSource;
+        return copy;
+      });
+      state.rows = applyDashboardTimes(next, { hydrate: false });
+      saveTimeAnchors(state.rows);
+      updateKpis();
+      renderCaster();
+      closePopover();
+      showToast(`R${rowIdx + 1} reset to automatic cast time`, 'info');
+      return;
+    }
+    if (e.target.closest('[data-tclose]')) closePopover();
+  });
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); applyAnchor(inp.value); }
+    else if (e.key === 'Escape') { e.preventDefault(); closePopover(); }
+  });
+  setTimeout(() => inp.focus(), 10);
 }
 
 function openModal(title, bodyHtml, footerButtons = []) {
@@ -4231,6 +4462,13 @@ async function openHistoryPopover(triggerEl) {
           updateSelectionBars();
         }
         return;
+      }
+      if (editBtn.dataset.field === 'castStart') {
+        const idx = Number(editBtn.dataset.edit);
+        if (state.rows[idx]?.kind === 'heat') {
+          openCastStartPopover(idx, editBtn);
+          return;
+        }
       }
       state.editing = { rowIdx: Number(editBtn.dataset.edit), field: editBtn.dataset.field };
       renderCaster();

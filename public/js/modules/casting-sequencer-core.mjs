@@ -849,6 +849,49 @@ export function formatHHMM(totalMinutes) {
   return `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
 }
 
+export function roundToNearest15Min(input = new Date()) {
+  let totalMin;
+  if (input instanceof Date) {
+    totalMin = input.getHours() * 60 + input.getMinutes() + input.getSeconds() / 60;
+  } else if (typeof input === 'number' && Number.isFinite(input)) {
+    totalMin = input;
+  } else {
+    totalMin = parseHHMM(input);
+    if (totalMin === null) return formatHHMM(0);
+  }
+  const rounded = (Math.round(totalMin / 15) * 15) % 1440;
+  return formatHHMM(((rounded % 1440) + 1440) % 1440);
+}
+
+export function formatDurationLabel(minutes) {
+  const mins = Math.max(0, Math.round(Number(minutes) || 0));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h > 0 && m > 0) return `${h}h ${m}m`;
+  if (h > 0) return `${h}h`;
+  return `${m}m`;
+}
+
+// Returns row indices where ROUTE (col G) transitioned from NOT green -> green.
+export function detectVdGreenTransitions(prevRows, nextRows) {
+  if (!Array.isArray(prevRows) || !Array.isArray(nextRows)) return [];
+  const prevById = new Map();
+  prevRows.forEach((r, idx) => {
+    if (r?.id) prevById.set(r.id, r);
+    prevById.set(`__idx:${idx}`, r);
+  });
+  const hits = [];
+  nextRows.forEach((r, idx) => {
+    if (!r || r.kind !== 'heat') return;
+    const prev = (r.id && prevById.has(r.id)) ? prevById.get(r.id) : prevById.get(`__idx:${idx}`);
+    if (!prev || prev.kind !== 'heat') return;
+    const wasGreen = isGreenCastedColor(prev.colors?.G);
+    const nowGreen = isGreenCastedColor(r.colors?.G);
+    if (!wasGreen && nowGreen) hits.push(idx);
+  });
+  return hits;
+}
+
 export function recalculateSequence(rows, {
   autoSeq = true,
   autoTime = false,
@@ -856,6 +899,7 @@ export function recalculateSequence(rows, {
   stepMinutes = DEFAULT_STEP_MINUTES,
   defaultStartTime = DEFAULT_CAST_START,
   forceStartTime = false,
+  preservePinned = true,
 } = {}) {
   let seqIdx = Math.max(0, Number(startOffset) || 0);
   const defaultMin = parseHHMM(defaultStartTime) ?? 22 * 60;
@@ -876,7 +920,10 @@ export function recalculateSequence(rows, {
       seqIdx++;
     }
     if (autoTime) {
-      if (cursorMin === null) {
+      const pinnedMin = (preservePinned && next.castStartPinned) ? parseHHMM(next.castStart) : null;
+      if (pinnedMin !== null) {
+        cursorMin = pinnedMin;
+      } else if (cursorMin === null) {
         const explicit = forceStartTime ? null : parseHHMM(next.castStart);
         cursorMin = explicit !== null ? explicit : defaultMin;
       }
